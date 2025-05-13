@@ -1,11 +1,8 @@
 {
-  "name": "faceless",
+  "name": "odyssey",
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "engines": {
-    "node": ">=21.1.0"
-  },
   "scripts": {
     "start": "npm run dev",
     "dev": "npm-run-all --parallel dev:frontend dev:backend",
