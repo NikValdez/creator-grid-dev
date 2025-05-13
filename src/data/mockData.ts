@@ -652,6 +652,21 @@ export const mockCreators: Creator[] = [
       tiktok: "https://tiktok.com/@emmadavis",
     },
   },
+  {
+    id: "4",
+    name: "Sarah Wilson",
+    totalViews: 1000000,
+    followerCount: 200000,
+    postCount: 10,
+    bio: "Tech and lifestyle content creator. Sharing tips and tricks for a balanced life.",
+    profilePicture: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah",
+    email: "sarah@creator.com",
+    phone: "+1 (555) 456-7890",
+    socialLinks: {
+      instagram: "https://instagram.com/sarahwilson",
+      tiktok: "https://tiktok.com/@sarahwilson",
+    },
+  },
 ];
 
 export interface AppDashboardStats {

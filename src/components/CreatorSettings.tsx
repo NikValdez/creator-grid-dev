@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { Upload } from "lucide-react";
 import { User } from "~/types";
 import { api } from "~/convex/_generated/api";
@@ -152,7 +153,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
                 className="w-full bg-transparent"
                 onClick={async () => {
                   await signIn("tiktok", {
-                    redirectTo: "/settings",
+                    redirectTo: SettingsRoute.fullPath,
                   });
                 }}
               >
@@ -186,7 +187,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
                 className="w-full bg-transparent"
                 onClick={async () => {
                   await signIn("instagram", {
-                    redirectTo: "/settings",
+                    redirectTo: SettingsRoute.fullPath,
                   });
                 }}
               >
@@ -218,7 +219,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
                 className="w-full bg-transparent"
                 onClick={async () => {
                   await signIn("youtube", {
-                    redirectTo: "/settings",
+                    redirectTo: SettingsRoute.fullPath,
                   });
                 }}
               >

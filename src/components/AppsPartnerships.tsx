@@ -102,6 +102,10 @@ export default function AppsPartnerships() {
         budgetFlatFeeMax: Number(value.budgetFlatFeeMax),
         status: "active",
       });
+
+      if (editingApp) {
+        setEditingApp(false);
+      }
     },
   });
 
