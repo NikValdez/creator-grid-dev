@@ -398,7 +398,6 @@ export default function CreatorDashboard() {
               </thead>
               <tbody className="divide-y divide-border">
                 {posts.map((post) => {
-                  const app = mockApps.find((a) => a.id === post.appId);
                   return (
                     <tr key={post.id} className="hover:bg-secondary/50">
                       <td className="px-6 py-4">

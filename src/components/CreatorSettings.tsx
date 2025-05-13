@@ -41,7 +41,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     },
   });
   const { mutateAsync: updateBio } = useMutation({
-    mutationFn: useConvexMutation(api.creators.updateBio),
+    mutationFn: useConvexMutation(api.creators.updateCreator),
   });
   const [localBio, setLocalBio] = useState(creator?.bio ?? "");
 

@@ -89,28 +89,3 @@ export const updateCreatorProfile = internalMutation({
     });
   },
 });
-
-export const updateBio = mutation({
-  args: {
-    bio: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      throw new Error("Not authenticated");
-    }
-
-    const creator = await ctx.db
-      .query("creators")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .first();
-
-    if (!creator) {
-      throw new Error("Creator not found");
-    }
-
-    await ctx.db.patch(creator._id, {
-      bio: args.bio,
-    });
-  },
-});

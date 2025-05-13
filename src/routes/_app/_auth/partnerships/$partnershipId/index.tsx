@@ -139,6 +139,8 @@ function ActionRequiredContent({ contract }: { contract: Contract }) {
   const [fileToUpload, setFileToUpload] = useState<File | null>(null);
   const [textInput, setTextInput] = useState("");
 
+  console.log(fileToUpload);
+
   if (!contract.actionRequired) return null;
 
   const { type, message, documents, form } = contract.actionRequired;

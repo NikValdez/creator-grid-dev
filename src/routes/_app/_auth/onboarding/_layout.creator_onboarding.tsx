@@ -11,6 +11,7 @@ import { api } from "~/convex/_generated/api";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useForm } from "@tanstack/react-form";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function FieldInfo({ field }: { field: FieldApi<any, any> }) {
   return (
     <>
@@ -40,7 +41,7 @@ export default function CreatorOnboarding() {
     }),
   );
   const { mutateAsync: createCreator } = useMutation({
-    mutationFn: useConvexMutation(api.app.createCreator),
+    mutationFn: useConvexMutation(api.creators.updateCreator),
   });
   const { signIn } = useAuthActions();
   const navigate = useNavigate();
@@ -81,6 +82,7 @@ export default function CreatorOnboarding() {
             })}
           >
             {(state) => {
+              console.log(state);
               return null;
             }}
           </form.Subscribe>

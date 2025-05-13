@@ -610,7 +610,7 @@ function CreatorProfile() {
         </ResizablePanel>
         <ResizableHandle withHandle />
         <ResizablePanel defaultSize={25} minSize={20}>
-          <CreatorChat creatorId={creatorId} creatorName={creator?.name} />
+          <CreatorChat creatorName={creator?.name} />
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>
