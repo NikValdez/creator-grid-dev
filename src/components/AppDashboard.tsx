@@ -45,12 +45,12 @@ export default function AppDashboard() {
           />
           <StatCard
             title="Active Creators"
-            value={mockAppStats.activeCreators}
+            value={mockAppStats.activeCreators.toString()}
             subtitle="Creators promoting your app"
           />
           <StatCard
             title="Total Videos Posted"
-            value={mockAppStats.totalVideosThisMonth}
+            value={mockAppStats.totalVideosThisMonth.toString()}
             subtitle="Videos posted this month"
           />
         </div>

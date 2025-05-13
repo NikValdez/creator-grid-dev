@@ -11,16 +11,11 @@ interface Message {
 }
 
 interface CreatorChatProps {
-  creatorId: string;
   creatorName?: string;
   className?: string;
 }
 
-export function CreatorChat({
-  creatorId,
-  creatorName,
-  className,
-}: CreatorChatProps) {
+export function CreatorChat({ creatorName, className }: CreatorChatProps) {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome",

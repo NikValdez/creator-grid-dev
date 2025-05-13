@@ -817,7 +817,6 @@ function PartnershipDetails() {
           <TabsContent value="chat" className="h-[calc(100vh-12rem)]">
             <Card className="h-full">
               <CreatorChat
-                creatorId={contract.creator.id}
                 creatorName={contract.creator.name}
                 className="h-full rounded-lg"
               />
