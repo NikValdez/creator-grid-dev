@@ -1,0 +1,276 @@
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+
+import { Button } from "@/components/ui/button";
+import { Upload } from "lucide-react";
+import { User } from "~/types";
+import { api } from "~/convex/_generated/api";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useDebouncedCallback } from "use-debounce";
+import { useUploadFiles } from "@xixixao/uploadstuff/react";
+
+interface CreatorSettingsProps {
+  user: User;
+}
+
+export function CreatorSettings({ user }: CreatorSettingsProps) {
+  const { data: creator } = useQuery(
+    convexQuery(api.creators.getCreator, {
+      userId: user._id,
+    }),
+  );
+  const { mutateAsync: updateUserImage } = useMutation({
+    mutationFn: useConvexMutation(api.app.updateUserImage),
+  });
+  const { mutateAsync: removeUserImage } = useMutation({
+    mutationFn: useConvexMutation(api.app.removeUserImage),
+  });
+  const { signIn } = useAuthActions();
+  const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { startUpload } = useUploadFiles(generateUploadUrl, {
+    onUploadComplete: async (uploaded) => {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      await updateUserImage({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        imageId: (uploaded[0].response as any).storageId,
+      });
+    },
+  });
+  const { mutateAsync: updateBio } = useMutation({
+    mutationFn: useConvexMutation(api.creators.updateBio),
+  });
+  const [localBio, setLocalBio] = useState(creator?.bio ?? "");
+
+  // Update local state immediately but debounce the API call
+  const debouncedUpdateBio = useDebouncedCallback(async (newBio: string) => {
+    await updateBio({
+      bio: newBio,
+    });
+  }, 1000);
+
+  // Update localBio when creator data changes
+  useEffect(() => {
+    setLocalBio(creator?.bio ?? "");
+  }, [creator?.bio]);
+
+  return (
+    <div className="flex h-full w-full flex-col gap-6">
+      {/* Avatar */}
+      <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
+        <div className="flex w-full items-start justify-between rounded-lg p-6">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-xl font-medium text-primary">Your Avatar</h2>
+            <p className="text-sm font-normal text-primary/60">
+              This is your avatar. It will be displayed on your profile.
+            </p>
+          </div>
+          <label
+            htmlFor="avatar_field"
+            className="group relative flex cursor-pointer overflow-hidden rounded-full transition active:scale-95"
+          >
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                className="h-20 w-20 rounded-full object-cover"
+                alt={user.name ?? user.email}
+              />
+            ) : (
+              <div className="h-20 w-20 rounded-full bg-gradient-to-br from-lime-400 from-10% via-cyan-300 to-blue-500" />
+            )}
+            <div className="absolute z-10 hidden h-full w-full items-center justify-center bg-primary/40 group-hover:flex">
+              <Upload className="h-6 w-6 text-secondary" />
+            </div>
+          </label>
+          <input
+            ref={fileInputRef}
+            id="avatar_field"
+            type="file"
+            accept="image/*"
+            className="peer sr-only"
+            required
+            tabIndex={user ? -1 : 0}
+            onChange={async (event) => {
+              if (!event.target.files) {
+                return;
+              }
+              const files = Array.from(event.target.files);
+              if (files.length === 0) {
+                return;
+              }
+              startUpload(files);
+            }}
+          />
+        </div>
+        <div className="flex min-h-14 w-full items-center justify-between rounded-lg rounded-t-none border-t border-border bg-secondary px-6 dark:bg-card">
+          <p className="text-sm font-normal text-primary/60">
+            Click on the avatar to upload a custom one from your files.
+          </p>
+          {user.avatarUrl && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                removeUserImage({});
+              }}
+            >
+              Reset
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Connected Social Accounts */}
+      <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
+        <div className="flex flex-col gap-2 p-6">
+          <h2 className="text-xl font-medium text-primary">
+            Connected Accounts
+          </h2>
+          <p className="text-sm font-normal text-primary/60">
+            Manage your connected social media accounts
+          </p>
+        </div>
+
+        <div className="flex w-full flex-col gap-4 p-6 pt-0">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="tiktokHandle"
+              className="text-sm font-medium text-primary"
+            >
+              TikTok Account
+            </label>
+            {creator?.tiktokHandle ? (
+              <p className="text-sm text-primary/60">@{creator.tiktokHandle}</p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full bg-transparent"
+                onClick={async () => {
+                  await signIn("tiktok", {
+                    redirectTo: "/settings",
+                  });
+                }}
+              >
+                <svg
+                  className="mr-2 h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005 20.1a6.34 6.34 0 0011.14-4.02v-6.3a8.16 8.16 0 004.65 1.49v-3.39a4.85 4.85 0 01-1.2-.19z" />
+                </svg>
+                Connect TikTok
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="instagramHandle"
+              className="text-sm font-medium text-primary"
+            >
+              Instagram Handle
+            </label>
+            {creator?.instagramHandle ? (
+              <p className="text-sm text-primary/60">
+                @{creator.instagramHandle}
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full bg-transparent"
+                onClick={async () => {
+                  await signIn("instagram", {
+                    redirectTo: "/settings",
+                  });
+                }}
+              >
+                <svg
+                  className="mr-2 h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                </svg>
+                Connect Instagram
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="youtubeHandle"
+              className="text-sm font-medium text-primary"
+            >
+              YouTube Channel
+            </label>
+            {creator?.youtubeHandle ? (
+              <p className="text-sm text-primary/60">{creator.youtubeHandle}</p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full bg-transparent"
+                onClick={async () => {
+                  await signIn("youtube", {
+                    redirectTo: "/settings",
+                  });
+                }}
+              >
+                <svg
+                  className="mr-2 h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                </svg>
+                Connect YouTube
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bio */}
+      <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
+        <div className="flex flex-col gap-2 p-6">
+          <h2 className="text-xl font-medium text-primary">Bio</h2>
+          <p className="text-sm font-normal text-primary/60">
+            Tell others about yourself and what kind of content you create
+          </p>
+        </div>
+
+        <div className="flex w-full flex-col gap-4 p-6 pt-0">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="bio" className="text-sm font-medium text-primary">
+              Your Bio
+            </label>
+            <textarea
+              id="bio"
+              className="min-h-[100px] w-full rounded-md border border-border bg-transparent p-3 text-sm text-primary outline-none focus:border-primary"
+              placeholder="Write a short bio about yourself..."
+              value={localBio}
+              onChange={(e) => {
+                const newBio = e.target.value;
+                setLocalBio(newBio);
+                debouncedUpdateBio(newBio);
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="flex min-h-14 w-full items-center justify-between rounded-lg rounded-t-none border-t border-border bg-secondary px-6 dark:bg-card">
+          <p className="text-sm font-normal text-primary/60">
+            Your bio will be visible to app founders when you apply to create
+            content
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

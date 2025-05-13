@@ -1,0 +1,204 @@
+diff --git a/node_modules/@convex-dev/auth/dist/server/implementation/users.js b/node_modules/@convex-dev/auth/dist/server/implementation/users.js
+index 24564a2..6877985 100644
+--- a/node_modules/@convex-dev/auth/dist/server/implementation/users.js
++++ b/node_modules/@convex-dev/auth/dist/server/implementation/users.js
+@@ -13,10 +13,14 @@ async function defaultCreateOrUpdateUser(ctx, existingSessionId, existingAccount
+     const existingUserId = existingAccount?.userId ?? null;
+     if (config.callbacks?.createOrUpdateUser !== undefined) {
+         logWithLevel(LOG_LEVELS.DEBUG, "Using custom createOrUpdateUser callback");
+-        return await config.callbacks.createOrUpdateUser(ctx, {
++        const res = await config.callbacks.createOrUpdateUser(ctx, {
+             existingUserId,
++			existingSessionId,
+             ...args,
+         });
++		if (res) {
++			return res;
++		}
+     }
+     const { provider, profile: { emailVerified: profileEmailVerified, phoneVerified: profilePhoneVerified, ...profile }, } = args;
+     const emailVerified = profileEmailVerified ??
+diff --git a/node_modules/@convex-dev/auth/dist/server/oauth/callback.js b/node_modules/@convex-dev/auth/dist/server/oauth/callback.js
+index 7838f7b..d2fd25a 100644
+--- a/node_modules/@convex-dev/auth/dist/server/oauth/callback.js
++++ b/node_modules/@convex-dev/auth/dist/server/oauth/callback.js
+@@ -1,10 +1,12 @@
+ // This maps to packages/core/src/lib/actions/callback/oauth/callback.ts in the @auth/core package (commit 5af1f30a32e64591abc50ae4d2dba4682e525431)
+ import * as checks from "./checks.js";
+ import * as o from "oauth4webapi";
++
++import { callbackUrl, getAuthorizationSignature, } from "./convexAuth.js";
++
+ import { fetchOpt } from "./lib/utils/customFetch.js";
+-import { logWithLevel } from "../implementation/utils.js";
+ import { isOIDCProvider } from "./lib/utils/providers.js";
+-import { callbackUrl, getAuthorizationSignature, } from "./convexAuth.js";
++import { logWithLevel } from "../implementation/utils.js";
+ function formUrlEncode(token) {
+     return encodeURIComponent(token).replace(/%20/g, "+");
+ }
+@@ -28,10 +30,12 @@ function clientSecretBasic(clientId, clientSecret) {
+  * we fetch it anyway. This is because we always want a user profile.
+  */
+ export async function handleOAuth(
+-// ConvexAuth: `params` is a Record<string, string> instead of RequestInternal["query"]
+-params, 
+-// ConvexAuth: `cookies` is a Record<string, string | undefined> instead of RequestInternal["cookies"]
+-cookies, options) {
++    // ConvexAuth: `params` is a Record<string, string> instead of RequestInternal["query"]
++    params,
++    // ConvexAuth: `cookies` is a Record<string, string | undefined> instead of RequestInternal["cookies"]
++    cookies,
++    options
++) {
+     const { provider } = options;
+     // ConvexAuth: The `token` property is not used here
+     const { userinfo, as } = provider;
+@@ -90,6 +94,7 @@ cookies, options) {
+     // if (!options.isOnRedirectProxy && provider.redirectProxyUrl) {
+     //   redirect_uri = provider.redirectProxyUrl;
+     // }
++	logWithLevel("DEBUG", "Provider ID", provider.id);
+     let codeGrantResponse = await o.authorizationCodeGrantRequest(as, client, clientAuth, codeGrantParams, redirect_uri, codeVerifier ?? "decoy", {
+         // TODO: move away from allowing insecure HTTP requests
+         [o.allowInsecureRequests]: true,
+@@ -99,6 +104,12 @@ cookies, options) {
+             }
+             return fetchOpt(provider)[o.customFetch](...args);
+         },
++        ...(provider.id === "tiktok" && {
++            additionalParameters: {
++                client_key: options.provider.clientId,
++                client_secret: options.provider.clientSecret ?? ""
++            }
++        })
+     });
+     if (provider.token?.conform) {
+         codeGrantResponse =
+diff --git a/node_modules/@convex-dev/auth/dist/server/types.d.ts b/node_modules/@convex-dev/auth/dist/server/types.d.ts
+index b077cbe..30715ec 100644
+--- a/node_modules/@convex-dev/auth/dist/server/types.d.ts
++++ b/node_modules/@convex-dev/auth/dist/server/types.d.ts
+@@ -123,6 +123,12 @@ export type ConvexAuthConfig = {
+              * this is the existing user ID linked to that account.
+              */
+             existingUserId: GenericId<"users"> | null;
++
++			/**
++			 * The session ID of the user that is being signed in.
++			 */
++			existingSessionId: GenericId<"authSessions"> | null;
++
+             /**
+              * The provider type or "verification" if this callback is called
+              * after an email or phone token verification.
+diff --git a/node_modules/@convex-dev/auth/src/server/implementation/index.ts b/node_modules/@convex-dev/auth/src/server/implementation/index.ts
+index 3cb4bfc..d7baa39 100644
+--- a/node_modules/@convex-dev/auth/src/server/implementation/index.ts
++++ b/node_modules/@convex-dev/auth/src/server/implementation/index.ts
+@@ -1,59 +1,60 @@
+-import { OAuth2Config, OAuthConfig } from "@auth/core/providers";
++import { ActionCtx, MutationCtx, Tokens } from "./types.js";
+ import {
+-  Auth,
+-  DocumentByName,
+-  GenericActionCtx,
+-  GenericDataModel,
+-  HttpRouter,
+-  WithoutSystemFields,
+-  actionGeneric,
+-  queryGeneric,
+-  httpActionGeneric,
+-  internalMutationGeneric,
++	Auth,
++	DocumentByName,
++	GenericActionCtx,
++	GenericDataModel,
++	HttpRouter,
++	WithoutSystemFields,
++	actionGeneric,
++	httpActionGeneric,
++	internalMutationGeneric,
++	queryGeneric,
+ } from "convex/server";
+-import { ConvexError, GenericId, Value, v } from "convex/values";
+-import { parse as parseCookies, serialize as serializeCookie } from "cookie";
+-import { redirectToParamCookie, useRedirectToParam } from "../cookies.js";
+-import { FunctionReferenceFromExport, GenericDoc } from "../convex_types.js";
+-import {
+-  configDefaults,
+-  listAvailableProviders,
+-  materializeProvider,
+-} from "../provider_utils.js";
+ import {
+-  AuthProviderConfig,
+-  ConvexAuthConfig,
+-  GenericActionCtxWithAuthConfig,
++	AuthProviderConfig,
++	ConvexAuthConfig,
++	GenericActionCtxWithAuthConfig,
+ } from "../types.js";
+-import { requireEnv } from "../utils.js";
+-import { ActionCtx, MutationCtx, Tokens } from "./types.js";
+-export { authTables, Doc, Tokens } from "./types.js";
++import { ConvexError, GenericId, Value, v } from "convex/values";
++import { FunctionReferenceFromExport, GenericDoc } from "../convex_types.js";
+ import {
+-  LOG_LEVELS,
+-  TOKEN_SUB_CLAIM_DIVIDER,
+-  logError,
+-  logWithLevel,
++	LOG_LEVELS,
++	TOKEN_SUB_CLAIM_DIVIDER,
++	logError,
++	logWithLevel,
+ } from "./utils.js";
+-import { GetProviderOrThrowFunc } from "./provider.js";
++import { OAuth2Config, OAuthConfig } from "@auth/core/providers";
+ import {
+-  callCreateAccountFromCredentials,
+-  callInvalidateSessions,
+-  callModifyAccount,
+-  callRetreiveAccountWithCredentials,
+-  callSignOut,
+-  callUserOAuth,
+-  callVerifierSignature,
+-  storeArgs,
+-  storeImpl,
++	callCreateAccountFromCredentials,
++	callInvalidateSessions,
++	callModifyAccount,
++	callRetreiveAccountWithCredentials,
++	callSignOut,
++	callUserOAuth,
++	callVerifierSignature,
++	storeArgs,
++	storeImpl,
+ } from "./mutations/index.js";
+-import { signInImpl } from "./signIn.js";
+-import { redirectAbsoluteUrl, setURLSearchParam } from "./redirects.js";
+-import { getAuthorizationUrl } from "../oauth/authorizationUrl.js";
+ import {
+-  defaultCookiesOptions,
+-  oAuthConfigToInternalProvider,
++	configDefaults,
++	listAvailableProviders,
++	materializeProvider,
++} from "../provider_utils.js";
++import {
++	defaultCookiesOptions,
++	oAuthConfigToInternalProvider,
+ } from "../oauth/convexAuth.js";
++import { parse as parseCookies, serialize as serializeCookie } from "cookie";
++import { redirectAbsoluteUrl, setURLSearchParam } from "./redirects.js";
++import { redirectToParamCookie, useRedirectToParam } from "../cookies.js";
++
++import { GetProviderOrThrowFunc } from "./provider.js";
++import { getAuthorizationUrl } from "../oauth/authorizationUrl.js";
+ import { handleOAuth } from "../oauth/callback.js";
++import { requireEnv } from "../utils.js";
++import { signInImpl } from "./signIn.js";
++export { authTables, Doc, Tokens } from "./types.js";
+ export { getAuthSessionId } from "./sessions.js";
+ 
+ /**

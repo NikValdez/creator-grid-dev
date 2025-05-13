@@ -1,0 +1,226 @@
+import { Infer, v } from "convex/values";
+import { defineSchema, defineTable } from "convex/server";
+
+import { authTables } from "@convex-dev/auth/server";
+
+export const CURRENCIES = {
+  USD: "usd",
+  EUR: "eur",
+} as const;
+export const currencyValidator = v.union(
+  v.literal(CURRENCIES.USD),
+  v.literal(CURRENCIES.EUR),
+);
+export type Currency = Infer<typeof currencyValidator>;
+
+export const INTERVALS = {
+  MONTH: "month",
+  YEAR: "year",
+} as const;
+export const intervalValidator = v.union(
+  v.literal(INTERVALS.MONTH),
+  v.literal(INTERVALS.YEAR),
+);
+export type Interval = Infer<typeof intervalValidator>;
+
+export const PLANS = {
+  FREE: "free",
+  PRO: "pro",
+} as const;
+export const planKeyValidator = v.union(
+  v.literal(PLANS.FREE),
+  v.literal(PLANS.PRO),
+);
+export type PlanKey = Infer<typeof planKeyValidator>;
+
+const priceValidator = v.object({
+  stripeId: v.string(),
+  amount: v.number(),
+});
+const pricesValidator = v.object({
+  [CURRENCIES.USD]: priceValidator,
+  [CURRENCIES.EUR]: priceValidator,
+});
+
+const schema = defineSchema({
+  ...authTables,
+  users: defineTable({
+    name: v.optional(v.string()),
+    imageId: v.optional(v.id("_storage")),
+    image: v.optional(v.string()),
+    email: v.optional(v.string()),
+    emailVerificationTime: v.optional(v.number()),
+    phone: v.optional(v.string()),
+    phoneVerificationTime: v.optional(v.number()),
+    isAnonymous: v.optional(v.boolean()),
+    customerId: v.optional(v.string()),
+  })
+    .index("email", ["email"])
+    .index("customerId", ["customerId"]),
+
+  creators: defineTable({
+    userId: v.id("users"),
+    tiktokHandle: v.optional(v.string()),
+    instagramHandle: v.optional(v.string()),
+    youtubeHandle: v.optional(v.string()),
+    // these need to be encrypted as to not be stored in plain text in case of a database breach
+    instagramAccessToken: v.optional(v.string()),
+    tiktokAccessToken: v.optional(v.string()),
+    tiktokRefreshToken: v.optional(v.string()),
+    youtubeAccessToken: v.optional(v.string()),
+    youtubeRefreshToken: v.optional(v.string()),
+    bio: v.optional(v.string()),
+  }).index("by_user", ["userId"]),
+
+  // Table to track creator applications (as in applying to create content for an app) to apps
+  creatorApplications: defineTable({
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+    ),
+    // Application details
+    message: v.optional(v.string()), // Creator's pitch/message
+    links: v.optional(v.array(v.string())), // array of links to videos (most likely unlisted yt videos)
+    // Timestamps
+    respondedAt: v.optional(v.number()),
+    // If rejected, optional reason
+    rejectionReason: v.optional(v.string()),
+  })
+    .index("by_creator", ["creatorId"])
+    .index("by_app", ["appId"])
+    .index("by_status", ["status"])
+    .index("by_creator_and_status", ["creatorId", "status"])
+    .index("by_app_and_status", ["appId", "status"]),
+
+  // Table for creator contracts
+  creatorContracts: defineTable({
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+    // Contract status
+    status: v.union(
+      v.literal("draft"),
+      v.literal("active"),
+      v.literal("completed"),
+      v.literal("terminated"),
+    ),
+
+    // Contract terms
+    startDate: v.number(),
+    endDate: v.number(),
+
+    currency: currencyValidator,
+
+    requiredVideoCount: v.number(),
+
+    // Payment details
+    flatFeePerVideo: v.optional(v.number()),
+    perViewPayment: v.optional(v.number()),
+    minimumViewsRequiredPerVideo: v.optional(v.number()),
+    maximumPaymentCapPerVideo: v.optional(v.number()),
+  })
+    .index("by_creator", ["creatorId"])
+    .index("by_app", ["appId"])
+    .index("by_status", ["status"])
+    .index("by_creator_and_status", ["creatorId", "status"]),
+
+  // Table to track videos created under contracts
+  contractVideos: defineTable({
+    contractId: v.id("creatorContracts"),
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+    // Video details
+    title: v.string(),
+    url: v.string(),
+    postDate: v.number(),
+    platform: v.string(), // e.g., "tiktok", "instagram", etc.
+    utm: v.optional(v.string()), // link for utm tracking
+    // Metrics
+    views: v.number(),
+    likes: v.optional(v.number()),
+    comments: v.optional(v.number()),
+    shares: v.optional(v.number()),
+    bookmarks: v.optional(v.number()),
+    // Payment tracking
+    isPaid: v.boolean(),
+    paidAmount: v.optional(v.number()),
+    paidDate: v.optional(v.number()),
+    paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
+  })
+    .index("by_contract", ["contractId"])
+    .index("by_creator", ["creatorId"])
+    .index("by_app", ["appId"])
+    .index("by_payment_status", ["isPaid"]),
+
+  apps: defineTable({
+    name: v.string(),
+    description: v.string(),
+
+    creatorBrief: v.optional(v.string()),
+    budgetCpmMin: v.optional(v.number()),
+    budgetCpmMax: v.optional(v.number()),
+    budgetFlatFeeMin: v.optional(v.number()),
+    budgetFlatFeeMax: v.optional(v.number()),
+    testflight: v.optional(v.string()),
+
+    // add ads manager data later on
+
+    website: v.optional(v.string()),
+    iosAppStoreLink: v.optional(v.string()),
+    androidAppStoreLink: v.optional(v.string()),
+    status: v.union(v.literal("active"), v.literal("inactive")), // e.g., 'active' -> accepting creators, 'inactive' -> not accepting creators
+  }).index("by_status", ["status"]),
+
+  // Junction table for founders and the apps they own
+  appFounders: defineTable({
+    userId: v.id("users"),
+    appId: v.id("apps"),
+    role: v.union(v.literal("admin")), // in case we want to add more roles with different permissions in the future
+  })
+    .index("by_user", ["userId"])
+    .index("by_app", ["appId"])
+    .index("by_user_and_app", ["userId", "appId"]), // For quick lookups of specific relationships
+
+  // Junction table for creators and the apps they partner with
+  appCreators: defineTable({
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+  })
+    .index("by_creator", ["creatorId"])
+    .index("by_app", ["appId"])
+    .index("by_creator_and_app", ["creatorId", "appId"]),
+
+  // All stripe related tables are not currently used
+  // and are mainly there in case we want to add payments
+  // to the app in the future
+  plans: defineTable({
+    key: planKeyValidator,
+    stripeId: v.string(),
+    name: v.string(),
+    description: v.string(),
+    prices: v.object({
+      [INTERVALS.MONTH]: pricesValidator,
+      [INTERVALS.YEAR]: pricesValidator,
+    }),
+  })
+    .index("key", ["key"])
+    .index("stripeId", ["stripeId"]),
+  subscriptions: defineTable({
+    userId: v.id("users"),
+    planId: v.id("plans"),
+    priceStripeId: v.string(),
+    stripeId: v.string(),
+    currency: currencyValidator,
+    interval: intervalValidator,
+    status: v.string(),
+    currentPeriodStart: v.number(),
+    currentPeriodEnd: v.number(),
+    cancelAtPeriodEnd: v.boolean(),
+  })
+    .index("userId", ["userId"])
+    .index("stripeId", ["stripeId"]),
+});
+
+export default schema;

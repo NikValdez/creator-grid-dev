@@ -1,0 +1,241 @@
+import { Doc } from "./_generated/dataModel";
+import Google from "@auth/core/providers/google";
+import { ResendOTP } from "./otp/ResendOTP";
+import TikTok from "@auth/core/providers/tiktok";
+import { convexAuth } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
+
+export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
+  providers: [
+    ResendOTP,
+    Google,
+    TikTok({
+      clientId: process.env.AUTH_TIKTOK_ID,
+      clientSecret: process.env.AUTH_TIKTOK_SECRET,
+      profile(profile: any, tokens) {
+        const userData = profile.data.user;
+        return {
+          id: userData.open_id,
+          name: userData.display_name,
+          email: userData.username,
+          image: userData.avatar_url,
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+        };
+      },
+    }),
+    {
+      id: "youtube",
+      name: "YouTube",
+      type: "oauth",
+      issuer: "https://accounts.google.com",
+      authorization: {
+        url: "https://accounts.google.com/o/oauth2/v2/auth",
+        params: {
+          scope: "https://www.googleapis.com/auth/youtube.readonly",
+          access_type: "offline",
+          response_type: "code",
+          prompt: "consent",
+          include_granted_scopes: true,
+        },
+      },
+      token: {
+        url: "https://oauth2.googleapis.com/token",
+        params: {
+          grant_type: "authorization_code",
+        },
+      },
+      checks: ["pkce", "state"],
+      client: {
+        token_endpoint_auth_method: "client_secret_post",
+      },
+      userinfo: {
+        url: "https://www.googleapis.com/youtube/v3/channels",
+        params: {
+          part: "snippet",
+          mine: true,
+        },
+      },
+      profile(profile: any, tokens: any) {
+        console.log("yt profile", profile, tokens);
+        const channel = profile.items?.[0];
+        return {
+          id: channel?.id,
+          name: channel?.snippet?.title,
+          email: channel?.snippet?.customUrl,
+          image: channel?.snippet?.thumbnails?.default?.url,
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+        };
+      },
+      style: {
+        bg: "#FF0000",
+        text: "#fff",
+      },
+      clientId: process.env.AUTH_GOOGLE_ID,
+      clientSecret: process.env.AUTH_GOOGLE_SECRET,
+    },
+    {
+      id: "instagram",
+      name: "Instagram",
+      type: "oauth",
+      authorization: {
+        url: "https://www.instagram.com/oauth/authorize",
+        params: {
+          scope: "instagram_business_basic instagram_business_manage_insights",
+          enable_fb_login: "0",
+          force_authentication: "1",
+          response_type: "code",
+        },
+      },
+      token: {
+        url: "https://api.instagram.com/oauth/access_token",
+        async conform(response: Response) {
+          const originalData = await response.json();
+
+          // Add required token_type and other missing fields
+          const conformedData = {
+            ...originalData,
+            token_type: "bearer",
+            scope:
+              "instagram_business_basic instagram_business_manage_insights",
+          };
+
+          // Create a new response with the modified data
+          return new Response(JSON.stringify(conformedData), {
+            headers: response.headers,
+            status: response.status,
+            statusText: response.statusText,
+          });
+        },
+      },
+      userinfo:
+        "https://graph.instagram.com/me?fields=id,username,account_type,name,profile_picture_url",
+      client: {
+        token_endpoint_auth_method: "client_secret_post",
+      },
+      profile(profile, tokens) {
+        console.log(profile, tokens);
+        return {
+          id: profile.id,
+          name: profile.name,
+          email: profile.username,
+          image: profile.profile_picture_url,
+          accessToken: tokens.access_token,
+        };
+      },
+      style: {
+        bg: "#fff",
+        text: "#000",
+      },
+      clientId: process.env.AUTH_INSTAGRAM_ID,
+      clientSecret: process.env.AUTH_INSTAGRAM_SECRET,
+    },
+  ],
+  callbacks: {
+    async createOrUpdateUser(ctx, args) {
+      if (
+        args.existingSessionId &&
+        (args.provider.id === "tiktok" ||
+          args.provider.id === "instagram" ||
+          args.provider.id === "youtube")
+      ) {
+        console.log("Creating or updating user args", args);
+        const session: Doc<"authSessions"> | undefined | null =
+          await ctx.db.get(args.existingSessionId);
+        if (session) {
+          const user: Doc<"users"> | undefined | null = await ctx.db.get(
+            session.userId,
+          );
+          if (user) {
+            const creator = await ctx.db
+              .query("creators")
+              // @ts-ignore
+              .withIndex("by_user", (q) => q.eq("userId", user._id))
+              .first();
+            if (creator) {
+              if (args.provider.id === "tiktok") {
+                if (!args.profile.refreshToken || !args.profile.accessToken) {
+                  throw new Error("No refresh token or access token");
+                }
+                await ctx.db.patch(creator._id, {
+                  tiktokHandle: args.profile.email,
+                  tiktokAccessToken: args.profile.accessToken as string,
+                  tiktokRefreshToken: args.profile.refreshToken as string,
+                });
+              } else if (args.provider.id === "instagram") {
+                if (!args.profile.accessToken) {
+                  throw new Error("No access token");
+                }
+                await ctx.db.patch(creator._id, {
+                  instagramHandle: args.profile.email,
+                });
+                await ctx.scheduler.runAfter(
+                  0,
+                  internal.socials.saveInstagramAccessToken,
+                  {
+                    creatorId: creator._id,
+                    shortLivedAccessToken: args.profile.accessToken as string,
+                  },
+                );
+              } else if (args.provider.id === "youtube") {
+                if (!args.profile.refreshToken || !args.profile.accessToken) {
+                  throw new Error("No refresh token or access token");
+                }
+                await ctx.db.patch(creator._id, {
+                  youtubeHandle: args.profile.name,
+                  youtubeAccessToken: args.profile.accessToken as string,
+                  youtubeRefreshToken: args.profile.refreshToken as string,
+                });
+              }
+
+              return user._id;
+            } else {
+              if (args.provider.id === "tiktok") {
+                if (!args.profile.refreshToken || !args.profile.accessToken) {
+                  throw new Error("No refresh token or access token");
+                }
+                await ctx.db.insert("creators", {
+                  userId: user._id,
+                  tiktokHandle: args.profile.email,
+                  tiktokAccessToken: args.profile.accessToken as string,
+                  tiktokRefreshToken: args.profile.refreshToken as string,
+                });
+              } else if (args.provider.id === "instagram") {
+                if (!args.profile.accessToken) {
+                  throw new Error("No access token");
+                }
+                const creatorId = await ctx.db.insert("creators", {
+                  userId: user._id,
+                  instagramHandle: args.profile.email,
+                });
+                await ctx.scheduler.runAfter(
+                  0,
+                  internal.socials.saveInstagramAccessToken,
+                  {
+                    creatorId: creatorId,
+                    shortLivedAccessToken: args.profile.accessToken as string,
+                  },
+                );
+              } else if (args.provider.id === "youtube") {
+                if (!args.profile.refreshToken || !args.profile.accessToken) {
+                  throw new Error("No refresh token or access token");
+                }
+                await ctx.db.insert("creators", {
+                  userId: user._id,
+                  youtubeHandle: args.profile.name,
+                  youtubeAccessToken: args.profile.accessToken as string,
+                  youtubeRefreshToken: args.profile.refreshToken as string,
+                });
+              }
+              return user._id as any;
+            }
+          }
+        }
+      } else {
+        // returning undefined will trigger the default implementation
+        return undefined;
+      }
+    },
+  },
+});
