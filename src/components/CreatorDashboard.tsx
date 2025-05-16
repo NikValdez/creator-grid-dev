@@ -8,11 +8,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Doc, Id } from "@cvx/_generated/dataModel";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import {
   Select,
   SelectContent,
@@ -20,20 +22,35 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { mockApps, mockPosts, mockStats } from "@/data/mockData";
+import {
+  formatCurrency,
+  formatDate,
+  formatNumber,
+  truncateText,
+} from "@/utils/format";
 
 import AppLogo from "./AppLogo";
+import { Button } from "./ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { DateRange } from "react-day-picker";
+import { Route as DiscoverPartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import PlatformIcon from "./PlatformIcon";
-import { Link as RouterLink } from "@tanstack/react-router";
 import StatCard from "./StatCard";
+import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
+import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
+import { mockStats } from "@/data/mockData";
+import { usePaginatedQuery } from "convex/react";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-const NewPostDialog = () => {
+const NewPostDialog = ({
+  creatorApps,
+}: {
+  creatorApps: Partial<Doc<"apps">>[] | undefined;
+}) => {
   const [url, setUrl] = useState("");
   const [selectedApp, setSelectedApp] = useState("");
 
@@ -41,6 +58,22 @@ const NewPostDialog = () => {
     e.preventDefault();
     // Handle form submission here
   };
+
+  if (creatorApps?.length === 0) {
+    return (
+      <button
+        className={cn(
+          buttonVariants({ variant: "default" }),
+          "flex items-center gap-2 cursor-not-allowed opacity-50",
+        )}
+        disabled
+        title="You need to have at least one app to create a post"
+      >
+        <Plus className="h-4 w-4" />
+        Add New Post
+      </button>
+    );
+  }
 
   return (
     <Dialog>
@@ -88,10 +121,10 @@ const NewPostDialog = () => {
                 <SelectValue placeholder="Select an app" />
               </SelectTrigger>
               <SelectContent>
-                {mockApps.map((app) => (
+                {creatorApps?.map((app) => (
                   <SelectItem
-                    key={app.id}
-                    value={app.id}
+                    key={app._id}
+                    value={app._id as Id<"apps">}
                     className="hover:bg-primary/10"
                   >
                     {app.name}
@@ -239,45 +272,24 @@ const ContentGoalsCard = () => {
 };
 
 export default function CreatorDashboard() {
-  const [posts, setPosts] = useState(mockPosts);
+  const { results: posts, isLoading: isLoadingPosts } = usePaginatedQuery(
+    api.dashboard.getPaginatedCreatorVideos,
+    {},
+    {
+      initialNumItems: 10,
+    },
+  );
+  const { data: creatorApps, isLoading: isLoadingApps } = useQuery(
+    convexQuery(api.dashboard.getCreatorApps, {}),
+  );
+
+  const navigate = useNavigate();
+
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     to: new Date(),
   });
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount);
-  };
-
-  const formatNumber = (num: number | undefined) => {
-    if (num === undefined || isNaN(num)) return "0";
-    return new Intl.NumberFormat("en-US", { notation: "compact" }).format(num);
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return `${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
-  };
-
-  const truncateText = (text: string, length: number = 10) => {
-    return text.length > length ? text.substring(0, length) + "..." : text;
-  };
-
-  const generateUtmLink = (postId: string) => {
-    const post = posts.find((p) => p.id === postId);
-    if (!post) return;
-
-    const app = mockApps.find((a) => a.id === post.appId);
-    if (!app) return;
-
-    const utmLink = `https://${app.name.toLowerCase().replace(/\s+/g, "")}.app/download?utm_source=${post.platform}&utm_medium=influencer&utm_campaign=${post.title.toLowerCase().replace(/\s+/g, "_")}_${formatDate(post.uploadDate).toLowerCase().replace(/\s+/g, "")}`;
-
-    setPosts(posts.map((p) => (p.id === postId ? { ...p, utmLink } : p)));
-  };
 
   const copyToClipboard = async (text: string, postId: string) => {
     try {
@@ -357,128 +369,138 @@ export default function CreatorDashboard() {
                 </PopoverContent>
               </Popover>
             </div>
-            <NewPostDialog />
+            <NewPostDialog creatorApps={creatorApps} />
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-border bg-secondary">
-                <tr>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                    Title
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                    App
-                  </th>
-                  <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
-                    Platform
-                  </th>
-                  <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                    Views
-                  </th>
-                  <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                    Likes
-                  </th>
-                  <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                    Bookmarks
-                  </th>
-                  <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                    Comments
-                  </th>
-                  <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                    Earnings
-                  </th>
-                  <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                    UTM
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {posts.map((post) => {
-                  return (
-                    <tr key={post.id} className="hover:bg-secondary/50">
-                      <td className="px-6 py-4">
-                        <a
-                          href={post.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm text-primary hover:underline"
-                          title={post.title}
-                        >
-                          {truncateText(post.title)}
-                        </a>
-                      </td>
-                      <td className="px-6 py-4">
-                        <RouterLink
-                          to="/partnerships/$partnershipId"
-                          params={{ partnershipId: post.appId }}
-                          className="hover:underline"
-                        >
-                          <AppLogo appId={post.appId} />
-                        </RouterLink>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex justify-center">
-                          <PlatformIcon platform={post.platform} />
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-right text-sm text-primary">
-                        {formatNumber(post.views)}
-                      </td>
-                      <td className="px-6 py-4 text-right text-sm text-primary">
-                        {formatNumber(post.likes)}
-                      </td>
-                      <td className="px-6 py-4 text-right text-sm text-primary">
-                        {formatNumber(post.bookmarks)}
-                      </td>
-                      <td className="px-6 py-4 text-right text-sm text-primary">
-                        {formatNumber(post.comments)}
-                      </td>
-                      <td className="px-6 py-4 text-right text-sm font-medium text-primary">
-                        {formatCurrency(post.earnings)}
-                      </td>
-                      <td className="px-6 py-4 text-right text-sm text-primary">
-                        {formatDate(post.uploadDate)}
-                      </td>
-                      <td className="px-6 py-4">
-                        {post.utmLink ? (
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-primary/60">
-                              {truncateText(post.utmLink)}
-                            </span>
-                            <button
-                              onClick={() =>
-                                copyToClipboard(post.utmLink || "", post.id)
-                              }
-                              className="text-primary/60 hover:text-primary"
-                            >
-                              {copiedId === post.id ? (
-                                <Check className="h-4 w-4" />
-                              ) : (
-                                <Copy className="h-4 w-4" />
-                              )}
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => generateUtmLink(post.id)}
-                            className={cn(
-                              buttonVariants({ variant: "secondary" }),
-                              "text-sm",
-                            )}
+            {posts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <p className="mb-4 text-lg text-primary/60">
+                  {creatorApps?.length === 0
+                    ? `No existing app partnerships.`
+                    : "No posts yet, start tracking your content"}
+                </p>
+                {creatorApps?.length === 0 && (
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      navigate({ to: DiscoverPartnershipsRoute.fullPath })
+                    }
+                  >
+                    Discover apps
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <table className="w-full">
+                <thead className="border-b border-border bg-secondary">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                      Title
+                    </th>
+                    <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                      App
+                    </th>
+                    <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
+                      Platform
+                    </th>
+                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                      Views
+                    </th>
+                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                      Likes
+                    </th>
+                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                      Bookmarks
+                    </th>
+                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                      Comments
+                    </th>
+                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                      Earnings
+                    </th>
+                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                      Date
+                    </th>
+                    <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                      UTM
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {posts.map((post) => {
+                    return (
+                      <tr key={post._id} className="hover:bg-secondary/50">
+                        <td className="px-6 py-4">
+                          <a
+                            href={post.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-primary hover:underline"
+                            title={post.title}
                           >
-                            Generate
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            {truncateText(post.title)}
+                          </a>
+                        </td>
+                        <td className="px-6 py-4">
+                          <RouterLink
+                            to="/partnerships/$partnershipId"
+                            params={{ partnershipId: post.appId }}
+                            className="hover:underline"
+                          >
+                            <AppLogo appId={post.appId} />
+                          </RouterLink>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex justify-center">
+                            <PlatformIcon platform={post.platform} />
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-right text-sm text-primary">
+                          {formatNumber(post.views)}
+                        </td>
+                        <td className="px-6 py-4 text-right text-sm text-primary">
+                          {formatNumber(post.likes)}
+                        </td>
+                        <td className="px-6 py-4 text-right text-sm text-primary">
+                          {formatNumber(post.bookmarks)}
+                        </td>
+                        <td className="px-6 py-4 text-right text-sm text-primary">
+                          {formatNumber(post.comments)}
+                        </td>
+                        <td className="px-6 py-4 text-right text-sm font-medium text-primary">
+                          {formatCurrency(post.earnings || 0)}
+                        </td>
+                        <td className="px-6 py-4 text-right text-sm text-primary">
+                          {formatDate(post.postDate.toString())}
+                        </td>
+                        <td className="px-6 py-4">
+                          {post.utm ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-primary/60">
+                                {truncateText(post.utm)}
+                              </span>
+                              <button
+                                onClick={() =>
+                                  copyToClipboard(post.utm || "", post._id)
+                                }
+                                className="text-primary/60 hover:text-primary"
+                              >
+                                {copiedId === post._id ? (
+                                  <Check className="h-4 w-4" />
+                                ) : (
+                                  <Copy className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       </div>

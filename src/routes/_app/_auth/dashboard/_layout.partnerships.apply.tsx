@@ -8,12 +8,14 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Doc } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { api } from "@cvx/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
-import { mockApps } from "@/data/mockData";
 import siteConfig from "~/site.config";
 import { useForm } from "@tanstack/react-form";
+import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { z } from "zod";
 
@@ -58,13 +60,17 @@ export const Route = createFileRoute(
 
 function ApplyPartnership() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedApp, setSelectedApp] = useState<(typeof mockApps)[0] | null>(
-    null,
-  );
+  const [selectedApp, setSelectedApp] = useState<Doc<"apps"> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const filteredApps = mockApps.filter((app) =>
-    app.name.toLowerCase().includes(searchQuery.toLowerCase()),
+  const {
+    results: appsAvailableForPartnerships,
+    status: appsAvailableForPartnershipsStatus,
+    loadMore: loadMoreAppsAvailableForPartnerships,
+  } = usePaginatedQuery(
+    api.partnerships.getPaginatedAppsAvailableForPartnerships,
+    {},
+    { initialNumItems: 10 },
   );
 
   const form = useForm<ApplicationData>({
@@ -111,24 +117,51 @@ function ApplyPartnership() {
             />
 
             <div className="space-y-4">
-              {filteredApps.map((app) => (
+              {appsAvailableForPartnerships.map((app) => (
                 <Card
-                  key={app.id}
+                  key={app._id}
                   className="cursor-pointer p-4 transition-colors hover:bg-secondary/50"
                   onClick={() => setSelectedApp(app)}
                 >
                   <div className="flex items-center gap-3">
-                    <div
-                      className="h-8 w-8 text-primary"
-                      dangerouslySetInnerHTML={{ __html: app.logo }}
-                    />
-                    <div>
+                    {app.logo ? (
+                      <div dangerouslySetInnerHTML={{ __html: app.logo }} />
+                    ) : (
+                      <div className="h-8 w-8 rounded-full bg-gradient-to-br from-purple-400 from-10% via-pink-300 to-red-500" />
+                    )}
+                    <div className="flex-1">
                       <h3 className="text-lg font-semibold text-primary">
                         {app.name}
                       </h3>
                       <p className="text-sm text-primary/60">
                         {app.description}
                       </p>
+                      <div className="mt-2 flex gap-3">
+                        {app.iosAppStoreLink && (
+                          <a
+                            href={app.iosAppStoreLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            iOS App Store
+                          </a>
+                        )}
+                        {app.androidAppStoreLink && (
+                          <a
+                            href={app.androidAppStoreLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            Android Play Store
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </Card>
@@ -153,10 +186,11 @@ function ApplyPartnership() {
 
             <Card className="p-6">
               <div className="flex items-center gap-3">
-                <div
-                  className="h-8 w-8 text-primary"
-                  dangerouslySetInnerHTML={{ __html: selectedApp.logo }}
-                />
+                {selectedApp.logo ? (
+                  <div dangerouslySetInnerHTML={{ __html: selectedApp.logo }} />
+                ) : (
+                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-purple-400 from-10% via-pink-300 to-red-500" />
+                )}
                 <div>
                   <h3 className="text-xl font-semibold text-primary">
                     {selectedApp.name}
@@ -173,47 +207,47 @@ function ApplyPartnership() {
                     What We're Looking For
                   </h4>
                   <p className="mt-2 text-sm text-primary/60">
-                    {selectedApp.description.split(".")[1]?.trim() ||
-                      "Looking for creators who can showcase our product features and connect with our target audience."}
+                    {selectedApp.description}
                   </p>
                 </div>
 
-                {selectedApp.budget && (
-                  <div>
-                    <h4 className="font-medium text-primary">Budget</h4>
-                    <div className="mt-2 space-y-1">
-                      {selectedApp.budget.flatFeePerVideo && (
-                        <p className="text-sm text-primary/60">
-                          <span className="font-medium">
-                            Flat Fee Per Video:
-                          </span>{" "}
-                          ${selectedApp.budget.flatFeePerVideo.min} - $
-                          {selectedApp.budget.flatFeePerVideo.max}
-                        </p>
-                      )}
-                      {selectedApp.budget.cpm && (
-                        <p className="flex items-center gap-1.5 text-sm text-primary/60">
-                          <span className="font-medium">CPM:</span> $
-                          {selectedApp.budget.cpm.min} - $
-                          {selectedApp.budget.cpm.max}
-                          <TooltipProvider>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Info className="h-4 w-4 cursor-help text-primary/40" />
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p className="max-w-[200px] text-xs">
-                                  CPM (Cost Per Mille) is the amount paid per
-                                  1,000 views on your video
-                                </p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </TooltipProvider>
-                        </p>
-                      )}
+                {selectedApp.budgetCpmMax ||
+                  (selectedApp.budgetFlatFeeMax && (
+                    <div>
+                      <h4 className="font-medium text-primary">Budget</h4>
+                      <div className="mt-2 space-y-1">
+                        {selectedApp.budgetFlatFeeMin && (
+                          <p className="text-sm text-primary/60">
+                            <span className="font-medium">
+                              Flat Fee Per Video:
+                            </span>{" "}
+                            ${selectedApp.budgetFlatFeeMin} - $
+                            {selectedApp.budgetFlatFeeMax}
+                          </p>
+                        )}
+                        {selectedApp.budgetCpmMin && (
+                          <p className="flex items-center gap-1.5 text-sm text-primary/60">
+                            <span className="font-medium">CPM:</span> $
+                            {selectedApp.budgetCpmMin} - $
+                            {selectedApp.budgetCpmMax}
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Info className="h-4 w-4 cursor-help text-primary/40" />
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p className="max-w-[200px] text-xs">
+                                    CPM (Cost Per Mille) is the amount paid per
+                                    1,000 views on your video
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ))}
 
                 <div>
                   <h4 className="font-medium text-primary">Try the App</h4>

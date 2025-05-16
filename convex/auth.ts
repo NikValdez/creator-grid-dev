@@ -150,7 +150,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
           if (user) {
             const creator = await ctx.db
               .query("creators")
-              // @ts-ignore
+              // @ts-expect-error - this is a bug in the type system
               .withIndex("by_user", (q) => q.eq("userId", user._id))
               .first();
             if (creator) {

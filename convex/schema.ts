@@ -101,7 +101,7 @@ const schema = defineSchema({
     appId: v.id("apps"),
     // Contract status
     status: v.union(
-      v.literal("draft"),
+      v.literal("pendingApproval"),
       v.literal("active"),
       v.literal("completed"),
       v.literal("terminated"),
@@ -138,15 +138,15 @@ const schema = defineSchema({
     platform: v.string(), // e.g., "tiktok", "instagram", etc.
     utm: v.optional(v.string()), // link for utm tracking
     // Metrics
-    views: v.number(),
+    views: v.optional(v.number()),
     likes: v.optional(v.number()),
     comments: v.optional(v.number()),
     shares: v.optional(v.number()),
     bookmarks: v.optional(v.number()),
     // Payment tracking
     isPaid: v.boolean(),
-    paidAmount: v.optional(v.number()),
-    paidDate: v.optional(v.number()),
+    earnings: v.optional(v.number()),
+    paymentDate: v.optional(v.number()),
     paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
   })
     .index("by_contract", ["contractId"])
@@ -156,6 +156,7 @@ const schema = defineSchema({
 
   apps: defineTable({
     name: v.string(),
+    logo: v.union(v.string(), v.id("_storage")),
     description: v.string(),
 
     creatorBrief: v.optional(v.string()),
