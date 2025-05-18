@@ -58,12 +58,19 @@ const schema = defineSchema({
     .index("email", ["email"])
     .index("customerId", ["customerId"]),
 
+  //TODO: Turn this into an array of tiktoks, instas, and youtube handles.
   creators: defineTable({
     userId: v.id("users"),
     tiktokHandle: v.optional(v.string()),
     instagramHandle: v.optional(v.string()),
     youtubeHandle: v.optional(v.string()),
+
+    totalViews: v.optional(v.number()),
+    followerCount: v.optional(v.number()),
+    postCount: v.optional(v.number()),
+
     // these need to be encrypted as to not be stored in plain text in case of a database breach
+    // and move to the creatorAuthTokens table
     instagramAccessToken: v.optional(v.string()),
     tiktokAccessToken: v.optional(v.string()),
     tiktokRefreshToken: v.optional(v.string()),
@@ -71,6 +78,31 @@ const schema = defineSchema({
     youtubeRefreshToken: v.optional(v.string()),
     bio: v.optional(v.string()),
   }).index("by_user", ["userId"]),
+
+  creatorAuthTokens: defineTable({
+    creatorId: v.id("creators"),
+    instagram: v.array(
+      v.object({
+        handle: v.string(),
+        accessToken: v.string(),
+        refreshToken: v.string(),
+      }),
+    ),
+    tiktok: v.array(
+      v.object({
+        handle: v.string(),
+        accessToken: v.string(),
+        refreshToken: v.string(),
+      }),
+    ),
+    youtube: v.array(
+      v.object({
+        handle: v.string(),
+        accessToken: v.string(),
+        refreshToken: v.string(),
+      }),
+    ),
+  }).index("by_creator", ["creatorId"]),
 
   // Table to track creator applications (as in applying to create content for an app) to apps
   creatorApplications: defineTable({
@@ -92,6 +124,7 @@ const schema = defineSchema({
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
     .index("by_status", ["status"])
+    .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_creator_and_status", ["creatorId", "status"])
     .index("by_app_and_status", ["appId", "status"]),
 
@@ -105,6 +138,16 @@ const schema = defineSchema({
       v.literal("active"),
       v.literal("completed"),
       v.literal("terminated"),
+    ),
+
+    documents: v.optional(
+      v.array(
+        v.object({
+          name: v.string(),
+          url: v.union(v.string(), v.id("_storage")), // can be a url or uploaded file
+          uploadedDate: v.number(),
+        }),
+      ),
     ),
 
     // Contract terms
@@ -123,6 +166,7 @@ const schema = defineSchema({
   })
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
+    .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_status", ["status"])
     .index("by_creator_and_status", ["creatorId", "status"]),
 
@@ -152,12 +196,17 @@ const schema = defineSchema({
     .index("by_contract", ["contractId"])
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
-    .index("by_payment_status", ["isPaid"]),
+    .index("by_payment_status", ["isPaid"])
+    .index("by_contract_and_creator_and_app", [
+      "contractId",
+      "creatorId",
+      "appId",
+    ]),
 
   apps: defineTable({
     name: v.string(),
-    logo: v.union(v.string(), v.id("_storage")),
     description: v.string(),
+    logo: v.optional(v.union(v.string(), v.id("_storage"))),
 
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),

@@ -1,5 +1,6 @@
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDate, getStatusColor } from "@/utils/format";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,6 @@ import { Loader2 } from "lucide-react";
 import { Route as PartnershipIdRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
-import { formatDate } from "@/utils/format";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
 
@@ -22,7 +22,7 @@ interface BasePartnership {
 interface Contract extends BasePartnership {
   startDate: number;
   endDate: number;
-  status: "draft" | "active" | "completed" | "terminated";
+  status: "active" | "completed" | "terminated" | "pendingApproval";
   currency: string;
   requiredVideoCount: number;
   flatFeePerVideo?: number;
@@ -49,7 +49,7 @@ export default function CreatorPartnerships() {
     status: contractsStatus,
     loadMore: loadMoreContracts,
   } = usePaginatedQuery(
-    api.partnerships.getPaginatedCreatorPartnerships,
+    api.partnerships.getPaginatedCreatorPartnershipsForCreator,
     { type: "contracts" },
     { initialNumItems: 10 },
   );
@@ -59,39 +59,33 @@ export default function CreatorPartnerships() {
     status: applicationsStatus,
     loadMore: loadMoreApplications,
   } = usePaginatedQuery(
-    api.partnerships.getPaginatedCreatorPartnerships,
+    api.partnerships.getPaginatedCreatorPartnershipsForCreator,
     { type: "applications" },
     { initialNumItems: 10 },
   );
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "text-green-500";
-      case "paused":
-        return "text-yellow-500";
-      case "action_required":
-      case "rejected":
-        return "text-red-500";
-      case "submitted":
-        return "text-blue-500";
-      case "expired":
-        return "text-gray-500";
-      default:
-        return "text-primary";
-    }
-  };
-
   const handlePartnershipClick = (partnership: Partnership) => {
-    navigate({
-      to: PartnershipIdRoute.fullPath,
-      params: { partnershipId: partnership._id },
-    });
+    if (
+      "status" in partnership &&
+      (partnership.status === "rejected" || partnership.status === "pending")
+    ) {
+      navigate({
+        to: ApplyPartnershipRoute.fullPath,
+        search: {
+          selectedAppId: partnership.appId,
+        },
+      });
+    } else {
+      navigate({
+        to: PartnershipIdRoute.fullPath,
+        params: { partnershipId: partnership._id },
+      });
+    }
   };
 
   const renderTable = (
     items: Partnership[] | undefined,
-    isLoading: boolean,
+    status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted",
     loadMore: () => void,
   ) => (
     <div className="rounded-lg border border-border bg-card">
@@ -114,7 +108,7 @@ export default function CreatorPartnerships() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {isLoading ? (
+            {status === "LoadingFirstPage" ? (
               <tr>
                 <td colSpan={4} className="px-6 py-4 text-center">
                   <Loader2 className="animate-spin" />
@@ -168,13 +162,9 @@ export default function CreatorPartnerships() {
           </tbody>
         </table>
       </div>
-      {items && items.length > 0 && (
+      {status === "CanLoadMore" && (
         <div className="flex justify-center p-4 border-t border-border">
-          <Button
-            variant="outline"
-            onClick={() => loadMore()}
-            disabled={isLoading}
-          >
+          <Button variant="outline" onClick={() => loadMore()}>
             Load More
           </Button>
         </div>
@@ -200,16 +190,14 @@ export default function CreatorPartnerships() {
           </TabsList>
 
           <TabsContent value="contracts" className="mt-0">
-            {renderTable(contracts, contractsStatus === "LoadingMore", () =>
+            {renderTable(contracts, contractsStatus, () =>
               loadMoreContracts(10),
             )}
           </TabsContent>
 
           <TabsContent value="applications" className="mt-0">
-            {renderTable(
-              applications,
-              applicationsStatus === "LoadingMore",
-              () => loadMoreApplications(10),
+            {renderTable(applications, applicationsStatus, () =>
+              loadMoreApplications(10),
             )}
           </TabsContent>
         </Tabs>

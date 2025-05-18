@@ -14,6 +14,7 @@ import type {
   FunctionReference,
 } from "convex/server";
 import type * as app from "../app.js";
+import type * as applications from "../applications.js";
 import type * as apps from "../apps.js";
 import type * as auth from "../auth.js";
 import type * as creators from "../creators.js";
@@ -39,6 +40,7 @@ import type * as stripe from "../stripe.js";
  */
 declare const fullApi: ApiFromModules<{
   app: typeof app;
+  applications: typeof applications;
   apps: typeof apps;
   auth: typeof auth;
   creators: typeof creators;

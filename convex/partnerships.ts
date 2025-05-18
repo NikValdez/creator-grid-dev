@@ -1,10 +1,14 @@
+import { mutation, query } from "./_generated/server";
+
 import { ConvexError } from "convex/values";
+import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
-import { query } from "./_generated/server";
 import { v } from "convex/values";
 
-export const getPaginatedCreatorPartnerships = query({
+//TODO: Move all auth tokens to their own tables instead of storing them in the creator table
+
+export const getPaginatedCreatorPartnershipsForCreator = query({
   args: {
     paginationOpts: paginationOptsValidator,
     type: v.optional(
@@ -72,6 +76,88 @@ export const getPaginatedCreatorPartnerships = query({
   },
 });
 
+export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
+  args: {
+    paginationOpts: paginationOptsValidator,
+    appId: v.optional(v.id("apps")),
+    type: v.optional(
+      v.union(v.literal("contracts"), v.literal("applications")),
+    ),
+  },
+  handler: async (ctx, args) => {
+    if (!args.appId) {
+      return {
+        page: [],
+        isDone: true,
+        continueCursor: "",
+      };
+    }
+
+    const userId = await getAuthUserId(ctx);
+
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
+      .collect();
+
+    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+      throw new ConvexError("You are not authorized to access this app");
+    }
+    if (!args.type || args.type === "contracts") {
+      const contracts = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
+        .order("desc")
+        .paginate(args.paginationOpts);
+
+      const contractsWithCreators = await Promise.all(
+        contracts.page.map(async (contract) => {
+          const creator = await ctx.db.get(contract.creatorId);
+          const user = creator ? await ctx.db.get(creator.userId) : null;
+
+          return {
+            ...contract,
+            creator: {
+              ...creator,
+              name: user?.name,
+            },
+          };
+        }),
+      );
+
+      return {
+        ...contracts,
+        page: contractsWithCreators,
+      };
+    } else {
+      const applications = await ctx.db
+        .query("creatorApplications")
+        .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
+        .order("desc")
+        .paginate(args.paginationOpts);
+
+      const applicationsWithCreators = await Promise.all(
+        applications.page.map(async (application) => {
+          const creator = await ctx.db.get(application.creatorId);
+          const user = creator ? await ctx.db.get(creator.userId) : null;
+          return {
+            ...application,
+            creator: {
+              ...creator,
+              name: user?.name,
+            },
+          };
+        }),
+      );
+
+      return {
+        ...applications,
+        page: applicationsWithCreators,
+      };
+    }
+  },
+});
+
 export const getPaginatedAppsAvailableForPartnerships = query({
   args: {
     paginationOpts: paginationOptsValidator,
@@ -83,5 +169,242 @@ export const getPaginatedAppsAvailableForPartnerships = query({
       .paginate(args.paginationOpts);
 
     return apps;
+  },
+});
+
+export const getCreatorPartnershipsAndApplicationsWithApp = query({
+  args: {
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const creator = await ctx.db.get(args.creatorId);
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+      throw new ConvexError(
+        "You are not authorized to access this information",
+      );
+    }
+
+    const creatorPartnerships = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_creator_and_app", (q) =>
+        q.eq("creatorId", args.creatorId).eq("appId", args.appId),
+      )
+      .order("desc")
+      .collect();
+
+    const creatorApplications = await ctx.db
+      .query("creatorApplications")
+      .withIndex("by_creator_and_app", (q) =>
+        q.eq("creatorId", args.creatorId).eq("appId", args.appId),
+      )
+      .order("desc")
+      .collect();
+
+    return {
+      creatorPartnerships,
+      creatorApplications,
+    };
+  },
+});
+
+export const createUpdatePartnership = mutation({
+  args: {
+    creatorApplicationId: v.optional(v.id("creatorApplications")),
+    partnershipId: v.optional(v.id("creatorContracts")),
+    startDate: v.number(),
+    endDate: v.number(),
+    currency: v.union(v.literal("usd"), v.literal("eur")),
+    requiredVideoCount: v.number(),
+    flatFeePerVideo: v.optional(v.number()),
+    perViewPayment: v.optional(v.number()),
+    minimumViewsRequiredPerVideo: v.optional(v.number()),
+    maximumPaymentCapPerVideo: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    if (args.creatorApplicationId) {
+      const creatorApplication = await ctx.db.get(args.creatorApplicationId);
+
+      if (!creatorApplication) {
+        throw new ConvexError("Creator application not found");
+      }
+
+      const appFounders = await ctx.db
+        .query("appFounders")
+        .withIndex("by_app", (q) => q.eq("appId", creatorApplication.appId))
+        .collect();
+
+      if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+        throw new ConvexError(
+          "You are not authorized to access this information",
+        );
+      }
+
+      // Creating new partnership
+      const latestCreatorContract = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_creator_and_app", (q) =>
+          q
+            .eq("creatorId", creatorApplication.creatorId)
+            .eq("appId", creatorApplication.appId),
+        )
+        .order("desc")
+        .first();
+
+      if (
+        latestCreatorContract &&
+        (latestCreatorContract.status === "active" ||
+          latestCreatorContract.status === "pendingApproval")
+      ) {
+        throw new ConvexError(
+          "A contract already exists for this creator and app",
+        );
+      }
+
+      await ctx.db.insert("creatorContracts", {
+        creatorId: creatorApplication.creatorId,
+        appId: creatorApplication.appId,
+        status: "pendingApproval",
+        startDate: args.startDate,
+        endDate: args.endDate,
+        currency: args.currency,
+        requiredVideoCount: args.requiredVideoCount,
+        flatFeePerVideo: args.flatFeePerVideo,
+        perViewPayment: args.perViewPayment,
+        minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
+        maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+      });
+
+      await ctx.db.patch(creatorApplication._id, {
+        status: "approved",
+        respondedAt: Date.now(),
+      });
+    } else {
+      // If updating existing partnership
+      if (args.partnershipId) {
+        const existingPartnership = await ctx.db.get(args.partnershipId);
+
+        if (!existingPartnership) {
+          throw new ConvexError("Partnership not found");
+        }
+
+        if (existingPartnership.status !== "pendingApproval") {
+          throw new ConvexError(
+            "Can only update partnerships that are pending approval",
+          );
+        }
+
+        const appFounders = await ctx.db
+          .query("appFounders")
+          .withIndex("by_app", (q) => q.eq("appId", existingPartnership.appId))
+          .collect();
+
+        if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+          throw new ConvexError(
+            "You are not authorized to update this partnership",
+          );
+        }
+
+        await ctx.db.patch(args.partnershipId, {
+          startDate: args.startDate,
+          endDate: args.endDate,
+          currency: args.currency,
+          requiredVideoCount: args.requiredVideoCount,
+          flatFeePerVideo: args.flatFeePerVideo,
+          perViewPayment: args.perViewPayment,
+          minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
+          maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+        });
+
+        return;
+      }
+    }
+  },
+});
+
+export const getPartnership = query({
+  args: {
+    partnershipId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const partnership = await ctx.db.get(args.partnershipId);
+
+    if (!partnership) {
+      throw new ConvexError("Partnership not found");
+    }
+
+    const creator = await ctx.db.get(partnership.creatorId);
+    const app = await ctx.db.get(partnership.appId);
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+    const creatorInfo = await ctx.db.get(creator.userId);
+
+    if (!creatorInfo) {
+      throw new ConvexError("Creator info not found");
+    }
+
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
+      .collect();
+
+    let isCreator = false;
+    let isAppFounder = false;
+
+    if (creator.userId === userId) {
+      isCreator = true;
+    }
+
+    if (appFounders.some((appFounder) => appFounder.userId === userId)) {
+      isAppFounder = true;
+    }
+
+    const founder = await ctx.db.get(userId);
+
+    if (!isCreator && !isAppFounder) {
+      throw new ConvexError(
+        "You are not authorized to access this information",
+      );
+    }
+
+    return {
+      partnership,
+      creator: {
+        ...creator,
+        ...creatorInfo,
+      },
+      app,
+      founder,
+    };
   },
 });

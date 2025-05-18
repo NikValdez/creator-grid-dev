@@ -17,7 +17,7 @@ interface CreatorSettingsProps {
 
 export function CreatorSettings({ user }: CreatorSettingsProps) {
   const { data: creator } = useQuery(
-    convexQuery(api.creators.getCreator, {
+    convexQuery(api.creators.getCreatorByUserId, {
       userId: user._id,
     }),
   );

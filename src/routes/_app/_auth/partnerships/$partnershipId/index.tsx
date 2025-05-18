@@ -8,208 +8,28 @@ import {
   Phone,
   Upload,
 } from "lucide-react";
+import {
+  ContractDetails,
+  PartnershipTermsDialog,
+} from "@/components/PartnershipTermsDialog";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { mockApps, mockContractsByStatus } from "@/data/mockData";
+import { formatCurrency, formatDate } from "@/utils/format";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CreatorChat } from "@/components/CreatorChat";
+import { Id } from "@cvx/_generated/dataModel";
 import { PayoutCalculator } from "@/components/PayoutCalculator";
-import { Textarea } from "@/components/ui/textarea";
+import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
-
-type ContractStatus =
-  | "active"
-  | "pending"
-  | "expired"
-  | "paused"
-  | "action_required"
-  | "draft"
-  | "rejected";
-
-interface Document {
-  name: string;
-  url: string;
-  uploadedDate: string;
-}
-
-interface Timeline {
-  date: string;
-  event: string;
-  status: "completed" | "pending" | "upcoming";
-}
-
-interface ContractTerms {
-  flatFeePerVideo: number;
-  perViewPayment: number;
-  minimumViewsRequiredPerVideo: number;
-  maximumPaymentCapPerVideo: number;
-  territoryRights: string;
-}
-
-interface Deliverables {
-  requiredVideoCount: number;
-  platforms: string[];
-}
-
-interface FounderContact {
-  name: string;
-  email: string;
-  phone: string;
-}
-
-interface CreatorContact {
-  name: string;
-  email: string;
-  phone: string;
-}
-
-interface MinimalCreator {
-  id: string;
-  name: string;
-  profilePicture: string;
-}
-
-interface MonthPerformance {
-  videosPosted: number;
-  totalViews: number;
-  totalEarnings: number;
-}
-
-interface CurrentMonthPerformance extends MonthPerformance {
-  remainingVideos: number;
-}
-
-interface PreviousMonthPerformance extends MonthPerformance {
-  month: string;
-}
-
-interface Performance {
-  currentMonth: CurrentMonthPerformance;
-  previousMonths: PreviousMonthPerformance[];
-}
-
-interface ActionRequired {
-  type: "signature" | "content_brief";
-  message: string;
-  documents?: Document[];
-  form?: {
-    type: "text";
-    placeholder: string;
-  };
-}
-
-interface Contract {
-  status: ContractStatus;
-  contractTerms: ContractTerms;
-  deliverables: Deliverables;
-  documents?: Document[];
-  timeline?: Timeline[];
-  founderContact: FounderContact;
-  creatorContact: CreatorContact;
-  creator: MinimalCreator;
-  performance?: Performance;
-  actionRequired?: ActionRequired;
-  rejectionReason?: string;
-}
-
-// Move formatDate to module scope
-const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-};
-
-// Move formatCurrency to module scope
-const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(amount);
-};
-
-// Component to render action required content
-function ActionRequiredContent({ contract }: { contract: Contract }) {
-  const [fileToUpload, setFileToUpload] = useState<File | null>(null);
-  const [textInput, setTextInput] = useState("");
-
-  console.log(fileToUpload);
-
-  if (!contract.actionRequired) return null;
-
-  const { type, message, documents, form } = contract.actionRequired;
-
-  return (
-    <Card className="col-span-2">
-      <div className="p-6">
-        <h2 className="text-lg font-medium text-primary">Action Required</h2>
-        <p className="mt-2 text-sm text-primary/60">{message}</p>
-
-        <div className="mt-4">
-          {type === "signature" && documents && (
-            <div className="space-y-4">
-              {documents.map((doc: Document, index: number) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between rounded-lg border p-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-5 w-5 text-primary/60" />
-                    <div>
-                      <p className="text-sm font-medium text-primary">
-                        {doc.name}
-                      </p>
-                      <p className="text-xs text-primary/60">
-                        Uploaded {formatDate(doc.uploadedDate)}
-                      </p>
-                    </div>
-                  </div>
-                  <Button>Sign Document</Button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {type === "content_brief" && form && (
-            <div className="space-y-4">
-              {form.type === "text" ? (
-                <Textarea
-                  value={textInput}
-                  onChange={(e) => setTextInput(e.target.value)}
-                  placeholder={form.placeholder}
-                  className="min-h-[200px]"
-                />
-              ) : (
-                <div className="flex items-center justify-center rounded-lg border border-dashed p-6">
-                  <div className="text-center">
-                    <Upload className="mx-auto h-12 w-12 text-primary/20" />
-                    <p className="mt-2 text-sm text-primary/60">
-                      Drag and drop your file here, or click to browse
-                    </p>
-                    <input
-                      type="file"
-                      className="hidden"
-                      onChange={(e) =>
-                        setFileToUpload(e.target.files?.[0] || null)
-                      }
-                    />
-                  </div>
-                </div>
-              )}
-              <Button className="w-full">Submit</Button>
-            </div>
-          )}
-        </div>
-      </div>
-    </Card>
-  );
-}
+import { useConvexMutation } from "@convex-dev/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { useQuery } from "convex/react";
+import { useToast } from "@/components/ui/use-toast";
 
 export const Route = createFileRoute(
   "/_app/_auth/partnerships/$partnershipId/",
@@ -224,41 +44,165 @@ export const Route = createFileRoute(
 
 function PartnershipDetails() {
   const [activeTab, setActiveTab] = useState("overview");
+  const [showContractForm, setShowContractForm] = useState(false);
+  const [contractDetails, setContractDetails] = useState<ContractDetails>({
+    startDate: Date.now(),
+    endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
+    currency: "usd",
+    requiredVideoCount: 1,
+    flatFeePerVideo: 0,
+    perViewPayment: 0,
+    minimumViewsRequiredPerVideo: 0,
+    maximumPaymentCapPerVideo: 0,
+  });
+
   const { partnershipId } = Route.useParams();
+  const { toast } = useToast();
   const { appId, creatorId } = useAccount();
 
-  const app = useMemo(
-    () => mockApps.find((app) => app.id === partnershipId),
-    [partnershipId],
-  );
+  const {
+    mutateAsync: createUpdatePartnership,
+    isPending: isCreatingPartnership,
+  } = useMutation({
+    mutationFn: useConvexMutation(api.partnerships.createUpdatePartnership),
+  });
 
-  const contract = useMemo(
-    () => mockContractsByStatus[partnershipId] || mockContractsByStatus["1"],
-    [partnershipId],
-  );
+  const partnership = useQuery(api.partnerships.getPartnership, {
+    partnershipId: partnershipId as Id<"creatorContracts">,
+  });
 
-  if (!app || !partnershipId) {
+  // Combine real partnership data with mock data for the full contract interface
+  const contract = useMemo(() => {
+    if (!partnership) return null;
+
+    return {
+      status: partnership.partnership.status,
+      contractTerms: {
+        flatFeePerVideo: partnership.partnership.flatFeePerVideo || 0,
+        perViewPayment: partnership.partnership.perViewPayment || 0,
+        minimumViewsRequiredPerVideo:
+          partnership.partnership.minimumViewsRequiredPerVideo || 0,
+        maximumPaymentCapPerVideo:
+          partnership.partnership.maximumPaymentCapPerVideo || 0,
+        territoryRights: "Worldwide", // Mock data
+        currency: partnership.partnership.currency || "usd", // Add currency
+      },
+      deliverables: {
+        requiredVideoCount: partnership.partnership.requiredVideoCount,
+        platforms: ["TikTok", "Instagram", "YouTube"], // Mock data
+      },
+      documents: partnership.partnership.documents,
+      timeline: [
+        {
+          date: new Date(partnership.partnership.startDate).toISOString(),
+          event: "Contract Start",
+          status: "completed" as const,
+        },
+        {
+          date: new Date(partnership.partnership.endDate).toISOString(),
+          event: "Contract End",
+          status: "upcoming" as const,
+        },
+      ],
+      founderContact: {
+        name: partnership.founder?.name,
+        email: partnership.founder?.email,
+        phone: partnership.founder?.phone,
+      },
+      creator: {
+        id: partnership.creator._id,
+        name: partnership.creator.name,
+        profilePicture: partnership.creator.image,
+      },
+      performance: {
+        currentMonth: {
+          videosPosted: 3,
+          totalViews: 150000,
+          totalEarnings: 3000,
+          remainingVideos: 2,
+        },
+        previousMonths: [
+          {
+            month: "February 2024",
+            videosPosted: 5,
+            totalViews: 250000,
+            totalEarnings: 5000,
+          },
+          {
+            month: "January 2024",
+            videosPosted: 5,
+            totalViews: 200000,
+            totalEarnings: 4000,
+          },
+        ],
+      },
+      rejectionReason: undefined,
+    };
+  }, [partnership]);
+
+  if (!partnership || !contract) {
     return <div>Partnership not found</div>;
   }
 
   const renderMainContent = () => {
-    if (contract.status === "pending") {
+    if (contract.status === "pendingApproval") {
       return (
         <Card className="col-span-2">
-          <div className="flex flex-col items-center justify-center p-12">
-            <h2 className="text-lg font-medium text-primary">
+          <div className="flex flex-col items-center justify-center p-12 space-y-6">
+            <h2 className="text-lg font-medium text-primary text-center">
               Partnership Pending
             </h2>
-            <p className="mt-2 text-center text-sm text-primary/60">
-              Your partnership is currently under review. We'll notify you once
-              it's approved.
+            <p className="mt-2 text-center text-sm text-primary/60 max-w-md">
+              Waiting for the creator to approve the partnership terms. You can
+              still edit the terms while waiting for approval.
             </p>
+            <div className="rounded-lg bg-secondary p-6 w-full max-w-lg space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-primary/60">Flat Fee Per Video</p>
+                  <p className="text-sm font-medium text-primary">
+                    {formatCurrency(contract.contractTerms.flatFeePerVideo)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-primary/60">Per View Payment</p>
+                  <p className="text-sm font-medium text-primary">
+                    {formatCurrency(contract.contractTerms.perViewPayment, 3)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-primary/60">
+                    Minimum Views Required
+                  </p>
+                  <p className="text-sm font-medium text-primary">
+                    {contract.contractTerms.minimumViewsRequiredPerVideo.toLocaleString()}{" "}
+                    views
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-primary/60">Maximum Payment Cap</p>
+                  <p className="text-sm font-medium text-primary">
+                    {formatCurrency(
+                      contract.contractTerms.maximumPaymentCapPerVideo,
+                    )}{" "}
+                    per video
+                  </p>
+                </div>
+              </div>
+              <Button
+                className="w-full mt-4"
+                variant="outline"
+                onClick={() => setShowContractForm(true)}
+              >
+                Edit Terms
+              </Button>
+            </div>
           </div>
         </Card>
       );
     }
 
-    if (contract.status === "rejected") {
+    if (contract.status === "terminated") {
       return (
         <Card className="col-span-2">
           <div className="flex flex-col items-center justify-center p-12 h-full">
@@ -277,7 +221,7 @@ function PartnershipDetails() {
       );
     }
 
-    if (contract.status === "expired") {
+    if (contract.status === "completed") {
       return (
         <div className="col-span-2 space-y-6">
           <Card>
@@ -400,10 +344,6 @@ function PartnershipDetails() {
           </Card>
         </div>
       );
-    }
-
-    if (contract.status === "action_required") {
-      return <ActionRequiredContent contract={contract} />;
     }
 
     // For active contracts, show the regular content
@@ -536,10 +476,12 @@ function PartnershipDetails() {
               <div className="flex items-center gap-3">
                 <div
                   className="h-6 w-6 text-primary"
-                  dangerouslySetInnerHTML={{ __html: app.logo }}
+                  dangerouslySetInnerHTML={{
+                    __html: partnership?.app?.logo as string,
+                  }}
                 />
                 <h1 className="text-2xl font-semibold text-primary">
-                  {app.name} Partnership
+                  {partnership?.app?.name} Partnership
                 </h1>
               </div>
             </div>
@@ -549,21 +491,12 @@ function PartnershipDetails() {
               "rounded-full px-4 py-2 text-sm font-medium",
               contract.status === "active"
                 ? "bg-green-500/10 text-green-500"
-                : contract.status === "draft"
+                : contract.status === "pendingApproval"
                   ? "bg-yellow-500/10 text-yellow-500"
-                  : contract.status === "pending"
-                    ? "bg-blue-500/10 text-blue-500"
-                    : contract.status === "expired"
-                      ? "bg-gray-500/10 text-gray-500"
-                      : contract.status === "action_required"
-                        ? "bg-orange-500/10 text-orange-500"
-                        : "bg-red-500/10 text-red-500",
+                  : "bg-red-500/10 text-red-500",
             )}
           >
-            {contract.status === "action_required"
-              ? "Action Required"
-              : contract.status.charAt(0).toUpperCase() +
-                contract.status.slice(1)}
+            {contract.status.charAt(0).toUpperCase() + contract.status.slice(1)}
           </span>
         </div>
 
@@ -632,7 +565,10 @@ function PartnershipDetails() {
                                 {doc.name}
                               </p>
                               <p className="text-xs text-primary/60">
-                                Uploaded {formatDate(doc.uploadedDate)}
+                                Uploaded{" "}
+                                {formatDate(
+                                  new Date(doc.uploadedDate).toISOString(),
+                                )}
                               </p>
                             </div>
                             <Button variant="ghost" size="icon" asChild>
@@ -824,6 +760,36 @@ function PartnershipDetails() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <PartnershipTermsDialog
+        open={showContractForm}
+        onOpenChange={setShowContractForm}
+        contractDetails={contractDetails}
+        onContractDetailsChange={setContractDetails}
+        onSubmit={async () => {
+          try {
+            await createUpdatePartnership({
+              partnershipId: partnershipId as Id<"creatorContracts">,
+              ...contractDetails,
+            });
+            setShowContractForm(false);
+            toast({
+              title: "Contract updated",
+              description: "The contract has been updated successfully",
+            });
+          } catch (error) {
+            console.error(error);
+            toast({
+              title: "Error updating contract",
+              description: "Please try again",
+            });
+          }
+        }}
+        isSubmitting={isCreatingPartnership}
+        title="Edit Contract Terms"
+        description="Update the terms for the partnership contract. The creator will need to approve these changes."
+        submitButtonText="Update Terms"
+      />
     </div>
   );
 }

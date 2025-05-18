@@ -47,7 +47,7 @@ export const updateCreator = mutation({
   },
 });
 
-export const getCreator = query({
+export const getCreatorByUserId = query({
   args: {
     userId: v.optional(v.id("users")),
   },
@@ -59,7 +59,37 @@ export const getCreator = query({
       .query("creators")
       .withIndex("by_user", (q) => q.eq("userId", args.userId as Id<"users">))
       .first();
-    return creator;
+    if (!creator) return null;
+    return {
+      _id: creator._id,
+      _creationTime: creator._creationTime,
+      userId: creator.userId,
+      bio: creator.bio,
+      tiktokHandle: creator.tiktokHandle,
+      instagramHandle: creator.instagramHandle,
+      youtubeHandle: creator.youtubeHandle,
+    };
+  },
+});
+
+export const getCreatorByCreatorId = query({
+  args: {
+    creatorId: v.id("creators"),
+  },
+  handler: async (ctx, args) => {
+    const creator = await ctx.db.get(args.creatorId);
+    const userInfo = await ctx.db.get(creator?.userId as Id<"users">);
+
+    return {
+      name: userInfo?.name,
+      email: userInfo?.email,
+      bio: creator?.bio,
+      profileImage: userInfo?.image,
+      phone: userInfo?.phone,
+      tiktokHandle: creator?.tiktokHandle,
+      instagramHandle: creator?.instagramHandle,
+      youtubeHandle: creator?.youtubeHandle,
+    };
   },
 });
 

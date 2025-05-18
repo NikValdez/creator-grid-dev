@@ -16,16 +16,9 @@ function AuthLayout() {
   const { setCreatorId, setAppId, creatorId, appId } = useAccount();
   const navigate = useNavigate();
 
+  // Handle account type setting first
   useEffect(() => {
-    // Redirect to login page if user is not authenticated.
-    if (!isLoading && !isAuthenticated) {
-      navigate({ to: "/login" });
-    }
-  }, [isLoading, isAuthenticated, navigate]);
-
-  // Handle account type setting in a separate useEffect
-  useEffect(() => {
-    if (!user || creatorId || appId) return; // Skip if user is not logged in we've already set the creatorId or appId
+    if (!user || creatorId || appId) return;
 
     if (user.creator) {
       console.log("user.creator", user.creator);
@@ -35,6 +28,13 @@ function AuthLayout() {
       setAppId(user.appsList[0]._id);
     }
   }, [user, setCreatorId, setAppId]);
+
+  // Then handle auth redirect
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      navigate({ to: "/login" });
+    }
+  }, [isLoading, isAuthenticated, navigate]);
 
   if (isLoading && !isAuthenticated) {
     return null;

@@ -36,7 +36,7 @@ export const Route = createFileRoute(
 export default function CreatorOnboarding() {
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const { data: creator } = useQuery(
-    convexQuery(api.creators.getCreator, {
+    convexQuery(api.creators.getCreatorByUserId, {
       userId: user?._id,
     }),
   );

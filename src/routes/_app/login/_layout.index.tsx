@@ -24,7 +24,7 @@ function Login() {
   const [step, setStep] = useState<"signIn" | { email: string }>("signIn");
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
-  const { creatorId, appId } = useAccount();
+  const { creatorId, appId, setCreatorId, setAppId } = useAccount();
   const navigate = useNavigate();
   useEffect(() => {
     if ((isLoading && !isAuthenticated) || !user) {
@@ -35,6 +35,16 @@ function Login() {
       return;
     }
     if (!isLoading && isAuthenticated && !creatorId && !appId) {
+      if (user.creator) {
+        setCreatorId(user.creator._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else if (user.appsList.length > 0) {
+        setAppId(user.appsList[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      }
+      console.log("Sending user to usertpe because no creatorId and no appId");
       navigate({ to: OnboardingUserTypeRoute.fullPath });
       return;
     }

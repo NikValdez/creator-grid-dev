@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { X } from "lucide-react";
 import { cn } from "@/utils/misc";
 import { useState } from "react";
 
@@ -13,9 +14,14 @@ interface Message {
 interface CreatorChatProps {
   creatorName?: string;
   className?: string;
+  onClose?: () => void;
 }
 
-export function CreatorChat({ creatorName, className }: CreatorChatProps) {
+export function CreatorChat({
+  creatorName,
+  className,
+  onClose,
+}: CreatorChatProps) {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome",
@@ -53,9 +59,21 @@ export function CreatorChat({ creatorName, className }: CreatorChatProps) {
   };
 
   return (
-    <div className={cn("flex h-full flex-col bg-background", className)}>
-      <div className="border-b border-border p-4">
-        <h2 className="text-lg font-semibold">Chat with {creatorName}</h2>
+    <div
+      className={cn("flex flex-col bg-background overflow-hidden", className)}
+    >
+      <div className="flex items-center justify-between border-b p-3">
+        <h2 className="text-sm font-medium">Chat with {creatorName}</h2>
+        {onClose && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 -mr-1 hover:bg-background/80"
+            onClick={onClose}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.map((message) => (
@@ -75,7 +93,7 @@ export function CreatorChat({ creatorName, className }: CreatorChatProps) {
           </div>
         ))}
       </div>
-      <form onSubmit={handleSendMessage} className="border-t p-4">
+      <form onSubmit={handleSendMessage} className="border-t p-3">
         <div className="flex gap-2">
           <Input
             value={newMessage}
