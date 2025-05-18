@@ -397,14 +397,126 @@ export const getPartnership = query({
       );
     }
 
+    if (partnership.documents) {
+      const documents = await Promise.all(
+        partnership.documents.map(async (document) => {
+          if (document.url?.includes("https://")) {
+            return { ...document, url: document.url };
+          }
+          const url = await ctx.storage.getUrl(document.url as Id<"_storage">);
+          if (url) {
+            return { ...document, url: url };
+          }
+          return document;
+        }),
+      );
+
+      partnership.documents = documents;
+    }
+
     return {
       partnership,
       creator: {
+        creatorId: creator._id,
         ...creator,
         ...creatorInfo,
       },
       app,
       founder,
     };
+  },
+});
+
+export const addDocumentToPartnership = mutation({
+  args: {
+    partnershipId: v.id("creatorContracts"),
+    name: v.string(),
+    url: v.union(v.string(), v.id("_storage")),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const partnership = await ctx.db.get(args.partnershipId);
+    if (!partnership) {
+      throw new ConvexError("Partnership not found");
+    }
+
+    // Check if user is authorized (app founder)
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
+      .collect();
+
+    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+      throw new ConvexError(
+        "You are not authorized to modify this partnership",
+      );
+    }
+
+    // Add the document to the partnership
+    const existingDocs = partnership.documents || [];
+    const newDoc = {
+      name: args.name,
+      url: args.url,
+      uploadedDate: Date.now(),
+    };
+
+    await ctx.db.patch(args.partnershipId, {
+      documents: [...existingDocs, newDoc],
+    });
+
+    return newDoc;
+  },
+});
+
+export const removeDocumentFromPartnership = mutation({
+  args: {
+    partnershipId: v.id("creatorContracts"),
+    documentName: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const partnership = await ctx.db.get(args.partnershipId);
+    if (!partnership) {
+      throw new ConvexError("Partnership not found");
+    }
+
+    // Check if user is authorized (app founder)
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
+      .collect();
+
+    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+      throw new ConvexError(
+        "You are not authorized to modify this partnership",
+      );
+    }
+    // Remove the document from the partnership
+    const existingDocs = partnership.documents || [];
+    const docToRemove = existingDocs.find(
+      (doc) => doc.name === args.documentName,
+    );
+    const updatedDocs = existingDocs.filter(
+      (doc) => doc.name !== args.documentName,
+    );
+
+    // Delete the file from storage if it exists and is a storage ID
+    if (docToRemove?.url && !docToRemove.url.includes("https://")) {
+      await ctx.storage.delete(docToRemove.url as Id<"_storage">);
+    }
+
+    await ctx.db.patch(args.partnershipId, {
+      documents: updatedDocs.length > 0 ? updatedDocs : undefined,
+    });
   },
 });

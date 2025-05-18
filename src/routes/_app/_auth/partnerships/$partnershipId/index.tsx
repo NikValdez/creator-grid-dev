@@ -4,8 +4,10 @@ import {
   Calendar,
   FileText,
   Link as LinkIcon,
+  Loader2,
   Mail,
   Phone,
+  Trash2,
   Upload,
 } from "lucide-react";
 import {
@@ -14,21 +16,23 @@ import {
 } from "@/components/PartnershipTermsDialog";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { formatCurrency, formatDate } from "@/utils/format";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConvexError } from "convex/values";
 import { CreatorChat } from "@/components/CreatorChat";
+import { ERRORS } from "~/errors";
 import { Id } from "@cvx/_generated/dataModel";
+import { PartnershipDocumentUpload } from "@/components/PartnershipDocumentUpload";
 import { PayoutCalculator } from "@/components/PayoutCalculator";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
-import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation } from "@tanstack/react-query";
-import { useQuery } from "convex/react";
 import { useToast } from "@/components/ui/use-toast";
 
 export const Route = createFileRoute(
@@ -45,6 +49,7 @@ export const Route = createFileRoute(
 function PartnershipDetails() {
   const [activeTab, setActiveTab] = useState("overview");
   const [showContractForm, setShowContractForm] = useState(false);
+  const [showDocumentUpload, setShowDocumentUpload] = useState(false);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
     endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
@@ -67,8 +72,16 @@ function PartnershipDetails() {
     mutationFn: useConvexMutation(api.partnerships.createUpdatePartnership),
   });
 
-  const partnership = useQuery(api.partnerships.getPartnership, {
-    partnershipId: partnershipId as Id<"creatorContracts">,
+  const { data: partnership, isLoading: isLoadingPartnership } = useQuery(
+    convexQuery(api.partnerships.getPartnership, {
+      partnershipId: partnershipId as Id<"creatorContracts">,
+    }),
+  );
+
+  const { mutateAsync: removeDocument } = useMutation({
+    mutationFn: useConvexMutation(
+      api.partnerships.removeDocumentFromPartnership,
+    ),
   });
 
   // Combine real partnership data with mock data for the full contract interface
@@ -84,7 +97,6 @@ function PartnershipDetails() {
           partnership.partnership.minimumViewsRequiredPerVideo || 0,
         maximumPaymentCapPerVideo:
           partnership.partnership.maximumPaymentCapPerVideo || 0,
-        territoryRights: "Worldwide", // Mock data
         currency: partnership.partnership.currency || "usd", // Add currency
       },
       deliverables: {
@@ -110,7 +122,7 @@ function PartnershipDetails() {
         phone: partnership.founder?.phone,
       },
       creator: {
-        id: partnership.creator._id,
+        id: partnership.creator.creatorId,
         name: partnership.creator.name,
         profilePicture: partnership.creator.image,
       },
@@ -140,8 +152,56 @@ function PartnershipDetails() {
     };
   }, [partnership]);
 
+  useEffect(() => {
+    if (partnership) {
+      setContractDetails({
+        startDate: partnership.partnership.startDate,
+        endDate: partnership.partnership.endDate,
+        currency: partnership.partnership.currency,
+        requiredVideoCount: partnership.partnership.requiredVideoCount,
+        flatFeePerVideo: partnership.partnership.flatFeePerVideo,
+        perViewPayment: partnership.partnership.perViewPayment,
+        minimumViewsRequiredPerVideo:
+          partnership.partnership.minimumViewsRequiredPerVideo,
+        maximumPaymentCapPerVideo:
+          partnership.partnership.maximumPaymentCapPerVideo,
+      });
+    }
+  }, [partnership]);
+
+  const handleRemoveDocument = async (documentName: string) => {
+    try {
+      await removeDocument({
+        partnershipId: partnershipId as Id<"creatorContracts">,
+        documentName,
+      });
+      toast({
+        title: "Document removed",
+        description: "The document has been removed successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Error removing document",
+        description: "There was an error removing the document",
+        variant: "destructive",
+      });
+    }
+  };
+
+  if (isLoadingPartnership) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary/60" />
+      </div>
+    );
+  }
+
   if (!partnership || !contract) {
-    return <div>Partnership not found</div>;
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <div className="text-lg text-primary/60">Partnership not found</div>
+      </div>
+    );
   }
 
   const renderMainContent = () => {
@@ -496,7 +556,10 @@ function PartnershipDetails() {
                   : "bg-red-500/10 text-red-500",
             )}
           >
-            {contract.status.charAt(0).toUpperCase() + contract.status.slice(1)}
+            {contract.status === "pendingApproval"
+              ? "Pending Creator Approval"
+              : contract.status.charAt(0).toUpperCase() +
+                contract.status.slice(1)}
           </span>
         </div>
 
@@ -529,9 +592,12 @@ function PartnershipDetails() {
                         </h2>
                       </div>
                       <div className="flex flex-col gap-2">
-                        <Button className="w-full" onClick={() => {}}>
+                        <Button
+                          className="w-full"
+                          onClick={() => setShowDocumentUpload(true)}
+                        >
                           <Upload className="h-4 w-4 mr-2" />
-                          Upload Files
+                          Upload Document
                         </Button>
                         {contract.status === "active" && (
                           <Button
@@ -571,11 +637,29 @@ function PartnershipDetails() {
                                 )}
                               </p>
                             </div>
-                            <Button variant="ghost" size="icon" asChild>
-                              <Link to={doc.url} target="_blank">
-                                <LinkIcon className="h-4 w-4" />
-                              </Link>
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              <Button variant="ghost" size="icon" asChild>
+                                <Link
+                                  to={
+                                    typeof doc.url === "string"
+                                      ? doc.url
+                                      : `/api/storage/${doc.url}`
+                                  }
+                                  target="_blank"
+                                >
+                                  <LinkIcon className="h-4 w-4" />
+                                </Link>
+                              </Button>
+                              {appId && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleRemoveDocument(doc.name)}
+                                >
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -761,6 +845,12 @@ function PartnershipDetails() {
         </Tabs>
       </div>
 
+      <PartnershipDocumentUpload
+        open={showDocumentUpload}
+        onOpenChange={setShowDocumentUpload}
+        partnershipId={partnershipId as Id<"creatorContracts">}
+      />
+
       <PartnershipTermsDialog
         open={showContractForm}
         onOpenChange={setShowContractForm}
@@ -781,7 +871,10 @@ function PartnershipDetails() {
             console.error(error);
             toast({
               title: "Error updating contract",
-              description: "Please try again",
+              description:
+                error instanceof ConvexError
+                  ? error.data
+                  : ERRORS.SOMETHING_WENT_WRONG,
             });
           }
         }}
