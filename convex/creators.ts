@@ -1,10 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import {
-  internalMutation,
-  internalQuery,
-  mutation,
-  query,
-} from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
 
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -59,15 +54,24 @@ export const getCreatorByUserId = query({
       .query("creators")
       .withIndex("by_user", (q) => q.eq("userId", args.userId as Id<"users">))
       .first();
+
     if (!creator) return null;
+
+    const creatorSocials = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
     return {
       _id: creator._id,
       _creationTime: creator._creationTime,
       userId: creator.userId,
       bio: creator.bio,
-      tiktokHandle: creator.tiktokHandle,
-      instagramHandle: creator.instagramHandle,
-      youtubeHandle: creator.youtubeHandle,
+      tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => tiktok.handle),
+      instagramHandles: creatorSocials?.instagram?.map(
+        (instagram) => instagram.handle,
+      ),
+      youtubeHandles: creatorSocials?.youtube?.map((youtube) => youtube.handle),
     };
   },
 });
@@ -85,6 +89,16 @@ export const getCreatorByCreatorId = query({
     if (!creator) {
       throw new Error("Creator not found");
     }
+
+    const creatorSocials = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
+    if (!creatorSocials) {
+      throw new Error("Creator socials not found");
+    }
+
     const userInfo = await ctx.db.get(creator?.userId as Id<"users">);
     if (!userInfo) {
       throw new Error("User not found");
@@ -97,36 +111,11 @@ export const getCreatorByCreatorId = query({
       bio: creator.bio,
       profileImage: userInfo.image,
       phone: userInfo.phone,
-      tiktokHandle: creator.tiktokHandle,
-      instagramHandle: creator.instagramHandle,
-      youtubeHandle: creator.youtubeHandle,
+      tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => tiktok.handle),
+      instagramHandles: creatorSocials?.instagram?.map(
+        (instagram) => instagram.handle,
+      ),
+      youtubeHandles: creatorSocials?.youtube?.map((youtube) => youtube.handle),
     };
-  },
-});
-
-export const updateCreatorProfile = internalMutation({
-  args: {
-    creatorId: v.id("creators"),
-    instagramAccessToken: v.optional(v.string()),
-    tiktokAccessToken: v.optional(v.string()),
-    tiktokRefreshToken: v.optional(v.string()),
-    youtubeAccessToken: v.optional(v.string()),
-    youtubeRefreshToken: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    const creator = await ctx.db.get(args.creatorId);
-    if (!creator) {
-      throw new Error("Creator not found");
-    }
-
-    await ctx.db.patch(args.creatorId, {
-      instagramAccessToken:
-        args.instagramAccessToken ?? creator.instagramAccessToken,
-      tiktokAccessToken: args.tiktokAccessToken ?? creator.tiktokAccessToken,
-      tiktokRefreshToken: args.tiktokRefreshToken ?? creator.tiktokRefreshToken,
-      youtubeAccessToken: args.youtubeAccessToken ?? creator.youtubeAccessToken,
-      youtubeRefreshToken:
-        args.youtubeRefreshToken ?? creator.youtubeRefreshToken,
-    });
   },
 });

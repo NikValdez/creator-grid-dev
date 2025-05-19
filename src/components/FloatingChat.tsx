@@ -17,9 +17,6 @@ export default function FloatingChat({
     bio: string | undefined;
     profileImage: string | undefined;
     phone: string | undefined;
-    tiktokHandle: string | undefined;
-    instagramHandle: string | undefined;
-    youtubeHandle: string | undefined;
   };
   appId: Id<"apps">;
   isChatOpen: boolean;

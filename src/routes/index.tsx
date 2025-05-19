@@ -10,6 +10,7 @@ import { ThemeSwitcherHome } from "@/components/ui/theme-switcher";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc";
 import siteConfig from "~/site.config";
+import { useAccount } from "@/state/useAccount";
 import { useConvexAuth } from "@convex-dev/react-query";
 
 export const Route = createFileRoute("/")({
@@ -18,6 +19,9 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { isLoading, isAuthenticated } = useConvexAuth();
+  const { appId, creatorId } = useAccount();
+  console.log("appId", appId);
+  console.log("creatorId", creatorId);
   const theme = "dark";
   return (
     <div className="relative flex h-full w-full flex-col bg-card">
@@ -86,7 +90,7 @@ function Index() {
           </a>
           <Link
             to={
-              isAuthenticated
+              isAuthenticated && (appId || creatorId)
                 ? DashboardRoute.fullPath
                 : AuthLoginRoute.fullPath
             }
@@ -94,7 +98,14 @@ function Index() {
             disabled={isLoading}
           >
             {isLoading && <Loader2 className="animate-spin w-16 h-4" />}
-            {!isLoading && isAuthenticated && "Dashboard"}
+            {!isLoading &&
+              isAuthenticated &&
+              (appId || creatorId) &&
+              "Dashboard"}
+            {!isLoading &&
+              isAuthenticated &&
+              !(appId || creatorId) &&
+              "Onboarding"}
             {!isLoading && !isAuthenticated && "Get Started"}
           </Link>
         </div>

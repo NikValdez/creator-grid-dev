@@ -42,6 +42,14 @@ function ApplyPartnership() {
     creatorId: creatorId as Id<"creators">,
   });
 
+  const hasAppliedOrPartneredWithApp = useQuery(
+    api.helpers.isAppCreatorOrAppFounder,
+    {
+      creatorId: creatorId,
+      appId: selectedApp?._id,
+    },
+  );
+
   const { results: appsAvailableForPartnerships } = usePaginatedQuery(
     api.partnerships.getPaginatedAppsAvailableForPartnerships,
     {},
@@ -143,7 +151,7 @@ function ApplyPartnership() {
               selectedApp={selectedApp}
               setSelectedApp={setSelectedApp}
             />
-            {creator && (
+            {creator && hasAppliedOrPartneredWithApp && (
               <FloatingChat
                 creator={creator}
                 appId={selectedApp._id}

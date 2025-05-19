@@ -61,46 +61,40 @@ const schema = defineSchema({
   //TODO: Turn this into an array of tiktoks, instas, and youtube handles.
   creators: defineTable({
     userId: v.id("users"),
-    tiktokHandle: v.optional(v.string()),
-    instagramHandle: v.optional(v.string()),
-    youtubeHandle: v.optional(v.string()),
-
     totalViews: v.optional(v.number()),
     followerCount: v.optional(v.number()),
     postCount: v.optional(v.number()),
 
-    // these need to be encrypted as to not be stored in plain text in case of a database breach
-    // and move to the creatorAuthTokens table
-    instagramAccessToken: v.optional(v.string()),
-    tiktokAccessToken: v.optional(v.string()),
-    tiktokRefreshToken: v.optional(v.string()),
-    youtubeAccessToken: v.optional(v.string()),
-    youtubeRefreshToken: v.optional(v.string()),
     bio: v.optional(v.string()),
   }).index("by_user", ["userId"]),
 
   creatorAuthTokens: defineTable({
     creatorId: v.id("creators"),
-    instagram: v.array(
-      v.object({
-        handle: v.string(),
-        accessToken: v.string(),
-        refreshToken: v.string(),
-      }),
+    instagram: v.optional(
+      v.array(
+        v.object({
+          handle: v.string(),
+          accessToken: v.string(),
+        }),
+      ),
     ),
-    tiktok: v.array(
-      v.object({
-        handle: v.string(),
-        accessToken: v.string(),
-        refreshToken: v.string(),
-      }),
+    tiktok: v.optional(
+      v.array(
+        v.object({
+          handle: v.string(),
+          accessToken: v.string(),
+          refreshToken: v.string(),
+        }),
+      ),
     ),
-    youtube: v.array(
-      v.object({
-        handle: v.string(),
-        accessToken: v.string(),
-        refreshToken: v.string(),
-      }),
+    youtube: v.optional(
+      v.array(
+        v.object({
+          handle: v.string(),
+          accessToken: v.string(),
+          refreshToken: v.string(),
+        }),
+      ),
     ),
   }).index("by_creator", ["creatorId"]),
 

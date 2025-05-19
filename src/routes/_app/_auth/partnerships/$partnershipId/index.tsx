@@ -113,7 +113,6 @@ function PartnershipDetails() {
       },
       deliverables: {
         requiredVideoCount: partnership.partnership.requiredVideoCount,
-        platforms: ["TikTok", "Instagram", "YouTube"], // Mock data
       },
       documents: partnership.partnership.documents,
       timeline: [
@@ -306,7 +305,7 @@ function PartnershipDetails() {
                     className="flex-1"
                     variant="outline"
                     onClick={() => {
-                      setActiveTab("chat");
+                      setIsChatOpen(true);
                     }}
                   >
                     Request Changes
@@ -406,7 +405,7 @@ function PartnershipDetails() {
                       {contract.deliverables.requiredVideoCount} videos per
                       month
                     </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    {/* <div className="mt-2 flex flex-wrap gap-2">
                       {contract.deliverables.platforms.map((platform) => (
                         <span
                           key={platform}
@@ -415,7 +414,7 @@ function PartnershipDetails() {
                           {platform}
                         </span>
                       ))}
-                    </div>
+                    </div> */}
                   </div>
                 </div>
               </div>

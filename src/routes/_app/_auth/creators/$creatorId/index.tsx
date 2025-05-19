@@ -204,37 +204,41 @@ function CreatorProfile() {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-4">
-                {creator.youtubeHandle && (
+                {creator.youtubeHandles && (
                   <a
-                    href={creator.youtubeHandle}
+                    href={`https://www.youtube.com/@${creator.youtubeHandles[0]}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-primary/60 hover:text-primary"
                   >
                     <PlatformIcon platform="youtube" />
-                    <span className="text-sm">@{creator.youtubeHandle}</span>
+                    <span className="text-sm">
+                      @{creator.youtubeHandles[0]}
+                    </span>
                   </a>
                 )}
-                {creator.instagramHandle && (
+                {creator.instagramHandles && (
                   <a
-                    href={creator.instagramHandle}
+                    href={`https://www.instagram.com/${creator.instagramHandles[0]}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-primary/60 hover:text-primary"
                   >
                     <PlatformIcon platform="instagram" />
-                    <span className="text-sm">@{creator.instagramHandle}</span>
+                    <span className="text-sm">
+                      @{creator.instagramHandles[0]}
+                    </span>
                   </a>
                 )}
-                {creator.tiktokHandle && (
+                {creator.tiktokHandles && (
                   <a
-                    href={creator.tiktokHandle}
+                    href={`https://www.tiktok.com/@${creator.tiktokHandles[0]}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-primary/60 hover:text-primary"
                   >
                     <PlatformIcon platform="tiktok" />
-                    <span className="text-sm">@{creator.tiktokHandle}</span>
+                    <span className="text-sm">@{creator.tiktokHandles[0]}</span>
                   </a>
                 )}
               </div>

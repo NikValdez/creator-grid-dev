@@ -87,6 +87,11 @@ export default function CreatorOnboarding() {
             }}
           </form.Subscribe>
 
+          <p className="text-sm text-primary/60">
+            Connect at least one social media account. Don't worry, you can
+            always add more accounts later in your settings!
+          </p>
+
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="tiktokHandle"
@@ -94,8 +99,10 @@ export default function CreatorOnboarding() {
             >
               TikTok Account
             </label>
-            {creator?.tiktokHandle ? (
-              <p className="text-sm text-primary/60">@{creator.tiktokHandle}</p>
+            {creator?.tiktokHandles?.length ? (
+              <p className="text-sm text-primary/60">
+                @{creator.tiktokHandles[0]}
+              </p>
             ) : (
               <Button
                 type="button"
@@ -126,9 +133,9 @@ export default function CreatorOnboarding() {
             >
               Instagram Handle
             </label>
-            {creator?.instagramHandle ? (
+            {creator?.instagramHandles?.length ? (
               <p className="text-sm text-primary/60">
-                @{creator.instagramHandle}
+                @{creator.instagramHandles[0]}
               </p>
             ) : (
               <Button
@@ -160,8 +167,10 @@ export default function CreatorOnboarding() {
             >
               YouTube Channel
             </label>
-            {creator?.youtubeHandle ? (
-              <p className="text-sm text-primary/60">{creator.youtubeHandle}</p>
+            {creator?.youtubeHandles?.length ? (
+              <p className="text-sm text-primary/60">
+                {creator.youtubeHandles[0]}
+              </p>
             ) : (
               <Button
                 type="button"
@@ -228,17 +237,27 @@ export default function CreatorOnboarding() {
           })}
         >
           {(state) => {
+            const hasSocialMedia = Boolean(
+              creator?.instagramHandles?.length ||
+                creator?.tiktokHandles?.length ||
+                creator?.youtubeHandles?.length,
+            );
+
             return (
               <Button
                 type="submit"
                 size="sm"
                 className="w-full"
-                disabled={!state.canSubmit || state.isSubmitting}
+                disabled={
+                  !state.canSubmit || state.isSubmitting || !hasSocialMedia
+                }
               >
                 {state.isSubmitting ? (
                   <Loader2 className="animate-spin" />
-                ) : (
+                ) : hasSocialMedia ? (
                   "Complete Profile"
+                ) : (
+                  "Connect at least one social media account"
                 )}
               </Button>
             );

@@ -12,6 +12,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     TikTok({
       clientId: process.env.AUTH_TIKTOK_ID,
       clientSecret: process.env.AUTH_TIKTOK_SECRET,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       profile(profile: any, tokens) {
         const userData = profile.data.user;
         return {
@@ -56,6 +57,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
           mine: true,
         },
       },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       profile(profile: any, tokens: any) {
         console.log("yt profile", profile, tokens);
         const channel = profile.items?.[0];
@@ -153,28 +155,72 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
               // @ts-expect-error - this is a bug in the type system
               .withIndex("by_user", (q) => q.eq("userId", user._id))
               .first();
+
+            const creatorAuthTokens = await ctx.db
+              .query("creatorAuthTokens")
+              // @ts-expect-error - this is a bug in the type system
+              .withIndex("by_creator", (q) => q.eq("creatorId", creator?._id))
+              .first();
+
             if (creator) {
               if (args.provider.id === "tiktok") {
                 if (!args.profile.refreshToken || !args.profile.accessToken) {
                   throw new Error("No refresh token or access token");
                 }
-                await ctx.db.patch(creator._id, {
-                  tiktokHandle: args.profile.email,
-                  tiktokAccessToken: args.profile.accessToken as string,
-                  tiktokRefreshToken: args.profile.refreshToken as string,
-                });
+
+                if (creatorAuthTokens) {
+                  const existingTokenIndex = (
+                    creatorAuthTokens.tiktok ?? []
+                  ).findIndex(
+                    (token: { handle: string }) =>
+                      token.handle === args.profile.email,
+                  );
+
+                  await ctx.db.patch(creatorAuthTokens._id, {
+                    tiktok:
+                      existingTokenIndex >= 0
+                        ? creatorAuthTokens.tiktok.map(
+                            (token: { handle: string }, i: number) =>
+                              i === existingTokenIndex
+                                ? {
+                                    ...token,
+                                    accessToken: args.profile.accessToken,
+                                    refreshToken: args.profile.refreshToken,
+                                  }
+                                : token,
+                          )
+                        : [
+                            ...(creatorAuthTokens.tiktok ?? []),
+                            {
+                              handle: args.profile.email,
+                              accessToken: args.profile.accessToken,
+                              refreshToken: args.profile.refreshToken,
+                            },
+                          ],
+                  });
+                } else {
+                  await ctx.db.insert("creatorAuthTokens", {
+                    creatorId: creator._id,
+                    tiktok: [
+                      {
+                        handle: args.profile.email,
+                        accessToken: args.profile.accessToken,
+                        refreshToken: args.profile.refreshToken,
+                      },
+                    ],
+                  });
+                }
               } else if (args.provider.id === "instagram") {
                 if (!args.profile.accessToken) {
                   throw new Error("No access token");
                 }
-                await ctx.db.patch(creator._id, {
-                  instagramHandle: args.profile.email,
-                });
+                console.log("Saving instagram access token");
                 await ctx.scheduler.runAfter(
                   0,
                   internal.socials.saveInstagramAccessToken,
                   {
                     creatorId: creator._id,
+                    handle: args.profile.email as string,
                     shortLivedAccessToken: args.profile.accessToken as string,
                   },
                 );
@@ -182,24 +228,67 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                 if (!args.profile.refreshToken || !args.profile.accessToken) {
                   throw new Error("No refresh token or access token");
                 }
-                await ctx.db.patch(creator._id, {
-                  youtubeHandle: args.profile.name,
-                  youtubeAccessToken: args.profile.accessToken as string,
-                  youtubeRefreshToken: args.profile.refreshToken as string,
-                });
-              }
 
-              return user._id;
+                if (creatorAuthTokens) {
+                  const existingTokenIndex = (
+                    creatorAuthTokens.youtube ?? []
+                  ).findIndex(
+                    (token: { handle: string }) =>
+                      token.handle === args.profile.email,
+                  );
+
+                  await ctx.db.patch(creatorAuthTokens._id, {
+                    youtube:
+                      existingTokenIndex >= 0
+                        ? creatorAuthTokens.youtube.map(
+                            (token: { handle: string }, i: number) =>
+                              i === existingTokenIndex
+                                ? {
+                                    ...token,
+                                    accessToken: args.profile.accessToken,
+                                    refreshToken: args.profile.refreshToken,
+                                  }
+                                : token,
+                          )
+                        : [
+                            ...(creatorAuthTokens.youtube ?? []),
+                            {
+                              handle: args.profile.email,
+                              accessToken: args.profile.accessToken,
+                              refreshToken: args.profile.refreshToken,
+                            },
+                          ],
+                  });
+                } else {
+                  await ctx.db.insert("creatorAuthTokens", {
+                    creatorId: creator._id,
+                    youtube: [
+                      {
+                        handle: args.profile.email,
+                        accessToken: args.profile.accessToken,
+                        refreshToken: args.profile.refreshToken,
+                      },
+                    ],
+                  });
+                }
+              }
             } else {
               if (args.provider.id === "tiktok") {
                 if (!args.profile.refreshToken || !args.profile.accessToken) {
                   throw new Error("No refresh token or access token");
                 }
-                await ctx.db.insert("creators", {
+                const creatorId = await ctx.db.insert("creators", {
                   userId: user._id,
-                  tiktokHandle: args.profile.email,
-                  tiktokAccessToken: args.profile.accessToken as string,
-                  tiktokRefreshToken: args.profile.refreshToken as string,
+                });
+                await ctx.db.insert("creatorAuthTokens", {
+                  creatorId: creatorId,
+                  tiktok: [
+                    {
+                      handle: args.profile.email,
+                      accessToken: args.profile.accessToken,
+                      refreshToken: args.profile.refreshToken,
+                    },
+                  ],
                 });
               } else if (args.provider.id === "instagram") {
                 if (!args.profile.accessToken) {
@@ -207,13 +296,13 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                 }
                 const creatorId = await ctx.db.insert("creators", {
                   userId: user._id,
-                  instagramHandle: args.profile.email,
                 });
                 await ctx.scheduler.runAfter(
                   0,
                   internal.socials.saveInstagramAccessToken,
                   {
                     creatorId: creatorId,
+                    handle: args.profile.email as string,
                     shortLivedAccessToken: args.profile.accessToken as string,
                   },
                 );
@@ -221,15 +310,24 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                 if (!args.profile.refreshToken || !args.profile.accessToken) {
                   throw new Error("No refresh token or access token");
                 }
-                await ctx.db.insert("creators", {
+                const creatorId = await ctx.db.insert("creators", {
                   userId: user._id,
-                  youtubeHandle: args.profile.name,
-                  youtubeAccessToken: args.profile.accessToken as string,
-                  youtubeRefreshToken: args.profile.refreshToken as string,
+                });
+
+                await ctx.db.insert("creatorAuthTokens", {
+                  creatorId: creatorId,
+                  youtube: [
+                    {
+                      handle: args.profile.email,
+                      accessToken: args.profile.accessToken,
+                      refreshToken: args.profile.refreshToken,
+                    },
+                  ],
                 });
               }
-              return user._id as any;
             }
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            return user._id as any;
           }
         }
       } else {

@@ -19,9 +19,6 @@ interface CreatorChatProps {
     bio: string | undefined;
     profileImage: string | undefined;
     phone: string | undefined;
-    tiktokHandle: string | undefined;
-    instagramHandle: string | undefined;
-    youtubeHandle: string | undefined;
   };
   appId: Id<"apps">;
   className?: string;
