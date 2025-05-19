@@ -24,8 +24,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
-import { CreatorChat } from "@/components/CreatorChat";
 import { ERRORS } from "~/errors";
+import FloatingChat from "@/components/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
 import { PartnershipDocumentUpload } from "@/components/PartnershipDocumentUpload";
 import { PayoutCalculator } from "@/components/PayoutCalculator";
@@ -39,6 +39,7 @@ export const Route = createFileRoute(
   "/_app/_auth/partnerships/$partnershipId/",
 )({
   component: PartnershipDetails,
+  //TODO: make sure you can't access this page if you're not the creator or one of the founder
   beforeLoad: () => ({
     title: `${siteConfig.siteTitle} - Partnership Details`,
     headerTitle: "Partnership Details",
@@ -50,6 +51,7 @@ function PartnershipDetails() {
   const [activeTab, setActiveTab] = useState("overview");
   const [showContractForm, setShowContractForm] = useState(false);
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
     endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
@@ -72,9 +74,19 @@ function PartnershipDetails() {
     mutationFn: useConvexMutation(api.partnerships.createUpdatePartnership),
   });
 
+  const { mutateAsync: approvePartnership } = useMutation({
+    mutationFn: useConvexMutation(api.partnerships.approvePartnership),
+  });
+
   const { data: partnership, isLoading: isLoadingPartnership } = useQuery(
     convexQuery(api.partnerships.getPartnership, {
       partnershipId: partnershipId as Id<"creatorContracts">,
+    }),
+  );
+
+  const { data: creator } = useQuery(
+    convexQuery(api.creators.getCreatorByCreatorId, {
+      creatorId: partnership?.partnership.creatorId,
     }),
   );
 
@@ -113,7 +125,10 @@ function PartnershipDetails() {
         {
           date: new Date(partnership.partnership.endDate).toISOString(),
           event: "Contract End",
-          status: "upcoming" as const,
+          status:
+            new Date(partnership.partnership.endDate) < new Date()
+              ? ("completed" as const)
+              : ("upcoming" as const),
         },
       ],
       founderContact: {
@@ -213,8 +228,9 @@ function PartnershipDetails() {
               Partnership Pending
             </h2>
             <p className="mt-2 text-center text-sm text-primary/60 max-w-md">
-              Waiting for the creator to approve the partnership terms. You can
-              still edit the terms while waiting for approval.
+              {appId
+                ? "Waiting for the creator to approve the partnership terms. You can still edit the terms while waiting for approval."
+                : "Please review the partnership terms below. You can accept them or request changes."}
             </p>
             <div className="rounded-lg bg-secondary p-6 w-full max-w-lg space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -249,13 +265,54 @@ function PartnershipDetails() {
                   </p>
                 </div>
               </div>
-              <Button
-                className="w-full mt-4"
-                variant="outline"
-                onClick={() => setShowContractForm(true)}
-              >
-                Edit Terms
-              </Button>
+              {appId ? (
+                <Button
+                  className="w-full mt-4"
+                  variant="outline"
+                  onClick={() => setShowContractForm(true)}
+                >
+                  Edit Terms
+                </Button>
+              ) : (
+                <div className="flex gap-3 mt-4">
+                  <Button
+                    className="flex-1"
+                    onClick={async () => {
+                      try {
+                        await approvePartnership({
+                          partnershipId:
+                            partnershipId as Id<"creatorContracts">,
+                        });
+                        toast({
+                          title: "Congratulations!",
+                          description:
+                            "The partnership has been approved. You can now start creating content for the app.",
+                        });
+                      } catch (error) {
+                        toast({
+                          title: "Error approving partnership",
+                          description:
+                            error instanceof ConvexError
+                              ? error.data
+                              : ERRORS.SOMETHING_WENT_WRONG,
+                          variant: "destructive",
+                        });
+                      }
+                    }}
+                  >
+                    Accept Terms
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    variant="outline"
+                    onClick={() => {
+                      setActiveTab("chat");
+                    }}
+                  >
+                    Request Changes
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </Card>
@@ -315,7 +372,7 @@ function PartnershipDetails() {
                 <div>
                   <p className="text-sm text-primary/60">Per View Payment</p>
                   <p className="text-sm font-medium text-primary">
-                    {formatCurrency(contract.contractTerms.perViewPayment)}
+                    {formatCurrency(contract.contractTerms.perViewPayment, 3)}
                   </p>
                 </div>
                 <div>
@@ -421,7 +478,7 @@ function PartnershipDetails() {
             <div>
               <p className="text-sm text-primary/60">Per View Payment</p>
               <p className="text-sm font-medium text-primary">
-                {formatCurrency(contract.contractTerms.perViewPayment)}
+                {formatCurrency(contract.contractTerms.perViewPayment, 3)}
               </p>
             </div>
             <div>
@@ -462,9 +519,12 @@ function PartnershipDetails() {
             <div className="mt-4 space-y-4">
               <div className="rounded-lg bg-secondary p-4">
                 <p className="font-medium text-primary">
-                  {contract.deliverables.requiredVideoCount} videos per month
+                  {contract.deliverables.requiredVideoCount}{" "}
+                  {contract.deliverables.requiredVideoCount === 1
+                    ? "video per month"
+                    : "videos per month"}
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                {/* <div className="mt-2 flex flex-wrap gap-2">
                   {contract.deliverables.platforms.map((platform) => (
                     <span
                       key={platform}
@@ -473,7 +533,7 @@ function PartnershipDetails() {
                       {platform}
                     </span>
                   ))}
-                </div>
+                </div> */}
               </div>
             </div>
           </div>
@@ -569,12 +629,6 @@ function PartnershipDetails() {
             {contract.status === "active" && contract.performance && (
               <TabsTrigger value="performance">Performance</TabsTrigger>
             )}
-            <TabsTrigger value="chat" className="relative">
-              Chat
-              <span className="absolute -right-2 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-medium text-primary-foreground">
-                3
-              </span>
-            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview">
@@ -718,13 +772,15 @@ function PartnershipDetails() {
                             {contract.founderContact.email}
                           </p>
                         </div>
-                        <div className="rounded-lg bg-secondary p-4">
-                          <p className="text-sm text-primary/60">Phone</p>
-                          <p className="flex items-center gap-2 text-sm font-medium text-primary">
-                            <Phone className="h-4 w-4" />
-                            {contract.founderContact.phone}
-                          </p>
-                        </div>
+                        {contract.founderContact.phone && (
+                          <div className="rounded-lg bg-secondary p-4">
+                            <p className="text-sm text-primary/60">Phone</p>
+                            <p className="flex items-center gap-2 text-sm font-medium text-primary">
+                              <Phone className="h-4 w-4" />
+                              {contract.founderContact.phone}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </Card>
@@ -833,16 +889,17 @@ function PartnershipDetails() {
               </div>
             </TabsContent>
           )}
-
-          <TabsContent value="chat" className="h-[calc(100vh-12rem)]">
-            <Card className="h-full">
-              <CreatorChat
-                creatorName={contract.creator.name}
-                className="h-full rounded-lg"
-              />
-            </Card>
-          </TabsContent>
         </Tabs>
+
+        {/* Add FloatingChat component */}
+        {partnership?.app?._id && creator && (
+          <FloatingChat
+            creator={creator}
+            appId={partnership?.app?._id}
+            isChatOpen={isChatOpen}
+            setIsChatOpen={setIsChatOpen}
+          />
+        )}
       </div>
 
       <PartnershipDocumentUpload

@@ -74,21 +74,32 @@ export const getCreatorByUserId = query({
 
 export const getCreatorByCreatorId = query({
   args: {
-    creatorId: v.id("creators"),
+    creatorId: v.optional(v.id("creators")),
   },
   handler: async (ctx, args) => {
+    if (!args.creatorId) {
+      return null;
+    }
+
     const creator = await ctx.db.get(args.creatorId);
+    if (!creator) {
+      throw new Error("Creator not found");
+    }
     const userInfo = await ctx.db.get(creator?.userId as Id<"users">);
+    if (!userInfo) {
+      throw new Error("User not found");
+    }
 
     return {
-      name: userInfo?.name,
-      email: userInfo?.email,
-      bio: creator?.bio,
-      profileImage: userInfo?.image,
-      phone: userInfo?.phone,
-      tiktokHandle: creator?.tiktokHandle,
-      instagramHandle: creator?.instagramHandle,
-      youtubeHandle: creator?.youtubeHandle,
+      id: creator._id,
+      name: userInfo.name,
+      email: userInfo.email,
+      bio: creator.bio,
+      profileImage: userInfo.image,
+      phone: userInfo.phone,
+      tiktokHandle: creator.tiktokHandle,
+      instagramHandle: creator.instagramHandle,
+      youtubeHandle: creator.youtubeHandle,
     };
   },
 });

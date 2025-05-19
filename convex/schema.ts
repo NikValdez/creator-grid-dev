@@ -203,6 +203,17 @@ const schema = defineSchema({
       "appId",
     ]),
 
+  chatMessages: defineTable({
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+    senderId: v.union(v.id("creators"), v.id("users")), // creator or founder
+    message: v.string(),
+    media: v.optional(v.id("_storage")),
+  })
+    .index("by_creator_and_app", ["creatorId", "appId"])
+    .index("by_creator", ["creatorId"])
+    .index("by_app", ["appId"]),
+
   apps: defineTable({
     name: v.string(),
     description: v.string(),

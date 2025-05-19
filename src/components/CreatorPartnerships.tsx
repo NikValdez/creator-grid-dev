@@ -97,11 +97,15 @@ export default function CreatorPartnerships() {
                 App Name
               </th>
               <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                Start Date
+                {items?.[0] && "startDate" in items[0]
+                  ? "Start Date"
+                  : "Application Date"}
               </th>
-              <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                End Date
-              </th>
+              {items?.[0] && "endDate" in items[0] && (
+                <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                  End Date
+                </th>
+              )}
               <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                 Status
               </th>
@@ -125,26 +129,34 @@ export default function CreatorPartnerships() {
                     {item.app?.name || "Unknown App"}
                   </td>
                   <td className="px-6 py-4 text-sm text-primary">
-                    {"startDate" in item
-                      ? formatDate(new Date(item.startDate).toISOString())
-                      : "-"}
+                    {formatDate(
+                      new Date(
+                        "startDate" in item
+                          ? item.startDate
+                          : item._creationTime,
+                      ).toISOString(),
+                    )}
                   </td>
-                  <td className="px-6 py-4 text-sm text-primary">
-                    {"endDate" in item
-                      ? formatDate(new Date(item.endDate).toISOString())
-                      : "-"}
-                  </td>
+                  {"endDate" in item && (
+                    <td className="px-6 py-4 text-sm text-primary">
+                      {formatDate(new Date(item.endDate).toISOString())}
+                    </td>
+                  )}
                   <td className="px-6 py-4 text-sm">
                     <span
                       className={cn("font-medium", getStatusColor(item.status))}
                     >
-                      {item.status
-                        .split("_")
-                        .map(
-                          (word: string) =>
-                            word.charAt(0).toUpperCase() + word.slice(1),
-                        )
-                        .join(" ")}
+                      {"status" in item &&
+                      item.status === "pendingApproval" &&
+                      "startDate" in item
+                        ? "Pending Your Approval"
+                        : item.status
+                            .split("_")
+                            .map(
+                              (word: string) =>
+                                word.charAt(0).toUpperCase() + word.slice(1),
+                            )
+                            .join(" ")}
                     </span>
                   </td>
                 </tr>

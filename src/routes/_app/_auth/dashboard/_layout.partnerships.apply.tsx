@@ -1,7 +1,8 @@
+import { Doc, Id } from "@cvx/_generated/dataModel";
 import { useEffect, useState } from "react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 
 import { Card } from "@/components/ui/card";
-import { Doc } from "@cvx/_generated/dataModel";
 import { ExternalLink } from "lucide-react";
 import FloatingChat from "@/components/FloatingChat";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import PartnershipApplication from "@/components/PartnershipApplication";
 import { api } from "@cvx/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
 import siteConfig from "~/site.config";
-import { usePaginatedQuery } from "convex/react";
+import { useAccount } from "@/state/useAccount";
 
 export const Route = createFileRoute(
   "/_app/_auth/dashboard/_layout/partnerships/apply",
@@ -34,6 +35,12 @@ function ApplyPartnership() {
 
   const search = Route.useSearch();
   const { selectedAppId } = search;
+
+  const { creatorId } = useAccount();
+
+  const creator = useQuery(api.creators.getCreatorByCreatorId, {
+    creatorId: creatorId as Id<"creators">,
+  });
 
   const { results: appsAvailableForPartnerships } = usePaginatedQuery(
     api.partnerships.getPaginatedAppsAvailableForPartnerships,
@@ -136,11 +143,14 @@ function ApplyPartnership() {
               selectedApp={selectedApp}
               setSelectedApp={setSelectedApp}
             />
-            <FloatingChat
-              creatorName={selectedApp.name}
-              isChatOpen={isChatOpen}
-              setIsChatOpen={setIsChatOpen}
-            />
+            {creator && (
+              <FloatingChat
+                creator={creator}
+                appId={selectedApp._id}
+                isChatOpen={isChatOpen}
+                setIsChatOpen={setIsChatOpen}
+              />
+            )}
           </div>
         )}
       </div>

@@ -344,6 +344,45 @@ export const createUpdatePartnership = mutation({
   },
 });
 
+export const approvePartnership = mutation({
+  args: {
+    partnershipId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const partnership = await ctx.db.get(args.partnershipId);
+
+    if (!partnership) {
+      throw new ConvexError("Partnership not found");
+    }
+
+    const creator = await ctx.db.get(partnership.creatorId);
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    if (partnership.status !== "pendingApproval") {
+      throw new ConvexError("Partnership is not pending approval");
+    }
+
+    if (userId !== creator.userId) {
+      throw new ConvexError(
+        "You are not authorized to approve this partnership",
+      );
+    }
+
+    await ctx.db.patch(args.partnershipId, {
+      status: "active",
+    });
+  },
+});
+
 export const getPartnership = query({
   args: {
     partnershipId: v.id("creatorContracts"),
@@ -378,6 +417,10 @@ export const getPartnership = query({
       .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
       .collect();
 
+    if (!appFounders.length) {
+      throw new ConvexError("App founders not found");
+    }
+
     let isCreator = false;
     let isAppFounder = false;
 
@@ -389,7 +432,10 @@ export const getPartnership = query({
       isAppFounder = true;
     }
 
-    const founder = await ctx.db.get(userId);
+    const founder = await ctx.db.get(
+      appFounders.find((appFounder) => appFounder.role === "admin")
+        ?.userId as Id<"users">,
+    );
 
     if (!isCreator && !isAppFounder) {
       throw new ConvexError(

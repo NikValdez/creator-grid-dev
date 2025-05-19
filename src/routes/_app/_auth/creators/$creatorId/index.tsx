@@ -450,11 +450,14 @@ function CreatorProfile() {
         </div>
 
         {/* Chat Widget */}
-        <FloatingChat
-          creatorName={creator?.name || ""}
-          isChatOpen={isChatOpen}
-          setIsChatOpen={setIsChatOpen}
-        />
+        {appId && (
+          <FloatingChat
+            creator={creator}
+            appId={appId}
+            isChatOpen={isChatOpen}
+            setIsChatOpen={setIsChatOpen}
+          />
+        )}
 
         {/* Rejection Dialog */}
         <Dialog

@@ -1,14 +1,27 @@
 import { Button } from "./ui/button";
 import { CreatorChat } from "./CreatorChat";
+import { Id } from "@cvx/_generated/dataModel";
 import { MessageCircle } from "lucide-react";
 import { cn } from "@/utils/misc";
 
 export default function FloatingChat({
-  creatorName,
+  creator,
+  appId,
   isChatOpen,
   setIsChatOpen,
 }: {
-  creatorName: string;
+  creator: {
+    id: Id<"creators">;
+    name: string | undefined;
+    email: string | undefined;
+    bio: string | undefined;
+    profileImage: string | undefined;
+    phone: string | undefined;
+    tiktokHandle: string | undefined;
+    instagramHandle: string | undefined;
+    youtubeHandle: string | undefined;
+  };
+  appId: Id<"apps">;
   isChatOpen: boolean;
   setIsChatOpen: (isOpen: boolean) => void;
 }) {
@@ -23,7 +36,8 @@ export default function FloatingChat({
         )}
       >
         <CreatorChat
-          creatorName={creatorName}
+          creator={creator}
+          appId={appId}
           className="w-96 h-[400px] rounded-lg border shadow-lg bg-background"
           onClose={() => setIsChatOpen(false)}
         />
