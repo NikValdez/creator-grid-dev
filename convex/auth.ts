@@ -12,6 +12,14 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     TikTok({
       clientId: process.env.AUTH_TIKTOK_ID,
       clientSecret: process.env.AUTH_TIKTOK_SECRET,
+
+      authorization: {
+        url: "https://www.tiktok.com/v2/auth/authorize",
+        params: {
+          client_key: process.env.AUTH_TIKTOK_ID,
+          scope: "user.info.profile,user.info.stats",
+        },
+      },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       profile(profile: any, tokens) {
         const userData = profile.data.user;

@@ -1,3 +1,4 @@
+import { ConvexError, v } from "convex/values";
 import {
   internalAction,
   internalMutation,
@@ -5,7 +6,6 @@ import {
 } from "./_generated/server";
 
 import { internal } from "./_generated/api";
-import { v } from "convex/values";
 
 export const saveInstagramAccessToken = internalAction({
   args: {
@@ -265,6 +265,100 @@ export const refreshYouTubeAccessToken = internalAction({
         refreshToken: data.refresh_token || youtubeAccount.refreshToken,
       });
     }
+  },
+});
+
+export const updateFollowerCount = internalAction({
+  args: {
+    userId: v.id("users"),
+  },
+  async handler(ctx, args) {
+    const creator = await ctx.runQuery(internal.creators.getCreatorInternal, {
+      userId: args.userId,
+    });
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const creatorAuthTokens = await ctx.runQuery(
+      internal.socials.getCreatorAuthTokens,
+      {
+        creatorId: creator._id,
+      },
+    );
+
+    let followerCount = 0;
+    let mediaCount = 0;
+
+    for (const platform of ["instagram", "tiktok", "youtube"] as const) {
+      const platformAuthTokens = creatorAuthTokens?.[platform];
+      if (!platformAuthTokens || !platformAuthTokens.length) {
+        continue;
+      }
+
+      for (const account of platformAuthTokens) {
+        if (platform === "instagram") {
+          const response = await fetch(
+            `https://graph.instagram.com/me?fields=followers_count,media_count&access_token=${account.accessToken}`,
+          );
+          const data = await response.json();
+          console.log(`INSTAGRAM: ${account.handle}`, data);
+          if (data.followers_count) {
+            console.log(
+              `INSTAGRAM: ${account.handle} has ${data.followers_count} followers and ${data.media_count} posts`,
+            );
+            followerCount += data.followers_count;
+            mediaCount += data.media_count;
+          }
+        } else if (platform === "tiktok") {
+          const response = await fetch(
+            `https://open.tiktokapis.com/v2/user/info/?fields=follower_count,video_count`,
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${account.accessToken}`,
+              },
+            },
+          );
+          const data = await response.json();
+          console.log(`TIKTOK: ${account.handle}`, data);
+          if (data.data?.user?.follower_count) {
+            console.log(
+              `TIKTOK: ${account.handle} has ${data.data.user.follower_count} followers and ${data.data.user.video_count} videos`,
+            );
+            followerCount += data.data.user.follower_count;
+            mediaCount += data.data.user.video_count;
+          }
+        } else if (platform === "youtube") {
+          const response = await fetch(
+            `https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true`,
+            {
+              headers: {
+                Authorization: `Bearer ${account.accessToken}`,
+                Accept: "application/json",
+              },
+            },
+          );
+          const data = await response.json();
+          console.log(`YOUTUBE: ${account.handle}`, data);
+          if (data.items?.[0]?.statistics) {
+            const stats = data.items[0].statistics;
+            console.log(
+              `YOUTUBE: ${account.handle} has ${stats.subscriberCount} subscribers and ${stats.videoCount} videos`,
+            );
+            followerCount += parseInt(stats.subscriberCount);
+            mediaCount += parseInt(stats.videoCount);
+          }
+        }
+      }
+    }
+
+    await ctx.runMutation(internal.creators.updateCreatorInternal, {
+      creatorId: creator._id,
+      followerCount: followerCount,
+      postCount: mediaCount,
+    });
   },
 });
 
