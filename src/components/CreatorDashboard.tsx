@@ -22,16 +22,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import {
   formatCurrency,
   formatDate,
   formatNumber,
   truncateText,
 } from "@/utils/format";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
-import AppLogo from "./AppLogo";
 import { Button } from "./ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { ConvexError } from "convex/values";
 import { DateRange } from "react-day-picker";
 import { Route as DiscoverPartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import PlatformIcon from "./PlatformIcon";
@@ -39,24 +41,68 @@ import StatCard from "./StatCard";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
-import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
-import { mockStats } from "@/data/mockData";
-import { usePaginatedQuery } from "convex/react";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useToast } from "./ui/use-toast";
 
 const NewPostDialog = ({
   creatorApps,
+  creatorContracts,
 }: {
   creatorApps: Partial<Doc<"apps">>[] | undefined;
+  creatorContracts:
+    | Array<{
+        contract: {
+          _id: Id<"creatorContracts">;
+          appId: Id<"apps">;
+        };
+        app: {
+          id: Id<"apps">;
+          name: string;
+        };
+      }>
+    | undefined;
 }) => {
+  const { toast } = useToast();
   const [url, setUrl] = useState("");
   const [selectedApp, setSelectedApp] = useState("");
+  const { mutateAsync: createPost } = useMutation({
+    mutationFn: useConvexMutation(api.videos.addPartnershipVideo),
+  });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle form submission here
+    if (!selectedApp || !url) return;
+
+    const contract = creatorContracts?.find(
+      (contract) => contract.app.id === selectedApp,
+    );
+
+    if (!contract) {
+      console.error("No contract found for selected app");
+      return;
+    }
+
+    try {
+      await createPost({
+        url,
+        contractId: contract.contract._id as Id<"creatorContracts">,
+      });
+
+      // Reset form
+      setUrl("");
+      setSelectedApp("");
+    } catch (error) {
+      console.error("Failed to create post:", error);
+      toast({
+        title: "Failed to create post",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "An error occurred, please make sure you own this content and check if you've linked the social media account to your profile",
+        variant: "destructive",
+      });
+    }
   };
 
   if (creatorApps?.length === 0) {
@@ -137,7 +183,11 @@ const NewPostDialog = ({
           <DialogFooter className="mt-4">
             <button
               type="submit"
-              className={buttonVariants({ variant: "default" })}
+              disabled={!selectedApp || !url}
+              className={cn(
+                buttonVariants({ variant: "default" }),
+                (!selectedApp || !url) && "opacity-50 cursor-not-allowed",
+              )}
             >
               Add Post
             </button>
@@ -148,77 +198,75 @@ const NewPostDialog = ({
   );
 };
 
-const ContentGoalsCard = () => {
-  // Hardcoded data for 5 apps with their video requirements
-  const appsProgress = [
-    {
-      appName: "HealthyFit",
-      remaining: 2,
-      total: 4,
-      progress: 50,
-      platforms: ["TikTok", "Instagram"],
-      partnershipId: "1",
-    },
-    {
-      appName: "GameStream",
-      remaining: 3,
-      total: 3,
-      progress: 0,
-      platforms: ["YouTube", "TikTok"],
-      partnershipId: "2",
-    },
-    {
-      appName: "TaskMaster",
-      remaining: 1,
-      total: 5,
-      progress: 80,
-      platforms: ["Instagram"],
-      partnershipId: "3",
-    },
-    {
-      appName: "PostPro",
-      remaining: 4,
-      total: 4,
-      progress: 0,
-      platforms: ["TikTok"],
-      partnershipId: "4",
-    },
-    {
-      appName: "FitFlow",
-      remaining: 0,
-      total: 4,
-      progress: 100,
-      platforms: ["YouTube", "Instagram"],
-      partnershipId: "5",
-    },
-  ];
+const ContentGoalsCard = ({
+  dashboardData,
+}: {
+  dashboardData:
+    | {
+        videos: Array<{
+          _id: Id<"contractVideos">;
+          title?: string;
+          postDate?: number;
+          platform?: string;
+          utm?: string;
+          earnings?: number;
+          contractId: Id<"creatorContracts">;
+          appId: Id<"apps">;
+        }>;
+        earnings: number;
+        totalPosts: number;
+        activeApps: Array<{
+          contract: {
+            _id: Id<"creatorContracts">;
+            requiredVideoCount: number;
+          };
+          app: {
+            id: Id<"apps">;
+            name: string;
+            description: string;
+          };
+          progress: {
+            required: number;
+            completed: number;
+          };
+        }>;
+      }
+    | undefined;
+}) => {
+  if (!dashboardData?.activeApps.length) {
+    return null;
+  }
 
-  // Calculate total remaining videos
-  const totalRemaining = appsProgress.reduce(
-    (sum, app) => sum + app.remaining,
+  // Calculate total progress
+  const totalRequired = dashboardData.activeApps.reduce(
+    (sum, app) => sum + app.progress.required,
     0,
   );
-  const totalRequired = appsProgress.reduce((sum, app) => sum + app.total, 0);
-  const completedVideos = totalRequired - totalRemaining;
-  const totalProgress = (completedVideos / totalRequired) * 100;
+  const totalCompleted = dashboardData.activeApps.reduce(
+    (sum, app) => sum + app.progress.completed,
+    0,
+  );
+  const totalProgress =
+    totalRequired > 0 ? (totalCompleted / totalRequired) * 100 : 0;
 
   const getProgressColor = (progress: number) => {
-    if (progress >= 100) return "text-red-500";
+    if (progress >= 100) return "text-emerald-500";
     if (progress >= 50) return "text-amber-500";
-    return "text-emerald-500";
+    return "text-red-500";
   };
 
   const targetIconColor = getProgressColor(totalProgress);
 
   return (
     <StatCard
-      icon={<Target className={cn("h-5 w-5", targetIconColor)} />}
+      backgroundColor="bg-slate-300 dark:bg-slate-700"
+      icon={<Target className={cn("h-5 w-5 ", targetIconColor)} />}
       title="Content Goals"
-      value={`${totalRemaining}/${totalRequired} to go`}
+      value={`${totalCompleted}/${totalRequired} to go`}
       subtitle={
         <div className="mt-2 space-y-2">
           <div className="flex items-center justify-between text-xs text-primary/60 mb-1">
-            <span>{completedVideos} completed</span>
+            <span>{totalCompleted} completed</span>
             <span>{totalRequired} total</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
@@ -232,38 +280,40 @@ const ContentGoalsCard = () => {
                 opacity: 0.8,
                 backgroundColor:
                   totalProgress >= 100
-                    ? "rgb(239 68 68)" // red-500
+                    ? "rgb(34 197 94)" // emerald-500
                     : totalProgress >= 50
                       ? "rgb(245 158 11)" // amber-500
-                      : "rgb(34 197 94)", // emerald-500
+                      : "rgb(239 68 68)", // red-500
               }}
             />
           </div>
           <div className="space-y-1 pt-1">
-            {appsProgress.map((app, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  <RouterLink
-                    to="/partnerships/$partnershipId"
-                    params={{ partnershipId: app.partnershipId }}
-                    className="text-primary/60 hover:text-primary hover:underline"
+            {dashboardData.activeApps.map((appData) => {
+              const progress =
+                (appData.progress.completed / appData.progress.required) * 100;
+              return (
+                <div
+                  key={appData.app.id}
+                  className="flex items-center justify-between text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <RouterLink
+                      to="/partnerships/$partnershipId"
+                      params={{ partnershipId: appData.contract._id }}
+                      className="text-primary/60 hover:text-primary hover:underline"
+                    >
+                      {appData.app.name}
+                    </RouterLink>
+                  </div>
+                  <span
+                    className={cn("font-medium", getProgressColor(progress))}
                   >
-                    {app.appName}
-                  </RouterLink>
-                  <span className="text-primary/40">
-                    ({app.platforms.join(", ")})
+                    {appData.progress.completed}/{appData.progress.required}{" "}
+                    videos
                   </span>
                 </div>
-                <span
-                  className={cn("font-medium", getProgressColor(app.progress))}
-                >
-                  {app.remaining}/{app.total} videos
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       }
@@ -272,24 +322,25 @@ const ContentGoalsCard = () => {
 };
 
 export default function CreatorDashboard() {
-  const { results: posts, isLoading: isLoadingPosts } = usePaginatedQuery(
-    api.dashboard.getPaginatedCreatorVideos,
-    {},
-    {
-      initialNumItems: 10,
-    },
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    to: new Date(),
+  });
+
+  const { data: dashboardData, isLoading: isLoadingDashboard } = useQuery(
+    convexQuery(api.dashboard.getCreatorDashboard, {
+      startDate: dateRange?.from?.getTime() ?? 0,
+      endDate: dateRange?.to?.getTime() ?? 0,
+    }),
   );
-  const { data: creatorApps, isLoading: isLoadingApps } = useQuery(
+
+  const { data: creatorApps } = useQuery(
     convexQuery(api.dashboard.getCreatorApps, {}),
   );
 
   const navigate = useNavigate();
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-    to: new Date(),
-  });
 
   const copyToClipboard = async (text: string, postId: string) => {
     try {
@@ -309,21 +360,23 @@ export default function CreatorDashboard() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <StatCard
               title="Monthly Earnings"
-              value={formatCurrency(mockStats.monthlyEarnings)}
-              subtitle="Total earnings this month"
+              value={formatCurrency(dashboardData?.earnings ?? 0)}
+              subtitle="Total earnings"
             />
             <StatCard
               title="Total Posts"
-              value={mockStats.totalPosts.toString()}
+              value={dashboardData?.totalPosts.toString() ?? "0"}
               subtitle="Content pieces created"
             />
             <StatCard
               title="Active Apps"
-              value={mockStats.activeApps.toString()}
+              value={
+                dashboardData?.dateRangeActiveApps.length.toString() ?? "0"
+              }
               subtitle="Partnerships running"
             />
           </div>
-          <ContentGoalsCard />
+          <ContentGoalsCard dashboardData={dashboardData} />
         </div>
 
         {/* Table Section */}
@@ -369,11 +422,14 @@ export default function CreatorDashboard() {
                 </PopoverContent>
               </Popover>
             </div>
-            <NewPostDialog creatorApps={creatorApps} />
+            <NewPostDialog
+              creatorApps={creatorApps}
+              creatorContracts={dashboardData?.activeApps}
+            />
           </div>
 
           <div className="overflow-x-auto">
-            {posts.length === 0 ? (
+            {dashboardData?.videos.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <p className="mb-4 text-lg text-primary/60">
                   {creatorApps?.length === 0
@@ -428,7 +484,7 @@ export default function CreatorDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {posts.map((post) => {
+                  {dashboardData?.videos.map((post) => {
                     return (
                       <tr key={post._id} className="hover:bg-secondary/50">
                         <td className="px-6 py-4">
@@ -439,21 +495,25 @@ export default function CreatorDashboard() {
                             className="text-sm text-primary hover:underline"
                             title={post.title}
                           >
-                            {truncateText(post.title)}
+                            {truncateText(post.title ?? "No title")}
                           </a>
                         </td>
                         <td className="px-6 py-4">
                           <RouterLink
                             to="/partnerships/$partnershipId"
-                            params={{ partnershipId: post.appId }}
+                            params={{ partnershipId: post.contractId }}
                             className="hover:underline"
                           >
-                            <AppLogo appId={post.appId} />
+                            {
+                              dashboardData?.dateRangeActiveApps.find(
+                                (app) => app.contract._id === post.contractId,
+                              )?.app.name
+                            }
                           </RouterLink>
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex justify-center">
-                            <PlatformIcon platform={post.platform} />
+                            <PlatformIcon platform={post.platform ?? ""} />
                           </div>
                         </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
@@ -472,7 +532,9 @@ export default function CreatorDashboard() {
                           {formatCurrency(post.earnings || 0)}
                         </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
-                          {formatDate(post.postDate.toString())}
+                          {formatDate(
+                            new Date(post.postDate ?? 0).toISOString(),
+                          )}
                         </td>
                         <td className="px-6 py-4">
                           {post.utm ? (

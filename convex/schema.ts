@@ -61,7 +61,7 @@ const schema = defineSchema({
   //TODO: Turn this into an array of tiktoks, instas, and youtube handles.
   creators: defineTable({
     userId: v.id("users"),
-    totalViews: v.optional(v.number()),
+    // totalViews: v.optional(v.number()),
     followerCount: v.optional(v.number()),
     postCount: v.optional(v.number()),
 
@@ -169,11 +169,12 @@ const schema = defineSchema({
     contractId: v.id("creatorContracts"),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
+
     // Video details
-    title: v.string(),
     url: v.string(),
-    postDate: v.number(),
-    platform: v.string(), // e.g., "tiktok", "instagram", etc.
+    title: v.optional(v.string()),
+    postDate: v.optional(v.number()),
+    platform: v.optional(v.string()), // e.g., "tiktok", "instagram", etc.
     utm: v.optional(v.string()), // link for utm tracking
     // Metrics
     views: v.optional(v.number()),
@@ -189,7 +190,10 @@ const schema = defineSchema({
   })
     .index("by_contract", ["contractId"])
     .index("by_creator", ["creatorId"])
+    .index("by_creator_and_postDate", ["creatorId", "postDate"])
+    .index("by_app_and_postDate", ["appId", "postDate"])
     .index("by_app", ["appId"])
+    .index("by_url_and_creator", ["url", "creatorId"])
     .index("by_payment_status", ["isPaid"])
     .index("by_contract_and_creator_and_app", [
       "contractId",
@@ -237,15 +241,6 @@ const schema = defineSchema({
     .index("by_user", ["userId"])
     .index("by_app", ["appId"])
     .index("by_user_and_app", ["userId", "appId"]), // For quick lookups of specific relationships
-
-  // Junction table for creators and the apps they partner with
-  appCreators: defineTable({
-    creatorId: v.id("creators"),
-    appId: v.id("apps"),
-  })
-    .index("by_creator", ["creatorId"])
-    .index("by_app", ["appId"])
-    .index("by_creator_and_app", ["creatorId", "appId"]),
 
   // All stripe related tables are not currently used
   // and are mainly there in case we want to add payments

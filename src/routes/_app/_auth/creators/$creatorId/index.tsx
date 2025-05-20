@@ -171,95 +171,91 @@ function CreatorProfile() {
         </Button>
 
         {/* Profile Header */}
-        <div className="flex flex-col rounded-lg border border-border bg-card p-6 items-center">
-          <div className="flex flex-col lg:flex-row gap-8 items-center">
-            <img
-              src={creator.profileImage}
-              alt={creator.name}
-              className="h-32 w-32 rounded-full shrink-0"
-            />
-            <div className="flex flex-col gap-4 min-w-[200px] flex-grow items-center">
-              <div>
-                <h1 className="text-2xl font-bold text-primary">
-                  {creator.name}
-                </h1>
-                <p className="mt-2 text-primary/60 text-center">
-                  {creator.bio}
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-primary/60" />
-                  <span className="text-sm text-primary break-all">
-                    {creator.email}
-                  </span>
+        <div className="flex flex-col rounded-lg border border-border bg-card">
+          <div className="flex flex-row items-start justify-between p-6">
+            {/* Left Column - Image and Info */}
+            <div className="flex flex-row gap-6 flex-1 min-w-0 pr-4">
+              <img
+                src={creator.profileImage}
+                alt={creator.name}
+                className="h-24 w-24 rounded-full shrink-0 border-2 border-border"
+              />
+
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-col gap-2">
+                  <h1 className="text-2xl font-bold text-primary truncate">
+                    {creator.name}
+                  </h1>
+                  <p className="text-sm text-primary/60 line-clamp-2">
+                    {creator.bio}
+                  </p>
                 </div>
-                {creator.phone && (
-                  <div className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 text-primary/60" />
-                    <span className="text-sm text-primary">
-                      {creator.phone}
-                    </span>
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {creator.youtubeHandles && (
+                    <a
+                      href={`https://www.youtube.com/@${creator.youtubeHandles[0]}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
+                    >
+                      <PlatformIcon platform="youtube" />
+                      <span>@{creator.youtubeHandles[0]}</span>
+                    </a>
+                  )}
+                  {creator.instagramHandles && (
+                    <a
+                      href={`https://www.instagram.com/${creator.instagramHandles[0]}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
+                    >
+                      <PlatformIcon platform="instagram" />
+                      <span>@{creator.instagramHandles[0]}</span>
+                    </a>
+                  )}
+                  {creator.tiktokHandles && (
+                    <a
+                      href={`https://www.tiktok.com/@${creator.tiktokHandles[0]}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
+                    >
+                      <PlatformIcon platform="tiktok" />
+                      <span>@{creator.tiktokHandles[0]}</span>
+                    </a>
+                  )}
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-primary/60">
+                  <div className="flex items-center gap-1.5">
+                    <Mail className="h-4 w-4" />
+                    <span className="break-all">{creator.email}</span>
                   </div>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-4">
-                {creator.youtubeHandles && (
-                  <a
-                    href={`https://www.youtube.com/@${creator.youtubeHandles[0]}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-primary/60 hover:text-primary"
-                  >
-                    <PlatformIcon platform="youtube" />
-                    <span className="text-sm">
-                      @{creator.youtubeHandles[0]}
-                    </span>
-                  </a>
-                )}
-                {creator.instagramHandles && (
-                  <a
-                    href={`https://www.instagram.com/${creator.instagramHandles[0]}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-primary/60 hover:text-primary"
-                  >
-                    <PlatformIcon platform="instagram" />
-                    <span className="text-sm">
-                      @{creator.instagramHandles[0]}
-                    </span>
-                  </a>
-                )}
-                {creator.tiktokHandles && (
-                  <a
-                    href={`https://www.tiktok.com/@${creator.tiktokHandles[0]}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-primary/60 hover:text-primary"
-                  >
-                    <PlatformIcon platform="tiktok" />
-                    <span className="text-sm">@{creator.tiktokHandles[0]}</span>
-                  </a>
-                )}
+                  {creator.phone && (
+                    <div className="flex items-center gap-1.5">
+                      <Phone className="h-4 w-4" />
+                      <span>{creator.phone}</span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-          <div className="mt-8 flex flex-col sm:flex-row sm:justify-center gap-6 sm:gap-12">
-            <div className="text-center">
-              <p className="text-xl sm:text-2xl font-bold text-primary">
-                {formatNumber(0)}
-              </p>
-              <p className="text-xs sm:text-sm text-primary/60">Total Views</p>
-            </div>
-            <div className="text-center">
-              <p className="text-xl sm:text-2xl font-bold text-primary">
-                {formatNumber(0)}
-              </p>
-              <p className="text-xs sm:text-sm text-primary/60">Followers</p>
-            </div>
-            <div className="text-center">
-              <p className="text-xl sm:text-2xl font-bold text-primary">0</p>
-              <p className="text-xs sm:text-sm text-primary/60">Videos</p>
+
+            {/* Right Column - Stats */}
+            <div className="flex flex-col gap-6 pl-6 border-l border-border">
+              <div className="text-right">
+                <p className="text-3xl font-bold text-primary">
+                  {formatNumber(creator.followerCount)}
+                </p>
+                <p className="text-sm text-primary/60">Followers</p>
+              </div>
+              <div className="text-right">
+                <p className="text-3xl font-bold text-primary">
+                  {formatNumber(creator.postCount)}
+                </p>
+                <p className="text-sm text-primary/60">Videos</p>
+              </div>
             </div>
           </div>
         </div>

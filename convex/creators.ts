@@ -27,7 +27,7 @@ export const updateCreatorInternal = internalMutation({
     creatorId: v.id("creators"),
     followerCount: v.optional(v.number()),
     postCount: v.optional(v.number()),
-    totalViews: v.optional(v.number()),
+    // totalViews: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const creator = await ctx.db.get(args.creatorId);
@@ -38,7 +38,7 @@ export const updateCreatorInternal = internalMutation({
     await ctx.db.patch(creator._id, {
       followerCount: args.followerCount ?? creator.followerCount,
       postCount: args.postCount ?? creator.postCount,
-      totalViews: args.totalViews ?? creator.totalViews,
+      //   totalViews: args.totalViews ?? creator.totalViews,
     });
   },
 });
@@ -135,6 +135,8 @@ export const getCreatorByCreatorId = query({
       name: userInfo.name,
       email: userInfo.email,
       bio: creator.bio,
+      followerCount: creator.followerCount,
+      postCount: creator.postCount,
       profileImage: userInfo.image,
       phone: userInfo.phone,
       tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => tiktok.handle),

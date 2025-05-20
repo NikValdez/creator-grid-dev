@@ -31,6 +31,7 @@ import type * as otp_VerificationCodeEmail from "../otp/VerificationCodeEmail.js
 import type * as partnerships from "../partnerships.js";
 import type * as socials from "../socials.js";
 import type * as stripe from "../stripe.js";
+import type * as videos from "../videos.js";
 
 /**
  * A utility for referencing Convex functions in your app's API.
@@ -59,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   partnerships: typeof partnerships;
   socials: typeof socials;
   stripe: typeof stripe;
+  videos: typeof videos;
 }>;
 export declare const api: FilterApi<
   typeof fullApi,

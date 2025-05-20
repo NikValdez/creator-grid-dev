@@ -95,14 +95,21 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
 
     const userId = await getAuthUserId(ctx);
 
-    const appFounders = await ctx.db
-      .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
-      .collect();
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
 
-    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+      )
+      .first();
+
+    if (!isAppFounder) {
       throw new ConvexError("You are not authorized to access this app");
     }
+
     if (!args.type || args.type === "contracts") {
       const contracts = await ctx.db
         .query("creatorContracts")
@@ -190,12 +197,14 @@ export const getCreatorPartnershipsAndApplicationsWithApp = query({
       throw new ConvexError("Creator not found");
     }
 
-    const appFounders = await ctx.db
+    const isAppFounder = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
-      .collect();
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
 
-    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+    if (!isAppFounder) {
       throw new ConvexError(
         "You are not authorized to access this information",
       );
@@ -251,12 +260,14 @@ export const createUpdatePartnership = mutation({
         throw new ConvexError("Creator application not found");
       }
 
-      const appFounders = await ctx.db
+      const isAppFounder = await ctx.db
         .query("appFounders")
-        .withIndex("by_app", (q) => q.eq("appId", creatorApplication.appId))
-        .collect();
+        .withIndex("by_user_and_app", (q) =>
+          q.eq("userId", userId).eq("appId", creatorApplication.appId),
+        )
+        .first();
 
-      if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+      if (!isAppFounder) {
         throw new ConvexError(
           "You are not authorized to access this information",
         );
@@ -316,12 +327,14 @@ export const createUpdatePartnership = mutation({
           );
         }
 
-        const appFounders = await ctx.db
+        const isAppFounder = await ctx.db
           .query("appFounders")
-          .withIndex("by_app", (q) => q.eq("appId", existingPartnership.appId))
-          .collect();
+          .withIndex("by_user_and_app", (q) =>
+            q.eq("userId", userId).eq("appId", existingPartnership.appId),
+          )
+          .first();
 
-        if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+        if (!isAppFounder) {
           throw new ConvexError(
             "You are not authorized to update this partnership",
           );
@@ -492,12 +505,14 @@ export const addDocumentToPartnership = mutation({
     }
 
     // Check if user is authorized (app founder)
-    const appFounders = await ctx.db
+    const isAppFounder = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
-      .collect();
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", partnership.appId),
+      )
+      .first();
 
-    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+    if (!isAppFounder) {
       throw new ConvexError(
         "You are not authorized to modify this partnership",
       );
@@ -537,12 +552,14 @@ export const removeDocumentFromPartnership = mutation({
     }
 
     // Check if user is authorized (app founder)
-    const appFounders = await ctx.db
+    const isAppFounder = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
-      .collect();
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", partnership.appId),
+      )
+      .first();
 
-    if (!appFounders.some((appFounder) => appFounder.userId === userId)) {
+    if (!isAppFounder) {
       throw new ConvexError(
         "You are not authorized to modify this partnership",
       );

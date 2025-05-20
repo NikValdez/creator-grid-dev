@@ -27,9 +27,11 @@ export const isAppCreatorOrAppFounder = query({
     }
 
     const creatorPartnerships = await ctx.db
-      .query("appCreators")
-      .withIndex("by_creator", (q) =>
-        q.eq("creatorId", args.creatorId as Id<"creators">),
+      .query("creatorContracts")
+      .withIndex("by_creator_and_status", (q) =>
+        q
+          .eq("creatorId", args.creatorId as Id<"creators">)
+          .eq("status", "active"),
       )
       .collect();
 
@@ -50,19 +52,13 @@ export const isAppCreatorOrAppFounder = query({
 
     const isCreator = userId === creator.userId && hasRelationshipWithApp;
 
-    const appFounders = await ctx.db
+    const isAppFounder = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
-      .collect();
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+      )
+      .first();
 
-    const isAppFounder = appFounders.some(
-      (founder) => founder.userId === userId,
-    );
-
-    return isCreator
-      ? creator._id
-      : isAppFounder
-        ? appFounders.find((founder) => founder.userId === userId)?.userId
-        : false;
+    return isCreator ? creator._id : isAppFounder ? isAppFounder.userId : false;
   },
 });

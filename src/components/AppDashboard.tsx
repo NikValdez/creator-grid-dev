@@ -1,32 +1,57 @@
-import { CalendarIcon, Instagram, Youtube } from "lucide-react";
+import { Doc, Id } from "@cvx/_generated/dataModel";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrency, formatNumber } from "@/utils/format";
-import { mockAppStats, mockCreators, mockPosts } from "@/data/mockData";
+import { formatCurrency, formatDate, formatNumber } from "@/utils/format";
 
 import { Calendar } from "@/components/ui/calendar";
+import { CalendarIcon } from "lucide-react";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import { DateRange } from "react-day-picker";
 import PlatformIcon from "./PlatformIcon";
 import StatCard from "./StatCard";
+import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc";
+import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
+import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+
+type Video = Doc<"contractVideos">;
+type Creator = {
+  _id: Id<"creators">;
+  _creationTime: number;
+  userId: Id<"users">;
+  name?: string;
+  totalViews?: number;
+  followerCount?: number;
+  postCount?: number;
+  bio?: string;
+};
 
 export default function AppDashboard() {
   const navigate = useNavigate();
+  const { appId } = useAccount();
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     to: new Date(),
   });
 
-  const handleCreatorClick = (creatorId: string) => {
+  const { data: dashboardData } = useQuery(
+    convexQuery(api.dashboard.getAppFoundersDashboard, {
+      appId,
+      startDate: dateRange?.from?.getTime() ?? 0,
+      endDate: dateRange?.to?.getTime() ?? 0,
+    }),
+  );
+
+  const handleCreatorClick = (creatorId: Id<"creators">) => {
     navigate({
       to: CreatorProfileRoute.fullPath,
       params: { creatorId },
@@ -40,18 +65,18 @@ export default function AppDashboard() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <StatCard
             title="Total to Pay Out"
-            value={formatCurrency(mockAppStats.totalPayoutAmount)}
+            value={formatCurrency(dashboardData?.totalToPay ?? 0)}
             subtitle="Pending creator payments"
           />
           <StatCard
             title="Active Creators"
-            value={mockAppStats.activeCreators.toString()}
+            value={dashboardData?.activeCreators.length.toString() ?? "0"}
             subtitle="Creators promoting your app"
           />
           <StatCard
             title="Total Videos Posted"
-            value={mockAppStats.totalVideosThisMonth.toString()}
-            subtitle="Videos posted this month"
+            value={dashboardData?.videos.length.toString() ?? "0"}
+            subtitle="Videos posted this period"
           />
         </div>
 
@@ -132,12 +157,12 @@ export default function AppDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {mockPosts.map((post) => {
-                      const creator = mockCreators.find(
-                        (c) => c.id === post.creatorId,
+                    {dashboardData?.videos.map((post: Video) => {
+                      const creator = dashboardData.activeCreators.find(
+                        (c: Creator) => c._id === post.creatorId,
                       );
                       return (
-                        <tr key={post.id} className="hover:bg-secondary/50">
+                        <tr key={post._id} className="hover:bg-secondary/50">
                           <td className="px-6 py-4">
                             <a
                               href={post.url}
@@ -151,32 +176,34 @@ export default function AppDashboard() {
                           <td className="px-6 py-4">
                             <button
                               onClick={() =>
-                                creator && handleCreatorClick(creator.id)
+                                creator && handleCreatorClick(creator._id)
                               }
                               className="text-sm text-primary hover:underline"
                             >
-                              {creator?.name}
+                              {creator?.name ?? "Unnamed Creator"}
                             </button>
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex justify-center">
-                              <PlatformIcon platform={post.platform} />
+                              <PlatformIcon platform={post.platform ?? ""} />
                             </div>
                           </td>
                           <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatNumber(post.views)}
+                            {formatNumber(post.views ?? 0)}
                           </td>
                           <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatNumber(post.likes)}
+                            {formatNumber(post.likes ?? 0)}
                           </td>
                           <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatNumber(post.comments)}
+                            {formatNumber(post.comments ?? 0)}
                           </td>
                           <td className="px-6 py-4 text-right text-sm font-medium text-primary">
-                            {formatCurrency(post.earnings)}
+                            {formatCurrency(post.earnings ?? 0)}
                           </td>
                           <td className="px-6 py-4 text-right text-sm text-primary">
-                            {new Date(post.uploadDate).toLocaleDateString()}
+                            {formatDate(
+                              new Date(post.postDate ?? 0).toISOString(),
+                            )}
                           </td>
                         </tr>
                       );
@@ -200,76 +227,51 @@ export default function AppDashboard() {
                         Total Views
                       </th>
                       <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Followers
+                        Total Posts
                       </th>
                       <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Posts
-                      </th>
-                      <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
-                        Social Links
+                        Total Earnings
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {mockCreators.map((creator) => (
-                      <tr
-                        key={creator.id}
-                        className="cursor-pointer hover:bg-secondary/50"
-                        onClick={() => handleCreatorClick(creator.id)}
-                      >
-                        <td className="px-6 py-4">
-                          <span className="text-sm font-medium text-primary">
-                            {creator.name}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {formatNumber(creator.totalViews)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {formatNumber(creator.followerCount)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {creator.postCount}
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex justify-center gap-3">
-                            {creator.socialLinks.youtube && (
-                              <a
-                                href={creator.socialLinks.youtube}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary/60 hover:text-primary"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Youtube className="h-4 w-4" />
-                              </a>
-                            )}
-                            {creator.socialLinks.instagram && (
-                              <a
-                                href={creator.socialLinks.instagram}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary/60 hover:text-primary"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Instagram className="h-4 w-4" />
-                              </a>
-                            )}
-                            {creator.socialLinks.tiktok && (
-                              <a
-                                href={creator.socialLinks.tiktok}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary/60 hover:text-primary"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <PlatformIcon platform="tiktok" />
-                              </a>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    {dashboardData?.activeCreators.map((creator: Creator) => {
+                      const creatorVideos = dashboardData.videos.filter(
+                        (video: Video) => video.creatorId === creator._id,
+                      );
+                      const totalViews = creatorVideos.reduce(
+                        (sum: number, video: Video) => sum + (video.views ?? 0),
+                        0,
+                      );
+                      const totalEarnings = creatorVideos.reduce(
+                        (sum: number, video: Video) =>
+                          sum + (video.earnings ?? 0),
+                        0,
+                      );
+
+                      return (
+                        <tr
+                          key={creator._id}
+                          className="cursor-pointer hover:bg-secondary/50"
+                          onClick={() => handleCreatorClick(creator._id)}
+                        >
+                          <td className="px-6 py-4">
+                            <span className="text-sm font-medium text-primary">
+                              {creator.name ?? "Unnamed Creator"}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {formatNumber(totalViews)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {creatorVideos.length}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {formatCurrency(totalEarnings)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -55,23 +55,14 @@ export const submitApplication = mutation({
       );
     }
 
-    // TODO: Revisit .collect() here and make sure there's no performance issues
-    const creatorApps = await ctx.db
-      .query("appCreators")
-      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
-      .collect();
-
-    if (creatorApps.some((app) => app.appId === args.appId)) {
-      throw new ConvexError("Creator is already partnered with this app");
-    }
-
-    // TODO: Revisit .collect() here and make sure there's no performance issues
     const appFounders = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
-      .collect();
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
 
-    if (appFounders.some((app) => app.userId === userId)) {
+    if (appFounders) {
       throw new ConvexError(
         "Creator cannot apply to partner with their own app",
       );
@@ -113,12 +104,14 @@ export const updateApplication = mutation({
       throw new ConvexError("Application not found");
     }
 
-    const appFounders = await ctx.db
+    const isAppFounder = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", application.appId))
-      .collect();
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", application.appId),
+      )
+      .first();
 
-    if (!appFounders.some((app) => app.userId === userId)) {
+    if (!isAppFounder) {
       throw new ConvexError(
         "You are not authorized to update this application",
       );

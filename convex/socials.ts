@@ -268,7 +268,244 @@ export const refreshYouTubeAccessToken = internalAction({
   },
 });
 
-export const updateFollowerCount = internalAction({
+export const getVideoStats = internalAction({
+  args: {
+    url: v.string(),
+    creatorId: v.id("creators"),
+  },
+  async handler(ctx, args) {
+    const platform = args.url.includes("instagram")
+      ? "instagram"
+      : args.url.includes("tiktok")
+        ? "tiktok"
+        : args.url.includes("youtube")
+          ? "youtube"
+          : null;
+
+    if (!platform) {
+      throw new Error("URL is not supported");
+    }
+
+    const creatorAuthTokens = await ctx.runQuery(
+      internal.socials.getCreatorAuthTokens,
+      {
+        creatorId: args.creatorId,
+      },
+    );
+
+    if (!creatorAuthTokens) {
+      throw new Error("No creator auth tokens found");
+    }
+
+    if (platform === "instagram") {
+      const urlParts = args.url.split("/");
+      console.log(urlParts);
+      const shortcode = urlParts[4];
+      console.log(shortcode);
+
+      for (const account of creatorAuthTokens.instagram || []) {
+        try {
+          const allMediaResponse = await fetch(
+            `https://graph.instagram.com/me/media?fields=id,caption,media_type,timestamp,permalink,shortcode&access_token=${account.accessToken}`,
+          );
+
+          const allMedia = await allMediaResponse.json();
+          console.log(allMedia);
+
+          const mediaId = allMedia.data.find(
+            (media: { shortcode: string }) => media.shortcode === shortcode,
+          )?.id;
+          console.log(mediaId);
+
+          if (!mediaId) {
+            throw new Error("Could not extract media ID from Instagram URL");
+          }
+
+          const response = await fetch(
+            `https://graph.instagram.com/v22.0/${mediaId}/insights?metric=comments,likes,saved,shares,views&period=lifetime&access_token=${account.accessToken}`,
+          );
+          const data = await response.json();
+          console.log(data);
+
+          await ctx.runMutation(internal.videos.updateVideoStats, {
+            url: args.url,
+            creatorId: args.creatorId,
+            title: allMedia.data.find(
+              (media: { shortcode: string }) => media.shortcode === shortcode,
+            )?.caption,
+            postDate: new Date(
+              allMedia.data.find(
+                (media: { shortcode: string }) => media.shortcode === shortcode,
+              )?.timestamp,
+            ).getTime(),
+            platform: "instagram",
+            comments: data.data.find(
+              (metric: { name: string }) => metric.name === "comments",
+            )?.values[0]?.value,
+            likes: data.data.find(
+              (metric: { name: string }) => metric.name === "likes",
+            )?.values[0]?.value,
+            bookmarks: data.data.find(
+              (metric: { name: string }) => metric.name === "saved",
+            )?.values[0]?.value,
+            shares: data.data.find(
+              (metric: { name: string }) => metric.name === "shares",
+            )?.values[0]?.value,
+            views: data.data.find(
+              (metric: { name: string }) => metric.name === "views",
+            )?.values[0]?.value,
+          });
+        } catch (error) {
+          console.error(
+            `Error fetching data for ${account.handle}. Will try next account if exists`,
+          );
+          console.error(error);
+        }
+      }
+    } else if (platform === "tiktok") {
+      // Handle different TikTok URL formats
+      let mediaId;
+      const url = new URL(args.url);
+
+      if (url.hostname === "vm.tiktok.com") {
+        // Short URL format - need to follow redirect
+        const response = await fetch(args.url);
+        const fullUrl = response.url;
+        const match = fullUrl.match(/video\/(\d+)/);
+        if (match) {
+          mediaId = match[1];
+        }
+      } else {
+        // Full URL format
+        const match = args.url.match(/video\/(\d+)/);
+        if (match) {
+          mediaId = match[1];
+        }
+      }
+
+      if (!mediaId) {
+        throw new Error("Could not extract video ID from TikTok URL");
+      }
+
+      for (const account of creatorAuthTokens.tiktok || []) {
+        try {
+          const response = await fetch(
+            "https://open.tiktokapis.com/v2/video/query/?fields=id,create_time,video_description,like_count,comment_count,share_count,view_count",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${account.accessToken}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                filters: {
+                  video_ids: [mediaId],
+                },
+              }),
+            },
+          );
+
+          if (!response.ok) {
+            const errorData = await response.json();
+            console.error(`TikTok API Error for ${account.handle}:`, errorData);
+            // If this is the last account in the array, throw error
+            if (
+              account ===
+              creatorAuthTokens.tiktok?.[creatorAuthTokens.tiktok?.length - 1]
+            ) {
+              throw new ConvexError(
+                `${errorData.error?.message || "Unknown error"}`,
+              );
+            }
+            continue;
+          }
+
+          const data = await response.json();
+          console.log(data);
+
+          if (data.data?.videos?.[0]) {
+            const video = data.data.videos[0];
+            await ctx.runMutation(internal.videos.updateVideoStats, {
+              url: args.url,
+              creatorId: args.creatorId,
+              title: video.video_description || "No Title",
+              postDate: video.create_time * 1000, // Convert to milliseconds
+              platform: "tiktok",
+              comments: video.comment_count,
+              likes: video.like_count,
+              views: video.view_count,
+              shares: video.share_count,
+            });
+          }
+        } catch (error) {
+          console.error(`Error fetching data for ${account.handle}:`, error);
+          continue;
+        }
+      }
+
+      return null;
+    } else if (platform === "youtube") {
+      // Extract video ID from YouTube URL
+      let mediaId;
+      const urlObj = new URL(args.url);
+
+      if (urlObj.hostname === "youtu.be") {
+        // Short URL format
+        mediaId = urlObj.pathname.slice(1);
+      } else if (urlObj.pathname.includes("/shorts/")) {
+        // YouTube Shorts URL format
+        mediaId = urlObj.pathname.split("/shorts/")[1].split("?")[0];
+      } else {
+        // Regular youtube.com URL
+        mediaId = urlObj.searchParams.get("v");
+      }
+
+      if (!mediaId) {
+        throw new Error("Could not extract video ID from YouTube URL");
+      }
+
+      const response = await fetch(
+        `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${mediaId}&key=${process.env.YOUTUBE_API_KEY}`,
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error(`YouTube API Error:`, errorData);
+        throw new ConvexError("YouTube API Error");
+      }
+
+      const data = await response.json();
+      console.log(data);
+
+      //TODO: check that the video is owned by the creator
+      const video = data.items?.[0];
+      let isOwned = false;
+      for (const account of creatorAuthTokens.youtube || []) {
+        if (video.snippet?.channelTitle === account.handle) {
+          isOwned = true;
+          break;
+        }
+      }
+      if (!isOwned) {
+        throw new ConvexError("Video is not owned by the creator");
+      }
+      if (data.items?.[0]) {
+        await ctx.runMutation(internal.videos.updateVideoStats, {
+          url: args.url,
+          creatorId: args.creatorId,
+          title: video.snippet?.title || "No Title",
+          postDate: new Date(video.snippet?.publishedAt).getTime(),
+          platform: "youtube",
+          comments: parseInt(video.statistics?.commentCount),
+          likes: parseInt(video.statistics?.likeCount),
+          views: parseInt(video.statistics?.viewCount),
+        });
+      }
+    }
+  },
+});
+
+export const updateCreatorStats = internalAction({
   args: {
     userId: v.id("users"),
   },

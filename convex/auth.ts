@@ -17,7 +17,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         url: "https://www.tiktok.com/v2/auth/authorize",
         params: {
           client_key: process.env.AUTH_TIKTOK_ID,
-          scope: "user.info.profile,user.info.stats",
+          scope: "user.info.profile,user.info.stats,video.list",
         },
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,7 +92,8 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
       authorization: {
         url: "https://www.instagram.com/oauth/authorize",
         params: {
-          scope: "instagram_business_basic instagram_business_manage_insights",
+          scope:
+            "instagram_business_basic instagram_business_manage_insights pages_read_engagement",
           enable_fb_login: "0",
           force_authentication: "1",
           response_type: "code",
@@ -108,7 +109,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
             ...originalData,
             token_type: "bearer",
             scope:
-              "instagram_business_basic instagram_business_manage_insights",
+              "instagram_business_basic instagram_business_manage_insights pages_read_engagement",
           };
 
           // Create a new response with the modified data
@@ -242,7 +243,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                     creatorAuthTokens.youtube ?? []
                   ).findIndex(
                     (token: { handle: string }) =>
-                      token.handle === args.profile.email,
+                      token.handle === args.profile.name,
                   );
 
                   await ctx.db.patch(creatorAuthTokens._id, {
@@ -261,7 +262,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                         : [
                             ...(creatorAuthTokens.youtube ?? []),
                             {
-                              handle: args.profile.email,
+                              handle: args.profile.name,
                               accessToken: args.profile.accessToken,
                               refreshToken: args.profile.refreshToken,
                             },
@@ -272,7 +273,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                     creatorId: creator._id,
                     youtube: [
                       {
-                        handle: args.profile.email,
+                        handle: args.profile.name,
                         accessToken: args.profile.accessToken,
                         refreshToken: args.profile.refreshToken,
                       },
@@ -326,7 +327,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                   creatorId: creatorId,
                   youtube: [
                     {
-                      handle: args.profile.email,
+                      handle: args.profile.name,
                       accessToken: args.profile.accessToken,
                       refreshToken: args.profile.refreshToken,
                     },
@@ -334,6 +335,13 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                 });
               }
             }
+            await ctx.scheduler.runAfter(
+              0,
+              internal.socials.updateCreatorStats,
+              {
+                userId: user._id,
+              },
+            );
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             return user._id as any;
           }
