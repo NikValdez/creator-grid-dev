@@ -92,8 +92,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
       authorization: {
         url: "https://www.instagram.com/oauth/authorize",
         params: {
-          scope:
-            "instagram_business_basic instagram_business_manage_insights pages_read_engagement",
+          scope: "instagram_business_basic instagram_business_manage_insights",
           enable_fb_login: "0",
           force_authentication: "1",
           response_type: "code",
@@ -109,7 +108,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
             ...originalData,
             token_type: "bearer",
             scope:
-              "instagram_business_basic instagram_business_manage_insights pages_read_engagement",
+              "instagram_business_basic instagram_business_manage_insights",
           };
 
           // Create a new response with the modified data
