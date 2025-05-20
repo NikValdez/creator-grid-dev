@@ -327,7 +327,7 @@ export default function CreatorDashboard() {
     to: new Date(),
   });
 
-  const { data: dashboardData, isLoading: isLoadingDashboard } = useQuery(
+  const { data: dashboardData } = useQuery(
     convexQuery(api.dashboard.getCreatorDashboard, {
       startDate: dateRange?.from?.getTime() ?? 0,
       endDate: dateRange?.to?.getTime() ?? 0,

@@ -202,7 +202,7 @@ export const getAppFoundersDashboard = query({
 
 export const getCreatorApps = query({
   args: {},
-  handler: async (ctx, args) => {
+  handler: async (ctx, _) => {
     const user = await getAuthUserId(ctx);
 
     if (!user) {
