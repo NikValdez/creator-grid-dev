@@ -1,11 +1,14 @@
-export const formatCurrency = (amount: number) => {
+export const formatCurrency = (amount: number, decimals?: number) => {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals ?? 2,
   }).format(amount);
 };
 
-export const formatNumber = (num: number) => {
+export const formatNumber = (num: number | undefined) => {
+  if (!num) return "-";
   return new Intl.NumberFormat("en-US", { notation: "compact" }).format(num);
 };
 
@@ -15,4 +18,50 @@ export const formatDate = (dateString: string) => {
     month: "short",
     day: "numeric",
   });
+};
+
+export const truncateText = (text: string, length: number = 10) => {
+  return text.length > length ? text.substring(0, length) + "..." : text;
+};
+
+export const getStatusColor = (status: string) => {
+  switch (status) {
+    case "active":
+      return "text-green-500";
+    case "paused":
+      return "text-yellow-500";
+    case "pending":
+    case "pendingApproval":
+      return "text-yellow-500";
+    case "action_required":
+    case "rejected":
+      return "text-red-500";
+    case "submitted":
+      return "text-blue-500";
+    case "expired":
+      return "text-gray-500";
+    default:
+      return "text-primary";
+  }
+};
+
+export const getStatusDisplayText = (status: string) => {
+  switch (status) {
+    case "submitted":
+      return "Waiting for Review";
+    case "action_required":
+      return "Waiting for Creator";
+    case "pendingApproval":
+      return "Pending Creator Confirmation";
+    case "active":
+      return "Active";
+    case "paused":
+      return "Paused";
+    case "rejected":
+      return "Rejected";
+    case "expired":
+      return "Expired";
+    default:
+      return status.charAt(0).toUpperCase() + status.slice(1);
+  }
 };

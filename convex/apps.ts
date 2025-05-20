@@ -1,12 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
-import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
 export const createApp = mutation({
   args: {
     name: v.string(),
+    logo: v.optional(v.string()),
     description: v.string(),
     website: v.optional(v.string()),
     iosAppStoreLink: v.optional(v.string()),
@@ -101,17 +101,6 @@ export const getApp = query({
 
     if (!userId) {
       throw new ConvexError("Not authenticated");
-    }
-
-    const appFounder = await ctx.db
-      .query("appFounders")
-      .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
-      )
-      .first();
-
-    if (!appFounder) {
-      throw new ConvexError("Not authorized to access this app");
     }
 
     const app = await ctx.db.get(args.appId);

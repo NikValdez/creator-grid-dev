@@ -1,81 +1,116 @@
+import { usePaginatedQuery, useQuery } from "convex/react";
+
 import { Button } from "@/components/ui/button";
+import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
+import { X } from "lucide-react";
+import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
+import { useAccount } from "@/state/useAccount";
+import { useConvexMutation } from "@convex-dev/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-interface Message {
-  id: string;
-  content: string;
-  sender: "brand" | "creator";
-  timestamp: Date;
-}
-
 interface CreatorChatProps {
-  creatorName?: string;
+  creator: {
+    id: Id<"creators">;
+    name: string | undefined;
+    email: string | undefined;
+    bio: string | undefined;
+    profileImage: string | undefined;
+    phone: string | undefined;
+  };
+  appId: Id<"apps">;
   className?: string;
+  onClose?: () => void;
 }
 
-export function CreatorChat({ creatorName, className }: CreatorChatProps) {
-  const [messages, setMessages] = useState<Message[]>([
+export function CreatorChat({
+  creator,
+  appId,
+  className,
+  onClose,
+}: CreatorChatProps) {
+  const { creatorId } = useAccount();
+
+  const app = useQuery(api.apps.getApp, {
+    appId: appId,
+  });
+
+  const { results: messages } = usePaginatedQuery(
+    api.chats.getChatMessages,
     {
-      id: "welcome",
-      content: `👋 Start chatting with ${creatorName || "the creator"}!`,
-      sender: "creator",
-      timestamp: new Date(),
+      creatorId: creator.id,
+      appId: appId,
     },
-  ]);
+    {
+      initialNumItems: 10,
+    },
+  );
+
+  const { mutateAsync: sendMessage } = useMutation({
+    mutationFn: useConvexMutation(api.chats.sendMessage),
+  });
+
   const [newMessage, setNewMessage] = useState("");
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim()) return;
 
-    const message: Message = {
-      id: Math.random().toString(36).substring(7),
-      content: newMessage,
-      sender: "brand",
-      timestamp: new Date(),
-    };
+    await sendMessage({
+      message: newMessage,
+      appId: appId,
+      creatorId: creator.id,
+    });
 
-    setMessages((prev) => [...prev, message]);
     setNewMessage("");
-
-    // Simulate creator response after 1 second
-    setTimeout(() => {
-      const response: Message = {
-        id: Math.random().toString(36).substring(7),
-        content: "Thanks for your message! I'll get back to you soon.",
-        sender: "creator",
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, response]);
-    }, 1000);
   };
 
   return (
-    <div className={cn("flex h-full flex-col bg-background", className)}>
-      <div className="border-b border-border p-4">
-        <h2 className="text-lg font-semibold">Chat with {creatorName}</h2>
+    <div
+      className={cn("flex flex-col bg-background overflow-hidden", className)}
+    >
+      <div className="flex items-center justify-between border-b p-3">
+        <h2 className="text-sm font-medium">
+          Chat with {creatorId ? app?.name : creator.name}
+        </h2>
+        {onClose && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 -mr-1 hover:bg-background/80"
+            onClick={onClose}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={cn(
-              "flex w-max max-w-[80%] flex-col rounded-lg p-3",
-              message.sender === "brand"
-                ? "ml-auto bg-primary text-primary-foreground"
-                : "bg-muted",
-            )}
-          >
-            <p className="text-sm">{message.content}</p>
-            <span className="mt-1 text-xs opacity-70">
-              {message.timestamp.toLocaleTimeString()}
-            </span>
-          </div>
-        ))}
+        {messages.map((message) => {
+          const isCreatorMessage = message.senderId === creator.id;
+          const isOwnMessage = creatorId ? isCreatorMessage : !isCreatorMessage;
+
+          return (
+            <div
+              key={message._id}
+              className={cn(
+                "flex w-max max-w-[80%] flex-col rounded-lg p-3",
+                isOwnMessage
+                  ? "ml-auto bg-blue-400 text-primary-foreground"
+                  : "bg-muted",
+                isCreatorMessage && !creatorId && "ml-0",
+              )}
+            >
+              <p className="text-sm">{message.message}</p>
+              <span className="mt-1 text-xs opacity-70">
+                {new Date(message._creationTime).toLocaleTimeString()}
+              </span>
+            </div>
+          );
+        })}
       </div>
-      <form onSubmit={handleSendMessage} className="border-t p-4">
+      <form onSubmit={handleSendMessage} className="border-t p-3">
         <div className="flex gap-2">
           <Input
             value={newMessage}

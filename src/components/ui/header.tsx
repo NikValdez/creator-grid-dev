@@ -14,8 +14,6 @@ export function Header() {
     (match) => match.routeId === "/_app/_auth/dashboard/_layout/",
   );
 
-  console.log(router.state.matches);
-
   const isPartnershipRoute = router.state.matches.some(
     (match) => match.routeId === "/_app/_auth/dashboard/_layout/partnerships/",
   );

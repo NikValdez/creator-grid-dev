@@ -22,6 +22,27 @@ export const getCreatorInternal = internalQuery({
   },
 });
 
+export const updateCreatorInternal = internalMutation({
+  args: {
+    creatorId: v.id("creators"),
+    followerCount: v.optional(v.number()),
+    postCount: v.optional(v.number()),
+    // totalViews: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const creator = await ctx.db.get(args.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    await ctx.db.patch(creator._id, {
+      followerCount: args.followerCount ?? creator.followerCount,
+      postCount: args.postCount ?? creator.postCount,
+      //   totalViews: args.totalViews ?? creator.totalViews,
+    });
+  },
+});
+
 export const updateCreator = mutation({
   args: {
     bio: v.string(),
@@ -47,7 +68,7 @@ export const updateCreator = mutation({
   },
 });
 
-export const getCreator = query({
+export const getCreatorByUserId = query({
   args: {
     userId: v.optional(v.id("users")),
   },
@@ -59,33 +80,70 @@ export const getCreator = query({
       .query("creators")
       .withIndex("by_user", (q) => q.eq("userId", args.userId as Id<"users">))
       .first();
-    return creator;
+
+    if (!creator) return null;
+
+    const creatorSocials = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
+    return {
+      _id: creator._id,
+      _creationTime: creator._creationTime,
+      userId: creator.userId,
+      bio: creator.bio,
+      tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => tiktok.handle),
+      instagramHandles: creatorSocials?.instagram?.map(
+        (instagram) => instagram.handle,
+      ),
+      youtubeHandles: creatorSocials?.youtube?.map((youtube) => youtube.handle),
+    };
   },
 });
 
-export const updateCreatorProfile = internalMutation({
+export const getCreatorByCreatorId = query({
   args: {
-    creatorId: v.id("creators"),
-    instagramAccessToken: v.optional(v.string()),
-    tiktokAccessToken: v.optional(v.string()),
-    tiktokRefreshToken: v.optional(v.string()),
-    youtubeAccessToken: v.optional(v.string()),
-    youtubeRefreshToken: v.optional(v.string()),
+    creatorId: v.optional(v.id("creators")),
   },
   handler: async (ctx, args) => {
+    if (!args.creatorId) {
+      return null;
+    }
+
     const creator = await ctx.db.get(args.creatorId);
     if (!creator) {
       throw new Error("Creator not found");
     }
 
-    await ctx.db.patch(args.creatorId, {
-      instagramAccessToken:
-        args.instagramAccessToken ?? creator.instagramAccessToken,
-      tiktokAccessToken: args.tiktokAccessToken ?? creator.tiktokAccessToken,
-      tiktokRefreshToken: args.tiktokRefreshToken ?? creator.tiktokRefreshToken,
-      youtubeAccessToken: args.youtubeAccessToken ?? creator.youtubeAccessToken,
-      youtubeRefreshToken:
-        args.youtubeRefreshToken ?? creator.youtubeRefreshToken,
-    });
+    const creatorSocials = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
+    if (!creatorSocials) {
+      throw new Error("Creator socials not found");
+    }
+
+    const userInfo = await ctx.db.get(creator?.userId as Id<"users">);
+    if (!userInfo) {
+      throw new Error("User not found");
+    }
+
+    return {
+      id: creator._id,
+      name: userInfo.name,
+      email: userInfo.email,
+      bio: creator.bio,
+      followerCount: creator.followerCount,
+      postCount: creator.postCount,
+      profileImage: userInfo.image,
+      phone: userInfo.phone,
+      tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => tiktok.handle),
+      instagramHandles: creatorSocials?.instagram?.map(
+        (instagram) => instagram.handle,
+      ),
+      youtubeHandles: creatorSocials?.youtube?.map((youtube) => youtube.handle),
+    };
   },
 });

@@ -58,19 +58,45 @@ const schema = defineSchema({
     .index("email", ["email"])
     .index("customerId", ["customerId"]),
 
+  //TODO: Turn this into an array of tiktoks, instas, and youtube handles.
   creators: defineTable({
     userId: v.id("users"),
-    tiktokHandle: v.optional(v.string()),
-    instagramHandle: v.optional(v.string()),
-    youtubeHandle: v.optional(v.string()),
-    // these need to be encrypted as to not be stored in plain text in case of a database breach
-    instagramAccessToken: v.optional(v.string()),
-    tiktokAccessToken: v.optional(v.string()),
-    tiktokRefreshToken: v.optional(v.string()),
-    youtubeAccessToken: v.optional(v.string()),
-    youtubeRefreshToken: v.optional(v.string()),
+    // totalViews: v.optional(v.number()),
+    followerCount: v.optional(v.number()),
+    postCount: v.optional(v.number()),
+
     bio: v.optional(v.string()),
   }).index("by_user", ["userId"]),
+
+  creatorAuthTokens: defineTable({
+    creatorId: v.id("creators"),
+    instagram: v.optional(
+      v.array(
+        v.object({
+          handle: v.string(),
+          accessToken: v.string(),
+        }),
+      ),
+    ),
+    tiktok: v.optional(
+      v.array(
+        v.object({
+          handle: v.string(),
+          accessToken: v.string(),
+          refreshToken: v.string(),
+        }),
+      ),
+    ),
+    youtube: v.optional(
+      v.array(
+        v.object({
+          handle: v.string(),
+          accessToken: v.string(),
+          refreshToken: v.string(),
+        }),
+      ),
+    ),
+  }).index("by_creator", ["creatorId"]),
 
   // Table to track creator applications (as in applying to create content for an app) to apps
   creatorApplications: defineTable({
@@ -92,6 +118,7 @@ const schema = defineSchema({
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
     .index("by_status", ["status"])
+    .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_creator_and_status", ["creatorId", "status"])
     .index("by_app_and_status", ["appId", "status"]),
 
@@ -101,10 +128,20 @@ const schema = defineSchema({
     appId: v.id("apps"),
     // Contract status
     status: v.union(
-      v.literal("draft"),
+      v.literal("pendingApproval"),
       v.literal("active"),
       v.literal("completed"),
       v.literal("terminated"),
+    ),
+
+    documents: v.optional(
+      v.array(
+        v.object({
+          name: v.string(),
+          url: v.union(v.string(), v.id("_storage")), // can be a url or uploaded file
+          uploadedDate: v.number(),
+        }),
+      ),
     ),
 
     // Contract terms
@@ -123,6 +160,7 @@ const schema = defineSchema({
   })
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
+    .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_status", ["status"])
     .index("by_creator_and_status", ["creatorId", "status"]),
 
@@ -131,32 +169,53 @@ const schema = defineSchema({
     contractId: v.id("creatorContracts"),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
+
     // Video details
-    title: v.string(),
     url: v.string(),
-    postDate: v.number(),
-    platform: v.string(), // e.g., "tiktok", "instagram", etc.
+    title: v.optional(v.string()),
+    postDate: v.optional(v.number()),
+    platform: v.optional(v.string()), // e.g., "tiktok", "instagram", etc.
     utm: v.optional(v.string()), // link for utm tracking
     // Metrics
-    views: v.number(),
+    views: v.optional(v.number()),
     likes: v.optional(v.number()),
     comments: v.optional(v.number()),
     shares: v.optional(v.number()),
     bookmarks: v.optional(v.number()),
     // Payment tracking
     isPaid: v.boolean(),
-    paidAmount: v.optional(v.number()),
-    paidDate: v.optional(v.number()),
+    earnings: v.optional(v.number()),
+    paymentDate: v.optional(v.number()),
     paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
   })
     .index("by_contract", ["contractId"])
     .index("by_creator", ["creatorId"])
+    .index("by_creator_and_postDate", ["creatorId", "postDate"])
+    .index("by_app_and_postDate", ["appId", "postDate"])
     .index("by_app", ["appId"])
-    .index("by_payment_status", ["isPaid"]),
+    .index("by_url_and_creator", ["url", "creatorId"])
+    .index("by_payment_status", ["isPaid"])
+    .index("by_contract_and_creator_and_app", [
+      "contractId",
+      "creatorId",
+      "appId",
+    ]),
+
+  chatMessages: defineTable({
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+    senderId: v.union(v.id("creators"), v.id("users")), // creator or founder
+    message: v.string(),
+    media: v.optional(v.id("_storage")),
+  })
+    .index("by_creator_and_app", ["creatorId", "appId"])
+    .index("by_creator", ["creatorId"])
+    .index("by_app", ["appId"]),
 
   apps: defineTable({
     name: v.string(),
     description: v.string(),
+    logo: v.optional(v.union(v.string(), v.id("_storage"))),
 
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
@@ -182,15 +241,6 @@ const schema = defineSchema({
     .index("by_user", ["userId"])
     .index("by_app", ["appId"])
     .index("by_user_and_app", ["userId", "appId"]), // For quick lookups of specific relationships
-
-  // Junction table for creators and the apps they partner with
-  appCreators: defineTable({
-    creatorId: v.id("creators"),
-    appId: v.id("apps"),
-  })
-    .index("by_creator", ["creatorId"])
-    .index("by_app", ["appId"])
-    .index("by_creator_and_app", ["creatorId", "appId"]),
 
   // All stripe related tables are not currently used
   // and are mainly there in case we want to add payments
