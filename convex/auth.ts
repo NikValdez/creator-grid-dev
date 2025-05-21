@@ -203,6 +203,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                               handle: args.profile.email,
                               accessToken: args.profile.accessToken,
                               refreshToken: args.profile.refreshToken,
+                              isPublic: true,
                             },
                           ],
                   });
@@ -214,6 +215,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                         handle: args.profile.email,
                         accessToken: args.profile.accessToken,
                         refreshToken: args.profile.refreshToken,
+                        isPublic: true,
                       },
                     ],
                   });
@@ -264,6 +266,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                               handle: args.profile.name,
                               accessToken: args.profile.accessToken,
                               refreshToken: args.profile.refreshToken,
+                              isPublic: true,
                             },
                           ],
                   });
@@ -275,6 +278,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                         handle: args.profile.name,
                         accessToken: args.profile.accessToken,
                         refreshToken: args.profile.refreshToken,
+                        isPublic: true,
                       },
                     ],
                   });
@@ -295,6 +299,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                       handle: args.profile.email,
                       accessToken: args.profile.accessToken,
                       refreshToken: args.profile.refreshToken,
+                      isPublic: true,
                     },
                   ],
                 });
@@ -329,6 +334,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                       handle: args.profile.name,
                       accessToken: args.profile.accessToken,
                       refreshToken: args.profile.refreshToken,
+                      isPublic: true,
                     },
                   ],
                 });

@@ -19,6 +19,7 @@ import {
   getStatusColor,
   getStatusDisplayText,
 } from "@/utils/format";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
 import { useAccount } from "@/state/useAccount";
-import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 
 export const Route = createFileRoute("/_app/_auth/creators/$creatorId/")({
@@ -78,6 +78,14 @@ function CreatorProfile() {
     }),
   );
 
+  const isAbleToInviteCreator = useMemo(() => {
+    return (
+      appId &&
+      !creatorContractsAndApplications?.creatorApplications.length &&
+      !creatorContractsAndApplications?.creatorPartnerships.length
+    );
+  }, [appId, creatorContractsAndApplications]);
+
   if (!creator) {
     return <div>Creator not found</div>;
   }
@@ -114,7 +122,7 @@ function CreatorProfile() {
   };
 
   const handleContractSubmit = async () => {
-    if (!selectedApplicationId) {
+    if (!selectedApplicationId && !isAbleToInviteCreator) {
       toast({
         title: "Error",
         description: "No application selected",
@@ -125,14 +133,16 @@ function CreatorProfile() {
 
     try {
       await createPartnership({
+        creatorId: creatorId as Id<"creators">,
+        appId: appId as Id<"apps">,
         creatorApplicationId:
-          selectedApplicationId as Id<"creatorApplications">,
+          (selectedApplicationId as Id<"creatorApplications">) ?? undefined,
         startDate: new Date(contractDetails.startDate).getTime(),
         endDate: new Date(contractDetails.endDate).getTime(),
         currency: contractDetails.currency,
         requiredVideoCount: contractDetails.requiredVideoCount,
         flatFeePerVideo: contractDetails.flatFeePerVideo,
-        perViewPayment: contractDetails.perViewPayment,
+        cpm: contractDetails.cpm,
         minimumViewsRequiredPerVideo:
           contractDetails.minimumViewsRequiredPerVideo,
         maximumPaymentCapPerVideo: contractDetails.maximumPaymentCapPerVideo,
@@ -192,39 +202,48 @@ function CreatorProfile() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-3">
-                  {creator.youtubeHandles && (
+                  {creator.youtubeHandles?.map((youtube) => (
                     <a
-                      href={`https://www.youtube.com/@${creator.youtubeHandles[0]}`}
+                      href={`https://www.youtube.com/results?search_query=${youtube.handle}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
                     >
                       <PlatformIcon platform="youtube" />
-                      <span>@{creator.youtubeHandles[0]}</span>
+                      <span>@{youtube.handle}</span>
+                      <span className="text-xs text-primary/60">
+                        {formatNumber(youtube.followers)}
+                      </span>
                     </a>
-                  )}
-                  {creator.instagramHandles && (
+                  ))}
+                  {creator.instagramHandles?.map((instagram) => (
                     <a
-                      href={`https://www.instagram.com/${creator.instagramHandles[0]}`}
+                      href={`https://www.instagram.com/${instagram.handle}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
                     >
                       <PlatformIcon platform="instagram" />
-                      <span>@{creator.instagramHandles[0]}</span>
+                      <span>@{instagram.handle}</span>
+                      <span className="text-xs text-primary/60">
+                        {formatNumber(instagram.followers)}
+                      </span>
                     </a>
-                  )}
-                  {creator.tiktokHandles && (
+                  ))}
+                  {creator.tiktokHandles?.map((tiktok) => (
                     <a
-                      href={`https://www.tiktok.com/@${creator.tiktokHandles[0]}`}
+                      href={`https://www.tiktok.com/@${tiktok.handle}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
                     >
                       <PlatformIcon platform="tiktok" />
-                      <span>@{creator.tiktokHandles[0]}</span>
+                      <span>@{tiktok.handle}</span>
+                      <span className="text-xs text-primary/60">
+                        {formatNumber(tiktok.followers)}
+                      </span>
                     </a>
-                  )}
+                  ))}
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-primary/60">
@@ -241,24 +260,21 @@ function CreatorProfile() {
                 </div>
               </div>
             </div>
-
-            {/* Right Column - Stats */}
-            <div className="flex flex-col gap-6 pl-6 border-l border-border">
-              <div className="text-right">
-                <p className="text-3xl font-bold text-primary">
-                  {formatNumber(creator.followerCount)}
-                </p>
-                <p className="text-sm text-primary/60">Followers</p>
-              </div>
-              <div className="text-right">
-                <p className="text-3xl font-bold text-primary">
-                  {formatNumber(creator.postCount)}
-                </p>
-                <p className="text-sm text-primary/60">Videos</p>
-              </div>
-            </div>
           </div>
         </div>
+
+        {/* Show Invite Creator button if there are no applications or partnerships */}
+        {isAbleToInviteCreator && (
+          <div className="flex justify-center">
+            <Button
+              size="lg"
+              onClick={() => setShowContractForm(true)}
+              className="w-full max-w-md"
+            >
+              Invite Creator
+            </Button>
+          </div>
+        )}
 
         {/* Applications Section */}
         {creatorContractsAndApplications?.creatorApplications.map(

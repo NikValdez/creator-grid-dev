@@ -14,6 +14,14 @@ import {
   ContractDetails,
   PartnershipTermsDialog,
 } from "@/components/PartnershipTermsDialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
@@ -52,13 +60,14 @@ function PartnershipDetails() {
   const [showContractForm, setShowContractForm] = useState(false);
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
     endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
     currency: "usd",
     requiredVideoCount: 1,
     flatFeePerVideo: 0,
-    perViewPayment: 0,
+    cpm: 0,
     minimumViewsRequiredPerVideo: 0,
     maximumPaymentCapPerVideo: 0,
   });
@@ -104,7 +113,7 @@ function PartnershipDetails() {
       status: partnership.partnership.status,
       contractTerms: {
         flatFeePerVideo: partnership.partnership.flatFeePerVideo || 0,
-        perViewPayment: partnership.partnership.perViewPayment || 0,
+        cpm: partnership.partnership.cpm || 0,
         minimumViewsRequiredPerVideo:
           partnership.partnership.minimumViewsRequiredPerVideo || 0,
         maximumPaymentCapPerVideo:
@@ -174,7 +183,7 @@ function PartnershipDetails() {
         currency: partnership.partnership.currency,
         requiredVideoCount: partnership.partnership.requiredVideoCount,
         flatFeePerVideo: partnership.partnership.flatFeePerVideo,
-        perViewPayment: partnership.partnership.perViewPayment,
+        cpm: partnership.partnership.cpm,
         minimumViewsRequiredPerVideo:
           partnership.partnership.minimumViewsRequiredPerVideo,
         maximumPaymentCapPerVideo:
@@ -197,6 +206,29 @@ function PartnershipDetails() {
       toast({
         title: "Error removing document",
         description: "There was an error removing the document",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleAcceptTerms = async () => {
+    try {
+      await approvePartnership({
+        partnershipId: partnershipId as Id<"creatorContracts">,
+      });
+      toast({
+        title: "Congratulations!",
+        description:
+          "The partnership has been approved. You can now start creating content for the app.",
+      });
+      setShowConfirmDialog(false);
+    } catch (error) {
+      toast({
+        title: "Error approving partnership",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : ERRORS.SOMETHING_WENT_WRONG,
         variant: "destructive",
       });
     }
@@ -240,9 +272,11 @@ function PartnershipDetails() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm text-primary/60">Per View Payment</p>
+                  <p className="text-sm text-primary/60">
+                    CPM (Cost Per Thousand Views)
+                  </p>
                   <p className="text-sm font-medium text-primary">
-                    {formatCurrency(contract.contractTerms.perViewPayment, 3)}
+                    {formatCurrency(contract.contractTerms.cpm, 3)}
                   </p>
                 </div>
                 <div>
@@ -264,6 +298,20 @@ function PartnershipDetails() {
                   </p>
                 </div>
               </div>
+
+              <div className="mt-6">
+                <PayoutCalculator
+                  flatFeePerVideo={contract.contractTerms.flatFeePerVideo}
+                  cpm={contract.contractTerms.cpm}
+                  minimumViewsRequired={
+                    contract.contractTerms.minimumViewsRequiredPerVideo
+                  }
+                  maximumPaymentCap={
+                    contract.contractTerms.maximumPaymentCapPerVideo
+                  }
+                />
+              </div>
+
               {appId ? (
                 <Button
                   className="w-full mt-4"
@@ -276,28 +324,7 @@ function PartnershipDetails() {
                 <div className="flex gap-3 mt-4">
                   <Button
                     className="flex-1"
-                    onClick={async () => {
-                      try {
-                        await approvePartnership({
-                          partnershipId:
-                            partnershipId as Id<"creatorContracts">,
-                        });
-                        toast({
-                          title: "Congratulations!",
-                          description:
-                            "The partnership has been approved. You can now start creating content for the app.",
-                        });
-                      } catch (error) {
-                        toast({
-                          title: "Error approving partnership",
-                          description:
-                            error instanceof ConvexError
-                              ? error.data
-                              : ERRORS.SOMETHING_WENT_WRONG,
-                          variant: "destructive",
-                        });
-                      }
-                    }}
+                    onClick={() => setShowConfirmDialog(true)}
                   >
                     Accept Terms
                   </Button>
@@ -369,9 +396,11 @@ function PartnershipDetails() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm text-primary/60">Per View Payment</p>
+                  <p className="text-sm text-primary/60">
+                    CPM (Cost Per Thousand Views)
+                  </p>
                   <p className="text-sm font-medium text-primary">
-                    {formatCurrency(contract.contractTerms.perViewPayment, 3)}
+                    {formatCurrency(contract.contractTerms.cpm, 3)}
                   </p>
                 </div>
                 <div>
@@ -475,9 +504,11 @@ function PartnershipDetails() {
               </p>
             </div>
             <div>
-              <p className="text-sm text-primary/60">Per View Payment</p>
+              <p className="text-sm text-primary/60">
+                CPM (Cost Per Thousand Views)
+              </p>
               <p className="text-sm font-medium text-primary">
-                {formatCurrency(contract.contractTerms.perViewPayment, 3)}
+                {formatCurrency(contract.contractTerms.cpm, 3)}
               </p>
             </div>
             <div>
@@ -501,7 +532,7 @@ function PartnershipDetails() {
           <div className="mt-6">
             <PayoutCalculator
               flatFeePerVideo={contract.contractTerms.flatFeePerVideo}
-              perViewPayment={contract.contractTerms.perViewPayment}
+              cpm={contract.contractTerms.cpm}
               minimumViewsRequired={
                 contract.contractTerms.minimumViewsRequiredPerVideo
               }
@@ -939,6 +970,54 @@ function PartnershipDetails() {
         description="Update the terms for the partnership contract. The creator will need to approve these changes."
         submitButtonText="Update Terms"
       />
+
+      {/* Confirmation Dialog */}
+      <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Partnership</DialogTitle>
+            <DialogDescription>
+              You are about to enter into a partnership agreement with{" "}
+              {partnership?.app?.name}. This will create a binding contract
+              between you and the app. Please make sure you have reviewed all
+              terms and conditions before proceeding.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="rounded-lg bg-secondary p-4 space-y-3">
+              <div>
+                <p className="text-sm text-primary/60">Flat Fee Per Video</p>
+                <p className="text-sm font-medium text-primary">
+                  {formatCurrency(contract?.contractTerms.flatFeePerVideo || 0)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-primary/60">
+                  CPM (Cost Per Thousand Views)
+                </p>
+                <p className="text-sm font-medium text-primary">
+                  {formatCurrency(contract?.contractTerms.cpm || 0, 3)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-primary/60">Required Videos</p>
+                <p className="text-sm font-medium text-primary">
+                  {contract?.deliverables.requiredVideoCount} per month
+                </p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowConfirmDialog(false)}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleAcceptTerms}>Confirm & Accept Terms</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

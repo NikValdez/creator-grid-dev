@@ -8,6 +8,7 @@ import {
 
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { paginationOptsValidator } from "convex/server";
 
 export const getCreatorInternal = internalQuery({
   args: {
@@ -24,21 +25,39 @@ export const getCreatorInternal = internalQuery({
 
 export const updateCreatorInternal = internalMutation({
   args: {
-    creatorId: v.id("creators"),
+    creatorAuthId: v.id("creatorAuthTokens"),
+    platform: v.union(
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+    ),
+    handle: v.string(),
     followerCount: v.optional(v.number()),
     postCount: v.optional(v.number()),
-    // totalViews: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const creator = await ctx.db.get(args.creatorId);
-    if (!creator) {
-      throw new ConvexError("Creator not found");
+    const creatorAuth = await ctx.db.get(args.creatorAuthId);
+    if (!creatorAuth) {
+      throw new ConvexError("Creator auth not found");
     }
 
-    await ctx.db.patch(creator._id, {
-      followerCount: args.followerCount ?? creator.followerCount,
-      postCount: args.postCount ?? creator.postCount,
-      //   totalViews: args.totalViews ?? creator.totalViews,
+    const socialAccount = creatorAuth[args.platform]?.find(
+      (account) => account.handle === args.handle,
+    );
+    if (!socialAccount) {
+      throw new ConvexError("Social account not found");
+    }
+
+    await ctx.db.patch(args.creatorAuthId, {
+      [args.platform]: creatorAuth[args.platform]?.map((account) =>
+        account.handle === args.handle
+          ? {
+              ...account,
+              followerCount: args.followerCount ?? account.followerCount,
+              postCount: args.postCount ?? account.postCount,
+            }
+          : account,
+      ),
     });
   },
 });
@@ -93,11 +112,24 @@ export const getCreatorByUserId = query({
       _creationTime: creator._creationTime,
       userId: creator.userId,
       bio: creator.bio,
-      tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => tiktok.handle),
-      instagramHandles: creatorSocials?.instagram?.map(
-        (instagram) => instagram.handle,
-      ),
-      youtubeHandles: creatorSocials?.youtube?.map((youtube) => youtube.handle),
+      tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => ({
+        handle: tiktok.handle,
+        followers: tiktok.followerCount || 0,
+        posts: tiktok.postCount || 0,
+        isPublic: tiktok.isPublic,
+      })),
+      instagramHandles: creatorSocials?.instagram?.map((instagram) => ({
+        handle: instagram.handle,
+        followers: instagram.followerCount || 0,
+        posts: instagram.postCount || 0,
+        isPublic: instagram.isPublic,
+      })),
+      youtubeHandles: creatorSocials?.youtube?.map((youtube) => ({
+        handle: youtube.handle,
+        followers: youtube.followerCount || 0,
+        posts: youtube.postCount || 0,
+        isPublic: youtube.isPublic,
+      })),
     };
   },
 });
@@ -135,15 +167,153 @@ export const getCreatorByCreatorId = query({
       name: userInfo.name,
       email: userInfo.email,
       bio: creator.bio,
-      followerCount: creator.followerCount,
-      postCount: creator.postCount,
+      userId: creator.userId,
       profileImage: userInfo.image,
       phone: userInfo.phone,
-      tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => tiktok.handle),
-      instagramHandles: creatorSocials?.instagram?.map(
-        (instagram) => instagram.handle,
-      ),
-      youtubeHandles: creatorSocials?.youtube?.map((youtube) => youtube.handle),
+      tiktokHandles: creatorSocials?.tiktok
+        ?.filter((tiktok) => tiktok.isPublic !== false)
+        .map((tiktok) => ({
+          handle: tiktok.handle,
+          followers: tiktok.followerCount || 0,
+          posts: tiktok.postCount || 0,
+          isPublic: tiktok.isPublic,
+        })),
+      instagramHandles: creatorSocials?.instagram
+        ?.filter((instagram) => instagram.isPublic !== false)
+        .map((instagram) => ({
+          handle: instagram.handle,
+          followers: instagram.followerCount || 0,
+          posts: instagram.postCount || 0,
+          isPublic: instagram.isPublic,
+        })),
+      youtubeHandles: creatorSocials?.youtube
+        ?.filter((youtube) => youtube.isPublic !== false)
+        .map((youtube) => ({
+          handle: youtube.handle,
+          followers: youtube.followerCount || 0,
+          posts: youtube.postCount || 0,
+          isPublic: youtube.isPublic,
+        })),
+    };
+  },
+});
+
+export const getPaginatedCreators = query({
+  args: {
+    paginationOpts: paginationOptsValidator,
+    appId: v.optional(v.id("apps")),
+    searchQuery: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+      )
+      .first();
+
+    if (!isAppFounder) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    let creatorsPaginationResult;
+
+    if (args.searchQuery) {
+      const usersPaginationResult = await ctx.db
+        .query("users")
+        .withSearchIndex("search_name", (q) =>
+          q.search("name", args.searchQuery as string),
+        )
+        .filter((q) => q.neq(q.field("_id"), userId))
+        .paginate(args.paginationOpts);
+
+      const creators = await Promise.all(
+        usersPaginationResult.page.map(async (user) => {
+          const creator = await ctx.db
+            .query("creators")
+            .withIndex("by_user", (q) => q.eq("userId", user._id))
+            .first();
+          return creator;
+        }),
+      );
+
+      creatorsPaginationResult = {
+        ...usersPaginationResult,
+        page: creators.filter((creator) => creator !== null),
+      };
+    } else {
+      creatorsPaginationResult = await ctx.db
+        .query("creators")
+        .filter((q) => q.neq(q.field("userId"), userId))
+        .paginate(args.paginationOpts);
+    }
+
+    const creatorsWithSocials = await Promise.all(
+      creatorsPaginationResult.page.map(async (creator) => {
+        const userInfo = await ctx.db.get(creator.userId as Id<"users">);
+        const socials = await ctx.db
+          .query("creatorAuthTokens")
+          .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+          .first();
+        const latestPartnership = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_creator_and_app", (q) =>
+            q
+              .eq("creatorId", creator._id)
+              .eq("appId", args.appId as Id<"apps">),
+          )
+          .order("desc")
+          .first();
+        const latestApplication = await ctx.db
+          .query("creatorApplications")
+          .withIndex("by_creator_and_app", (q) =>
+            q
+              .eq("creatorId", creator._id)
+              .eq("appId", args.appId as Id<"apps">),
+          )
+          .order("desc")
+          .first();
+
+        return {
+          ...creator,
+          name: userInfo?.name,
+          profileImage: userInfo?.image,
+          bio: creator.bio,
+          hasActivePartnership: latestPartnership?.status === "active",
+          hasPendingApplication: latestApplication?.status === "pending",
+          socials: {
+            tiktok: socials?.tiktok?.map((tiktok) => ({
+              handle: tiktok.handle,
+              followers: tiktok.followerCount || 0,
+              posts: tiktok.postCount || 0,
+              isPublic: tiktok.isPublic,
+            })),
+            instagram: socials?.instagram?.map((instagram) => ({
+              handle: instagram.handle,
+              followers: instagram.followerCount || 0,
+              posts: instagram.postCount || 0,
+              isPublic: instagram.isPublic,
+            })),
+            youtube: socials?.youtube?.map((youtube) => ({
+              handle: youtube.handle,
+              followers: youtube.followerCount || 0,
+              posts: youtube.postCount || 0,
+              isPublic: youtube.isPublic,
+            })),
+          },
+        };
+      }),
+    );
+
+    return {
+      ...creatorsPaginationResult,
+      page: creatorsWithSocials,
     };
   },
 });

@@ -127,89 +127,118 @@ export default function AppDashboard() {
           <TabsContent value="posts" className="mt-4">
             <div className="rounded-lg border border-border bg-card">
               <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="border-b border-border bg-secondary">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                        Title
-                      </th>
-                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                        Creator
-                      </th>
-                      <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
-                        Platform
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Views
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Likes
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Comments
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Payout
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Date
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {dashboardData?.videos.map((post: Video) => {
-                      const creator = dashboardData.activeCreators.find(
-                        (c: Creator) => c._id === post.creatorId,
-                      );
-                      return (
-                        <tr key={post._id} className="hover:bg-secondary/50">
-                          <td className="px-6 py-4">
-                            <a
-                              href={post.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-primary hover:underline"
-                            >
-                              {post.title}
-                            </a>
-                          </td>
-                          <td className="px-6 py-4">
-                            <button
-                              onClick={() =>
-                                creator && handleCreatorClick(creator._id)
-                              }
-                              className="text-sm text-primary hover:underline"
-                            >
-                              {creator?.name ?? "Unnamed Creator"}
-                            </button>
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex justify-center">
-                              <PlatformIcon platform={post.platform ?? ""} />
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatNumber(post.views ?? 0)}
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatNumber(post.likes ?? 0)}
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatNumber(post.comments ?? 0)}
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm font-medium text-primary">
-                            {formatCurrency(post.earnings ?? 0)}
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatDate(
-                              new Date(post.postDate ?? 0).toISOString(),
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                {!dashboardData?.videos || dashboardData.videos.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <p className="mb-4 text-lg text-primary/60">
+                      No content has been posted yet
+                    </p>
+                    <p className="text-sm text-primary/60">
+                      Content from your creators will appear here once they
+                      start posting
+                    </p>
+                  </div>
+                ) : (
+                  <table className="w-full">
+                    <thead className="border-b border-border bg-secondary">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Title
+                        </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Creator
+                        </th>
+                        <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
+                          Platform
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Views
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Likes
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Bookmarks
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Shares
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Comments
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Payout
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Date
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {dashboardData?.videos.map((post: Video) => {
+                        const creator = dashboardData.activeCreators.find(
+                          (c: Creator) => c._id === post.creatorId,
+                        );
+                        return (
+                          <tr key={post._id} className="hover:bg-secondary/50">
+                            <td className="px-6 py-4">
+                              <a
+                                href={post.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sm text-primary hover:underline"
+                              >
+                                {post.title}
+                              </a>
+                            </td>
+                            <td className="px-6 py-4">
+                              <button
+                                onClick={() =>
+                                  creator && handleCreatorClick(creator._id)
+                                }
+                                className="text-sm text-primary hover:underline"
+                              >
+                                {creator?.name ?? "Unnamed Creator"}
+                              </button>
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="flex justify-center">
+                                <PlatformIcon platform={post.platform ?? ""} />
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {formatNumber(post.views ?? 0)}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {formatNumber(post.likes ?? 0)}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {post.platform === "youtube" ||
+                              post.platform === "tiktok"
+                                ? "N/A"
+                                : formatNumber(post.bookmarks ?? 0)}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {post.platform === "youtube"
+                                ? "N/A"
+                                : formatNumber(post.shares ?? 0)}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {formatNumber(post.comments ?? 0)}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm font-medium text-primary">
+                              {formatCurrency(post.earnings ?? 0)}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {formatDate(
+                                new Date(post.postDate ?? 0).toISOString(),
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </div>
           </TabsContent>
@@ -217,63 +246,77 @@ export default function AppDashboard() {
           <TabsContent value="creators" className="mt-4">
             <div className="rounded-lg border border-border bg-card">
               <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="border-b border-border bg-secondary">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                        Creator
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Total Views
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Total Posts
-                      </th>
-                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                        Total Earnings
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {dashboardData?.activeCreators.map((creator: Creator) => {
-                      const creatorVideos = dashboardData.videos.filter(
-                        (video: Video) => video.creatorId === creator._id,
-                      );
-                      const totalViews = creatorVideos.reduce(
-                        (sum: number, video: Video) => sum + (video.views ?? 0),
-                        0,
-                      );
-                      const totalEarnings = creatorVideos.reduce(
-                        (sum: number, video: Video) =>
-                          sum + (video.earnings ?? 0),
-                        0,
-                      );
+                {!dashboardData?.activeCreators ||
+                dashboardData.activeCreators.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <p className="mb-4 text-lg text-primary/60">
+                      No active creators yet
+                    </p>
+                    <p className="text-sm text-primary/60">
+                      Partner with creators to start seeing their performance
+                      metrics here
+                    </p>
+                  </div>
+                ) : (
+                  <table className="w-full">
+                    <thead className="border-b border-border bg-secondary">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Creator
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Total Views
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Total Posts
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Total Earnings
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {dashboardData?.activeCreators.map((creator: Creator) => {
+                        const creatorVideos = dashboardData.videos.filter(
+                          (video: Video) => video.creatorId === creator._id,
+                        );
+                        const totalViews = creatorVideos.reduce(
+                          (sum: number, video: Video) =>
+                            sum + (video.views ?? 0),
+                          0,
+                        );
+                        const totalEarnings = creatorVideos.reduce(
+                          (sum: number, video: Video) =>
+                            sum + (video.earnings ?? 0),
+                          0,
+                        );
 
-                      return (
-                        <tr
-                          key={creator._id}
-                          className="cursor-pointer hover:bg-secondary/50"
-                          onClick={() => handleCreatorClick(creator._id)}
-                        >
-                          <td className="px-6 py-4">
-                            <span className="text-sm font-medium text-primary">
-                              {creator.name ?? "Unnamed Creator"}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatNumber(totalViews)}
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm text-primary">
-                            {creatorVideos.length}
-                          </td>
-                          <td className="px-6 py-4 text-right text-sm text-primary">
-                            {formatCurrency(totalEarnings)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                        return (
+                          <tr
+                            key={creator._id}
+                            className="cursor-pointer hover:bg-secondary/50"
+                            onClick={() => handleCreatorClick(creator._id)}
+                          >
+                            <td className="px-6 py-4">
+                              <span className="text-sm font-medium text-primary">
+                                {creator.name ?? "Unnamed Creator"}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {formatNumber(totalViews)}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {creatorVideos.length}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {formatCurrency(totalEarnings)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </div>
           </TabsContent>

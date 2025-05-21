@@ -55,16 +55,14 @@ const schema = defineSchema({
     isAnonymous: v.optional(v.boolean()),
     customerId: v.optional(v.string()),
   })
+    .searchIndex("search_name", {
+      searchField: "name",
+    })
     .index("email", ["email"])
     .index("customerId", ["customerId"]),
 
-  //TODO: Turn this into an array of tiktoks, instas, and youtube handles.
   creators: defineTable({
     userId: v.id("users"),
-    // totalViews: v.optional(v.number()),
-    followerCount: v.optional(v.number()),
-    postCount: v.optional(v.number()),
-
     bio: v.optional(v.string()),
   }).index("by_user", ["userId"]),
 
@@ -74,6 +72,9 @@ const schema = defineSchema({
       v.array(
         v.object({
           handle: v.string(),
+          followerCount: v.optional(v.number()),
+          postCount: v.optional(v.number()),
+          isPublic: v.boolean(),
           accessToken: v.string(),
         }),
       ),
@@ -82,6 +83,9 @@ const schema = defineSchema({
       v.array(
         v.object({
           handle: v.string(),
+          followerCount: v.optional(v.number()),
+          postCount: v.optional(v.number()),
+          isPublic: v.boolean(),
           accessToken: v.string(),
           refreshToken: v.string(),
         }),
@@ -91,6 +95,9 @@ const schema = defineSchema({
       v.array(
         v.object({
           handle: v.string(),
+          followerCount: v.optional(v.number()),
+          postCount: v.optional(v.number()),
+          isPublic: v.boolean(),
           accessToken: v.string(),
           refreshToken: v.string(),
         }),
@@ -154,7 +161,7 @@ const schema = defineSchema({
 
     // Payment details
     flatFeePerVideo: v.optional(v.number()),
-    perViewPayment: v.optional(v.number()),
+    cpm: v.optional(v.number()),
     minimumViewsRequiredPerVideo: v.optional(v.number()),
     maximumPaymentCapPerVideo: v.optional(v.number()),
   })
@@ -162,7 +169,8 @@ const schema = defineSchema({
     .index("by_app", ["appId"])
     .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_status", ["status"])
-    .index("by_creator_and_status", ["creatorId", "status"]),
+    .index("by_creator_and_status", ["creatorId", "status"])
+    .index("by_creator_and_app_and_status", ["creatorId", "appId", "status"]),
 
   // Table to track videos created under contracts
   contractVideos: defineTable({

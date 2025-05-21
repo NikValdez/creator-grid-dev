@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { Route as PartnershipIdRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
+import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
 
@@ -63,6 +64,17 @@ export default function CreatorPartnerships() {
     { type: "applications" },
     { initialNumItems: 10 },
   );
+
+  useEffect(() => {
+    if (
+      contractsStatus !== "LoadingFirstPage" &&
+      applicationsStatus !== "LoadingFirstPage" &&
+      contracts?.length === 0 &&
+      applications?.length === 0
+    ) {
+      navigate({ to: ApplyPartnershipRoute.fullPath });
+    }
+  }, [contracts, applications, contractsStatus, applicationsStatus, navigate]);
 
   const handlePartnershipClick = (partnership: Partnership) => {
     if (
@@ -184,6 +196,54 @@ export default function CreatorPartnerships() {
     </div>
   );
 
+  const hasContracts =
+    contractsStatus !== "LoadingFirstPage" && contracts?.length > 0;
+  const hasApplications =
+    applicationsStatus !== "LoadingFirstPage" && applications?.length > 0;
+
+  // If neither exists, useEffect will handle redirect
+  if (!hasContracts && !hasApplications) {
+    return null;
+  }
+
+  // If only one type exists, render just that content without tabs
+  if (hasContracts && !hasApplications) {
+    return (
+      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+        <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
+          <div className="flex justify-end">
+            <Button
+              onClick={() => navigate({ to: ApplyPartnershipRoute.fullPath })}
+            >
+              Apply for Partnership
+            </Button>
+          </div>
+          {renderTable(contracts, contractsStatus, () => loadMoreContracts(10))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!hasContracts && hasApplications) {
+    return (
+      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+        <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
+          <div className="flex justify-end">
+            <Button
+              onClick={() => navigate({ to: ApplyPartnershipRoute.fullPath })}
+            >
+              Apply for Partnership
+            </Button>
+          </div>
+          {renderTable(applications, applicationsStatus, () =>
+            loadMoreApplications(10),
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // If both exist, render the tabs
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">

@@ -4,6 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
+import { Switch } from "./ui/switch";
+import { Trash2 } from "lucide-react";
 import { Upload } from "lucide-react";
 import { User } from "~/types";
 import { api } from "~/convex/_generated/api";
@@ -26,6 +28,11 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
   });
   const { mutateAsync: removeUserImage } = useMutation({
     mutationFn: useConvexMutation(api.app.removeUserImage),
+  });
+  const { mutateAsync: updateVisibilityOrRemoveSocialAccount } = useMutation({
+    mutationFn: useConvexMutation(
+      api.socials.updateVisbilityOrRemoveSocialAccount,
+    ),
   });
   const { signIn } = useAuthActions();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
@@ -57,6 +64,35 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
   useEffect(() => {
     setLocalBio(creator?.bio ?? "");
   }, [creator?.bio]);
+
+  const handleRemoveSocialAccount = async (
+    platform: "instagram" | "tiktok" | "youtube",
+    handle: string,
+  ) => {
+    if (!creator) return;
+    await updateVisibilityOrRemoveSocialAccount({
+      creatorId: creator._id,
+      platform,
+      handle,
+      isPublic: false,
+      remove: true,
+    });
+  };
+
+  const handleUpdateVisibility = async (
+    platform: "instagram" | "tiktok" | "youtube",
+    handle: string,
+    isPublic: boolean,
+  ) => {
+    if (!creator) return;
+    await updateVisibilityOrRemoveSocialAccount({
+      creatorId: creator._id,
+      platform,
+      handle,
+      isPublic,
+      remove: false,
+    });
+  };
 
   return (
     <div className="flex h-full w-full flex-col gap-6">
@@ -146,10 +182,40 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             </label>
             {creator?.tiktokHandles && creator.tiktokHandles.length > 0 && (
               <div className="mb-2 flex flex-col gap-1">
-                {creator.tiktokHandles.map((handle, index) => (
-                  <p key={index} className="text-sm text-primary/60">
-                    @{handle}
-                  </p>
+                {creator.tiktokHandles.map((account, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between"
+                  >
+                    <p className="text-sm text-primary/60">@{account.handle}</p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-primary/60 hover:text-destructive"
+                        onClick={() =>
+                          handleRemoveSocialAccount("tiktok", account.handle)
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm text-primary/60">
+                          {account.isPublic === false ? "Private" : "Public"}
+                        </p>
+                        <Switch
+                          checked={account.isPublic}
+                          onCheckedChange={() =>
+                            handleUpdateVisibility(
+                              "tiktok",
+                              account.handle,
+                              !account.isPublic,
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
                 ))}
                 <p className="mt-1 text-xs text-primary/40">
                   To add another TikTok account, please log into the new account
@@ -190,10 +256,45 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             {creator?.instagramHandles &&
               creator.instagramHandles.length > 0 && (
                 <div className="mb-2 flex flex-col gap-1">
-                  {creator.instagramHandles.map((handle, index) => (
-                    <p key={index} className="text-sm text-primary/60">
-                      @{handle}
-                    </p>
+                  {creator.instagramHandles.map((account, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center justify-between"
+                    >
+                      <p className="text-sm text-primary/60">
+                        @{account.handle}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-primary/60 hover:text-destructive"
+                          onClick={() =>
+                            handleRemoveSocialAccount(
+                              "instagram",
+                              account.handle,
+                            )
+                          }
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm text-primary/60">
+                            {account.isPublic === false ? "Private" : "Public"}
+                          </p>
+                          <Switch
+                            checked={account.isPublic}
+                            onCheckedChange={() =>
+                              handleUpdateVisibility(
+                                "instagram",
+                                account.handle,
+                                !account.isPublic,
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
                   ))}
                   <p className="mt-1 text-xs text-primary/40">
                     To add another Instagram account, please log into the new
@@ -233,10 +334,40 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             </label>
             {creator?.youtubeHandles && creator.youtubeHandles.length > 0 && (
               <div className="mb-2 flex flex-col gap-1">
-                {creator.youtubeHandles.map((handle, index) => (
-                  <p key={index} className="text-sm text-primary/60">
-                    {handle}
-                  </p>
+                {creator.youtubeHandles.map((account, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between"
+                  >
+                    <p className="text-sm text-primary/60">{account.handle}</p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-primary/60 hover:text-destructive"
+                        onClick={() =>
+                          handleRemoveSocialAccount("youtube", account.handle)
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm text-primary/60">
+                          {account.isPublic === false ? "Private" : "Public"}
+                        </p>
+                        <Switch
+                          checked={account.isPublic}
+                          onCheckedChange={() =>
+                            handleUpdateVisibility(
+                              "youtube",
+                              account.handle,
+                              !account.isPublic,
+                            )
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}

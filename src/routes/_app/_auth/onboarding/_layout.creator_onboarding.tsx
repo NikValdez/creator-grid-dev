@@ -101,7 +101,7 @@ export default function CreatorOnboarding() {
             </label>
             {creator?.tiktokHandles?.length ? (
               <p className="text-sm text-primary/60">
-                @{creator.tiktokHandles[0]}
+                @{creator.tiktokHandles[0].handle}
               </p>
             ) : (
               <Button
@@ -135,7 +135,7 @@ export default function CreatorOnboarding() {
             </label>
             {creator?.instagramHandles?.length ? (
               <p className="text-sm text-primary/60">
-                @{creator.instagramHandles[0]}
+                @{creator.instagramHandles[0].handle}
               </p>
             ) : (
               <Button
@@ -169,7 +169,7 @@ export default function CreatorOnboarding() {
             </label>
             {creator?.youtubeHandles?.length ? (
               <p className="text-sm text-primary/60">
-                {creator.youtubeHandles[0]}
+                {creator.youtubeHandles[0].handle}
               </p>
             ) : (
               <Button

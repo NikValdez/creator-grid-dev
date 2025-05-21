@@ -16,7 +16,9 @@ import { Route as rootRoute } from './routes/__root'
 import { Route as AppImport } from './routes/_app'
 import { Route as IndexImport } from './routes/index'
 import { Route as AppAuthImport } from './routes/_app/_auth'
+import { Route as AppApplicationsIndexImport } from './routes/_app/applications/index'
 import { Route as AppLoginLayoutImport } from './routes/_app/login/_layout'
+import { Route as AppApplicationsLayoutImport } from './routes/_app/applications/_layout'
 import { Route as AppLoginLayoutIndexImport } from './routes/_app/login/_layout.index'
 import { Route as AppAuthOnboardingLayoutImport } from './routes/_app/_auth/onboarding/_layout'
 import { Route as AppAuthDashboardLayoutImport } from './routes/_app/_auth/dashboard/_layout'
@@ -39,6 +41,7 @@ import { Route as AppAuthDashboardLayoutPartnershipsApplyImport } from './routes
 // Create Virtual Routes
 
 const AppLoginImport = createFileRoute('/_app/login')()
+const AppApplicationsImport = createFileRoute('/_app/applications')()
 const AppAuthOnboardingImport = createFileRoute('/_app/_auth/onboarding')()
 const AppAuthDashboardImport = createFileRoute('/_app/_auth/dashboard')()
 const AppAuthPartnershipsPartnershipIdImport = createFileRoute(
@@ -65,6 +68,11 @@ const AppLoginRoute = AppLoginImport.update({
   getParentRoute: () => AppRoute,
 } as any)
 
+const AppApplicationsRoute = AppApplicationsImport.update({
+  path: '/applications',
+  getParentRoute: () => AppRoute,
+} as any)
+
 const AppAuthRoute = AppAuthImport.update({
   id: '/_auth',
   getParentRoute: () => AppRoute,
@@ -80,9 +88,19 @@ const AppAuthDashboardRoute = AppAuthDashboardImport.update({
   getParentRoute: () => AppAuthRoute,
 } as any)
 
+const AppApplicationsIndexRoute = AppApplicationsIndexImport.update({
+  path: '/',
+  getParentRoute: () => AppApplicationsRoute,
+} as any)
+
 const AppLoginLayoutRoute = AppLoginLayoutImport.update({
   id: '/_layout',
   getParentRoute: () => AppLoginRoute,
+} as any)
+
+const AppApplicationsLayoutRoute = AppApplicationsLayoutImport.update({
+  id: '/_layout',
+  getParentRoute: () => AppApplicationsRoute,
 } as any)
 
 const AppAuthPartnershipsPartnershipIdRoute =
@@ -226,6 +244,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthImport
       parentRoute: typeof AppImport
     }
+    '/_app/applications': {
+      id: '/_app/applications'
+      path: '/applications'
+      fullPath: '/applications'
+      preLoaderRoute: typeof AppApplicationsImport
+      parentRoute: typeof AppImport
+    }
+    '/_app/applications/_layout': {
+      id: '/_app/applications/_layout'
+      path: '/applications'
+      fullPath: '/applications'
+      preLoaderRoute: typeof AppApplicationsLayoutImport
+      parentRoute: typeof AppApplicationsRoute
+    }
     '/_app/login': {
       id: '/_app/login'
       path: '/login'
@@ -239,6 +271,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/login'
       preLoaderRoute: typeof AppLoginLayoutImport
       parentRoute: typeof AppLoginRoute
+    }
+    '/_app/applications/': {
+      id: '/_app/applications/'
+      path: '/'
+      fullPath: '/applications/'
+      preLoaderRoute: typeof AppApplicationsIndexImport
+      parentRoute: typeof AppApplicationsImport
     }
     '/_app/_auth/dashboard': {
       id: '/_app/_auth/dashboard'
@@ -432,6 +471,9 @@ export const routeTree = rootRoute.addChildren({
           AppAuthPartnershipsPartnershipIdIndexRoute,
         }),
     }),
+    AppApplicationsRoute: AppApplicationsRoute.addChildren({
+      AppApplicationsIndexRoute,
+    }),
     AppLoginRoute: AppLoginRoute.addChildren({
       AppLoginLayoutRoute: AppLoginLayoutRoute.addChildren({
         AppLoginLayoutIndexRoute,
@@ -459,6 +501,7 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "_app.tsx",
       "children": [
         "/_app/_auth",
+        "/_app/applications",
         "/_app/login"
       ]
     },
@@ -471,6 +514,18 @@ export const routeTree = rootRoute.addChildren({
         "/_app/_auth/creators/$creatorId",
         "/_app/_auth/partnerships/$partnershipId"
       ]
+    },
+    "/_app/applications": {
+      "filePath": "_app/applications",
+      "parent": "/_app",
+      "children": [
+        "/_app/applications/_layout",
+        "/_app/applications/"
+      ]
+    },
+    "/_app/applications/_layout": {
+      "filePath": "_app/applications/_layout.tsx",
+      "parent": "/_app/applications"
     },
     "/_app/login": {
       "filePath": "_app/login",
@@ -485,6 +540,10 @@ export const routeTree = rootRoute.addChildren({
       "children": [
         "/_app/login/_layout/"
       ]
+    },
+    "/_app/applications/": {
+      "filePath": "_app/applications/index.tsx",
+      "parent": "/_app/applications"
     },
     "/_app/_auth/dashboard": {
       "filePath": "_app/_auth/dashboard",

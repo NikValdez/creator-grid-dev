@@ -1,12 +1,10 @@
-import { mutation, query } from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
 
 import { ConvexError } from "convex/values";
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-
-//TODO: Move all auth tokens to their own tables instead of storing them in the creator table
 
 export const getPaginatedCreatorPartnershipsForCreator = query({
   args: {
@@ -56,6 +54,12 @@ export const getPaginatedCreatorPartnershipsForCreator = query({
       const applications = await ctx.db
         .query("creatorApplications")
         .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .filter((q) =>
+          q.or(
+            q.eq(q.field("status"), "pending"),
+            q.eq(q.field("status"), "rejected"),
+          ),
+        )
         .order("desc")
         .paginate(args.paginationOpts);
 
@@ -140,6 +144,12 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
       const applications = await ctx.db
         .query("creatorApplications")
         .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
+        .filter((q) =>
+          q.or(
+            q.eq(q.field("status"), "pending"),
+            q.eq(q.field("status"), "rejected"),
+          ),
+        )
         .order("desc")
         .paginate(args.paginationOpts);
 
@@ -170,12 +180,30 @@ export const getPaginatedAppsAvailableForPartnerships = query({
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const founderApps = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
     const apps = await ctx.db
       .query("apps")
       .withIndex("by_status", (q) => q.eq("status", "active"))
       .paginate(args.paginationOpts);
 
-    return apps;
+    const appsThatUserIsNotFounderOf = apps.page.filter(
+      (app) => !founderApps.some((founder) => founder.appId === app._id),
+    );
+
+    return {
+      ...apps,
+      page: appsThatUserIsNotFounderOf,
+    };
   },
 });
 
@@ -237,12 +265,14 @@ export const createUpdatePartnership = mutation({
   args: {
     creatorApplicationId: v.optional(v.id("creatorApplications")),
     partnershipId: v.optional(v.id("creatorContracts")),
+    creatorId: v.optional(v.id("creators")),
+    appId: v.optional(v.id("apps")),
     startDate: v.number(),
     endDate: v.number(),
     currency: v.union(v.literal("usd"), v.literal("eur")),
     requiredVideoCount: v.number(),
     flatFeePerVideo: v.optional(v.number()),
-    perViewPayment: v.optional(v.number()),
+    cpm: v.optional(v.number()),
     minimumViewsRequiredPerVideo: v.optional(v.number()),
     maximumPaymentCapPerVideo: v.optional(v.number()),
   },
@@ -303,7 +333,7 @@ export const createUpdatePartnership = mutation({
         currency: args.currency,
         requiredVideoCount: args.requiredVideoCount,
         flatFeePerVideo: args.flatFeePerVideo,
-        perViewPayment: args.perViewPayment,
+        cpm: args.cpm,
         minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
         maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
       });
@@ -346,12 +376,81 @@ export const createUpdatePartnership = mutation({
           currency: args.currency,
           requiredVideoCount: args.requiredVideoCount,
           flatFeePerVideo: args.flatFeePerVideo,
-          perViewPayment: args.perViewPayment,
+          cpm: args.cpm,
           minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
           maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
         });
 
         return;
+      } else {
+        // create new partnership
+        if (!args.creatorId || !args.appId) {
+          throw new ConvexError("Creator ID and app ID are required");
+        }
+
+        const creator = await ctx.db.get(args.creatorId);
+
+        if (!creator) {
+          throw new ConvexError("Creator not found");
+        }
+
+        const isAppFounder = await ctx.db
+          .query("appFounders")
+          .withIndex("by_user_and_app", (q) =>
+            q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+          )
+          .first();
+
+        if (!isAppFounder) {
+          throw new ConvexError(
+            "You are not authorized to create a partnership",
+          );
+        }
+
+        // check if creator already has an active partnership for this app
+        const existingPartnership = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_creator_and_app", (q) =>
+            q
+              .eq("creatorId", args.creatorId as Id<"creators">)
+              .eq("appId", args.appId as Id<"apps">),
+          )
+          .first();
+
+        if (existingPartnership?.status === "active") {
+          throw new ConvexError(
+            "Creator already has an active partnership for this app",
+          );
+        }
+
+        const existingApplication = await ctx.db
+          .query("creatorApplications")
+          .withIndex("by_creator_and_app", (q) =>
+            q
+              .eq("creatorId", args.creatorId as Id<"creators">)
+              .eq("appId", args.appId as Id<"apps">),
+          )
+          .first();
+
+        if (existingApplication?.status === "pending") {
+          throw new ConvexError(
+            "Creator already has a pending application for this app",
+          );
+        }
+
+        await ctx.db.insert("creatorContracts", {
+          creatorId: args.creatorId,
+          appId: args.appId,
+          status: "pendingApproval",
+          startDate: args.startDate,
+          endDate: args.endDate,
+          currency: args.currency,
+          requiredVideoCount: args.requiredVideoCount,
+          flatFeePerVideo: args.flatFeePerVideo,
+          cpm: args.cpm,
+          minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
+          maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+        });
       }
     }
   },
@@ -581,5 +680,14 @@ export const removeDocumentFromPartnership = mutation({
     await ctx.db.patch(args.partnershipId, {
       documents: updatedDocs.length > 0 ? updatedDocs : undefined,
     });
+  },
+});
+
+export const getPartnershipInternal = internalQuery({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.contractId);
   },
 });

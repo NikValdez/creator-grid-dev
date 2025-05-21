@@ -136,11 +136,57 @@ export const getApplicationForApp = query({
       return null;
     }
 
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      return null;
+    }
+
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    if (!creator) {
+      return null;
+    }
+
     const application = await ctx.db
       .query("creatorApplications")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
+      .withIndex("by_creator_and_app", (q) =>
+        q.eq("creatorId", creator._id).eq("appId", args.appId as Id<"apps">),
+      )
       .first();
 
     return application;
+  },
+});
+
+export const getPublicAppInfo = query({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const app = await ctx.db.get(args.appId);
+
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    return {
+      _id: app._id,
+      name: app.name,
+      description: app.description,
+      logo: app.logo,
+      iosAppStoreLink: app.iosAppStoreLink,
+      androidAppStoreLink: app.androidAppStoreLink,
+      status: app.status,
+      creatorBrief: app.creatorBrief,
+      budgetCpmMin: app.budgetCpmMin,
+      budgetCpmMax: app.budgetCpmMax,
+      budgetFlatFeeMin: app.budgetFlatFeeMin,
+      budgetFlatFeeMax: app.budgetFlatFeeMax,
+      testflight: app.testflight,
+    };
   },
 });

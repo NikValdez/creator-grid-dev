@@ -28,29 +28,14 @@ export const isAppCreatorOrAppFounder = query({
 
     const creatorPartnerships = await ctx.db
       .query("creatorContracts")
-      .withIndex("by_creator_and_status", (q) =>
+      .withIndex("by_creator_and_app_and_status", (q) =>
         q
           .eq("creatorId", args.creatorId as Id<"creators">)
-          .eq("status", "active"),
+          .eq("appId", args.appId as Id<"apps">),
       )
-      .collect();
+      .first();
 
-    const creatorApplications = await ctx.db
-      .query("creatorApplications")
-      .withIndex("by_creator", (q) =>
-        q.eq("creatorId", args.creatorId as Id<"creators">),
-      )
-      .collect();
-
-    const hasRelationshipWithApp =
-      creatorPartnerships.some(
-        (partnership) => partnership.appId === args.appId,
-      ) ||
-      creatorApplications.some(
-        (application) => application.appId === args.appId,
-      );
-
-    const isCreator = userId === creator.userId && hasRelationshipWithApp;
+    const isCreator = userId === creator.userId && creatorPartnerships;
 
     const isAppFounder = await ctx.db
       .query("appFounders")

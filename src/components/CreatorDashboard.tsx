@@ -22,14 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import {
   formatCurrency,
   formatDate,
   formatNumber,
   truncateText,
 } from "@/utils/format";
-import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "./ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -41,7 +39,10 @@ import StatCard from "./StatCard";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
+import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
+import { useAction } from "convex/react";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "./ui/use-toast";
 
@@ -66,9 +67,7 @@ const NewPostDialog = ({
   const { toast } = useToast();
   const [url, setUrl] = useState("");
   const [selectedApp, setSelectedApp] = useState("");
-  const { mutateAsync: createPost } = useMutation({
-    mutationFn: useConvexMutation(api.videos.addPartnershipVideo),
-  });
+  const createPost = useAction(api.videos.addPartnershipVideo);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -355,28 +354,65 @@ export default function CreatorDashboard() {
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
+        {/* Content Goals Section */}
+        <ContentGoalsCard dashboardData={dashboardData} />
+
+        {/* Date Range Section */}
+        <div className="flex items-center justify-center">
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "flex w-[300px] items-center justify-start gap-2 text-left font-normal",
+                  !dateRange && "text-muted-foreground",
+                )}
+              >
+                <CalendarIcon className="h-4 w-4" />
+                {dateRange?.from ? (
+                  dateRange.to ? (
+                    <>
+                      {format(dateRange.from, "LLL dd, y")} -{" "}
+                      {format(dateRange.to, "LLL dd, y")}
+                    </>
+                  ) : (
+                    format(dateRange.from, "LLL dd, y")
+                  )
+                ) : (
+                  <span>Pick a date</span>
+                )}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                initialFocus
+                mode="range"
+                defaultMonth={dateRange?.from}
+                selected={dateRange}
+                onSelect={setDateRange}
+                numberOfMonths={2}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+
         {/* Stats Section */}
-        <div className="grid gap-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <StatCard
-              title="Monthly Earnings"
-              value={formatCurrency(dashboardData?.earnings ?? 0)}
-              subtitle="Total earnings"
-            />
-            <StatCard
-              title="Total Posts"
-              value={dashboardData?.totalPosts.toString() ?? "0"}
-              subtitle="Content pieces created"
-            />
-            <StatCard
-              title="Active Apps"
-              value={
-                dashboardData?.dateRangeActiveApps.length.toString() ?? "0"
-              }
-              subtitle="Partnerships running"
-            />
-          </div>
-          <ContentGoalsCard dashboardData={dashboardData} />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <StatCard
+            title="Monthly Earnings"
+            value={formatCurrency(dashboardData?.earnings ?? 0)}
+            subtitle="Total earnings"
+          />
+          <StatCard
+            title="Total Posts"
+            value={dashboardData?.totalPosts.toString() ?? "0"}
+            subtitle="Content pieces created"
+          />
+          <StatCard
+            title="Active Apps"
+            value={dashboardData?.dateRangeActiveApps.length.toString() ?? "0"}
+            subtitle="Partnerships running"
+          />
         </div>
 
         {/* Table Section */}
@@ -386,41 +422,6 @@ export default function CreatorDashboard() {
               <h2 className="text-xl font-medium text-primary">
                 Content Overview
               </h2>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    className={cn(
-                      buttonVariants({ variant: "outline" }),
-                      "flex w-[300px] items-center justify-start gap-2 text-left font-normal",
-                      !dateRange && "text-muted-foreground",
-                    )}
-                  >
-                    <CalendarIcon className="h-4 w-4" />
-                    {dateRange?.from ? (
-                      dateRange.to ? (
-                        <>
-                          {format(dateRange.from, "LLL dd, y")} -{" "}
-                          {format(dateRange.to, "LLL dd, y")}
-                        </>
-                      ) : (
-                        format(dateRange.from, "LLL dd, y")
-                      )
-                    ) : (
-                      <span>Pick a date</span>
-                    )}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    initialFocus
-                    mode="range"
-                    defaultMonth={dateRange?.from}
-                    selected={dateRange}
-                    onSelect={setDateRange}
-                    numberOfMonths={2}
-                  />
-                </PopoverContent>
-              </Popover>
             </div>
             <NewPostDialog
               creatorApps={creatorApps}
@@ -468,6 +469,9 @@ export default function CreatorDashboard() {
                     </th>
                     <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                       Bookmarks
+                    </th>
+                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                      Shares
                     </th>
                     <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                       Comments
@@ -523,7 +527,15 @@ export default function CreatorDashboard() {
                           {formatNumber(post.likes)}
                         </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
-                          {formatNumber(post.bookmarks)}
+                          {post.platform === "youtube" ||
+                          post.platform === "tiktok"
+                            ? "N/A"
+                            : formatNumber(post.bookmarks)}
+                        </td>
+                        <td className="px-6 py-4 text-right text-sm text-primary">
+                          {post.platform === "youtube"
+                            ? "N/A"
+                            : formatNumber(post.shares)}
                         </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
                           {formatNumber(post.comments)}

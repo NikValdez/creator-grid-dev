@@ -1,11 +1,13 @@
 import { ConvexError, v } from "convex/values";
+import { api, internal } from "./_generated/api";
 import {
   internalAction,
   internalMutation,
   internalQuery,
+  mutation,
 } from "./_generated/server";
 
-import { internal } from "./_generated/api";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 export const saveInstagramAccessToken = internalAction({
   args: {
@@ -268,12 +270,23 @@ export const refreshYouTubeAccessToken = internalAction({
   },
 });
 
+export type VideoStats = {
+  title: string;
+  postDate: number;
+  platform: string;
+  views: number;
+  likes: number;
+  shares?: number;
+  bookmarks?: number;
+  comments: number;
+};
+
 export const getVideoStats = internalAction({
   args: {
     url: v.string(),
     creatorId: v.id("creators"),
   },
-  async handler(ctx, args) {
+  async handler(ctx, args): Promise<VideoStats | null | undefined> {
     const platform = args.url.includes("instagram")
       ? "instagram"
       : args.url.includes("tiktok")
@@ -327,9 +340,7 @@ export const getVideoStats = internalAction({
           const data = await response.json();
           console.log(data);
 
-          await ctx.runMutation(internal.videos.updateVideoStats, {
-            url: args.url,
-            creatorId: args.creatorId,
+          return {
             title: allMedia.data.find(
               (media: { shortcode: string }) => media.shortcode === shortcode,
             )?.caption,
@@ -354,7 +365,7 @@ export const getVideoStats = internalAction({
             views: data.data.find(
               (metric: { name: string }) => metric.name === "views",
             )?.values[0]?.value,
-          });
+          };
         } catch (error) {
           console.error(
             `Error fetching data for ${account.handle}. Will try next account if exists`,
@@ -362,6 +373,7 @@ export const getVideoStats = internalAction({
           console.error(error);
         }
       }
+      return null;
     } else if (platform === "tiktok") {
       // Handle different TikTok URL formats
       let mediaId;
@@ -425,9 +437,7 @@ export const getVideoStats = internalAction({
 
           if (data.data?.videos?.[0]) {
             const video = data.data.videos[0];
-            await ctx.runMutation(internal.videos.updateVideoStats, {
-              url: args.url,
-              creatorId: args.creatorId,
+            return {
               title: video.video_description || "No Title",
               postDate: video.create_time * 1000, // Convert to milliseconds
               platform: "tiktok",
@@ -435,7 +445,7 @@ export const getVideoStats = internalAction({
               likes: video.like_count,
               views: video.view_count,
               shares: video.share_count,
-            });
+            };
           }
         } catch (error) {
           console.error(`Error fetching data for ${account.handle}:`, error);
@@ -490,17 +500,16 @@ export const getVideoStats = internalAction({
         throw new ConvexError("Video is not owned by the creator");
       }
       if (data.items?.[0]) {
-        await ctx.runMutation(internal.videos.updateVideoStats, {
-          url: args.url,
-          creatorId: args.creatorId,
+        return {
           title: video.snippet?.title || "No Title",
           postDate: new Date(video.snippet?.publishedAt).getTime(),
           platform: "youtube",
           comments: parseInt(video.statistics?.commentCount),
           likes: parseInt(video.statistics?.likeCount),
           views: parseInt(video.statistics?.viewCount),
-        });
+        };
       }
+      return null;
     }
   },
 });
@@ -525,9 +534,6 @@ export const updateCreatorStats = internalAction({
       },
     );
 
-    let followerCount = 0;
-    let mediaCount = 0;
-
     for (const platform of ["instagram", "tiktok", "youtube"] as const) {
       const platformAuthTokens = creatorAuthTokens?.[platform];
       if (!platformAuthTokens || !platformAuthTokens.length) {
@@ -545,8 +551,13 @@ export const updateCreatorStats = internalAction({
             console.log(
               `INSTAGRAM: ${account.handle} has ${data.followers_count} followers and ${data.media_count} posts`,
             );
-            followerCount += data.followers_count;
-            mediaCount += data.media_count;
+            await ctx.runMutation(internal.creators.updateCreatorInternal, {
+              creatorAuthId: creatorAuthTokens._id,
+              platform: "instagram",
+              handle: account.handle,
+              followerCount: data.followers_count,
+              postCount: data.media_count,
+            });
           }
         } else if (platform === "tiktok") {
           const response = await fetch(
@@ -564,8 +575,13 @@ export const updateCreatorStats = internalAction({
             console.log(
               `TIKTOK: ${account.handle} has ${data.data.user.follower_count} followers and ${data.data.user.video_count} videos`,
             );
-            followerCount += data.data.user.follower_count;
-            mediaCount += data.data.user.video_count;
+            await ctx.runMutation(internal.creators.updateCreatorInternal, {
+              creatorAuthId: creatorAuthTokens._id,
+              platform: "tiktok",
+              handle: account.handle,
+              followerCount: data.data.user.follower_count,
+              postCount: data.data.user.video_count,
+            });
           }
         } else if (platform === "youtube") {
           const response = await fetch(
@@ -584,18 +600,91 @@ export const updateCreatorStats = internalAction({
             console.log(
               `YOUTUBE: ${account.handle} has ${stats.subscriberCount} subscribers and ${stats.videoCount} videos`,
             );
-            followerCount += parseInt(stats.subscriberCount);
-            mediaCount += parseInt(stats.videoCount);
+            await ctx.runMutation(internal.creators.updateCreatorInternal, {
+              creatorAuthId: creatorAuthTokens._id,
+              platform: "youtube",
+              handle: account.handle,
+              followerCount: parseInt(stats.subscriberCount),
+              postCount: parseInt(stats.videoCount),
+            });
           }
         }
       }
     }
+  },
+});
 
-    await ctx.runMutation(internal.creators.updateCreatorInternal, {
-      creatorId: creator._id,
-      followerCount: followerCount,
-      postCount: mediaCount,
+export const updateVisbilityOrRemoveSocialAccount = mutation({
+  args: {
+    creatorId: v.id("creators"),
+    handle: v.string(),
+    platform: v.union(
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+    ),
+    isPublic: v.boolean(),
+    remove: v.boolean(),
+  },
+  async handler(ctx, args) {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
+      creatorId: args.creatorId,
     });
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    if (creator.userId !== userId) {
+      throw new ConvexError(
+        "You are not authorized to remove this social account",
+      );
+    }
+
+    const creatorAuthTokens = await ctx.runQuery(
+      internal.socials.getCreatorAuthTokens,
+      {
+        creatorId: args.creatorId,
+      },
+    );
+
+    if (!creatorAuthTokens) {
+      throw new ConvexError("No creator auth tokens found");
+    }
+
+    const socialAccount = creatorAuthTokens?.[args.platform]?.find(
+      (token) => token.handle === args.handle,
+    );
+
+    if (!socialAccount) {
+      throw new ConvexError("Social account not found");
+    }
+
+    if (args.remove) {
+      const newSocialAccounts = creatorAuthTokens[args.platform]?.filter(
+        (token) => token.handle !== args.handle,
+      );
+
+      await ctx.db.patch(creatorAuthTokens._id, {
+        [args.platform]: newSocialAccounts,
+      });
+    } else {
+      const newSocialAccounts = creatorAuthTokens[args.platform]?.map(
+        (account) =>
+          account.handle === args.handle
+            ? { ...account, isPublic: args.isPublic }
+            : account,
+      );
+
+      await ctx.db.patch(creatorAuthTokens._id, {
+        [args.platform]: newSocialAccounts,
+      });
+    }
   },
 });
 
@@ -638,6 +727,7 @@ export const updateCreatorAuthTokens = internalMutation({
             handle: args.handle,
             accessToken: args.accessToken,
             refreshToken: args.refreshToken,
+            isPublic: true,
           },
         ],
       });
@@ -655,11 +745,13 @@ export const updateCreatorAuthTokens = internalMutation({
             ? {
                 handle: args.handle,
                 accessToken: args.accessToken,
+                isPublic: true,
               }
             : {
                 handle: args.handle,
                 accessToken: args.accessToken,
                 refreshToken: args.refreshToken,
+                isPublic: true,
               },
         ],
       });

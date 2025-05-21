@@ -15,7 +15,7 @@ export type ContractDetails = {
   currency: "usd" | "eur";
   requiredVideoCount: number;
   flatFeePerVideo?: number;
-  perViewPayment?: number;
+  cpm?: number;
   minimumViewsRequiredPerVideo?: number;
   maximumPaymentCapPerVideo?: number;
 };
@@ -140,12 +140,12 @@ export function PartnershipTermsDialog({
           </div>
           <div>
             <label className="block text-sm font-medium text-primary/60">
-              Payment Per View
+              CPM (Cost Per Thousand Views)
             </label>
             <input
               type="number"
-              value={contractDetails.perViewPayment ?? ""}
-              onChange={(e) => handleChange("perViewPayment", e.target.value)}
+              value={contractDetails.cpm ?? ""}
+              onChange={(e) => handleChange("cpm", e.target.value)}
               min="0"
               step="0.001"
               className="mt-1 block w-full rounded-md border border-border bg-secondary px-3 py-2"

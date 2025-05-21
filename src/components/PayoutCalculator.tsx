@@ -4,21 +4,21 @@ import { useState } from "react";
 
 interface PayoutCalculatorProps {
   flatFeePerVideo: number;
-  perViewPayment: number;
+  cpm: number;
   minimumViewsRequired: number;
   maximumPaymentCap: number;
 }
 
 export function PayoutCalculator({
   flatFeePerVideo,
-  perViewPayment,
+  cpm,
   minimumViewsRequired,
   maximumPaymentCap,
 }: PayoutCalculatorProps) {
   const [views, setViews] = useState([minimumViewsRequired]);
 
   const calculatePayout = (viewCount: number) => {
-    const viewsBasedPayout = viewCount * perViewPayment;
+    const viewsBasedPayout = (viewCount * cpm) / 1000;
     const totalPayout = flatFeePerVideo + viewsBasedPayout;
     return Math.min(totalPayout, maximumPaymentCap);
   };
