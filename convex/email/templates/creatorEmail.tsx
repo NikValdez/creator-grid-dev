@@ -366,7 +366,7 @@ export const sendApplicationApprovedEmail = internalAction({
     appName: v.string(),
     message: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const html = renderApplicationApprovedEmail(args);
     await sendEmail({
       to: args.email,
@@ -382,7 +382,7 @@ export const sendApplicationRejectedEmail = internalAction({
     appName: v.string(),
     rejectionReason: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const html = renderApplicationRejectedEmail(args);
     await sendEmail({
       to: args.email,
@@ -405,7 +405,7 @@ export const sendPartnershipContractEmail = internalAction({
     maximumPaymentCapPerVideo: v.optional(v.number()),
     currency: v.union(v.literal("usd"), v.literal("eur")),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const html = renderPartnershipContractEmail(args);
     await sendEmail({
       to: args.email,
@@ -422,7 +422,7 @@ export const sendCreatorChatNotificationEmail = internalAction({
     message: v.string(),
     hasMedia: v.optional(v.boolean()),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const html = renderChatNotificationEmail(args);
     await sendEmail({
       to: args.email,

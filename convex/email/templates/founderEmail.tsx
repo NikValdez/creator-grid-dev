@@ -652,7 +652,7 @@ export const sendNewApplicationEmail = internalAction({
     ),
     founderEmails: v.array(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const { founderEmails, founderName, ...emailArgs } = args;
     const html = renderNewApplicationEmail(emailArgs);
     await Promise.all(
@@ -683,7 +683,7 @@ export const sendContractStatusUpdateEmail = internalAction({
     status: v.union(v.literal("approved"), v.literal("rejected")),
     founderEmails: v.array(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const { founderEmails, ...emailArgs } = args;
     const html = renderContractStatusUpdateEmail(emailArgs);
     await Promise.all(
@@ -708,7 +708,7 @@ export const sendNewVideoSubmissionEmail = internalAction({
     platform: v.string(),
     founderEmails: v.array(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const { founderEmails, ...emailArgs } = args;
     const html = renderNewVideoSubmissionEmail(emailArgs);
     await Promise.all(
@@ -742,7 +742,7 @@ export const sendCreatorInviteEmail = internalAction({
       currency: v.union(v.literal("usd"), v.literal("eur")),
     }),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const html = renderCreatorInviteEmail(args);
     await sendEmail({
       to: args.creatorEmail,
@@ -761,7 +761,7 @@ export const sendFounderChatNotificationEmail = internalAction({
     hasMedia: v.optional(v.boolean()),
     founderEmails: v.array(v.string()),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const { founderEmails, ...emailArgs } = args;
     const html = renderChatNotificationEmail(emailArgs);
     await Promise.all(
