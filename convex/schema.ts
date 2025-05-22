@@ -254,6 +254,21 @@ const schema = defineSchema({
     .index("by_app", ["appId"])
     .index("by_user_and_app", ["userId", "appId"]), // For quick lookups of specific relationships
 
+  // appFounderInvites
+  appFounderInvites: defineTable({
+    invitorId: v.id("users"),
+    inviteeEmail: v.string(),
+    appId: v.id("apps"),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+    ),
+  })
+    .index("by_invitor", ["invitorId"])
+    .index("by_invitee_email", ["inviteeEmail"])
+    .index("by_invitee_email_and_app", ["inviteeEmail", "appId"])
+    .index("by_app", ["appId"]),
   // All stripe related tables are not currently used
   // and are mainly there in case we want to add payments
   // to the app in the future

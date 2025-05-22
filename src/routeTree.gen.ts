@@ -20,6 +20,7 @@ import { Route as AppApplicationsIndexImport } from './routes/_app/applications/
 import { Route as AppLoginLayoutImport } from './routes/_app/login/_layout'
 import { Route as AppApplicationsLayoutImport } from './routes/_app/applications/_layout'
 import { Route as AppLoginLayoutIndexImport } from './routes/_app/login/_layout.index'
+import { Route as AppInvitesInviteIdIndexImport } from './routes/_app/invites/$inviteId/index'
 import { Route as AppAuthOnboardingLayoutImport } from './routes/_app/_auth/onboarding/_layout'
 import { Route as AppAuthDashboardLayoutImport } from './routes/_app/_auth/dashboard/_layout'
 import { Route as AppAuthPartnershipsPartnershipIdIndexImport } from './routes/_app/_auth/partnerships/$partnershipId/index'
@@ -35,6 +36,8 @@ import { Route as AppAuthDashboardLayoutCheckoutImport } from './routes/_app/_au
 import { Route as AppAuthCreatorsCreatorIdLayoutImport } from './routes/_app/_auth/creators/$creatorId/_layout'
 import { Route as AppAuthDashboardLayoutSettingsIndexImport } from './routes/_app/_auth/dashboard/_layout.settings.index'
 import { Route as AppAuthDashboardLayoutPartnershipsIndexImport } from './routes/_app/_auth/dashboard/_layout.partnerships.index'
+import { Route as AppAuthDashboardLayoutSettingsTeamImport } from './routes/_app/_auth/dashboard/_layout.settings.team'
+import { Route as AppAuthDashboardLayoutSettingsInvitesImport } from './routes/_app/_auth/dashboard/_layout.settings.invites'
 import { Route as AppAuthDashboardLayoutSettingsBillingImport } from './routes/_app/_auth/dashboard/_layout.settings.billing'
 import { Route as AppAuthDashboardLayoutPartnershipsApplyImport } from './routes/_app/_auth/dashboard/_layout.partnerships.apply'
 
@@ -117,6 +120,11 @@ const AppAuthCreatorsCreatorIdRoute = AppAuthCreatorsCreatorIdImport.update({
 const AppLoginLayoutIndexRoute = AppLoginLayoutIndexImport.update({
   path: '/',
   getParentRoute: () => AppLoginLayoutRoute,
+} as any)
+
+const AppInvitesInviteIdIndexRoute = AppInvitesInviteIdIndexImport.update({
+  path: '/invites/$inviteId/',
+  getParentRoute: () => AppRoute,
 } as any)
 
 const AppAuthOnboardingLayoutRoute = AppAuthOnboardingLayoutImport.update({
@@ -205,6 +213,18 @@ const AppAuthDashboardLayoutPartnershipsIndexRoute =
   AppAuthDashboardLayoutPartnershipsIndexImport.update({
     path: '/partnerships/',
     getParentRoute: () => AppAuthDashboardLayoutRoute,
+  } as any)
+
+const AppAuthDashboardLayoutSettingsTeamRoute =
+  AppAuthDashboardLayoutSettingsTeamImport.update({
+    path: '/team',
+    getParentRoute: () => AppAuthDashboardLayoutSettingsRoute,
+  } as any)
+
+const AppAuthDashboardLayoutSettingsInvitesRoute =
+  AppAuthDashboardLayoutSettingsInvitesImport.update({
+    path: '/invites',
+    getParentRoute: () => AppAuthDashboardLayoutSettingsRoute,
   } as any)
 
 const AppAuthDashboardLayoutSettingsBillingRoute =
@@ -306,6 +326,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding'
       preLoaderRoute: typeof AppAuthOnboardingLayoutImport
       parentRoute: typeof AppAuthOnboardingRoute
+    }
+    '/_app/invites/$inviteId/': {
+      id: '/_app/invites/$inviteId/'
+      path: '/invites/$inviteId'
+      fullPath: '/invites/$inviteId'
+      preLoaderRoute: typeof AppInvitesInviteIdIndexImport
+      parentRoute: typeof AppImport
     }
     '/_app/login/_layout/': {
       id: '/_app/login/_layout/'
@@ -419,6 +446,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthDashboardLayoutSettingsBillingImport
       parentRoute: typeof AppAuthDashboardLayoutSettingsImport
     }
+    '/_app/_auth/dashboard/_layout/settings/invites': {
+      id: '/_app/_auth/dashboard/_layout/settings/invites'
+      path: '/invites'
+      fullPath: '/dashboard/settings/invites'
+      preLoaderRoute: typeof AppAuthDashboardLayoutSettingsInvitesImport
+      parentRoute: typeof AppAuthDashboardLayoutSettingsImport
+    }
+    '/_app/_auth/dashboard/_layout/settings/team': {
+      id: '/_app/_auth/dashboard/_layout/settings/team'
+      path: '/team'
+      fullPath: '/dashboard/settings/team'
+      preLoaderRoute: typeof AppAuthDashboardLayoutSettingsTeamImport
+      parentRoute: typeof AppAuthDashboardLayoutSettingsImport
+    }
     '/_app/_auth/dashboard/_layout/partnerships/': {
       id: '/_app/_auth/dashboard/_layout/partnerships/'
       path: '/partnerships'
@@ -448,6 +489,8 @@ export const routeTree = rootRoute.addChildren({
           AppAuthDashboardLayoutSettingsRoute:
             AppAuthDashboardLayoutSettingsRoute.addChildren({
               AppAuthDashboardLayoutSettingsBillingRoute,
+              AppAuthDashboardLayoutSettingsInvitesRoute,
+              AppAuthDashboardLayoutSettingsTeamRoute,
               AppAuthDashboardLayoutSettingsIndexRoute,
             }),
           AppAuthDashboardLayoutIndexRoute,
@@ -479,6 +522,7 @@ export const routeTree = rootRoute.addChildren({
         AppLoginLayoutIndexRoute,
       }),
     }),
+    AppInvitesInviteIdIndexRoute,
   }),
 })
 
@@ -502,7 +546,8 @@ export const routeTree = rootRoute.addChildren({
       "children": [
         "/_app/_auth",
         "/_app/applications",
-        "/_app/login"
+        "/_app/login",
+        "/_app/invites/$inviteId/"
       ]
     },
     "/_app/_auth": {
@@ -580,6 +625,10 @@ export const routeTree = rootRoute.addChildren({
         "/_app/_auth/onboarding/_layout/usertype"
       ]
     },
+    "/_app/invites/$inviteId/": {
+      "filePath": "_app/invites/$inviteId/index.tsx",
+      "parent": "/_app"
+    },
     "/_app/login/_layout/": {
       "filePath": "_app/login/_layout.index.tsx",
       "parent": "/_app/login/_layout"
@@ -605,6 +654,8 @@ export const routeTree = rootRoute.addChildren({
       "parent": "/_app/_auth/dashboard/_layout",
       "children": [
         "/_app/_auth/dashboard/_layout/settings/billing",
+        "/_app/_auth/dashboard/_layout/settings/invites",
+        "/_app/_auth/dashboard/_layout/settings/team",
         "/_app/_auth/dashboard/_layout/settings/"
       ]
     },
@@ -654,6 +705,14 @@ export const routeTree = rootRoute.addChildren({
     },
     "/_app/_auth/dashboard/_layout/settings/billing": {
       "filePath": "_app/_auth/dashboard/_layout.settings.billing.tsx",
+      "parent": "/_app/_auth/dashboard/_layout/settings"
+    },
+    "/_app/_auth/dashboard/_layout/settings/invites": {
+      "filePath": "_app/_auth/dashboard/_layout.settings.invites.tsx",
+      "parent": "/_app/_auth/dashboard/_layout/settings"
+    },
+    "/_app/_auth/dashboard/_layout/settings/team": {
+      "filePath": "_app/_auth/dashboard/_layout.settings.team.tsx",
       "parent": "/_app/_auth/dashboard/_layout/settings"
     },
     "/_app/_auth/dashboard/_layout/partnerships/": {

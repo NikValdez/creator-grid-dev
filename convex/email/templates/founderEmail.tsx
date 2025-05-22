@@ -12,6 +12,7 @@ import {
   Text,
 } from "@react-email/components";
 
+import { Id } from "@cvx/_generated/dataModel";
 import { SITE_URL } from "@cvx/env";
 import { internalAction } from "@cvx/_generated/server";
 /* eslint-disable react-refresh/only-export-components */
@@ -79,6 +80,16 @@ type ChatNotificationOptions = {
   creatorName: string;
   message: string;
   hasMedia?: boolean;
+};
+
+type TeamInviteOptions = {
+  appName: string;
+  inviteId: Id<"appFounderInvites">;
+  inviteeEmail: string;
+  inviteeName?: string;
+  inviterName: string;
+  customMessage?: string;
+  role?: string;
 };
 
 /**
@@ -606,6 +617,87 @@ export function ChatNotificationEmail({
 }
 
 /**
+ * Team Member Invitation Template
+ */
+export function TeamInviteEmail({
+  appName,
+  inviteId,
+  inviteeName,
+  inviterName,
+  customMessage,
+  role,
+}: TeamInviteOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Invitation to join {appName} as a Team Member</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Hello{inviteeName ? ` ${inviteeName}` : ""},
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            {inviterName} has invited you to join {appName} as a
+            {role ? ` ${role}` : " team member"}.
+          </Text>
+
+          {customMessage && (
+            <Section
+              style={{
+                margin: "20px 0",
+                padding: "20px",
+                backgroundColor: "#f8f9fa",
+                borderRadius: "5px",
+              }}
+            >
+              <Text style={{ margin: "5px 0", fontStyle: "italic" }}>
+                "{customMessage}"
+              </Text>
+            </Section>
+          )}
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Click the button below to accept the invitation and join the team.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/invites/${inviteId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Accept Invitation
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
  * Renders
  */
 export function renderNewApplicationEmail(
@@ -628,6 +720,10 @@ export function renderCreatorInviteEmail(args: CreatorInviteOptions) {
 
 export function renderChatNotificationEmail(args: ChatNotificationOptions) {
   return render(<ChatNotificationEmail {...args} />);
+}
+
+export function renderTeamInviteEmail(args: TeamInviteOptions) {
+  return render(<TeamInviteEmail {...args} />);
 }
 
 /**
@@ -773,5 +869,25 @@ export const sendFounderChatNotificationEmail = internalAction({
         }),
       ),
     );
+  },
+});
+
+export const sendTeamInviteEmail = internalAction({
+  args: {
+    appName: v.string(),
+    inviteId: v.id("appFounderInvites"),
+    inviteeEmail: v.string(),
+    inviteeName: v.optional(v.string()),
+    inviterName: v.string(),
+    customMessage: v.optional(v.string()),
+    role: v.optional(v.string()),
+  },
+  handler: async (_, args) => {
+    const html = renderTeamInviteEmail(args);
+    await sendEmail({
+      to: args.inviteeEmail,
+      subject: `Join ${args.appName} as a Team Member`,
+      html,
+    });
   },
 });
