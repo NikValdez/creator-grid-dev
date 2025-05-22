@@ -13,6 +13,8 @@ import { createFileRoute } from '@tanstack/react-router'
 // Import Routes
 
 import { Route as rootRoute } from './routes/__root'
+import { Route as TermsImport } from './routes/terms'
+import { Route as PrivacyImport } from './routes/privacy'
 import { Route as AppImport } from './routes/_app'
 import { Route as IndexImport } from './routes/index'
 import { Route as AppAuthImport } from './routes/_app/_auth'
@@ -55,6 +57,16 @@ const AppAuthCreatorsCreatorIdImport = createFileRoute(
 )()
 
 // Create/Update Routes
+
+const TermsRoute = TermsImport.update({
+  path: '/terms',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const PrivacyRoute = PrivacyImport.update({
+  path: '/privacy',
+  getParentRoute: () => rootRoute,
+} as any)
 
 const AppRoute = AppImport.update({
   id: '/_app',
@@ -255,6 +267,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: ''
       preLoaderRoute: typeof AppImport
+      parentRoute: typeof rootRoute
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyImport
+      parentRoute: typeof rootRoute
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsImport
       parentRoute: typeof rootRoute
     }
     '/_app/_auth': {
@@ -524,6 +550,8 @@ export const routeTree = rootRoute.addChildren({
     }),
     AppInvitesInviteIdIndexRoute,
   }),
+  PrivacyRoute,
+  TermsRoute,
 })
 
 /* prettier-ignore-end */
@@ -535,7 +563,9 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "__root.tsx",
       "children": [
         "/",
-        "/_app"
+        "/_app",
+        "/privacy",
+        "/terms"
       ]
     },
     "/": {
@@ -549,6 +579,12 @@ export const routeTree = rootRoute.addChildren({
         "/_app/login",
         "/_app/invites/$inviteId/"
       ]
+    },
+    "/privacy": {
+      "filePath": "privacy.tsx"
+    },
+    "/terms": {
+      "filePath": "terms.tsx"
     },
     "/_app/_auth": {
       "filePath": "_app/_auth.tsx",

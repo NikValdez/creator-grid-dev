@@ -194,6 +194,24 @@ function Index() {
         </div>
       </div>
 
+      {/* Footer */}
+      <footer className="relative z-20 border-t border-border/50 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/75">
+        <div className="mx-auto max-w-screen-lg px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+            <Link to="/privacy" className="hover:text-primary">
+              Privacy Policy
+            </Link>
+            <span>•</span>
+            <Link to="/terms" className="hover:text-primary">
+              Terms of Service
+            </Link>
+          </div>
+          <div className="text-sm text-muted-foreground">
+            © {new Date().getFullYear()} Odyssey. All rights reserved.
+          </div>
+        </div>
+      </footer>
+
       {/* Background */}
       <div className="fixed left-0 top-0 z-10 h-full w-full pointer-events-none">
         <div
