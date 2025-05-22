@@ -2,6 +2,7 @@ import { internalQuery, mutation, query } from "./_generated/server";
 
 import { ConvexError } from "convex/values";
 import { Id } from "./_generated/dataModel";
+import { api } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -284,6 +285,7 @@ export const createUpdatePartnership = mutation({
     }
 
     if (args.creatorApplicationId) {
+      // case: approve creator application
       const creatorApplication = await ctx.db.get(args.creatorApplicationId);
 
       if (!creatorApplication) {
@@ -324,6 +326,19 @@ export const createUpdatePartnership = mutation({
         );
       }
 
+      const creator = await ctx.db.get(creatorApplication.creatorId);
+      if (!creator) {
+        throw new ConvexError("Creator not found");
+      }
+      const creatorInfo = await ctx.db.get(creator.userId);
+      if (!creatorInfo) {
+        throw new ConvexError("Creator info not found");
+      }
+      const app = await ctx.db.get(creatorApplication.appId);
+      if (!app) {
+        throw new ConvexError("App not found");
+      }
+
       await ctx.db.insert("creatorContracts", {
         creatorId: creatorApplication.creatorId,
         appId: creatorApplication.appId,
@@ -342,8 +357,13 @@ export const createUpdatePartnership = mutation({
         status: "approved",
         respondedAt: Date.now(),
       });
+
+      //   await sendApplicationApprovedEmail({
+      //     appName: app.name,
+      //     email: creatorInfo.email as string,
+      //   });
     } else {
-      // If updating existing partnership
+      // If updating existing partnership (case: update pending partnership terms based on creator feedback/negotiation)
       if (args.partnershipId) {
         const existingPartnership = await ctx.db.get(args.partnershipId);
 
@@ -383,7 +403,8 @@ export const createUpdatePartnership = mutation({
 
         return;
       } else {
-        // create new partnership
+        // create new partnership (case: create invite creator manually)
+        // TODO: add potential custom message
         if (!args.creatorId || !args.appId) {
           throw new ConvexError("Creator ID and app ID are required");
         }
@@ -392,6 +413,11 @@ export const createUpdatePartnership = mutation({
 
         if (!creator) {
           throw new ConvexError("Creator not found");
+        }
+
+        const userInfo = await ctx.db.get(creator.userId);
+        if (!userInfo) {
+          throw new ConvexError("User info not found");
         }
 
         const isAppFounder = await ctx.db
@@ -405,6 +431,11 @@ export const createUpdatePartnership = mutation({
           throw new ConvexError(
             "You are not authorized to create a partnership",
           );
+        }
+
+        const founderInfo = await ctx.db.get(isAppFounder?.userId);
+        if (!founderInfo) {
+          throw new ConvexError("Founder info not found");
         }
 
         // check if creator already has an active partnership for this app
@@ -438,6 +469,11 @@ export const createUpdatePartnership = mutation({
           );
         }
 
+        const app = await ctx.db.get(args.appId);
+        if (!app) {
+          throw new ConvexError("App not found");
+        }
+
         await ctx.db.insert("creatorContracts", {
           creatorId: args.creatorId,
           appId: args.appId,
@@ -451,6 +487,23 @@ export const createUpdatePartnership = mutation({
           minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
           maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
         });
+
+        // await sendCreatorInviteEmail({
+        //   creatorEmail: userInfo.email as string,
+        //   founderName: founderInfo.name as string,
+        //   appName: app.name,
+        //   appDescription: app.description,
+        //   contractTerms: {
+        //     startDate: args.startDate,
+        //     endDate: args.endDate,
+        //     requiredVideoCount: args.requiredVideoCount,
+        //     flatFeePerVideo: args.flatFeePerVideo,
+        //     cpm: args.cpm,
+        //     minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
+        //     maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+        //     currency: args.currency,
+        //   },
+        // });
       }
     }
   },
@@ -465,6 +518,11 @@ export const approvePartnership = mutation({
 
     if (!userId) {
       throw new ConvexError("Unauthorized");
+    }
+
+    const userInfo = await ctx.db.get(userId);
+    if (!userInfo) {
+      throw new ConvexError("User info not found");
     }
 
     const partnership = await ctx.db.get(args.partnershipId);
@@ -489,9 +547,45 @@ export const approvePartnership = mutation({
       );
     }
 
+    const founders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
+      .collect();
+    const founderEmails: string[] = [];
+    for (const founder of founders) {
+      const founderInfo = await ctx.db.get(founder.userId);
+      if (founderInfo) {
+        if (founderInfo.email) {
+          founderEmails.push(founderInfo.email as string);
+        }
+      }
+    }
+
+    const app = await ctx.db.get(partnership.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
     await ctx.db.patch(args.partnershipId, {
       status: "active",
     });
+
+    // await sendContractStatusUpdateEmail(
+    //   {
+    //     appName: app.name,
+    //     creatorName: userInfo.name as string,
+    //     startDate: partnership.startDate,
+    //     endDate: partnership.endDate,
+    //     requiredVideoCount: partnership.requiredVideoCount,
+    //     flatFeePerVideo: partnership.flatFeePerVideo,
+    //     cpm: partnership.cpm,
+    //     minimumViewsRequiredPerVideo: partnership.minimumViewsRequiredPerVideo,
+    //     maximumPaymentCapPerVideo: partnership.maximumPaymentCapPerVideo,
+    //     currency: partnership.currency,
+    //     status: "approved",
+    //   },
+    //   founderEmails,
+    // );
   },
 });
 
@@ -689,5 +783,42 @@ export const getPartnershipInternal = internalQuery({
   },
   handler: async (ctx, args) => {
     return await ctx.db.get(args.contractId);
+  },
+});
+
+export const getPartnershipHistoricalPerformance = query({
+  args: {
+    contractId: v.id("creatorContracts"),
+    accountType: v.union(v.literal("founder"), v.literal("creator")),
+  },
+  handler: async (ctx, args) => {
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const isAppFounderOrAppCreator = await ctx.runQuery(
+      api.helpers.isAppFounderOrAppCreator,
+      {
+        accountType: args.accountType,
+        appId: contract.appId,
+      },
+    );
+
+    if (!isAppFounderOrAppCreator) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const videos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_contract_and_creator_and_app", (q) =>
+        q
+          .eq("contractId", contract._id)
+          .eq("creatorId", contract.creatorId)
+          .eq("appId", contract.appId),
+      )
+      .collect();
+
+    return videos;
   },
 });

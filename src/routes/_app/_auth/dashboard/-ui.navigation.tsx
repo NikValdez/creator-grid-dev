@@ -42,6 +42,11 @@ export function Navigation({ user }: { user: User }) {
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
   //   const isBillingPath = matchRoute({ to: BillingSettingsRoute.fullPath });
 
+  // Show notification dot when creator exists but has no socials
+  const showNotificationDot =
+    creatorId &&
+    (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
+
   // Get the active account name
   const activeAccountName = appId
     ? user.appsList.find((app) => app._id === appId)?.name
@@ -190,7 +195,7 @@ export function Navigation({ user }: { user: User }) {
         <div className="flex h-10 items-center gap-3">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 rounded-full">
+              <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                 {user.avatarUrl ? (
                   <img
                     className="min-h-8 min-w-8 rounded-full object-cover"
@@ -199,6 +204,13 @@ export function Navigation({ user }: { user: User }) {
                   />
                 ) : (
                   <span className="min-h-8 min-w-8 rounded-full bg-gradient-to-br from-lime-400 from-10% via-cyan-300 to-blue-500" />
+                )}
+                {showNotificationDot && (
+                  <div className="absolute -right-[-8px] -top-[1px]">
+                    <span className="absolute h-2 w-2 rounded-full bg-red-600 ring-2 ring-card" />
+                    <span className="absolute h-2 w-2 rounded-full bg-red-600 opacity-75" />
+                    <span className="sr-only">New notification</span>
+                  </div>
                 )}
               </Button>
             </DropdownMenuTrigger>
@@ -214,11 +226,16 @@ export function Navigation({ user }: { user: User }) {
               </DropdownMenuItem>
 
               <DropdownMenuItem
-                className="group h-9 w-full cursor-pointer justify-between rounded-md px-2"
+                className="group h-9 w-full cursor-pointer justify-between rounded-md px-2 relative"
                 onClick={() => navigate({ to: SettingsRoute.fullPath })}
               >
                 <span className="text-sm text-primary/60 group-hover:text-primary group-focus:text-primary">
-                  Settings
+                  Settings{" "}
+                  {showNotificationDot && (
+                    <span className="ml-2 inline-block rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white">
+                      Add socials
+                    </span>
+                  )}
                 </span>
                 <Settings className="h-[18px] w-[18px] stroke-[1.5px] text-primary/60 group-hover:text-primary group-focus:text-primary" />
               </DropdownMenuItem>

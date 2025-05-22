@@ -43,9 +43,9 @@ function ApplyPartnership() {
   });
 
   const hasAppliedOrPartneredWithApp = useQuery(
-    api.helpers.isAppCreatorOrAppFounder,
+    api.helpers.isAppFounderOrAppCreator,
     {
-      creatorId: creatorId,
+      accountType: "creator",
       appId: selectedApp?._id,
     },
   );

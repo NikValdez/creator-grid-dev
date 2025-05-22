@@ -36,6 +36,7 @@ import { ERRORS } from "~/errors";
 import FloatingChat from "@/components/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
 import { PartnershipDocumentUpload } from "@/components/PartnershipDocumentUpload";
+import { PartnershipPerformance } from "@/components/PartnershipPerformance";
 import { PayoutCalculator } from "@/components/PayoutCalculator";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
@@ -821,102 +822,18 @@ function PartnershipDetails() {
 
           {contract.status === "active" && contract.performance && (
             <TabsContent value="performance">
-              <div className="grid gap-6">
-                <Card>
-                  <div className="p-6">
-                    <h2 className="text-lg font-medium text-primary">
-                      Current Month Performance
-                    </h2>
-                    <div className="mt-4 grid grid-cols-4 gap-4">
-                      <div className="rounded-lg bg-secondary p-4">
-                        <p className="text-sm text-primary/60">Videos Posted</p>
-                        <p className="text-2xl font-medium text-primary">
-                          {contract.performance.currentMonth.videosPosted}/
-                          {contract.deliverables.requiredVideoCount}
-                        </p>
-                        <p className="text-xs text-primary/60">
-                          {contract.performance.currentMonth.remainingVideos}{" "}
-                          remaining
-                        </p>
-                      </div>
-                      <div className="rounded-lg bg-secondary p-4">
-                        <p className="text-sm text-primary/60">Total Views</p>
-                        <p className="text-2xl font-medium text-primary">
-                          {contract.performance.currentMonth.totalViews.toLocaleString()}
-                        </p>
-                      </div>
-                      <div className="rounded-lg bg-secondary p-4">
-                        <p className="text-sm text-primary/60">
-                          Total Earnings
-                        </p>
-                        <p className="text-2xl font-medium text-primary">
-                          {formatCurrency(
-                            contract.performance.currentMonth.totalEarnings,
-                          )}
-                        </p>
-                      </div>
-                      <div className="rounded-lg bg-secondary p-4">
-                        <p className="text-sm text-primary/60">
-                          Avg. Earnings/Video
-                        </p>
-                        <p className="text-2xl font-medium text-primary">
-                          {formatCurrency(
-                            contract.performance.currentMonth.totalEarnings /
-                              contract.performance.currentMonth.videosPosted,
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-
-                <Card>
-                  <div className="p-6">
-                    <h2 className="text-lg font-medium text-primary">
-                      Previous Months
-                    </h2>
-                    <div className="mt-4 space-y-4">
-                      {contract.performance.previousMonths.map(
-                        (month, index) => (
-                          <div
-                            key={index}
-                            className="rounded-lg bg-secondary p-4"
-                          >
-                            <div className="flex items-center justify-between">
-                              <p className="font-medium text-primary">
-                                {month.month}
-                              </p>
-                              <p className="text-sm text-primary/60">
-                                {month.videosPosted}/
-                                {contract.deliverables.requiredVideoCount}{" "}
-                                videos
-                              </p>
-                            </div>
-                            <div className="mt-2 grid grid-cols-2 gap-4">
-                              <div>
-                                <p className="text-sm text-primary/60">
-                                  Total Views
-                                </p>
-                                <p className="text-lg font-medium text-primary">
-                                  {month.totalViews.toLocaleString()}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-sm text-primary/60">
-                                  Total Earnings
-                                </p>
-                                <p className="text-lg font-medium text-primary">
-                                  {formatCurrency(month.totalEarnings)}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  </div>
-                </Card>
-              </div>
+              <PartnershipPerformance
+                contractId={partnershipId as Id<"creatorContracts">}
+                requiredVideoCount={contract.deliverables.requiredVideoCount}
+                flatFeePerVideo={contract.contractTerms.flatFeePerVideo || 0}
+                cpm={contract.contractTerms.cpm || 0}
+                minimumViewsRequiredPerVideo={
+                  contract.contractTerms.minimumViewsRequiredPerVideo || 0
+                }
+                maximumPaymentCapPerVideo={
+                  contract.contractTerms.maximumPaymentCapPerVideo || 0
+                }
+              />
             </TabsContent>
           )}
         </Tabs>

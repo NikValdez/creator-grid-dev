@@ -21,6 +21,8 @@ import type * as chats from "../chats.js";
 import type * as creators from "../creators.js";
 import type * as dashboard from "../dashboard.js";
 import type * as email_index from "../email/index.js";
+import type * as email_templates_creatorEmail from "../email/templates/creatorEmail.js";
+import type * as email_templates_founderEmail from "../email/templates/founderEmail.js";
 import type * as email_templates_subscriptionEmail from "../email/templates/subscriptionEmail.js";
 import type * as env from "../env.js";
 import type * as helpers from "../helpers.js";
@@ -50,6 +52,8 @@ declare const fullApi: ApiFromModules<{
   creators: typeof creators;
   dashboard: typeof dashboard;
   "email/index": typeof email_index;
+  "email/templates/creatorEmail": typeof email_templates_creatorEmail;
+  "email/templates/founderEmail": typeof email_templates_founderEmail;
   "email/templates/subscriptionEmail": typeof email_templates_subscriptionEmail;
   env: typeof env;
   helpers: typeof helpers;

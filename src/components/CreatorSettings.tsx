@@ -3,15 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
-import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { Switch } from "./ui/switch";
 import { Trash2 } from "lucide-react";
 import { Upload } from "lucide-react";
 import { User } from "~/types";
 import { api } from "~/convex/_generated/api";
+import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useDebouncedCallback } from "use-debounce";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
+
+// Helper function to get full URL for OAuth redirect
+const getFullRedirectUrl = () => {
+  const baseUrl = window.location.origin;
+  return `${baseUrl}/dashboard/settings`;
+};
 
 interface CreatorSettingsProps {
   user: User;
@@ -35,6 +41,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     ),
   });
   const { signIn } = useAuthActions();
+  const { appId, creatorId } = useAccount();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { startUpload } = useUploadFiles(generateUploadUrl, {
@@ -52,6 +59,10 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     mutationFn: useConvexMutation(api.creators.updateCreator),
   });
   const [localBio, setLocalBio] = useState(creator?.bio ?? "");
+
+  const showSocialsRecommendation =
+    creatorId &&
+    (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
 
   // Update local state immediately but debounce the API call
   const debouncedUpdateBio = useDebouncedCallback(async (newBio: string) => {
@@ -161,6 +172,22 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
         </div>
       </div>
 
+      {showSocialsRecommendation && !appId && (
+        <div className="flex items-center gap-2 rounded-lg border border-red-200/20 bg-red-500/5 px-4 py-3">
+          <div className="flex-1">
+            <p className="text-sm font-medium text-red-500">
+              Connect Your Social Accounts
+              <span className="ml-2 inline-flex items-center rounded-md bg-red-500/10 px-2 py-1 text-xs font-medium text-red-500 ring-1 ring-inset ring-red-500/20">
+                Highly Recommended
+              </span>
+            </p>
+            <p className="mt-1 text-sm text-primary/60">
+              Connecting your social accounts boosts your creator profile and
+              increases your chances of being approved for partnerships.
+            </p>
+          </div>
+        </div>
+      )}
       {/* Connected Social Accounts */}
       <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
         <div className="flex flex-col gap-2 p-6">
@@ -229,7 +256,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
               className="w-full bg-transparent"
               onClick={async () => {
                 await signIn("tiktok", {
-                  redirectTo: SettingsRoute.fullPath,
+                  redirectTo: getFullRedirectUrl(),
                 });
               }}
             >
@@ -308,7 +335,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
               className="w-full bg-transparent"
               onClick={async () => {
                 await signIn("instagram", {
-                  redirectTo: SettingsRoute.fullPath,
+                  redirectTo: getFullRedirectUrl(),
                 });
               }}
             >
@@ -377,7 +404,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
               className="w-full bg-transparent"
               onClick={async () => {
                 await signIn("youtube", {
-                  redirectTo: SettingsRoute.fullPath,
+                  redirectTo: getFullRedirectUrl(),
                 });
               }}
             >

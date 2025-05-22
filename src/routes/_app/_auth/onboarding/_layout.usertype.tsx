@@ -1,12 +1,12 @@
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Route as AppOnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.app_onboarding";
 import { Button } from "@/components/ui/button";
-import { Route as CreatorOnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.creator_onboarding";
 import { LogOut } from "lucide-react";
+import { Route as PartnershipsApplyRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { api } from "@cvx/_generated/api";
-import { convexQuery } from "@convex-dev/react-query";
-import { useQuery } from "@tanstack/react-query";
 import { useSignOut } from "@/utils/misc";
 import { useState } from "react";
 
@@ -24,12 +24,16 @@ export default function OnboardingUserType() {
   const [selectedType, setSelectedType] = useState<"creator" | "appFounder">();
   const navigate = useNavigate();
   const signOut = useSignOut();
+  const { mutateAsync: createCreator } = useMutation({
+    mutationFn: useConvexMutation(api.creators.createCreator),
+  });
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (!selectedType) return;
 
     if (selectedType === "creator") {
-      navigate({ to: CreatorOnboardingRoute.fullPath });
+      await createCreator({});
+      navigate({ to: PartnershipsApplyRoute.fullPath });
     } else {
       navigate({ to: AppOnboardingRoute.fullPath });
     }

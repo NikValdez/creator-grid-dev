@@ -23,6 +23,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { ConvexError } from "convex/values";
 import FloatingChat from "@/components/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
 import PlatformIcon from "@/components/PlatformIcon";
@@ -49,8 +50,8 @@ function CreatorProfile() {
   const { appId } = useAccount();
   const { creator } = Route.useRouteContext();
   const { toast } = useToast();
-  const { mutateAsync: updateApplication } = useMutation({
-    mutationFn: useConvexMutation(api.applications.updateApplication),
+  const { mutateAsync: rejectApplication } = useMutation({
+    mutationFn: useConvexMutation(api.applications.rejectApplication),
   });
   const { mutateAsync: createPartnership, isPending: isCreatingPartnership } =
     useMutation({
@@ -107,17 +108,22 @@ function CreatorProfile() {
     if (!selectedApplicationId || !rejectionReason.trim()) return;
 
     try {
-      await updateApplication({
+      await rejectApplication({
         applicationId: selectedApplicationId as Id<"creatorApplications">,
-        status: "rejected",
         rejectionReason: rejectionReason.trim(),
       });
       setShowRejectionDialog(false);
       setRejectionReason("");
       setSelectedApplicationId(null);
     } catch (error) {
-      console.error("Failed to reject application:", error);
-      // You might want to show an error toast here
+      toast({
+        title: "Error",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "Failed to reject application",
+        variant: "destructive",
+      });
     }
   };
 

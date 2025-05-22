@@ -6,15 +6,16 @@ import { paginationOptsValidator } from "convex/server";
 
 export const getChatMessages = query({
   args: {
+    accountType: v.union(v.literal("creator"), v.literal("founder")),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
     const isAuthorized = await ctx.runQuery(
-      api.helpers.isAppCreatorOrAppFounder,
+      api.helpers.isAppFounderOrAppCreator,
       {
-        creatorId: args.creatorId,
+        accountType: args.accountType,
         appId: args.appId,
       },
     );
@@ -36,15 +37,16 @@ export const getChatMessages = query({
 
 export const sendMessage = mutation({
   args: {
+    accountType: v.union(v.literal("creator"), v.literal("founder")),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
     message: v.string(),
   },
   handler: async (ctx, args) => {
     const founderOrCreatorId = await ctx.runQuery(
-      api.helpers.isAppCreatorOrAppFounder,
+      api.helpers.isAppFounderOrAppCreator,
       {
-        creatorId: args.creatorId,
+        accountType: args.accountType,
         appId: args.appId,
       },
     );
@@ -53,11 +55,56 @@ export const sendMessage = mutation({
       throw new ConvexError("Unauthorized");
     }
 
+    const app = await ctx.db.get(args.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+    const creator = await ctx.db.get(args.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+    const creatorInfo = await ctx.db.get(creator.userId);
+    if (!creatorInfo) {
+      throw new ConvexError("Creator info not found");
+    }
+
     await ctx.db.insert("chatMessages", {
       creatorId: args.creatorId,
       appId: args.appId,
       senderId: founderOrCreatorId,
       message: args.message,
     });
+
+    if (args.accountType === "founder") {
+      //   await sendCreatorChatNotificationEmail({
+      //     appName: app.name,
+      //     message: args.message,
+      //     hasMedia: false,
+      //     email: creatorInfo.email as string,
+      //   });
+    } else {
+      const founders = await ctx.db
+        .query("appFounders")
+        .withIndex("by_app", (q) => q.eq("appId", args.appId))
+        .collect();
+      const founderEmails = [];
+      for (const founder of founders) {
+        const founderInfo = await ctx.db.get(founder.userId);
+        if (founderInfo) {
+          if (founderInfo.email) {
+            founderEmails.push(founderInfo.email as string);
+          }
+        }
+      }
+      //   await sendFounderChatNotificationEmail(
+      //     {
+      //       appName: app.name,
+      //       creatorName: creatorInfo.name as string,
+      //       message: args.message,
+      //       hasMedia: false,
+      //     },
+      //     founderEmails,
+      //   );
+    }
   },
 });

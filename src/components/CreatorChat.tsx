@@ -40,6 +40,7 @@ export function CreatorChat({
   const { results: messages } = usePaginatedQuery(
     api.chats.getChatMessages,
     {
+      accountType: creatorId ? "creator" : "founder",
       creatorId: creator.id,
       appId: appId,
     },
@@ -62,6 +63,7 @@ export function CreatorChat({
       message: newMessage,
       appId: appId,
       creatorId: creator.id,
+      accountType: creatorId ? "creator" : "founder",
     });
 
     setNewMessage("");

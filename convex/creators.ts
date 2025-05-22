@@ -153,10 +153,6 @@ export const getCreatorByCreatorId = query({
       .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
       .first();
 
-    if (!creatorSocials) {
-      throw new Error("Creator socials not found");
-    }
-
     const userInfo = await ctx.db.get(creator?.userId as Id<"users">);
     if (!userInfo) {
       throw new Error("User not found");
@@ -315,5 +311,30 @@ export const getPaginatedCreators = query({
       ...creatorsPaginationResult,
       page: creatorsWithSocials,
     };
+  },
+});
+
+export const createCreator = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Not authenticated");
+    }
+
+    // Check if creator already exists
+    const existingCreator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    if (existingCreator) {
+      return existingCreator._id;
+    }
+
+    // Create new creator
+    return await ctx.db.insert("creators", {
+      userId,
+    });
   },
 });

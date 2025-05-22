@@ -1,0 +1,403 @@
+import {
+  Body,
+  Button,
+  Container,
+  Head,
+  Hr,
+  Html,
+  Img,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
+
+import { SITE_URL } from "@cvx/env";
+/* eslint-disable react-refresh/only-export-components */
+import { render } from "@react-email/render";
+import { sendEmail } from "@cvx/email";
+
+type CreatorEmailOptions = {
+  email: string;
+  appName: string;
+};
+
+type ApplicationEmailOptions = CreatorEmailOptions & {
+  message?: string;
+  rejectionReason?: string;
+};
+
+type PartnershipEmailOptions = CreatorEmailOptions & {
+  startDate: number;
+  endDate: number;
+  requiredVideoCount: number;
+  flatFeePerVideo?: number;
+  cpm?: number;
+  minimumViewsRequiredPerVideo?: number;
+  maximumPaymentCapPerVideo?: number;
+  currency: "usd" | "eur";
+};
+
+type ChatNotificationOptions = CreatorEmailOptions & {
+  message: string;
+  hasMedia?: boolean;
+};
+
+/**
+ * Application Templates
+ */
+export function ApplicationApprovedEmail({
+  appName,
+  message,
+}: ApplicationEmailOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Your application for {appName} has been approved!</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Great news! Your application to create content for {appName} has
+            been approved.
+            {message && (
+              <>
+                <br />
+                <br />
+                Message from the team: {message}
+              </>
+            )}
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Please review and sign the partnership contract to begin creating
+            content.
+          </Text>
+          <Button
+            href={`${SITE_URL}/dashboard/partnerships`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "10px 0",
+            }}
+          >
+            View Contract
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export function ApplicationRejectedEmail({
+  appName,
+  rejectionReason,
+}: ApplicationEmailOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Update on your {appName} application</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Thank you for your interest in creating content for {appName}. After
+            careful review, we regret to inform you that your application was
+            not selected at this time.
+            {rejectionReason && (
+              <>
+                <br />
+                <br />
+                Feedback from the team: {rejectionReason ?? "N/A"}
+              </>
+            )}
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            We encourage you to explore other partnership opportunities on our
+            platform.
+          </Text>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Partnership Templates
+ */
+export function PartnershipContractEmail({
+  appName,
+  startDate,
+  endDate,
+  requiredVideoCount,
+  flatFeePerVideo,
+  cpm,
+  minimumViewsRequiredPerVideo,
+  maximumPaymentCapPerVideo,
+  currency,
+}: PartnershipEmailOptions) {
+  const formatDate = (timestamp: number) =>
+    new Date(timestamp).toLocaleDateString();
+  const currencySymbol = currency === "usd" ? "$" : "€";
+
+  return (
+    <Html>
+      <Head />
+      <Preview>New Partnership Contract with {appName}</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            A new partnership contract has been created for you with {appName}.
+            Here are the key details:
+          </Text>
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0" }}>
+              • Contract Period: {formatDate(startDate)} - {formatDate(endDate)}
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Required Videos: {requiredVideoCount}
+            </Text>
+            {flatFeePerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Flat Fee per Video: {currencySymbol}
+                {flatFeePerVideo}
+              </Text>
+            )}
+            {cpm && (
+              <Text style={{ margin: "5px 0" }}>
+                • CPM Rate: {currencySymbol}
+                {cpm}
+              </Text>
+            )}
+            {minimumViewsRequiredPerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Minimum Views Required: {minimumViewsRequiredPerVideo}
+              </Text>
+            )}
+            {maximumPaymentCapPerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Maximum Payment Cap: {currencySymbol}
+                {maximumPaymentCapPerVideo}
+              </Text>
+            )}
+          </Section>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Please review and sign the contract to begin the partnership.
+          </Text>
+          <Button
+            href={`${SITE_URL}/dashboard/partnerships`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "10px 0",
+            }}
+          >
+            Review Contract
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Chat Notification Template
+ */
+export function ChatNotificationEmail({
+  appName,
+  message,
+  hasMedia,
+}: ChatNotificationOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>New message from {appName}</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            You have received a new message from {appName}.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0", fontStyle: "italic" }}>
+              "{message}"
+            </Text>
+            {hasMedia && (
+              <Text style={{ margin: "5px 0", color: "#666" }}>
+                [This message includes media attachments]
+              </Text>
+            )}
+          </Section>
+
+          <Button
+            href={`${SITE_URL}/dashboard/messages`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Message
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Renders
+ */
+export function renderApplicationApprovedEmail(args: ApplicationEmailOptions) {
+  return render(<ApplicationApprovedEmail {...args} />);
+}
+
+export function renderApplicationRejectedEmail(args: ApplicationEmailOptions) {
+  return render(<ApplicationRejectedEmail {...args} />);
+}
+
+export function renderPartnershipContractEmail(args: PartnershipEmailOptions) {
+  return render(<PartnershipContractEmail {...args} />);
+}
+
+export function renderChatNotificationEmail(args: ChatNotificationOptions) {
+  return render(<ChatNotificationEmail {...args} />);
+}
+
+/**
+ * Senders
+ */
+export async function sendApplicationApprovedEmail(
+  args: ApplicationEmailOptions,
+) {
+  const html = renderApplicationApprovedEmail(args);
+  await sendEmail({
+    to: args.email,
+    subject: `Your application for ${args.appName} has been approved!`,
+    html,
+  });
+}
+
+export async function sendApplicationRejectedEmail(
+  args: ApplicationEmailOptions,
+) {
+  const html = renderApplicationRejectedEmail(args);
+  await sendEmail({
+    to: args.email,
+    subject: `Update on your ${args.appName} application`,
+    html,
+  });
+}
+
+export async function sendPartnershipContractEmail(
+  args: PartnershipEmailOptions,
+) {
+  const html = renderPartnershipContractEmail(args);
+  await sendEmail({
+    to: args.email,
+    subject: `New Partnership Contract with ${args.appName}`,
+    html,
+  });
+}
+
+export async function sendCreatorChatNotificationEmail(
+  args: ChatNotificationOptions,
+) {
+  const html = renderChatNotificationEmail(args);
+  await sendEmail({
+    to: args.email,
+    subject: `New message from ${args.appName}`,
+    html,
+  });
+}

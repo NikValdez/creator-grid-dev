@@ -17,6 +17,18 @@ export const submitApplication = mutation({
       throw new ConvexError("Not authenticated");
     }
 
+    const userInfo = await ctx.db.get(userId);
+
+    if (!userInfo) {
+      throw new ConvexError("User not found");
+    }
+
+    const app = await ctx.db.get(args.appId);
+
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
     const creator = await ctx.db
       .query("creators")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -57,12 +69,10 @@ export const submitApplication = mutation({
 
     const appFounders = await ctx.db
       .query("appFounders")
-      .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId),
-      )
-      .first();
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
 
-    if (appFounders) {
+    if (appFounders.some((founder) => founder.userId === userId)) {
       throw new ConvexError(
         "Creator cannot apply to partner with their own app",
       );
@@ -76,19 +86,24 @@ export const submitApplication = mutation({
       links: args.links,
     });
 
+    // await sendNewApplicationEmail(
+    //   {
+    //     creatorName: userInfo.name,
+    //     message: args.additionalInfo || "",
+    //     links: args.links,
+    //     creatorStats: [],
+    //     appName: app.name,
+    //   },
+    //   appFounders.map((founder) => founder.userId),
+    // );
+
     return application;
   },
 });
 
-//TODO: send email to creator with status update (basically either approve or reject)
-export const updateApplication = mutation({
+export const rejectApplication = mutation({
   args: {
     applicationId: v.id("creatorApplications"),
-    status: v.union(
-      v.literal("pending"),
-      v.literal("approved"),
-      v.literal("rejected"),
-    ),
     rejectionReason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -102,6 +117,24 @@ export const updateApplication = mutation({
 
     if (!application) {
       throw new ConvexError("Application not found");
+    }
+
+    const app = await ctx.db.get(application.appId);
+
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const creator = await ctx.db.get(application.creatorId);
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const creatorInfo = await ctx.db.get(creator.userId);
+
+    if (!creatorInfo) {
+      throw new ConvexError("Creator info not found");
     }
 
     const isAppFounder = await ctx.db
@@ -118,10 +151,16 @@ export const updateApplication = mutation({
     }
 
     const updatedApplication = await ctx.db.patch(args.applicationId, {
-      status: args.status,
+      status: "rejected",
       respondedAt: Date.now(),
       rejectionReason: args.rejectionReason,
     });
+
+    // await sendApplicationRejectedEmail({
+    //   email: creatorInfo.email as string,
+    //   appName: app.name,
+    //   rejectionReason: args.rejectionReason,
+    // });
 
     return updatedApplication;
   },

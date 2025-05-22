@@ -7,5 +7,6 @@ export type User = Doc<"users"> & {
     planKey: PlanKey;
   };
   creator: Doc<"creators"> | null;
+  creatorSocials: Partial<Doc<"creatorAuthTokens">> | undefined;
   appsList: Doc<"apps">[];
 };

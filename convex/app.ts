@@ -1,6 +1,7 @@
 import { PLANS, currencyValidator } from "@cvx/schema";
 import { mutation, query } from "@cvx/_generated/server";
 
+import { Doc } from "./_generated/dataModel";
 import { User } from "~/types";
 import { asyncMap } from "convex-helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -26,6 +27,23 @@ export const getCurrentUser = query({
         .first(),
     ]);
 
+    let creatorSocials: Partial<Doc<"creatorAuthTokens">> | undefined;
+
+    if (creator) {
+      const creatorAuthTokens = await ctx.db
+        .query("creatorAuthTokens")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .first();
+
+      if (creatorAuthTokens) {
+        creatorSocials = {
+          instagram: creatorAuthTokens.instagram,
+          tiktok: creatorAuthTokens.tiktok,
+          youtube: creatorAuthTokens.youtube,
+        };
+      }
+    }
+
     const appFounderList = await ctx.db
       .query("appFounders")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -50,6 +68,7 @@ export const getCurrentUser = query({
       ...user,
       avatarUrl: avatarUrl || undefined,
       creator,
+      creatorSocials,
       appsList: appsList.filter(
         (app): app is NonNullable<typeof app> => app !== null,
       ),

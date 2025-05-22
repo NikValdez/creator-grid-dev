@@ -1,25 +1,40 @@
 import { ConvexError, v } from "convex/values";
-import { action, internalMutation, internalQuery } from "./_generated/server";
+import {
+  action,
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { api, internal } from "./_generated/api";
 
+import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
 export const getCreatorVideoInternal = internalQuery({
   args: {
-    url: v.string(),
-    creatorId: v.id("creators"),
+    url: v.optional(v.string()),
+    creatorId: v.optional(v.id("creators")),
+    contractVideoId: v.optional(v.id("contractVideos")),
   },
   handler: async (ctx, args) => {
-    return await ctx.db
-      .query("contractVideos")
-      .withIndex("by_url_and_creator", (q) =>
-        q.eq("url", args.url).eq("creatorId", args.creatorId),
-      )
-      .first();
+    if (args.contractVideoId) {
+      return await ctx.db.get(args.contractVideoId);
+    } else {
+      if (!args.url || !args.creatorId) {
+        throw new Error("URL and creator ID are required");
+      }
+      return await ctx.db
+        .query("contractVideos")
+        .withIndex("by_url_and_creator", (q) =>
+          q
+            .eq("url", args.url as string)
+            .eq("creatorId", args.creatorId as Id<"creators">),
+        )
+        .first();
+    }
   },
 });
-// TODO: probably need to get the video stats first before adding the video to the partnership
-// especially since i need to check the timestamp of the video to make sure it's posted during the partnership
+
 export const addPartnershipVideo = action({
   args: {
     contractId: v.id("creatorContracts"),
@@ -88,6 +103,18 @@ export const addPartnershipVideo = action({
       throw new ConvexError("Video was posted before the partnership started");
     }
 
+    const baseEarnings = partnership.minimumViewsRequiredPerVideo
+      ? stats.views >= partnership.minimumViewsRequiredPerVideo
+        ? (stats.views * (partnership.cpm ?? 0)) / 1000 +
+          (partnership.flatFeePerVideo ?? 0)
+        : (partnership.flatFeePerVideo ?? 0)
+      : (stats.views * (partnership.cpm ?? 0)) / 1000 +
+        (partnership.flatFeePerVideo ?? 0);
+
+    const earnings = partnership.maximumPaymentCapPerVideo
+      ? Math.min(baseEarnings, partnership.maximumPaymentCapPerVideo)
+      : baseEarnings;
+
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       contractId: args.contractId,
       appId: partnership.appId,
@@ -101,6 +128,7 @@ export const addPartnershipVideo = action({
       shares: stats?.shares,
       bookmarks: stats?.bookmarks,
       comments: stats?.comments,
+      earnings: earnings,
     });
   },
 });
@@ -120,6 +148,7 @@ export const createUpdateVideoStats = internalMutation({
     shares: v.optional(v.number()),
     bookmarks: v.optional(v.number()),
     comments: v.optional(v.number()),
+    earnings: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const video = await ctx.db
@@ -147,6 +176,8 @@ export const createUpdateVideoStats = internalMutation({
         comments: args.comments,
         url: args.url,
         isPaid: false,
+        earnings: args.earnings,
+        lastUpdated: Date.now(),
       });
     } else {
       await ctx.db.patch(video._id, {
@@ -158,7 +189,74 @@ export const createUpdateVideoStats = internalMutation({
         comments: args.comments ?? video.comments,
         shares: args.shares ?? video.shares,
         bookmarks: args.bookmarks ?? video.bookmarks,
+        earnings: args.earnings ?? video.earnings,
+        lastUpdated: Date.now(),
       });
     }
+  },
+});
+
+export const updateVideoStats = internalAction({
+  args: {
+    contractVideoId: v.id("contractVideos"),
+  },
+  handler: async (ctx, args) => {
+    const video = await ctx.runQuery(internal.videos.getCreatorVideoInternal, {
+      contractVideoId: args.contractVideoId,
+    });
+
+    if (!video) {
+      throw new Error("Video not found");
+    }
+
+    const partnership = await ctx.runQuery(
+      internal.partnerships.getPartnershipInternal,
+      {
+        contractId: video.contractId,
+      },
+    );
+
+    if (!partnership) {
+      throw new Error("Partnership not found");
+    }
+
+    const stats = await ctx.runAction(internal.socials.getVideoStats, {
+      url: video.url,
+      creatorId: video.creatorId,
+    });
+
+    if (!stats) {
+      throw new Error(
+        "Could not get video stats, please try reconnecting your social account",
+      );
+    }
+
+    const baseEarnings = partnership.minimumViewsRequiredPerVideo
+      ? stats.views >= partnership.minimumViewsRequiredPerVideo
+        ? (stats.views * (partnership.cpm ?? 0)) / 1000 +
+          (partnership.flatFeePerVideo ?? 0)
+        : (partnership.flatFeePerVideo ?? 0)
+      : (stats.views * (partnership.cpm ?? 0)) / 1000 +
+        (partnership.flatFeePerVideo ?? 0);
+
+    const earnings = partnership.maximumPaymentCapPerVideo
+      ? Math.min(baseEarnings, partnership.maximumPaymentCapPerVideo)
+      : baseEarnings;
+
+    await ctx.runMutation(internal.videos.createUpdateVideoStats, {
+      url: video.url,
+      creatorId: video.creatorId,
+      contractId: video.contractId,
+      appId: video.appId,
+      title: stats.title ?? video.title,
+      postDate: stats.postDate ?? video.postDate,
+      platform: stats.platform ?? video.platform,
+      views: stats.views ?? video.views,
+      likes: stats.likes ?? video.likes,
+      shares: stats.shares ?? video.shares,
+      bookmarks: stats.bookmarks ?? video.bookmarks,
+      comments: stats.comments ?? video.comments,
+      earnings: earnings ?? video.earnings,
+    });
   },
 });

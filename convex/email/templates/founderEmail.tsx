@@ -1,0 +1,704 @@
+import {
+  Body,
+  Button,
+  Container,
+  Head,
+  Hr,
+  Html,
+  Img,
+  Link,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
+
+import { SITE_URL } from "@cvx/env";
+/* eslint-disable react-refresh/only-export-components */
+import { render } from "@react-email/render";
+import { sendEmail } from "@cvx/email";
+
+type FounderInfoOptions = {
+  appName: string;
+  founderName?: string;
+};
+
+type ApplicationNotificationOptions = FounderInfoOptions & {
+  creatorName: string | undefined;
+  message?: string;
+  links?: string[];
+  creatorStats?: {
+    platform: string;
+    handle: string;
+    followers: number;
+    posts: number;
+  }[];
+};
+
+type ContractStatusOptions = FounderInfoOptions & {
+  creatorName: string;
+  startDate: number;
+  endDate: number;
+  requiredVideoCount: number;
+  flatFeePerVideo?: number;
+  cpm?: number;
+  minimumViewsRequiredPerVideo?: number;
+  maximumPaymentCapPerVideo?: number;
+  currency: "usd" | "eur";
+  status: "approved" | "rejected";
+};
+
+type VideoSubmissionOptions = FounderInfoOptions & {
+  creatorName: string;
+  videoTitle: string;
+  videoUrl: string;
+  platform: string;
+};
+
+type CreatorInviteOptions = FounderInfoOptions & {
+  creatorEmail: string;
+  creatorName?: string;
+  founderName: string;
+  customMessage?: string;
+  appDescription?: string;
+  contractTerms: {
+    startDate: number;
+    endDate: number;
+    requiredVideoCount: number;
+    flatFeePerVideo?: number;
+    cpm?: number;
+    minimumViewsRequiredPerVideo?: number;
+    maximumPaymentCapPerVideo?: number;
+    currency: "usd" | "eur";
+  };
+};
+
+type ChatNotificationOptions = FounderInfoOptions & {
+  creatorName: string;
+  message: string;
+  hasMedia?: boolean;
+};
+
+/**
+ * New Application Template
+ */
+export function NewApplicationEmail({
+  appName,
+  creatorName,
+  message,
+  links,
+  creatorStats,
+}: ApplicationNotificationOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>New Creator Application for {appName}</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            {creatorName ?? "A new creator"} has applied to create content for{" "}
+            {appName}.
+          </Text>
+
+          {creatorStats && creatorStats.length > 0 && (
+            <>
+              <Text
+                style={{
+                  fontSize: "16px",
+                  lineHeight: "26px",
+                  fontWeight: "bold",
+                }}
+              >
+                Creator Statistics:
+              </Text>
+              <Section
+                style={{
+                  margin: "20px 0",
+                  padding: "20px",
+                  backgroundColor: "#f8f9fa",
+                  borderRadius: "5px",
+                }}
+              >
+                {creatorStats.map((stat, index) => (
+                  <Text key={index} style={{ margin: "5px 0" }}>
+                    • {stat.platform}: @{stat.handle} -{" "}
+                    {stat.followers.toLocaleString()} followers, {stat.posts}{" "}
+                    posts
+                  </Text>
+                ))}
+              </Section>
+            </>
+          )}
+
+          {message && (
+            <>
+              <Text
+                style={{
+                  fontSize: "16px",
+                  lineHeight: "26px",
+                  fontWeight: "bold",
+                }}
+              >
+                Message from Creator:
+              </Text>
+              <Text
+                style={{
+                  fontSize: "16px",
+                  lineHeight: "26px",
+                  fontStyle: "italic",
+                }}
+              >
+                "{message}"
+              </Text>
+            </>
+          )}
+
+          {links && links.length > 0 && (
+            <>
+              <Text
+                style={{
+                  fontSize: "16px",
+                  lineHeight: "26px",
+                  fontWeight: "bold",
+                }}
+              >
+                Sample Content:
+              </Text>
+              {links.map((link, index) => (
+                <Text key={index} style={{ margin: "5px 0" }}>
+                  • <Link href={link}>{link}</Link>
+                </Text>
+              ))}
+            </>
+          )}
+
+          <Button
+            href={`${SITE_URL}/dashboard/applications`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Review Application
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Contract Status Update Template
+ */
+export function ContractStatusUpdateEmail({
+  appName,
+  creatorName,
+  startDate,
+  endDate,
+  requiredVideoCount,
+  flatFeePerVideo,
+  cpm,
+  minimumViewsRequiredPerVideo,
+  maximumPaymentCapPerVideo,
+  currency,
+  status,
+}: ContractStatusOptions) {
+  const formatDate = (timestamp: number) =>
+    new Date(timestamp).toLocaleDateString();
+  const currencySymbol = currency === "usd" ? "$" : "€";
+
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        Partnership Contract {status === "approved" ? "Approved" : "Rejected"}{" "}
+        by {creatorName}
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            {creatorName} has {status === "approved" ? "approved" : "rejected"}{" "}
+            the partnership contract for {appName}.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0" }}>
+              • Contract Period: {formatDate(startDate)} - {formatDate(endDate)}
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Required Videos: {requiredVideoCount}
+            </Text>
+            {flatFeePerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Flat Fee per Video: {currencySymbol}
+                {flatFeePerVideo}
+              </Text>
+            )}
+            {cpm && (
+              <Text style={{ margin: "5px 0" }}>
+                • CPM Rate: {currencySymbol}
+                {cpm}
+              </Text>
+            )}
+            {minimumViewsRequiredPerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Minimum Views Required: {minimumViewsRequiredPerVideo}
+              </Text>
+            )}
+            {maximumPaymentCapPerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Maximum Payment Cap: {currencySymbol}
+                {maximumPaymentCapPerVideo}
+              </Text>
+            )}
+          </Section>
+
+          <Button
+            href={`${SITE_URL}/dashboard/partnerships`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Partnership Details
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * New Video Submission Template
+ */
+export function NewVideoSubmissionEmail({
+  appName,
+  creatorName,
+  videoTitle,
+  videoUrl,
+  platform,
+}: VideoSubmissionOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>New Video Submission from {creatorName}</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            {creatorName} has submitted a new video for {appName}.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0" }}>• Title: {videoTitle}</Text>
+            <Text style={{ margin: "5px 0" }}>• Platform: {platform}</Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Video Link: <Link href={videoUrl}>{videoUrl}</Link>
+            </Text>
+          </Section>
+
+          <Button
+            href={videoUrl}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Watch Video
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Creator Invitation Template
+ */
+export function CreatorInviteEmail({
+  appName,
+  creatorName,
+  founderName,
+  customMessage,
+  appDescription,
+  contractTerms,
+}: CreatorInviteOptions) {
+  const formatDate = (timestamp: number) =>
+    new Date(timestamp).toLocaleDateString();
+  const currencySymbol = contractTerms.currency === "usd" ? "$" : "€";
+
+  return (
+    <Html>
+      <Head />
+      <Preview>Partnership Invitation from {appName}</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Hello{creatorName ? ` ${creatorName}` : ""},
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            I'm {founderName} from {appName}, and I'd like to invite you to
+            partner with us as a content creator.
+          </Text>
+
+          {appDescription && (
+            <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+              About {appName}: {appDescription}
+            </Text>
+          )}
+
+          <Text
+            style={{
+              fontSize: "16px",
+              lineHeight: "26px",
+              fontWeight: "bold",
+              marginTop: "20px",
+            }}
+          >
+            Partnership Terms:
+          </Text>
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0" }}>
+              • Contract Period: {formatDate(contractTerms.startDate)} -{" "}
+              {formatDate(contractTerms.endDate)}
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Required Videos: {contractTerms.requiredVideoCount}
+            </Text>
+            {contractTerms.flatFeePerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Flat Fee per Video: {currencySymbol}
+                {contractTerms.flatFeePerVideo}
+              </Text>
+            )}
+            {contractTerms.cpm && (
+              <Text style={{ margin: "5px 0" }}>
+                • CPM Rate: {currencySymbol}
+                {contractTerms.cpm}
+              </Text>
+            )}
+            {contractTerms.minimumViewsRequiredPerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Minimum Views Required:{" "}
+                {contractTerms.minimumViewsRequiredPerVideo}
+              </Text>
+            )}
+            {contractTerms.maximumPaymentCapPerVideo && (
+              <Text style={{ margin: "5px 0" }}>
+                • Maximum Payment Cap: {currencySymbol}
+                {contractTerms.maximumPaymentCapPerVideo}
+              </Text>
+            )}
+          </Section>
+
+          {customMessage && (
+            <Text
+              style={{ fontSize: "16px", lineHeight: "26px", margin: "20px 0" }}
+            >
+              {customMessage}
+            </Text>
+          )}
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            If you're interested in this partnership opportunity, please click
+            the button below to review and accept the terms.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/partnerships/review`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Review Partnership Terms
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Chat Notification Template
+ */
+export function ChatNotificationEmail({
+  appName,
+  creatorName,
+  message,
+  hasMedia,
+}: ChatNotificationOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>New message from {creatorName}</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            You have received a new message from {creatorName} regarding{" "}
+            {appName}.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0", fontStyle: "italic" }}>
+              "{message}"
+            </Text>
+            {hasMedia && (
+              <Text style={{ margin: "5px 0", color: "#666" }}>
+                [This message includes media attachments]
+              </Text>
+            )}
+          </Section>
+
+          <Button
+            href={`${SITE_URL}/dashboard/messages`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Message
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Renders
+ */
+export function renderNewApplicationEmail(
+  args: ApplicationNotificationOptions,
+) {
+  return render(<NewApplicationEmail {...args} />);
+}
+
+export function renderContractStatusUpdateEmail(args: ContractStatusOptions) {
+  return render(<ContractStatusUpdateEmail {...args} />);
+}
+
+export function renderNewVideoSubmissionEmail(args: VideoSubmissionOptions) {
+  return render(<NewVideoSubmissionEmail {...args} />);
+}
+
+export function renderCreatorInviteEmail(args: CreatorInviteOptions) {
+  return render(<CreatorInviteEmail {...args} />);
+}
+
+export function renderChatNotificationEmail(args: ChatNotificationOptions) {
+  return render(<ChatNotificationEmail {...args} />);
+}
+
+/**
+ * Senders - These functions should be called with an array of founder emails
+ */
+export async function sendNewApplicationEmail(
+  args: ApplicationNotificationOptions,
+  founderEmails: string[],
+) {
+  const html = renderNewApplicationEmail(args);
+  await Promise.all(
+    founderEmails.map((email) =>
+      sendEmail({
+        to: email,
+        subject: `New Creator Application for ${args.appName}`,
+        html,
+      }),
+    ),
+  );
+}
+
+export async function sendContractStatusUpdateEmail(
+  args: ContractStatusOptions,
+  founderEmails: string[],
+) {
+  const html = renderContractStatusUpdateEmail(args);
+  await Promise.all(
+    founderEmails.map((email) =>
+      sendEmail({
+        to: email,
+        subject: `Partnership Contract ${args.status === "approved" ? "Approved" : "Rejected"} by ${args.creatorName}`,
+        html,
+      }),
+    ),
+  );
+}
+
+export async function sendNewVideoSubmissionEmail(
+  args: VideoSubmissionOptions,
+  founderEmails: string[],
+) {
+  const html = renderNewVideoSubmissionEmail(args);
+  await Promise.all(
+    founderEmails.map((email) =>
+      sendEmail({
+        to: email,
+        subject: `New Video Submission from ${args.creatorName}`,
+        html,
+      }),
+    ),
+  );
+}
+
+export async function sendCreatorInviteEmail(args: CreatorInviteOptions) {
+  const html = renderCreatorInviteEmail(args);
+  await sendEmail({
+    to: args.creatorEmail,
+    subject: `Invitation to Create Content for ${args.appName}`,
+    html,
+  });
+}
+
+export async function sendFounderChatNotificationEmail(
+  args: ChatNotificationOptions,
+  founderEmails: string[],
+) {
+  const html = renderChatNotificationEmail(args);
+  await Promise.all(
+    founderEmails.map((email) =>
+      sendEmail({
+        to: email,
+        subject: `New message from ${args.creatorName} - ${args.appName}`,
+        html,
+      }),
+    ),
+  );
+}

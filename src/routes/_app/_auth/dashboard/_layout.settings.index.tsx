@@ -41,7 +41,6 @@ export default function DashboardSettings() {
 
   return (
     <div className="flex h-full w-full flex-col gap-6">
-      {/* Settings Content */}
       {appId ? (
         <AppSettings user={user} appId={appId} />
       ) : (

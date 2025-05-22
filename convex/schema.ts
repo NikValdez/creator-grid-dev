@@ -195,6 +195,9 @@ const schema = defineSchema({
     earnings: v.optional(v.number()),
     paymentDate: v.optional(v.number()),
     paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
+
+    // Cronjob tracking
+    lastUpdated: v.optional(v.number()),
   })
     .index("by_contract", ["contractId"])
     .index("by_creator", ["creatorId"])
