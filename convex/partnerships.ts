@@ -1,8 +1,8 @@
+import { api, internal } from "./_generated/api";
 import { internalQuery, mutation, query } from "./_generated/server";
 
 import { ConvexError } from "convex/values";
 import { Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -358,10 +358,14 @@ export const createUpdatePartnership = mutation({
         respondedAt: Date.now(),
       });
 
-      //   await sendApplicationApprovedEmail({
-      //     appName: app.name,
-      //     email: creatorInfo.email as string,
-      //   });
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.creatorEmail.sendApplicationApprovedEmail,
+        {
+          appName: app.name,
+          email: creatorInfo.email as string,
+        },
+      );
     } else {
       // If updating existing partnership (case: update pending partnership terms based on creator feedback/negotiation)
       if (args.partnershipId) {
@@ -488,22 +492,26 @@ export const createUpdatePartnership = mutation({
           maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
         });
 
-        // await sendCreatorInviteEmail({
-        //   creatorEmail: userInfo.email as string,
-        //   founderName: founderInfo.name as string,
-        //   appName: app.name,
-        //   appDescription: app.description,
-        //   contractTerms: {
-        //     startDate: args.startDate,
-        //     endDate: args.endDate,
-        //     requiredVideoCount: args.requiredVideoCount,
-        //     flatFeePerVideo: args.flatFeePerVideo,
-        //     cpm: args.cpm,
-        //     minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
-        //     maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
-        //     currency: args.currency,
-        //   },
-        // });
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.templates.founderEmail.sendCreatorInviteEmail,
+          {
+            creatorEmail: userInfo.email as string,
+            founderName: founderInfo.name as string,
+            appName: app.name,
+            appDescription: app.description,
+            contractTerms: {
+              startDate: args.startDate,
+              endDate: args.endDate,
+              requiredVideoCount: args.requiredVideoCount,
+              flatFeePerVideo: args.flatFeePerVideo,
+              cpm: args.cpm,
+              minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
+              maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+              currency: args.currency,
+            },
+          },
+        );
       }
     }
   },
@@ -570,22 +578,24 @@ export const approvePartnership = mutation({
       status: "active",
     });
 
-    // await sendContractStatusUpdateEmail(
-    //   {
-    //     appName: app.name,
-    //     creatorName: userInfo.name as string,
-    //     startDate: partnership.startDate,
-    //     endDate: partnership.endDate,
-    //     requiredVideoCount: partnership.requiredVideoCount,
-    //     flatFeePerVideo: partnership.flatFeePerVideo,
-    //     cpm: partnership.cpm,
-    //     minimumViewsRequiredPerVideo: partnership.minimumViewsRequiredPerVideo,
-    //     maximumPaymentCapPerVideo: partnership.maximumPaymentCapPerVideo,
-    //     currency: partnership.currency,
-    //     status: "approved",
-    //   },
-    //   founderEmails,
-    // );
+    await ctx.scheduler.runAfter(
+      0,
+      internal.email.templates.founderEmail.sendContractStatusUpdateEmail,
+      {
+        appName: app.name,
+        creatorName: userInfo.name as string,
+        startDate: partnership.startDate,
+        endDate: partnership.endDate,
+        requiredVideoCount: partnership.requiredVideoCount,
+        flatFeePerVideo: partnership.flatFeePerVideo,
+        cpm: partnership.cpm,
+        minimumViewsRequiredPerVideo: partnership.minimumViewsRequiredPerVideo,
+        maximumPaymentCapPerVideo: partnership.maximumPaymentCapPerVideo,
+        currency: partnership.currency,
+        status: "approved",
+        founderEmails,
+      },
+    );
   },
 });
 

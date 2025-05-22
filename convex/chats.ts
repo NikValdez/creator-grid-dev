@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
+import { api, internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 
-import { api } from "./_generated/api";
 import { paginationOptsValidator } from "convex/server";
 
 export const getChatMessages = query({
@@ -68,6 +68,15 @@ export const sendMessage = mutation({
       throw new ConvexError("Creator info not found");
     }
 
+    // Get the last message sent in this chat
+    const lastMessage = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_creator_and_app", (q) =>
+        q.eq("creatorId", args.creatorId).eq("appId", args.appId),
+      )
+      .order("desc")
+      .first();
+
     await ctx.db.insert("chatMessages", {
       creatorId: args.creatorId,
       appId: args.appId,
@@ -75,13 +84,25 @@ export const sendMessage = mutation({
       message: args.message,
     });
 
+    // If there was a message in the last 10 minutes, skip sending email notification
+    if (
+      lastMessage &&
+      Date.now() - lastMessage._creationTime < 10 * 60 * 1000
+    ) {
+      return;
+    }
+
     if (args.accountType === "founder") {
-      //   await sendCreatorChatNotificationEmail({
-      //     appName: app.name,
-      //     message: args.message,
-      //     hasMedia: false,
-      //     email: creatorInfo.email as string,
-      //   });
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.creatorEmail.sendCreatorChatNotificationEmail,
+        {
+          appName: app.name,
+          message: args.message,
+          hasMedia: false,
+          email: creatorInfo.email as string,
+        },
+      );
     } else {
       const founders = await ctx.db
         .query("appFounders")
@@ -96,15 +117,17 @@ export const sendMessage = mutation({
           }
         }
       }
-      //   await sendFounderChatNotificationEmail(
-      //     {
-      //       appName: app.name,
-      //       creatorName: creatorInfo.name as string,
-      //       message: args.message,
-      //       hasMedia: false,
-      //     },
-      //     founderEmails,
-      //   );
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.founderEmail.sendFounderChatNotificationEmail,
+        {
+          appName: app.name,
+          creatorName: creatorInfo.name as string,
+          message: args.message,
+          hasMedia: false,
+          founderEmails,
+        },
+      );
     }
   },
 });

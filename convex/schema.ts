@@ -94,7 +94,8 @@ const schema = defineSchema({
     youtube: v.optional(
       v.array(
         v.object({
-          handle: v.string(),
+          handle: v.string(), // this is the channel name
+          // TODO: add actual handle
           followerCount: v.optional(v.number()),
           postCount: v.optional(v.number()),
           isPublic: v.boolean(),

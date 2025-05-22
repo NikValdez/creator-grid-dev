@@ -12,9 +12,11 @@ import {
 } from "@react-email/components";
 
 import { SITE_URL } from "@cvx/env";
+import { internalAction } from "@cvx/_generated/server";
 /* eslint-disable react-refresh/only-export-components */
 import { render } from "@react-email/render";
 import { sendEmail } from "@cvx/email";
+import { v } from "convex/values";
 
 type CreatorEmailOptions = {
   email: string;
@@ -358,46 +360,74 @@ export function renderChatNotificationEmail(args: ChatNotificationOptions) {
 /**
  * Senders
  */
-export async function sendApplicationApprovedEmail(
-  args: ApplicationEmailOptions,
-) {
-  const html = renderApplicationApprovedEmail(args);
-  await sendEmail({
-    to: args.email,
-    subject: `Your application for ${args.appName} has been approved!`,
-    html,
-  });
-}
+export const sendApplicationApprovedEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    message: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const html = renderApplicationApprovedEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `Your application for ${args.appName} has been approved!`,
+      html,
+    });
+  },
+});
 
-export async function sendApplicationRejectedEmail(
-  args: ApplicationEmailOptions,
-) {
-  const html = renderApplicationRejectedEmail(args);
-  await sendEmail({
-    to: args.email,
-    subject: `Update on your ${args.appName} application`,
-    html,
-  });
-}
+export const sendApplicationRejectedEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    rejectionReason: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const html = renderApplicationRejectedEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `Update on your ${args.appName} application`,
+      html,
+    });
+  },
+});
 
-export async function sendPartnershipContractEmail(
-  args: PartnershipEmailOptions,
-) {
-  const html = renderPartnershipContractEmail(args);
-  await sendEmail({
-    to: args.email,
-    subject: `New Partnership Contract with ${args.appName}`,
-    html,
-  });
-}
+export const sendPartnershipContractEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    startDate: v.number(),
+    endDate: v.number(),
+    requiredVideoCount: v.number(),
+    flatFeePerVideo: v.optional(v.number()),
+    cpm: v.optional(v.number()),
+    minimumViewsRequiredPerVideo: v.optional(v.number()),
+    maximumPaymentCapPerVideo: v.optional(v.number()),
+    currency: v.union(v.literal("usd"), v.literal("eur")),
+  },
+  handler: async (ctx, args) => {
+    const html = renderPartnershipContractEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `New Partnership Contract with ${args.appName}`,
+      html,
+    });
+  },
+});
 
-export async function sendCreatorChatNotificationEmail(
-  args: ChatNotificationOptions,
-) {
-  const html = renderChatNotificationEmail(args);
-  await sendEmail({
-    to: args.email,
-    subject: `New message from ${args.appName}`,
-    html,
-  });
-}
+export const sendCreatorChatNotificationEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    message: v.string(),
+    hasMedia: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const html = renderChatNotificationEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `New message from ${args.appName}`,
+      html,
+    });
+  },
+});

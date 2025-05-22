@@ -3,6 +3,7 @@ import { mutation, query } from "./_generated/server";
 
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
 
 export const submitApplication = mutation({
   args: {
@@ -78,6 +79,16 @@ export const submitApplication = mutation({
       );
     }
 
+    const founderEmails = [];
+
+    for (const founder of appFounders) {
+      const founderInfo = await ctx.db.get(founder.userId);
+      if (founderInfo) {
+        if (founderInfo.email) {
+          founderEmails.push(founderInfo.email as string);
+        }
+      }
+    }
     const application = await ctx.db.insert("creatorApplications", {
       creatorId: creator._id,
       appId: args.appId,
@@ -86,16 +97,18 @@ export const submitApplication = mutation({
       links: args.links,
     });
 
-    // await sendNewApplicationEmail(
-    //   {
-    //     creatorName: userInfo.name,
-    //     message: args.additionalInfo || "",
-    //     links: args.links,
-    //     creatorStats: [],
-    //     appName: app.name,
-    //   },
-    //   appFounders.map((founder) => founder.userId),
-    // );
+    await ctx.scheduler.runAfter(
+      0,
+      internal.email.templates.founderEmail.sendNewApplicationEmail,
+      {
+        creatorName: userInfo.name as string,
+        message: args.additionalInfo || "",
+        links: args.links,
+        creatorStats: [],
+        appName: app.name,
+        founderEmails,
+      },
+    );
 
     return application;
   },
@@ -156,11 +169,15 @@ export const rejectApplication = mutation({
       rejectionReason: args.rejectionReason,
     });
 
-    // await sendApplicationRejectedEmail({
-    //   email: creatorInfo.email as string,
-    //   appName: app.name,
-    //   rejectionReason: args.rejectionReason,
-    // });
+    await ctx.scheduler.runAfter(
+      0,
+      internal.email.templates.creatorEmail.sendApplicationRejectedEmail,
+      {
+        email: creatorInfo.email as string,
+        appName: app.name,
+        rejectionReason: args.rejectionReason,
+      },
+    );
 
     return updatedApplication;
   },

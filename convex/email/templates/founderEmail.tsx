@@ -13,9 +13,11 @@ import {
 } from "@react-email/components";
 
 import { SITE_URL } from "@cvx/env";
+import { internalAction } from "@cvx/_generated/server";
 /* eslint-disable react-refresh/only-export-components */
 import { render } from "@react-email/render";
 import { sendEmail } from "@cvx/email";
+import { v } from "convex/values";
 
 type FounderInfoOptions = {
   appName: string;
@@ -72,7 +74,8 @@ type CreatorInviteOptions = FounderInfoOptions & {
   };
 };
 
-type ChatNotificationOptions = FounderInfoOptions & {
+type ChatNotificationOptions = {
+  appName: string;
   creatorName: string;
   message: string;
   hasMedia?: boolean;
@@ -628,77 +631,147 @@ export function renderChatNotificationEmail(args: ChatNotificationOptions) {
 }
 
 /**
- * Senders - These functions should be called with an array of founder emails
+ * Senders - These functions are now Convex actions that can be called from other Convex functions
  */
-export async function sendNewApplicationEmail(
-  args: ApplicationNotificationOptions,
-  founderEmails: string[],
-) {
-  const html = renderNewApplicationEmail(args);
-  await Promise.all(
-    founderEmails.map((email) =>
-      sendEmail({
-        to: email,
-        subject: `New Creator Application for ${args.appName}`,
-        html,
-      }),
+export const sendNewApplicationEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    message: v.optional(v.string()),
+    links: v.optional(v.array(v.string())),
+    creatorStats: v.optional(
+      v.array(
+        v.object({
+          platform: v.string(),
+          handle: v.string(),
+          followers: v.number(),
+          posts: v.number(),
+        }),
+      ),
     ),
-  );
-}
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { founderEmails, founderName, ...emailArgs } = args;
+    const html = renderNewApplicationEmail(emailArgs);
+    await Promise.all(
+      founderEmails.map((email) =>
+        sendEmail({
+          to: email,
+          subject: `New Creator Application for ${args.appName}`,
+          html,
+        }),
+      ),
+    );
+  },
+});
 
-export async function sendContractStatusUpdateEmail(
-  args: ContractStatusOptions,
-  founderEmails: string[],
-) {
-  const html = renderContractStatusUpdateEmail(args);
-  await Promise.all(
-    founderEmails.map((email) =>
-      sendEmail({
-        to: email,
-        subject: `Partnership Contract ${args.status === "approved" ? "Approved" : "Rejected"} by ${args.creatorName}`,
-        html,
-      }),
-    ),
-  );
-}
+export const sendContractStatusUpdateEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    startDate: v.number(),
+    endDate: v.number(),
+    requiredVideoCount: v.number(),
+    flatFeePerVideo: v.optional(v.number()),
+    cpm: v.optional(v.number()),
+    minimumViewsRequiredPerVideo: v.optional(v.number()),
+    maximumPaymentCapPerVideo: v.optional(v.number()),
+    currency: v.union(v.literal("usd"), v.literal("eur")),
+    status: v.union(v.literal("approved"), v.literal("rejected")),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderContractStatusUpdateEmail(emailArgs);
+    await Promise.all(
+      founderEmails.map((email) =>
+        sendEmail({
+          to: email,
+          subject: `Partnership Contract ${args.status === "approved" ? "Approved" : "Rejected"} by ${args.creatorName}`,
+          html,
+        }),
+      ),
+    );
+  },
+});
 
-export async function sendNewVideoSubmissionEmail(
-  args: VideoSubmissionOptions,
-  founderEmails: string[],
-) {
-  const html = renderNewVideoSubmissionEmail(args);
-  await Promise.all(
-    founderEmails.map((email) =>
-      sendEmail({
-        to: email,
-        subject: `New Video Submission from ${args.creatorName}`,
-        html,
-      }),
-    ),
-  );
-}
+export const sendNewVideoSubmissionEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    videoTitle: v.string(),
+    videoUrl: v.string(),
+    platform: v.string(),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderNewVideoSubmissionEmail(emailArgs);
+    await Promise.all(
+      founderEmails.map((email) =>
+        sendEmail({
+          to: email,
+          subject: `New Video Submission from ${args.creatorName}`,
+          html,
+        }),
+      ),
+    );
+  },
+});
 
-export async function sendCreatorInviteEmail(args: CreatorInviteOptions) {
-  const html = renderCreatorInviteEmail(args);
-  await sendEmail({
-    to: args.creatorEmail,
-    subject: `Invitation to Create Content for ${args.appName}`,
-    html,
-  });
-}
+export const sendCreatorInviteEmail = internalAction({
+  args: {
+    appName: v.string(),
+    creatorEmail: v.string(),
+    creatorName: v.optional(v.string()),
+    founderName: v.string(),
+    customMessage: v.optional(v.string()),
+    appDescription: v.optional(v.string()),
+    contractTerms: v.object({
+      startDate: v.number(),
+      endDate: v.number(),
+      requiredVideoCount: v.number(),
+      flatFeePerVideo: v.optional(v.number()),
+      cpm: v.optional(v.number()),
+      minimumViewsRequiredPerVideo: v.optional(v.number()),
+      maximumPaymentCapPerVideo: v.optional(v.number()),
+      currency: v.union(v.literal("usd"), v.literal("eur")),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const html = renderCreatorInviteEmail(args);
+    await sendEmail({
+      to: args.creatorEmail,
+      subject: `Invitation to Create Content for ${args.appName}`,
+      html,
+    });
+  },
+});
 
-export async function sendFounderChatNotificationEmail(
-  args: ChatNotificationOptions,
-  founderEmails: string[],
-) {
-  const html = renderChatNotificationEmail(args);
-  await Promise.all(
-    founderEmails.map((email) =>
-      sendEmail({
-        to: email,
-        subject: `New message from ${args.creatorName} - ${args.appName}`,
-        html,
-      }),
-    ),
-  );
-}
+export const sendFounderChatNotificationEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    message: v.string(),
+    hasMedia: v.optional(v.boolean()),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderChatNotificationEmail(emailArgs);
+    await Promise.all(
+      founderEmails.map((email) =>
+        sendEmail({
+          to: email,
+          subject: `New message from ${args.creatorName} - ${args.appName}`,
+          html,
+        }),
+      ),
+    );
+  },
+});
