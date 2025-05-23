@@ -5,7 +5,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrency, formatDate, formatNumber } from "@/utils/format";
+import { formatCurrency, formatNumber } from "@/utils/format";
 
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon } from "lucide-react";
@@ -100,11 +100,11 @@ export default function AppDashboard() {
                   {dateRange?.from ? (
                     dateRange.to ? (
                       <>
-                        {format(dateRange.from, "LLL dd, y")} -{" "}
-                        {format(dateRange.to, "LLL dd, y")}
+                        {format(dateRange.from, "dd/MM/yy")} -{" "}
+                        {format(dateRange.to, "dd/MM/yy")}
                       </>
                     ) : (
-                      format(dateRange.from, "LLL dd, y")
+                      format(dateRange.from, "dd/MM/yy")
                     )
                   ) : (
                     <span>Pick a date</span>
@@ -171,6 +171,9 @@ export default function AppDashboard() {
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                           Date
                         </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Last Updated
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -229,9 +232,14 @@ export default function AppDashboard() {
                               {formatCurrency(post.earnings ?? 0)}
                             </td>
                             <td className="px-6 py-4 text-right text-sm text-primary">
-                              {formatDate(
-                                new Date(post.postDate ?? 0).toISOString(),
-                              )}
+                              {post.postDate
+                                ? format(new Date(post.postDate), "dd/MM/yy")
+                                : ""}
+                            </td>
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {post.lastUpdated
+                                ? format(new Date(post.lastUpdated), "dd/MM/yy")
+                                : "-"}
                             </td>
                           </tr>
                         );

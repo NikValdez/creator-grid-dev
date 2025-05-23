@@ -2,13 +2,12 @@
  * Centralized site configuration, add whatever you need here.
  */
 export default {
-  siteTitle: "Convex SaaS",
-  siteDescription:
-    "A Lightweight, Production-Ready Convex Stack for your next SaaS Application.",
-  siteUrl: "https://convex.dev",
+  siteTitle: "Odyssey",
+  siteDescription: "Where creators and brands connect",
+  siteUrl: "https://odyssey.life",
   siteImage: "/images/og-image.png",
-  favicon: "/favicon.ico",
+  favicon: "/src/assets/logo.png",
   twitterHandle: "",
-  email: "",
+  email: "youssef@odyssey.life",
   address: "",
 };

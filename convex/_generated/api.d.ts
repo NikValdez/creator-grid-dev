@@ -19,6 +19,7 @@ import type * as apps from "../apps.js";
 import type * as auth from "../auth.js";
 import type * as chats from "../chats.js";
 import type * as creators from "../creators.js";
+import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
 import type * as email_index from "../email/index.js";
 import type * as email_templates_creatorEmail from "../email/templates/creatorEmail.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   chats: typeof chats;
   creators: typeof creators;
+  crons: typeof crons;
   dashboard: typeof dashboard;
   "email/index": typeof email_index;
   "email/templates/creatorEmail": typeof email_templates_creatorEmail;
