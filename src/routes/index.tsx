@@ -159,7 +159,7 @@ function Index() {
               </p>
             ))}
           </div>
-          <div className="mt-12 text-center flex items-center gap-8">
+          {/* <div className="mt-12 text-center flex items-center gap-8">
             <div className="flex-1 text-right">
               <blockquote className="italic text-2xl text-primary/80 font-serif">
                 "{activeContent.quote.text}"
@@ -177,7 +177,7 @@ function Index() {
                 />
               </div>
             )}
-          </div>
+          </div> */}
           <div className="mt-12">
             <a
               href={activeContent.ctaLink}
