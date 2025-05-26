@@ -21,6 +21,7 @@ import { cn, useSignOut } from "@/utils/misc";
 import { Route as BillingSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.billing";
 import { Button } from "@/components/ui/button";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
+import { Route as IdeasRoute } from "@/routes/_app/_auth/dashboard/_layout.ideas";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Logo } from "@/components/ui/logo";
 import { PLANS } from "@cvx/schema";
@@ -312,6 +313,25 @@ export function Navigation({ user }: { user: User }) {
             {creatorId ? "Discover" : "Creators"}
           </Link>
         </div>
+
+        {creatorId && (
+          <div
+            className={cn(
+              `flex h-12 items-center border-b-2`,
+              isPartnershipsPath ? "border-primary" : "border-transparent",
+            )}
+          >
+            <Link
+              to={IdeasRoute.fullPath}
+              className={cn(
+                `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+              )}
+            >
+              Ideas
+            </Link>
+          </div>
+        )}
+
         {/* <div
           className={cn(
             `flex h-12 items-center border-b-2`,

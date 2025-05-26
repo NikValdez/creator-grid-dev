@@ -186,8 +186,21 @@ function LoginForm({ onSubmit }: { onSubmit: (email: string) => void }) {
 
       <p className="px-12 text-center text-sm font-normal leading-normal text-primary/60">
         By clicking continue, you agree to our{" "}
-        <a className="underline hover:text-primary">Terms of Service</a> and{" "}
-        <a className="underline hover:text-primary">Privacy Policy.</a>
+        <a
+          className="underline hover:text-primary"
+          href="/terms"
+          target="_blank"
+        >
+          Terms of Service
+        </a>{" "}
+        and{" "}
+        <a
+          className="underline hover:text-primary"
+          href="/privacy"
+          target="_blank"
+        >
+          Privacy Policy.
+        </a>
       </p>
     </div>
   );

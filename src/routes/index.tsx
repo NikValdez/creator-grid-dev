@@ -80,7 +80,7 @@ function Index() {
   const activeContent = content[view];
 
   return (
-    <div className="relative min-h-screen w-full bg-card">
+    <div className="relative min-h-screen w-full bg-card flex flex-col">
       {/* Navigation */}
       <div className="mx-auto flex w-full max-w-screen-lg items-center justify-between p-6 py-3">
         <Link to="/" className="flex h-10 items-center gap-1">
@@ -139,7 +139,7 @@ function Index() {
       </div>
 
       {/* Content */}
-      <div className="mx-auto w-full max-w-screen-lg px-6">
+      <div className="mx-auto w-full max-w-screen-lg px-6 flex-grow">
         <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-12 md:p-24">
           <h1 className="text-center text-6xl font-bold leading-tight md:text-7xl lg:leading-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/70">
             {activeContent.header[0]}
@@ -195,7 +195,7 @@ function Index() {
       </div>
 
       {/* Footer */}
-      <footer className="relative z-20 border-t border-border/50 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/75">
+      <footer className="mt-auto relative z-20 border-t border-border/50 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/75">
         <div className="mx-auto max-w-screen-lg px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-4 text-sm text-muted-foreground">
             <Link to="/privacy" className="hover:text-primary">
