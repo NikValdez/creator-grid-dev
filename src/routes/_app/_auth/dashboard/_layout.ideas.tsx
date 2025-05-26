@@ -613,13 +613,11 @@ export default function Ideas() {
                 className="w-full"
               />
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Any</span>
-                <span>1K</span>
-                <span>10K</span>
-                <span>100K</span>
-                <span>1M</span>
-                <span>10M</span>
-                <span>100M</span>
+                {[0, 2, 4, 6, 8, 10, 12].map((index) => (
+                  <span key={index}>
+                    {index === 0 ? "Any" : viewRanges[index].label}
+                  </span>
+                ))}
               </div>
             </div>
 
@@ -676,13 +674,11 @@ export default function Ideas() {
                 className="w-full"
               />
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Any</span>
-                <span>1K</span>
-                <span>10K</span>
-                <span>100K</span>
-                <span>1M</span>
-                <span>10M</span>
-                <span>100M</span>
+                {[0, 2, 4, 6, 8, 10].map((index) => (
+                  <span key={index}>
+                    {index === 0 ? "Any" : followerRanges[index].label}
+                  </span>
+                ))}
               </div>
             </div>
 
