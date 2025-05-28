@@ -18,6 +18,7 @@ import { Route as PrivacyImport } from './routes/privacy'
 import { Route as AppImport } from './routes/_app'
 import { Route as IndexImport } from './routes/index'
 import { Route as AppAuthImport } from './routes/_app/_auth'
+import { Route as AppFlowIndexImport } from './routes/_app/flow/index'
 import { Route as AppApplicationsIndexImport } from './routes/_app/applications/index'
 import { Route as AppLoginLayoutImport } from './routes/_app/login/_layout'
 import { Route as AppApplicationsLayoutImport } from './routes/_app/applications/_layout'
@@ -102,6 +103,11 @@ const AppAuthOnboardingRoute = AppAuthOnboardingImport.update({
 const AppAuthDashboardRoute = AppAuthDashboardImport.update({
   path: '/dashboard',
   getParentRoute: () => AppAuthRoute,
+} as any)
+
+const AppFlowIndexRoute = AppFlowIndexImport.update({
+  path: '/flow/',
+  getParentRoute: () => AppRoute,
 } as any)
 
 const AppApplicationsIndexRoute = AppApplicationsIndexImport.update({
@@ -331,6 +337,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/applications/'
       preLoaderRoute: typeof AppApplicationsIndexImport
       parentRoute: typeof AppApplicationsImport
+    }
+    '/_app/flow/': {
+      id: '/_app/flow/'
+      path: '/flow'
+      fullPath: '/flow'
+      preLoaderRoute: typeof AppFlowIndexImport
+      parentRoute: typeof AppImport
     }
     '/_app/_auth/dashboard': {
       id: '/_app/_auth/dashboard'
@@ -563,6 +576,7 @@ export const routeTree = rootRoute.addChildren({
         AppLoginLayoutIndexRoute,
       }),
     }),
+    AppFlowIndexRoute,
     AppInvitesInviteIdIndexRoute,
   }),
   PrivacyRoute,
@@ -592,6 +606,7 @@ export const routeTree = rootRoute.addChildren({
         "/_app/_auth",
         "/_app/applications",
         "/_app/login",
+        "/_app/flow/",
         "/_app/invites/$inviteId/"
       ]
     },
@@ -640,6 +655,10 @@ export const routeTree = rootRoute.addChildren({
     "/_app/applications/": {
       "filePath": "_app/applications/index.tsx",
       "parent": "/_app/applications"
+    },
+    "/_app/flow/": {
+      "filePath": "_app/flow/index.tsx",
+      "parent": "/_app"
     },
     "/_app/_auth/dashboard": {
       "filePath": "_app/_auth/dashboard",
