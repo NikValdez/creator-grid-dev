@@ -269,6 +269,42 @@ const schema = defineSchema({
     .index("by_invitee_email", ["inviteeEmail"])
     .index("by_invitee_email_and_app", ["inviteeEmail", "appId"])
     .index("by_app", ["appId"]),
+
+  // flow experimental product
+  exp__creatorVideos: defineTable({
+    creatorId: v.id("exp__creatorProfile"),
+    videoUrl: v.string(),
+    title: v.string(),
+    views: v.number(),
+    likes: v.number(),
+    commentCount: v.number(),
+    // should probably be it's own table
+    comments: v.array(
+      v.object({
+        commentUsername: v.string(),
+        commentText: v.string(),
+      }),
+    ),
+    platform: v.string(),
+    // should probably be it's own table
+    transcript: v.optional(v.string()),
+  })
+    .index("byVideoId", ["videoUrl"])
+    .index("byCreatorId", ["creatorId"]),
+
+  exp__creatorProfile: defineTable({
+    handle: v.string(),
+    name: v.string(),
+    image: v.optional(v.string()),
+    bio: v.string(),
+    followers: v.number(),
+    videos: v.number(),
+    contentNiche: v.optional(v.array(v.string())),
+    topContentTopics: v.optional(v.array(v.string())),
+    contentStyle: v.optional(v.string()),
+    audienceAnalysis: v.optional(v.string()),
+  }).index("byHandle", ["handle"]),
+
   // All stripe related tables are not currently used
   // and are mainly there in case we want to add payments
   // to the app in the future
