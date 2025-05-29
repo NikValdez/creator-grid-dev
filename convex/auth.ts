@@ -1,12 +1,15 @@
+import { ResendOTP, ResendOTPPasswordReset } from "./otp/ResendOTP";
+
 import { Doc } from "./_generated/dataModel";
 import Google from "@auth/core/providers/google";
-import { ResendOTP } from "./otp/ResendOTP";
+import { Password } from "@convex-dev/auth/providers/Password";
 import TikTok from "@auth/core/providers/tiktok";
 import { convexAuth } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
+    Password({ verify: ResendOTP, reset: ResendOTPPasswordReset }),
     ResendOTP,
     Google,
     TikTok({
