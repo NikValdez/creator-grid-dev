@@ -43,23 +43,23 @@ export default function TeamSettings() {
   const { toast } = useToast();
 
   const { data: founders } = useQuery(
-    convexQuery(api.apps.getAppFounders, { appId: appId as Id<"apps"> }),
+    convexQuery(api.invites.getAppFounders, { appId: appId as Id<"apps"> }),
   );
 
   const { data: invites } = useQuery(
-    convexQuery(api.apps.getAppFounderInvites, { appId }),
+    convexQuery(api.invites.getAppFounderInvites, { appId }),
   );
 
   const { mutateAsync: inviteFounder, isPending: isInviting } = useMutation({
-    mutationFn: useConvexMutation(api.apps.inviteFounder),
+    mutationFn: useConvexMutation(api.invites.inviteFounder),
   });
 
   const { mutateAsync: deleteInvite, isPending: isDeleting } = useMutation({
-    mutationFn: useConvexMutation(api.apps.deleteTeamInvite),
+    mutationFn: useConvexMutation(api.invites.deleteTeamInvite),
   });
 
   const { mutateAsync: removeTeamMember, isPending: isRemoving } = useMutation({
-    mutationFn: useConvexMutation(api.apps.removeTeamMember),
+    mutationFn: useConvexMutation(api.invites.removeTeamMember),
   });
 
   if (!appId) {

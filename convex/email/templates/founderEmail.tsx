@@ -14,6 +14,7 @@ import {
 
 import { Id } from "@cvx/_generated/dataModel";
 import { SITE_URL } from "@cvx/env";
+import { currencyValidator } from "@cvx/schema";
 import { internalAction } from "@cvx/_generated/server";
 /* eslint-disable react-refresh/only-export-components */
 import { render } from "@react-email/render";
@@ -46,7 +47,7 @@ type ContractStatusOptions = FounderInfoOptions & {
   cpm?: number;
   minimumViewsRequiredPerVideo?: number;
   maximumPaymentCapPerVideo?: number;
-  currency: "usd" | "eur";
+  currency: "usd" | "eur" | "gbp";
   status: "approved" | "rejected";
 };
 
@@ -63,6 +64,7 @@ type CreatorInviteOptions = FounderInfoOptions & {
   founderName: string;
   customMessage?: string;
   appDescription?: string;
+  inviteId?: Id<"creatorInvites">;
   contractTerms: {
     startDate: number;
     endDate: number;
@@ -71,7 +73,7 @@ type CreatorInviteOptions = FounderInfoOptions & {
     cpm?: number;
     minimumViewsRequiredPerVideo?: number;
     maximumPaymentCapPerVideo?: number;
-    currency: "usd" | "eur";
+    currency: "usd" | "eur" | "gbp";
   };
 };
 
@@ -115,7 +117,7 @@ export function NewApplicationEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -240,7 +242,8 @@ export function ContractStatusUpdateEmail({
 }: ContractStatusOptions) {
   const formatDate = (timestamp: number) =>
     new Date(timestamp).toLocaleDateString();
-  const currencySymbol = currency === "usd" ? "$" : "€";
+  const currencySymbol =
+    currency === "usd" ? "$" : currency === "eur" ? "€" : "£";
 
   return (
     <Html>
@@ -258,7 +261,7 @@ export function ContractStatusUpdateEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -355,7 +358,7 @@ export function NewVideoSubmissionEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -413,11 +416,17 @@ export function CreatorInviteEmail({
   founderName,
   customMessage,
   appDescription,
+  inviteId,
   contractTerms,
 }: CreatorInviteOptions) {
   const formatDate = (timestamp: number) =>
     new Date(timestamp).toLocaleDateString();
-  const currencySymbol = contractTerms.currency === "usd" ? "$" : "€";
+  const currencySymbol =
+    contractTerms.currency === "usd"
+      ? "$"
+      : contractTerms.currency === "eur"
+        ? "€"
+        : "£";
 
   return (
     <Html>
@@ -432,7 +441,7 @@ export function CreatorInviteEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -516,7 +525,11 @@ export function CreatorInviteEmail({
           </Text>
 
           <Button
-            href={`${SITE_URL}/partnerships/review`}
+            href={
+              inviteId
+                ? `${SITE_URL}/creator-invites/${inviteId}`
+                : `${SITE_URL}/partnerships/review`
+            }
             style={{
               backgroundColor: "#000000",
               borderRadius: "5px",
@@ -562,7 +575,7 @@ export function ChatNotificationEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -640,7 +653,7 @@ export function TeamInviteEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -775,7 +788,7 @@ export const sendContractStatusUpdateEmail = internalAction({
     cpm: v.optional(v.number()),
     minimumViewsRequiredPerVideo: v.optional(v.number()),
     maximumPaymentCapPerVideo: v.optional(v.number()),
-    currency: v.union(v.literal("usd"), v.literal("eur")),
+    currency: currencyValidator,
     status: v.union(v.literal("approved"), v.literal("rejected")),
     founderEmails: v.array(v.string()),
   },
@@ -827,6 +840,7 @@ export const sendCreatorInviteEmail = internalAction({
     founderName: v.string(),
     customMessage: v.optional(v.string()),
     appDescription: v.optional(v.string()),
+    inviteId: v.optional(v.id("creatorInvites")),
     contractTerms: v.object({
       startDate: v.number(),
       endDate: v.number(),
@@ -835,7 +849,7 @@ export const sendCreatorInviteEmail = internalAction({
       cpm: v.optional(v.number()),
       minimumViewsRequiredPerVideo: v.optional(v.number()),
       maximumPaymentCapPerVideo: v.optional(v.number()),
-      currency: v.union(v.literal("usd"), v.literal("eur")),
+      currency: currencyValidator,
     }),
   },
   handler: async (_, args) => {

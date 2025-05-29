@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 export type ContractDetails = {
   startDate: number;
   endDate: number;
-  currency: "usd" | "eur";
+  currency: "usd" | "eur" | "gbp";
   requiredVideoCount: number;
   flatFeePerVideo?: number;
   cpm?: number;
@@ -103,17 +103,21 @@ export function PartnershipTermsDialog({
             <select
               value={contractDetails.currency}
               onChange={(e) =>
-                handleChange("currency", e.target.value as "usd" | "eur")
+                handleChange(
+                  "currency",
+                  e.target.value as "usd" | "eur" | "gbp",
+                )
               }
               className="mt-1 block w-full rounded-md border border-border bg-secondary px-3 py-2"
             >
               <option value="usd">USD</option>
               <option value="eur">EUR</option>
+              <option value="gbp">GBP</option>
             </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-primary/60">
-              Required Video Count
+              Required Video Count (Monthly)
             </label>
             <input
               type="number"

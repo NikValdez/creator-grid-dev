@@ -1,7 +1,23 @@
-export const formatCurrency = (amount: number, decimals?: number) => {
-  return new Intl.NumberFormat("en-US", {
+export const formatCurrency = (
+  amount: number,
+  decimals?: number,
+  currency?: "usd" | "eur" | "gbp",
+) => {
+  const locale = {
+    usd: "en-US",
+    eur: "de-DE",
+    gbp: "en-GB",
+  }[currency?.toLowerCase() ?? "usd"];
+
+  const currencyCode = {
+    usd: "USD",
+    eur: "EUR",
+    gbp: "GBP",
+  }[currency?.toLowerCase() ?? "usd"];
+
+  return new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: "USD",
+    currency: currencyCode,
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals ?? 2,
   }).format(amount);

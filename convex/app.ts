@@ -208,12 +208,29 @@ export const deleteCurrentUserAccount = mutation({
     const creator = await ctx.db
       .query("creators")
       .withIndex("by_user", (q) => q.eq("userId", userId))
-      .collect();
+      .first();
 
-    if (creator.length > 0) {
-      await asyncMap(creator, async (creator) => {
-        await ctx.db.delete(creator._id);
+    if (creator) {
+      // delete chat messages
+      const chatMessages = await ctx.db
+        .query("chatMessages")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .collect();
+
+      await asyncMap(chatMessages, async (chatMessage) => {
+        await ctx.db.delete(chatMessage._id);
       });
+
+      const creatorAuthTokens = await ctx.db
+        .query("creatorAuthTokens")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .first();
+
+      if (creatorAuthTokens) {
+        await ctx.db.delete(creatorAuthTokens._id);
+      }
+
+      await ctx.db.delete(creator._id);
     }
 
     const appFounders = await ctx.db

@@ -1,31 +1,42 @@
-import { ArrowUpRight, Loader2, Search, Send } from "lucide-react";
+import { ArrowUpRight, Loader2, Mail, Search, Send, Users } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import {
   formatDate,
   getStatusColor,
   getStatusDisplayText,
 } from "@/utils/format";
 import { useEffect, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { ConvexError } from "convex/values";
 import { Route as CreatorProfilePage } from "@/routes/_app/_auth/creators/$creatorId";
 import EditAppInfo from "./EditAppInfo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import PlatformIcon from "@/components/PlatformIcon";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
-import { convexQuery } from "@convex-dev/react-query";
 import { formatNumber } from "@/utils/format";
 import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
-import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 
 interface Creator {
@@ -208,10 +219,295 @@ const CreatorsList = ({
   );
 };
 
+const InviteCreatorDialog = ({
+  open,
+  onOpenChange,
+  appId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  appId: Id<"apps">;
+}) => {
+  const [email, setEmail] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [currency, setCurrency] = useState<"usd" | "eur" | "gbp">("usd");
+  const [requiredVideoCount, setRequiredVideoCount] = useState("");
+  const [flatFeePerVideo, setFlatFeePerVideo] = useState("");
+  const [cpm, setCpm] = useState("");
+  const [minimumViewsRequiredPerVideo, setMinimumViewsRequiredPerVideo] =
+    useState("");
+  const [maximumPaymentCapPerVideo, setMaximumPaymentCapPerVideo] =
+    useState("");
+  const [customMessage, setCustomMessage] = useState("");
+  const { toast } = useToast();
+
+  const { mutateAsync: inviteCreator, isPending } = useMutation({
+    mutationFn: useConvexMutation(api.invites.inviteCreator),
+  });
+
+  const resetForm = () => {
+    setEmail("");
+    setStartDate("");
+    setEndDate("");
+    setCurrency("usd");
+    setRequiredVideoCount("");
+    setFlatFeePerVideo("");
+    setCpm("");
+    setMinimumViewsRequiredPerVideo("");
+    setMaximumPaymentCapPerVideo("");
+    setCustomMessage("");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!email || !startDate || !endDate || !requiredVideoCount) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate that end date is not before start date
+    if (new Date(endDate) <= new Date(startDate)) {
+      toast({
+        title: "Error",
+        description: "End date must be after the start date.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      await inviteCreator({
+        appId,
+        email,
+        startDate: new Date(startDate).getTime(),
+        endDate: new Date(endDate).getTime(),
+        currency,
+        requiredVideoCount: parseInt(requiredVideoCount),
+        flatFeePerVideo: flatFeePerVideo
+          ? parseFloat(flatFeePerVideo)
+          : undefined,
+        cpm: cpm ? parseFloat(cpm) : undefined,
+        minimumViewsRequiredPerVideo: minimumViewsRequiredPerVideo
+          ? parseInt(minimumViewsRequiredPerVideo)
+          : undefined,
+        maximumPaymentCapPerVideo: maximumPaymentCapPerVideo
+          ? parseFloat(maximumPaymentCapPerVideo)
+          : undefined,
+        customMessage: customMessage || undefined,
+      });
+
+      toast({
+        title: "Invite sent!",
+        description:
+          "The creator invitation has been sent successfully. You can review your creator invitations in the settings page.",
+      });
+
+      resetForm();
+      onOpenChange(false);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "Failed to send invitation. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Invite Creator</DialogTitle>
+          <DialogDescription>
+            Send a partnership invitation to a creator with pre-defined contract
+            terms.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Basic Information */}
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="email">Creator Email *</Label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="creator@example.com"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="message">Custom Message</Label>
+              <Textarea
+                id="message"
+                value={customMessage}
+                onChange={(e) => setCustomMessage(e.target.value)}
+                placeholder="Add a personal message to the creator..."
+                rows={3}
+              />
+            </div>
+          </div>
+
+          {/* Contract Terms */}
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium">Contract Terms</h3>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="startDate">Start Date *</Label>
+                <Input
+                  id="startDate"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="endDate">End Date *</Label>
+                <Input
+                  id="endDate"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  min={startDate || undefined}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="currency">Currency</Label>
+                <Select
+                  value={currency}
+                  onValueChange={(value: "usd" | "eur" | "gbp") =>
+                    setCurrency(value)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="usd">USD ($)</SelectItem>
+                    <SelectItem value="eur">EUR (€)</SelectItem>
+                    <SelectItem value="gbp">GBP (£)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="videoCount">
+                  Required Video Count (Monthly) *
+                </Label>
+                <Input
+                  id="videoCount"
+                  type="number"
+                  min="1"
+                  value={requiredVideoCount}
+                  onChange={(e) => setRequiredVideoCount(e.target.value)}
+                  placeholder="e.g., 10"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Payment Terms */}
+            <div className="space-y-4">
+              <h4 className="font-medium">Payment Terms</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="flatFee">Flat Fee per Video</Label>
+                  <Input
+                    id="flatFee"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={flatFeePerVideo}
+                    onChange={(e) => setFlatFeePerVideo(e.target.value)}
+                    placeholder="e.g., 100.00"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="cpm"> CPM (Cost Per Thousand Views)</Label>
+                  <Input
+                    id="cpm"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={cpm}
+                    onChange={(e) => setCpm(e.target.value)}
+                    placeholder="e.g., 5.00"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="minViews">Minimum Views Required</Label>
+                  <Input
+                    id="minViews"
+                    type="number"
+                    min="0"
+                    value={minimumViewsRequiredPerVideo}
+                    onChange={(e) =>
+                      setMinimumViewsRequiredPerVideo(e.target.value)
+                    }
+                    placeholder="e.g., 10000"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="maxPayment">Maximum Payment Cap</Label>
+                  <Input
+                    id="maxPayment"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={maximumPaymentCapPerVideo}
+                    onChange={(e) =>
+                      setMaximumPaymentCapPerVideo(e.target.value)
+                    }
+                    placeholder="e.g., 500.00"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Sending..." : "Send Invitation"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 export default function AppsPartnerships() {
   const { appId } = useAccount();
   const [editingApp, setEditingApp] = useState(false);
   const [showFindCreatorsDialog, setShowFindCreatorsDialog] = useState(false);
+  const [showInviteCreatorDialog, setShowInviteCreatorDialog] = useState(false);
   const { toast } = useToast();
 
   const { data: app, isLoading: isLoadingApp } = useQuery(
@@ -253,7 +549,7 @@ export default function AppsPartnerships() {
     const url = `${window.location.origin}/applications?appId=${appId}`;
     await navigator.clipboard.writeText(url);
     toast({
-      title: "Link copied!",
+      title: "Link copied",
       description:
         "Share this link with creators so they can apply for a partnership with you.",
     });
@@ -287,18 +583,28 @@ export default function AppsPartnerships() {
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
         <div className="flex items-center justify-between">
           {!showCreatorsList && (
-            <Button
-              variant="default"
-              onClick={() => setShowFindCreatorsDialog(true)}
-            >
-              Find Creators
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="default"
+                onClick={() => setShowFindCreatorsDialog(true)}
+              >
+                <Users className="w-4 h-4 mr-2" />
+                Find Creators
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => setShowInviteCreatorDialog(true)}
+              >
+                <Mail className="w-4 h-4 mr-2" />
+                Invite Creator
+              </Button>
+              <Button variant="outline" onClick={handleShareApplication}>
+                <Send className="w-4 h-4 mr-2" />
+                Share Application Link
+              </Button>
+            </div>
           )}
           <div className="flex items-center gap-4 ml-auto">
-            <Button variant="outline" onClick={handleShareApplication}>
-              <Send className="w-4 h-4 mr-2" />
-              Share
-            </Button>
             <Button
               variant="secondary"
               onClick={() => setEditingApp(!editingApp)}
@@ -329,6 +635,12 @@ export default function AppsPartnerships() {
                 />
               </DialogContent>
             </Dialog>
+
+            <InviteCreatorDialog
+              open={showInviteCreatorDialog}
+              onOpenChange={setShowInviteCreatorDialog}
+              appId={appId as Id<"apps">}
+            />
 
             {hasContracts && hasApplications ? (
               <Tabs defaultValue="contracts" className="w-full">

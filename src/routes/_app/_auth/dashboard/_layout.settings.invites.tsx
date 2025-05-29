@@ -21,12 +21,12 @@ export default function InvitesSettings() {
   const { appId } = useAccount();
 
   const { data: invites } = useQuery(
-    convexQuery(api.apps.getAppFounderInvites, { appId }),
+    convexQuery(api.invites.getAppFounderInvites, { appId }),
   );
 
   const { mutateAsync: acceptOrRejectInvite, isPending: isLoading } =
     useMutation({
-      mutationFn: useConvexMutation(api.apps.acceptOrRejectAppFounderInvite),
+      mutationFn: useConvexMutation(api.invites.acceptOrRejectAppFounderInvite),
     });
 
   if (!appId) {

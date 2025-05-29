@@ -215,7 +215,7 @@ export default function EditAppInfo({
             {/* CPM Rate */}
             <div className="flex flex-col gap-2">
               <label htmlFor="budgetCpm" className="text-sm">
-                CPM Rate (Cost per 1000 views)
+                CPM (Cost Per Thousand Views)
               </label>
               <div className="flex items-center gap-2">
                 <div className="relative">

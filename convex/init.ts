@@ -1,14 +1,15 @@
-import { asyncMap } from "convex-helpers";
-import { ERRORS } from "~/errors";
 import { internalAction, internalMutation } from "@cvx/_generated/server";
 import schema, {
   CURRENCIES,
   Currency,
-  Interval,
   INTERVALS,
-  PlanKey,
+  Interval,
   PLANS,
+  PlanKey,
 } from "@cvx/schema";
+
+import { ERRORS } from "~/errors";
+import { asyncMap } from "convex-helpers";
 import { internal } from "@cvx/_generated/api";
 import { stripe } from "@cvx/stripe";
 
@@ -123,10 +124,12 @@ export default internalAction(async (ctx) => {
         [INTERVALS.MONTH]: {
           [CURRENCIES.USD]: getPrice(CURRENCIES.USD, INTERVALS.MONTH),
           [CURRENCIES.EUR]: getPrice(CURRENCIES.EUR, INTERVALS.MONTH),
+          [CURRENCIES.GBP]: getPrice(CURRENCIES.GBP, INTERVALS.MONTH),
         },
         [INTERVALS.YEAR]: {
           [CURRENCIES.USD]: getPrice(CURRENCIES.USD, INTERVALS.YEAR),
           [CURRENCIES.EUR]: getPrice(CURRENCIES.EUR, INTERVALS.YEAR),
+          [CURRENCIES.GBP]: getPrice(CURRENCIES.GBP, INTERVALS.YEAR),
         },
       },
     });

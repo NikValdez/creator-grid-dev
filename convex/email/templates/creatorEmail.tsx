@@ -36,7 +36,7 @@ type PartnershipEmailOptions = CreatorEmailOptions & {
   cpm?: number;
   minimumViewsRequiredPerVideo?: number;
   maximumPaymentCapPerVideo?: number;
-  currency: "usd" | "eur";
+  currency: "usd" | "eur" | "gbp";
 };
 
 type ChatNotificationOptions = CreatorEmailOptions & {
@@ -64,7 +64,7 @@ export function ApplicationApprovedEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -126,7 +126,7 @@ export function ApplicationRejectedEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -189,7 +189,7 @@ export function PartnershipContractEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -285,7 +285,7 @@ export function ChatNotificationEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`${SITE_URL}/images/convex-logo-email.jpg`}
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""

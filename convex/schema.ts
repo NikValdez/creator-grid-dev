@@ -6,10 +6,12 @@ import { authTables } from "@convex-dev/auth/server";
 export const CURRENCIES = {
   USD: "usd",
   EUR: "eur",
+  GBP: "gbp",
 } as const;
 export const currencyValidator = v.union(
   v.literal(CURRENCIES.USD),
   v.literal(CURRENCIES.EUR),
+  v.literal(CURRENCIES.GBP),
 );
 export type Currency = Infer<typeof currencyValidator>;
 
@@ -40,6 +42,7 @@ const priceValidator = v.object({
 const pricesValidator = v.object({
   [CURRENCIES.USD]: priceValidator,
   [CURRENCIES.EUR]: priceValidator,
+  [CURRENCIES.GBP]: priceValidator,
 });
 
 const schema = defineSchema({
@@ -269,6 +272,36 @@ const schema = defineSchema({
     .index("by_invitee_email", ["inviteeEmail"])
     .index("by_invitee_email_and_app", ["inviteeEmail", "appId"])
     .index("by_app", ["appId"]),
+
+  // creatorInvites - for app founders to invite creators with pre-defined contract terms
+  creatorInvites: defineTable({
+    invitorId: v.id("users"), // app founder who sent the invite
+    inviteeEmail: v.string(), // creator's email
+    appId: v.id("apps"),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("rejected"),
+    ),
+    // Contract terms that will be applied when accepted
+    startDate: v.number(),
+    endDate: v.number(),
+    currency: currencyValidator,
+    requiredVideoCount: v.number(),
+    flatFeePerVideo: v.optional(v.number()),
+    cpm: v.optional(v.number()),
+    minimumViewsRequiredPerVideo: v.optional(v.number()),
+    maximumPaymentCapPerVideo: v.optional(v.number()),
+    // Optional custom message from founder
+    customMessage: v.optional(v.string()),
+    // Timestamp when responded
+    respondedAt: v.optional(v.number()),
+  })
+    .index("by_invitor", ["invitorId"])
+    .index("by_invitee_email", ["inviteeEmail"])
+    .index("by_invitee_email_and_app", ["inviteeEmail", "appId"])
+    .index("by_app", ["appId"])
+    .index("by_status", ["status"]),
 
   // flow experimental product
   exp__creatorVideos: defineTable({

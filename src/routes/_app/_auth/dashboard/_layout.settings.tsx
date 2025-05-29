@@ -5,6 +5,7 @@ import {
   useMatchRoute,
 } from "@tanstack/react-router";
 
+import { Route as CreatorInvitesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.creator-invites";
 import { Route as InvitesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.invites";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { Route as TeamSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.team";
@@ -25,13 +26,23 @@ export default function DashboardSettingsLayout() {
   const isSettingsPath = matchRoute({ to: SettingsRoute.fullPath });
   const isTeamPath = matchRoute({ to: TeamSettingsRoute.fullPath });
   const isInvitesPath = matchRoute({ to: InvitesSettingsRoute.fullPath });
-
+  const isCreatorInvitesPath = matchRoute({
+    to: CreatorInvitesSettingsRoute.fullPath,
+  });
   // Only fetch invites if we have an appId
   const { data: pendingInvites } = useQuery(
-    convexQuery(api.apps.getAppFounderInvitesForUser, {}),
+    convexQuery(api.invites.getAppFounderInvitesForUser, {}),
+  );
+
+  const { data: creatorInvites } = useQuery(
+    convexQuery(api.invites.getCreatorInvites, { appId }),
   );
 
   const hasPendingInvites = pendingInvites?.some(
+    (invite) => invite.status === "pending",
+  );
+
+  const hasPendingCreatorInvites = creatorInvites?.some(
     (invite) => invite.status === "pending",
   );
 
@@ -86,7 +97,25 @@ export default function DashboardSettingsLayout() {
                   `text-sm text-primary/80 ${isInvitesPath && "font-medium text-primary"}`,
                 )}
               >
-                Invites
+                Team Invites
+              </span>
+            </Link>
+          )}
+
+          {appId && hasPendingCreatorInvites && (
+            <Link
+              to={CreatorInvitesSettingsRoute.fullPath}
+              className={cn(
+                `${buttonVariants({ variant: "ghost" })} ${isCreatorInvitesPath && "bg-primary/5"}`,
+                "justify-start rounded-md",
+              )}
+            >
+              <span
+                className={cn(
+                  `text-sm text-primary/80 ${isCreatorInvitesPath && "font-medium text-primary"}`,
+                )}
+              >
+                Creator Invites
               </span>
             </Link>
           )}

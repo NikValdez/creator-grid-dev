@@ -3,6 +3,7 @@ import { internalQuery, mutation, query } from "./_generated/server";
 
 import { ConvexError } from "convex/values";
 import { Id } from "./_generated/dataModel";
+import { currencyValidator } from "./schema";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -270,7 +271,7 @@ export const createUpdatePartnership = mutation({
     appId: v.optional(v.id("apps")),
     startDate: v.number(),
     endDate: v.number(),
-    currency: v.union(v.literal("usd"), v.literal("eur")),
+    currency: currencyValidator,
     requiredVideoCount: v.number(),
     flatFeePerVideo: v.optional(v.number()),
     cpm: v.optional(v.number()),

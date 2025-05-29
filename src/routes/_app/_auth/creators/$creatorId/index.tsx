@@ -311,7 +311,9 @@ function CreatorProfile() {
                   </div>
                   <p className="text-sm text-primary/60 mt-2">
                     Submitted on{" "}
-                    {new Date(application._creationTime).toLocaleDateString()}
+                    {formatDate(
+                      new Date(application._creationTime).toISOString(),
+                    )}
                   </p>
                 </div>
                 <div className="p-6">

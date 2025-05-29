@@ -29,12 +29,12 @@ function InvitePage() {
     data: invites,
     isError,
     error: invitesError,
-  } = useQuery(convexQuery(api.apps.getAppFounderInvitesForUser, {}));
+  } = useQuery(convexQuery(api.invites.getAppFounderInvitesForUser, {}));
 
   const invite = invites?.find((invite) => invite._id === inviteId);
 
   const { mutateAsync: acceptOrRejectInvite, isPending } = useMutation({
-    mutationFn: useConvexMutation(api.apps.acceptOrRejectAppFounderInvite),
+    mutationFn: useConvexMutation(api.invites.acceptOrRejectAppFounderInvite),
   });
 
   const handleResponse = async (status: "accepted" | "rejected") => {
@@ -57,44 +57,6 @@ function InvitePage() {
       }
     }
   };
-
-  if (error || isError || !invite) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-center">
-          {user && (
-            <div className="flex flex-col items-center gap-4">
-              <img
-                src={user?.image}
-                alt={user?.name}
-                className="h-16 w-16 rounded-full"
-              />
-              <div className="flex flex-col items-center gap-1">
-                <h3 className="font-medium text-primary">{user?.name}</h3>
-                <p className="text-sm text-primary/60">{user?.email}</p>
-              </div>
-            </div>
-          )}
-
-          <p className="mt-6 text-sm text-primary/60">
-            {error ||
-              invitesError?.message ||
-              "Could not find invite, please check your link or contact support"}
-          </p>
-
-          {user && (
-            <Button
-              variant="outline"
-              className="mt-6"
-              onClick={() => navigate({ to: "/dashboard" })}
-            >
-              Go back to dashboard
-            </Button>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   if (!isAuthenticated && !isLoading) {
     return (
@@ -147,6 +109,44 @@ function InvitePage() {
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
         <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-center">
           <p className="text-sm text-primary/60">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || isError || !invite) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
+        <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-center">
+          {user && (
+            <div className="flex flex-col items-center gap-4">
+              <img
+                src={user?.image}
+                alt={user?.name}
+                className="h-16 w-16 rounded-full"
+              />
+              <div className="flex flex-col items-center gap-1">
+                <h3 className="font-medium text-primary">{user?.name}</h3>
+                <p className="text-sm text-primary/60">{user?.email}</p>
+              </div>
+            </div>
+          )}
+
+          <p className="mt-6 text-sm text-primary/60">
+            {error ||
+              invitesError?.message ||
+              "Could not find invite, please check your link or contact support"}
+          </p>
+
+          {user && (
+            <Button
+              variant="outline"
+              className="mt-6"
+              onClick={() => navigate({ to: "/dashboard" })}
+            >
+              Go back to dashboard
+            </Button>
+          )}
         </div>
       </div>
     );
