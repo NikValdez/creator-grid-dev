@@ -216,6 +216,34 @@ const schema = defineSchema({
       "appId",
     ]),
 
+  // Video Projects for giving feedback on a video that hasn't been published yet
+  creatorVideoProjects: defineTable({
+    contractId: v.id("creatorContracts"),
+    title: v.string(),
+  }).index("by_contract", ["contractId"]),
+
+  creatorVideoVersion: defineTable({
+    projectId: v.id("creatorVideoProjects"),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("review"),
+      v.literal("approved"),
+      v.literal("needs_revision"),
+    ),
+    videoStorageId: v.id("_storage"),
+  }).index("by_project", ["projectId"]),
+
+  creatorVideoComments: defineTable({
+    versionId: v.id("creatorVideoVersion"),
+    author: v.id("users"),
+    message: v.string(),
+    timestampRange: v.object({
+      start: v.number(),
+      end: v.optional(v.number()),
+    }),
+    replyTo: v.optional(v.id("creatorVideoComments")),
+  }).index("by_version", ["versionId"]),
+
   chatMessages: defineTable({
     creatorId: v.id("creators"),
     appId: v.id("apps"),

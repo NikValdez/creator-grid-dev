@@ -36,6 +36,7 @@ import { ERRORS } from "~/errors";
 import FloatingChat from "@/components/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
 import { PartnershipDocumentUpload } from "@/components/PartnershipDocumentUpload";
+import { PartnershipFeedbackVideos } from "@/components/PartnershipFeedbackVideos";
 import { PartnershipPerformance } from "@/components/PartnershipPerformance";
 import { PayoutCalculator } from "@/components/PayoutCalculator";
 import { api } from "@cvx/_generated/api";
@@ -660,6 +661,9 @@ function PartnershipDetails() {
             {contract.status === "active" && contract.performance && (
               <TabsTrigger value="performance">Performance</TabsTrigger>
             )}
+            {contract.status === "active" && (
+              <TabsTrigger value="videos">Videos</TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="overview">
@@ -833,6 +837,14 @@ function PartnershipDetails() {
                 maximumPaymentCapPerVideo={
                   contract.contractTerms.maximumPaymentCapPerVideo || 0
                 }
+              />
+            </TabsContent>
+          )}
+
+          {contract.status === "active" && (
+            <TabsContent value="videos">
+              <PartnershipFeedbackVideos
+                contractId={partnershipId as Id<"creatorContracts">}
               />
             </TabsContent>
           )}

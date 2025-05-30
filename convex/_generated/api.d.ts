@@ -18,6 +18,7 @@ import type * as applications from "../applications.js";
 import type * as apps from "../apps.js";
 import type * as auth from "../auth.js";
 import type * as chats from "../chats.js";
+import type * as creator_internal_videos from "../creator_internal_videos.js";
 import type * as creators from "../creators.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   apps: typeof apps;
   auth: typeof auth;
   chats: typeof chats;
+  creator_internal_videos: typeof creator_internal_videos;
   creators: typeof creators;
   crons: typeof crons;
   dashboard: typeof dashboard;
