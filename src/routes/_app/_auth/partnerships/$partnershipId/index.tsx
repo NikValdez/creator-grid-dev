@@ -78,6 +78,10 @@ function PartnershipDetails() {
   const { toast } = useToast();
   const { appId, creatorId } = useAccount();
 
+  const { mutateAsync: terminatePartnership } = useMutation({
+    mutationFn: useConvexMutation(api.partnerships.terminatePartnership),
+  });
+
   const {
     mutateAsync: createUpdatePartnership,
     isPending: isCreatingPartnership,
@@ -692,7 +696,29 @@ function PartnershipDetails() {
                           <Button
                             variant="destructive"
                             className="w-full"
-                            onClick={() => {}}
+                            onClick={async () => {
+                              try {
+                                await terminatePartnership({
+                                  partnershipId:
+                                    partnershipId as Id<"creatorContracts">,
+                                });
+                                toast({
+                                  title: "Contract terminated",
+                                  description:
+                                    "The contract has been terminated successfully",
+                                });
+                              } catch (error) {
+                                console.error(error);
+                                toast({
+                                  title: "Error terminating contract",
+                                  description:
+                                    error instanceof ConvexError
+                                      ? error.data
+                                      : ERRORS.SOMETHING_WENT_WRONG,
+                                  variant: "destructive",
+                                });
+                              }
+                            }}
                           >
                             Terminate Contract
                           </Button>

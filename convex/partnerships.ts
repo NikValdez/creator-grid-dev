@@ -833,3 +833,43 @@ export const getPartnershipHistoricalPerformance = query({
     return videos;
   },
 });
+
+export const terminatePartnership = mutation({
+  args: {
+    partnershipId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const partnership = await ctx.db.get(args.partnershipId);
+    if (!partnership) {
+      throw new ConvexError("Partnership not found");
+    }
+
+    if (partnership.status !== "active") {
+      throw new ConvexError("Partnership is not active");
+    }
+
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", partnership.appId),
+      )
+      .first();
+
+    if (!isAppFounder || isAppFounder.role !== "admin") {
+      throw new ConvexError(
+        "You are not authorized to terminate this partnership",
+      );
+    }
+    //TODO: send email to creator
+
+    await ctx.db.patch(args.partnershipId, {
+      status: "terminated",
+    });
+  },
+});
