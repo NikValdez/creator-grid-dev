@@ -74,7 +74,7 @@ export default function OnboardingUserType() {
           </button>
         )}
 
-        <button
+        {/* <button
           onClick={() => setSelectedType("appFounder")}
           className={`flex flex-col items-center gap-4 rounded-lg border p-6 transition-all hover:border-primary/20 hover:bg-primary/5 ${
             selectedType === "appFounder"
@@ -89,7 +89,7 @@ export default function OnboardingUserType() {
               I have an app and want to work with creators
             </p>
           </div>
-        </button>
+        </button> */}
       </div>
 
       <button

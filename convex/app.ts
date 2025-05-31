@@ -28,6 +28,7 @@ export const getCurrentUser = query({
     ]);
 
     let creatorSocials: Partial<Doc<"creatorAuthTokens">> | undefined;
+    let creatorPartnerships: Doc<"creatorContracts">[] = [];
 
     if (creator) {
       const creatorAuthTokens = await ctx.db
@@ -42,6 +43,11 @@ export const getCurrentUser = query({
           youtube: creatorAuthTokens.youtube,
         };
       }
+
+      creatorPartnerships = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .take(1);
     }
 
     const appFounderList = await ctx.db
@@ -69,6 +75,7 @@ export const getCurrentUser = query({
       avatarUrl: avatarUrl || undefined,
       creator,
       creatorSocials,
+      creatorPartnerships,
       appsList: appsList.filter(
         (app): app is NonNullable<typeof app> => app !== null,
       ),

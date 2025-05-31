@@ -8,5 +8,6 @@ export type User = Doc<"users"> & {
   };
   creator: Doc<"creators"> | null;
   creatorSocials: Partial<Doc<"creatorAuthTokens">> | undefined;
+  creatorPartnerships: Doc<"creatorContracts">[];
   appsList: Doc<"apps">[];
 };

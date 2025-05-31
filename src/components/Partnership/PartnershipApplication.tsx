@@ -1,4 +1,4 @@
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ChevronLeft, ExternalLink, Loader2 } from "lucide-react";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -97,8 +97,12 @@ export default function PartnershipApplication({
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex items-center">
+        <Button variant="ghost" onClick={() => setSelectedApp(null)}>
+          <ChevronLeft className="h-4 w-4 mt-1" />
+          Back
+        </Button>
+        <div className="flex-1 text-center">
           <h2 className="text-2xl font-bold text-primary">
             Partnership Application
           </h2>
@@ -106,9 +110,7 @@ export default function PartnershipApplication({
             Apply to partner with {selectedApp.name}
           </p>
         </div>
-        <Button variant="ghost" onClick={() => setSelectedApp(null)}>
-          Change App
-        </Button>
+        <div className="w-[72px]"></div>
       </div>
 
       <Card className="p-6">

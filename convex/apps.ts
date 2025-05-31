@@ -112,3 +112,114 @@ export const getApp = query({
     return app;
   },
 });
+
+// need to keep in mind that this is not a soft delete, it will delete the app and all associated data
+// also need to make sure that no unpaid contracts are left behind in the future
+export const deleteApp = mutation({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Not authenticated");
+    }
+
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!isAppFounder || isAppFounder.role !== "admin") {
+      throw new ConvexError("Not authorized to delete this app");
+    }
+
+    const contracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    if (contracts.some((contract) => contract.status === "active")) {
+      throw new ConvexError("Cannot delete app with active contracts");
+    }
+
+    const videos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    for (const video of videos) {
+      await ctx.db.delete(video._id);
+    }
+
+    for (const contract of contracts) {
+      const creatorVideoProjects = await ctx.db
+        .query("creatorVideoProjects")
+        .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+        .collect();
+
+      for (const project of creatorVideoProjects) {
+        const creatorVideoVersion = await ctx.db
+          .query("creatorVideoVersion")
+          .withIndex("by_project", (q) => q.eq("projectId", project._id))
+          .collect();
+
+        for (const version of creatorVideoVersion) {
+          const creatorVideoComments = await ctx.db
+            .query("creatorVideoComments")
+            .withIndex("by_version", (q) => q.eq("versionId", version._id))
+            .collect();
+
+          for (const comment of creatorVideoComments) {
+            await ctx.db.delete(comment._id);
+          }
+
+          await ctx.db.delete(version._id);
+        }
+        await ctx.db.delete(project._id);
+      }
+
+      await ctx.db.delete(contract._id);
+    }
+
+    const applications = await ctx.db
+      .query("creatorApplications")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    for (const application of applications) {
+      await ctx.db.delete(application._id);
+    }
+
+    const appfounderInvites = await ctx.db
+      .query("appFounderInvites")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    for (const invite of appfounderInvites) {
+      await ctx.db.delete(invite._id);
+    }
+
+    const creatorInvites = await ctx.db
+      .query("creatorInvites")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    for (const invite of creatorInvites) {
+      await ctx.db.delete(invite._id);
+    }
+
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    for (const appFounder of appFounders) {
+      await ctx.db.delete(appFounder._id);
+    }
+
+    await ctx.db.delete(args.appId);
+  },
+});

@@ -76,7 +76,11 @@ export function Navigation({ user }: { user: User }) {
       <div className="mx-auto flex w-full max-w-screen-xl items-center justify-between py-3">
         <div className="flex h-10 items-center gap-2">
           <Link
-            to={DashboardRoute.fullPath}
+            to={
+              creatorId && !user.creatorPartnerships.length
+                ? PartnershipsRoute.fullPath
+                : DashboardRoute.fullPath
+            }
             className="flex h-10 items-center gap-1"
           >
             <Logo />
@@ -162,17 +166,19 @@ export function Navigation({ user }: { user: User }) {
                 </DropdownMenuItem>
               ))}
 
-              <DropdownMenuItem
-                className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
-                onClick={() => navigate({ to: UserTypeRoute.fullPath })}
-              >
-                <div className="flex items-center gap-2">
-                  <Plus className="h-4 w-4 stroke-[1.5px] text-primary/60" />
-                  <p className="text-sm font-medium text-primary/80">
-                    Add New Account
-                  </p>
-                </div>
-              </DropdownMenuItem>
+              {!user.creator && (
+                <DropdownMenuItem
+                  className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                  onClick={() => navigate({ to: UserTypeRoute.fullPath })}
+                >
+                  <div className="flex items-center gap-2">
+                    <Plus className="h-4 w-4 stroke-[1.5px] text-primary/60" />
+                    <p className="text-sm font-medium text-primary/80">
+                      Add New Account
+                    </p>
+                  </div>
+                </DropdownMenuItem>
+              )}
 
               {user.subscription?.planKey === PLANS.FREE && (
                 <>
@@ -283,56 +289,57 @@ export function Navigation({ user }: { user: User }) {
         </div>
       </div>
 
-      <div className="mx-auto flex w-full max-w-screen-xl items-center gap-3">
-        <div
-          className={cn(
-            `flex h-12 items-center border-b-2`,
-            isDashboardPath ? "border-primary" : "border-transparent",
-          )}
-        >
-          <Link
-            to={DashboardRoute.fullPath}
-            className={cn(
-              `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-            )}
-          >
-            Dashboard
-          </Link>
-        </div>
-        <div
-          className={cn(
-            `flex h-12 items-center border-b-2`,
-            isPartnershipsPath ? "border-primary" : "border-transparent",
-          )}
-        >
-          <Link
-            to={PartnershipsRoute.fullPath}
-            className={cn(
-              `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-            )}
-          >
-            {creatorId ? "Partners" : "Creators"}
-          </Link>
-        </div>
-        {creatorId && (
+      {!user.creatorPartnerships.length && creatorId ? null : (
+        <div className="mx-auto flex w-full max-w-screen-xl items-center gap-3">
           <div
             className={cn(
               `flex h-12 items-center border-b-2`,
-              isIdeasPath ? "border-primary" : "border-transparent",
+              isDashboardPath ? "border-primary" : "border-transparent",
             )}
           >
             <Link
-              to={IdeasRoute.fullPath}
+              to={DashboardRoute.fullPath}
               className={cn(
                 `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
               )}
             >
-              Ideas
+              Dashboard
             </Link>
           </div>
-        )}
+          <div
+            className={cn(
+              `flex h-12 items-center border-b-2`,
+              isPartnershipsPath ? "border-primary" : "border-transparent",
+            )}
+          >
+            <Link
+              to={PartnershipsRoute.fullPath}
+              className={cn(
+                `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+              )}
+            >
+              {creatorId ? "Partners" : "Creators"}
+            </Link>
+          </div>
+          {creatorId && (
+            <div
+              className={cn(
+                `flex h-12 items-center border-b-2`,
+                isIdeasPath ? "border-primary" : "border-transparent",
+              )}
+            >
+              <Link
+                to={IdeasRoute.fullPath}
+                className={cn(
+                  `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                )}
+              >
+                Ideas
+              </Link>
+            </div>
+          )}
 
-        {/* <div
+          {/* <div
           className={cn(
             `flex h-12 items-center border-b-2`,
             isSettingsPath ? "border-primary" : "border-transparent",
@@ -347,8 +354,8 @@ export function Navigation({ user }: { user: User }) {
             Settings
           </Link>
         </div> */}
-        {/* TODO: Uncomment billing settings when we integrate payments */}
-        {/* <div
+          {/* TODO: Uncomment billing settings when we integrate payments */}
+          {/* <div
           className={cn(
             `flex h-12 items-center border-b-2`,
             isBillingPath ? "border-primary" : "border-transparent",
@@ -363,7 +370,8 @@ export function Navigation({ user }: { user: User }) {
             Billing
           </Link>
         </div> */}
-      </div>
+        </div>
+      )}
     </nav>
   );
 }

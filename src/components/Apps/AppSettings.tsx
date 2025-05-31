@@ -1,13 +1,19 @@
+import { Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConvexError } from "convex/values";
+import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Id } from "~/convex/_generated/dataModel";
-import { Upload } from "lucide-react";
+import { Route as OnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
 import { User } from "~/types";
 import { api } from "~/convex/_generated/api";
+import { useAccount } from "@/state/useAccount";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useDebouncedCallback } from "use-debounce";
 import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useToast } from "../ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 interface AppSettingsProps {
@@ -25,7 +31,13 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
   const { mutateAsync: updateApp } = useMutation({
     mutationFn: useConvexMutation(api.apps.updateApp),
   });
+  const { mutateAsync: deleteApp } = useMutation({
+    mutationFn: useConvexMutation(api.apps.deleteApp),
+  });
+  const { setAppId, setCreatorId } = useAccount();
+  const { toast } = useToast();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { startUpload } = useUploadFiles(generateUploadUrl, {
     onUploadComplete: async (uploaded) => {
@@ -46,6 +58,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
     iosAppStoreLink: currentApp?.iosAppStoreLink ?? "",
     androidAppStoreLink: currentApp?.androidAppStoreLink ?? "",
   });
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
 
   const debouncedUpdateApp = useDebouncedCallback(
     async (updates: typeof appDetails) => {
@@ -58,6 +71,35 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
     },
     1000,
   );
+
+  const handleDeleteApp = async () => {
+    try {
+      if (appId) {
+        await deleteApp({ appId });
+
+        toast({
+          title: "App deleted",
+          description: "Your app has been deleted",
+        });
+        if (user.creator) {
+          setCreatorId(user.creator._id);
+          navigate({ to: DashboardRoute.fullPath });
+        } else {
+          setAppId(undefined);
+          navigate({ to: OnboardingRoute.fullPath });
+        }
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "Failed to delete app. Please try again or contact support.",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Update appDetails when currentApp data changes
   useEffect(() => {
@@ -239,6 +281,59 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
               }}
             />
           </div>
+        </div>
+
+        {/* Delete App Section */}
+        <div className="flex w-full flex-col gap-4 border-t border-border p-6">
+          <div className="flex flex-col gap-2">
+            <h3 className="text-lg font-medium text-red-600">Danger Zone</h3>
+            <p className="text-sm font-normal text-primary/60">
+              Once you delete an app, there is no going back. Please be certain.
+            </p>
+          </div>
+
+          {!showDeleteConfirmation ? (
+            <Button
+              type="button"
+              variant="destructive"
+              className="w-fit"
+              onClick={() => setShowDeleteConfirmation(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete App
+            </Button>
+          ) : (
+            <div className="flex flex-col gap-3 rounded-md border border-red-200 bg-red-50 p-4">
+              <div className="flex flex-col gap-1">
+                <h4 className="text-sm font-medium text-red-800">
+                  Are you absolutely sure?
+                </h4>
+                <p className="text-sm text-red-700">
+                  This action cannot be undone. This will permanently delete the
+                  app "{currentApp?.name}" and all associated data including
+                  creator contracts, videos, and analytics.
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleDeleteApp}
+                >
+                  Yes, Delete App
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteConfirmation(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

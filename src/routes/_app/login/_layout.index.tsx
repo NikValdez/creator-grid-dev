@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { Route as OnboardingUserTypeRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
+import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -46,7 +47,11 @@ function Login() {
     if (!isLoading && isAuthenticated && !creatorId && !appId) {
       if (user.creator) {
         setCreatorId(user.creator._id);
-        navigate({ to: DashboardRoute.fullPath });
+        if (!user.creatorPartnerships.length) {
+          navigate({ to: PartnershipsRoute.fullPath });
+        } else {
+          navigate({ to: DashboardRoute.fullPath });
+        }
         return;
       } else if (user.appsList.length > 0) {
         setAppId(user.appsList[0]._id);
