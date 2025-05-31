@@ -175,7 +175,7 @@ export const deleteApp = mutation({
           for (const comment of creatorVideoComments) {
             await ctx.db.delete(comment._id);
           }
-
+          await ctx.storage.delete(version.videoStorageId);
           await ctx.db.delete(version._id);
         }
         await ctx.db.delete(project._id);
