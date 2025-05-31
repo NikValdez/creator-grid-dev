@@ -6,6 +6,7 @@ import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Id } from "~/convex/_generated/dataModel";
 import { Route as OnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
+import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { User } from "~/types";
 import { api } from "~/convex/_generated/api";
 import { useAccount } from "@/state/useAccount";
@@ -83,7 +84,11 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
         });
         if (user.creator) {
           setCreatorId(user.creator._id);
-          navigate({ to: DashboardRoute.fullPath });
+          if (user.creatorPartnerships.length === 0) {
+            navigate({ to: PartnershipsRoute.fullPath });
+          } else {
+            navigate({ to: DashboardRoute.fullPath });
+          }
         } else {
           setAppId(undefined);
           navigate({ to: OnboardingRoute.fullPath });
