@@ -2,7 +2,7 @@ import { ChevronLeft, Mail, Phone } from "lucide-react";
 import {
   ContractDetails,
   PartnershipTermsDialog,
-} from "@/components/PartnershipTermsDialog";
+} from "@/components/Partnership/PartnershipTermsDialog";
 import {
   Dialog,
   DialogContent,
@@ -24,9 +24,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
-import FloatingChat from "@/components/FloatingChat";
+import FloatingChat from "@/components/Chat/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
-import PlatformIcon from "@/components/PlatformIcon";
+import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
@@ -86,6 +86,33 @@ function CreatorProfile() {
       !creatorContractsAndApplications?.creatorPartnerships.length
     );
   }, [appId, creatorContractsAndApplications]);
+
+  // Determine display order based on relevance
+  const { shouldShowPartnershipsFirst } = useMemo(() => {
+    const partnerships =
+      creatorContractsAndApplications?.creatorPartnerships || [];
+    const applications =
+      creatorContractsAndApplications?.creatorApplications || [];
+
+    // Check if there's an active partnership (assuming active means not rejected/terminated)
+    const hasActive = partnerships.some(
+      (p) =>
+        p.status && !["rejected", "terminated", "expired"].includes(p.status),
+    );
+
+    // Check if there's a pending application
+    const hasPending = applications.some((app) => app.status === "pending");
+
+    // Show partnerships first if there's an active partnership
+    // Otherwise show applications first only if there's a pending application
+    const shouldShowPartnershipsFirst = hasActive || !hasPending;
+
+    return {
+      shouldShowPartnershipsFirst,
+      hasActivePartnership: hasActive,
+      hasPendingApplication: hasPending,
+    };
+  }, [creatorContractsAndApplications]);
 
   if (!creator) {
     return <div>Creator not found</div>;
@@ -282,105 +309,397 @@ function CreatorProfile() {
           </div>
         )}
 
-        {/* Applications Section */}
-        {creatorContractsAndApplications?.creatorApplications.map(
-          (application) => {
-            return (
-              <div
-                key={application._id}
-                className="rounded-lg border border-border bg-card mb-4"
-              >
-                <div className="border-b border-border p-6">
-                  <div className="flex justify-between items-center">
-                    <h2 className="text-xl font-medium text-primary">
-                      Application
-                    </h2>
-                    <span
-                      className={cn(
-                        "px-3 py-1 rounded-full text-sm font-medium",
-                        application.status === "pending"
-                          ? "bg-yellow-500/10 text-yellow-500"
-                          : application.status === "approved"
-                            ? "bg-green-500/10 text-green-500"
-                            : "bg-red-500/10 text-red-500",
-                      )}
-                    >
-                      {application.status.charAt(0).toUpperCase() +
-                        application.status.slice(1)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-primary/60 mt-2">
-                    Submitted on{" "}
-                    {formatDate(
-                      new Date(application._creationTime).toISOString(),
-                    )}
-                  </p>
-                </div>
-                <div className="p-6">
-                  {application.message && (
-                    <div className="mb-6">
-                      <h3 className="mb-2 font-medium text-primary">Message</h3>
-                      <p className="text-primary/60">{application.message}</p>
-                    </div>
-                  )}
-
-                  <div className="mb-6">
-                    <h3 className="mb-2 font-medium text-primary">
-                      Application Videos
-                    </h3>
-                    <ul className="list-inside list-disc space-y-2">
-                      {application.links?.map((link, i) => (
-                        <li key={i}>
-                          <a
-                            href={link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-500 hover:text-blue-600"
-                          >
-                            {link}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {application.status === "pending" && (
-                    <div className="flex gap-4">
-                      <Button
-                        onClick={() =>
-                          handleApplicationAction("approve", application._id)
-                        }
-                        disabled={showContractForm}
-                      >
-                        Set Terms
-                      </Button>
-                      <Button
-                        onClick={() =>
-                          handleApplicationAction("reject", application._id)
-                        }
-                        variant="destructive"
-                        disabled={showContractForm}
-                      >
-                        Reject Application
-                      </Button>
-                    </div>
-                  )}
-
-                  {application.status === "rejected" &&
-                    application.rejectionReason && (
-                      <div className="mt-4 p-4 rounded-lg bg-red-500/10">
-                        <h3 className="font-medium text-primary mb-2">
-                          Rejection Reason
-                        </h3>
-                        <p className="text-primary/60">
-                          {application.rejectionReason}
-                        </p>
-                      </div>
-                    )}
-                </div>
+        {/* Conditionally render partnerships or applications first based on relevance */}
+        {shouldShowPartnershipsFirst ? (
+          <>
+            {/* Partnerships Section */}
+            <div className="rounded-lg border border-border bg-card">
+              <div className="border-b border-border p-6">
+                <h2 className="text-xl font-medium text-primary">
+                  Partnerships
+                </h2>
               </div>
-            );
-          },
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="border-b border-border bg-secondary">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        Start Date
+                      </th>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        End Date
+                      </th>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {creatorContractsAndApplications?.creatorPartnerships
+                      .length ? (
+                      creatorContractsAndApplications.creatorPartnerships.map(
+                        (partnership) => {
+                          return (
+                            <tr
+                              key={partnership._id}
+                              className="cursor-pointer hover:bg-secondary/50 transition-colors"
+                            >
+                              <Link
+                                to="/partnerships/$partnershipId"
+                                params={{ partnershipId: partnership._id }}
+                                className="contents"
+                              >
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {partnership.startDate
+                                    ? formatDate(
+                                        new Date(
+                                          partnership.startDate,
+                                        ).toISOString(),
+                                      )
+                                    : "-"}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {partnership.endDate
+                                    ? formatDate(
+                                        new Date(
+                                          partnership.endDate,
+                                        ).toISOString(),
+                                      )
+                                    : "-"}
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <span
+                                    className={cn(
+                                      "font-medium",
+                                      getStatusColor(partnership.status),
+                                    )}
+                                  >
+                                    {getStatusDisplayText(partnership.status)}
+                                  </span>
+                                </td>
+                              </Link>
+                            </tr>
+                          );
+                        },
+                      )
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan={3}
+                          className="px-6 py-4 text-sm text-primary/60 text-center"
+                        >
+                          No past partnerships found
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Applications Section */}
+            {creatorContractsAndApplications?.creatorApplications.map(
+              (application) => {
+                return (
+                  <div
+                    key={application._id}
+                    className="rounded-lg border border-border bg-card mb-4"
+                  >
+                    <div className="border-b border-border p-6">
+                      <div className="flex justify-between items-center">
+                        <h2 className="text-xl font-medium text-primary">
+                          Application
+                        </h2>
+                        <span
+                          className={cn(
+                            "px-3 py-1 rounded-full text-sm font-medium",
+                            application.status === "pending"
+                              ? "bg-yellow-500/10 text-yellow-500"
+                              : application.status === "approved"
+                                ? "bg-green-500/10 text-green-500"
+                                : "bg-red-500/10 text-red-500",
+                          )}
+                        >
+                          {application.status.charAt(0).toUpperCase() +
+                            application.status.slice(1)}
+                        </span>
+                      </div>
+                      <p className="text-sm text-primary/60 mt-2">
+                        Submitted on{" "}
+                        {formatDate(
+                          new Date(application._creationTime).toISOString(),
+                        )}
+                      </p>
+                    </div>
+                    <div className="p-6">
+                      {application.message && (
+                        <div className="mb-6">
+                          <h3 className="mb-2 font-medium text-primary">
+                            Message
+                          </h3>
+                          <p className="text-primary/60">
+                            {application.message}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="mb-6">
+                        <h3 className="mb-2 font-medium text-primary">
+                          Application Videos
+                        </h3>
+                        <ul className="list-inside list-disc space-y-2">
+                          {application.links?.map((link, i) => (
+                            <li key={i}>
+                              <a
+                                href={link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-500 hover:text-blue-600"
+                              >
+                                {link}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {application.status === "pending" && (
+                        <div className="flex gap-4">
+                          <Button
+                            onClick={() =>
+                              handleApplicationAction(
+                                "approve",
+                                application._id,
+                              )
+                            }
+                            disabled={showContractForm}
+                          >
+                            Set Terms
+                          </Button>
+                          <Button
+                            onClick={() =>
+                              handleApplicationAction("reject", application._id)
+                            }
+                            variant="destructive"
+                            disabled={showContractForm}
+                          >
+                            Reject Application
+                          </Button>
+                        </div>
+                      )}
+
+                      {application.status === "rejected" &&
+                        application.rejectionReason && (
+                          <div className="mt-4 p-4 rounded-lg bg-red-500/10">
+                            <h3 className="font-medium text-primary mb-2">
+                              Rejection Reason
+                            </h3>
+                            <p className="text-primary/60">
+                              {application.rejectionReason}
+                            </p>
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                );
+              },
+            )}
+          </>
+        ) : (
+          <>
+            {/* Applications Section (shown first when there's a pending application and no active partnership) */}
+            {creatorContractsAndApplications?.creatorApplications.map(
+              (application) => {
+                return (
+                  <div
+                    key={application._id}
+                    className="rounded-lg border border-border bg-card mb-4"
+                  >
+                    <div className="border-b border-border p-6">
+                      <div className="flex justify-between items-center">
+                        <h2 className="text-xl font-medium text-primary">
+                          Application
+                        </h2>
+                        <span
+                          className={cn(
+                            "px-3 py-1 rounded-full text-sm font-medium",
+                            application.status === "pending"
+                              ? "bg-yellow-500/10 text-yellow-500"
+                              : application.status === "approved"
+                                ? "bg-green-500/10 text-green-500"
+                                : "bg-red-500/10 text-red-500",
+                          )}
+                        >
+                          {application.status.charAt(0).toUpperCase() +
+                            application.status.slice(1)}
+                        </span>
+                      </div>
+                      <p className="text-sm text-primary/60 mt-2">
+                        Submitted on{" "}
+                        {formatDate(
+                          new Date(application._creationTime).toISOString(),
+                        )}
+                      </p>
+                    </div>
+                    <div className="p-6">
+                      {application.message && (
+                        <div className="mb-6">
+                          <h3 className="mb-2 font-medium text-primary">
+                            Message
+                          </h3>
+                          <p className="text-primary/60">
+                            {application.message}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="mb-6">
+                        <h3 className="mb-2 font-medium text-primary">
+                          Application Videos
+                        </h3>
+                        <ul className="list-inside list-disc space-y-2">
+                          {application.links?.map((link, i) => (
+                            <li key={i}>
+                              <a
+                                href={link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-500 hover:text-blue-600"
+                              >
+                                {link}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {application.status === "pending" && (
+                        <div className="flex gap-4">
+                          <Button
+                            onClick={() =>
+                              handleApplicationAction(
+                                "approve",
+                                application._id,
+                              )
+                            }
+                            disabled={showContractForm}
+                          >
+                            Set Terms
+                          </Button>
+                          <Button
+                            onClick={() =>
+                              handleApplicationAction("reject", application._id)
+                            }
+                            variant="destructive"
+                            disabled={showContractForm}
+                          >
+                            Reject Application
+                          </Button>
+                        </div>
+                      )}
+
+                      {application.status === "rejected" &&
+                        application.rejectionReason && (
+                          <div className="mt-4 p-4 rounded-lg bg-red-500/10">
+                            <h3 className="font-medium text-primary mb-2">
+                              Rejection Reason
+                            </h3>
+                            <p className="text-primary/60">
+                              {application.rejectionReason}
+                            </p>
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                );
+              },
+            )}
+
+            {/* Partnerships Section */}
+            <div className="rounded-lg border border-border bg-card">
+              <div className="border-b border-border p-6">
+                <h2 className="text-xl font-medium text-primary">
+                  Partnerships
+                </h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="border-b border-border bg-secondary">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        Start Date
+                      </th>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        End Date
+                      </th>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {creatorContractsAndApplications?.creatorPartnerships
+                      .length ? (
+                      creatorContractsAndApplications.creatorPartnerships.map(
+                        (partnership) => {
+                          return (
+                            <tr
+                              key={partnership._id}
+                              className="cursor-pointer hover:bg-secondary/50 transition-colors"
+                            >
+                              <Link
+                                to="/partnerships/$partnershipId"
+                                params={{ partnershipId: partnership._id }}
+                                className="contents"
+                              >
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {partnership.startDate
+                                    ? formatDate(
+                                        new Date(
+                                          partnership.startDate,
+                                        ).toISOString(),
+                                      )
+                                    : "-"}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {partnership.endDate
+                                    ? formatDate(
+                                        new Date(
+                                          partnership.endDate,
+                                        ).toISOString(),
+                                      )
+                                    : "-"}
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <span
+                                    className={cn(
+                                      "font-medium",
+                                      getStatusColor(partnership.status),
+                                    )}
+                                  >
+                                    {getStatusDisplayText(partnership.status)}
+                                  </span>
+                                </td>
+                              </Link>
+                            </tr>
+                          );
+                        },
+                      )
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan={3}
+                          className="px-6 py-4 text-sm text-primary/60 text-center"
+                        >
+                          No past partnerships found
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
         )}
 
         {/* Contract Form Dialog */}
@@ -392,86 +711,6 @@ function CreatorProfile() {
           onSubmit={handleContractSubmit}
           isSubmitting={isCreatingPartnership}
         />
-
-        {/* Partnerships Section */}
-        <div className="rounded-lg border border-border bg-card">
-          <div className="border-b border-border p-6">
-            <h2 className="text-xl font-medium text-primary">Partnerships</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-border bg-secondary">
-                <tr>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                    Start Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                    End Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {creatorContractsAndApplications?.creatorPartnerships.length ? (
-                  creatorContractsAndApplications.creatorPartnerships.map(
-                    (partnership) => {
-                      return (
-                        <tr
-                          key={partnership._id}
-                          className="cursor-pointer hover:bg-secondary/50 transition-colors"
-                        >
-                          <Link
-                            to="/partnerships/$partnershipId"
-                            params={{ partnershipId: partnership._id }}
-                            className="contents"
-                          >
-                            <td className="px-6 py-4 text-sm text-primary">
-                              {partnership.startDate
-                                ? formatDate(
-                                    new Date(
-                                      partnership.startDate,
-                                    ).toISOString(),
-                                  )
-                                : "-"}
-                            </td>
-                            <td className="px-6 py-4 text-sm text-primary">
-                              {partnership.endDate
-                                ? formatDate(
-                                    new Date(partnership.endDate).toISOString(),
-                                  )
-                                : "-"}
-                            </td>
-                            <td className="px-6 py-4 text-sm">
-                              <span
-                                className={cn(
-                                  "font-medium",
-                                  getStatusColor(partnership.status),
-                                )}
-                              >
-                                {getStatusDisplayText(partnership.status)}
-                              </span>
-                            </td>
-                          </Link>
-                        </tr>
-                      );
-                    },
-                  )
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={3}
-                      className="px-6 py-4 text-sm text-primary/60 text-center"
-                    >
-                      No past partnerships found
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
 
         {/* Chat Widget */}
         {appId && (

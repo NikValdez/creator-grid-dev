@@ -4,9 +4,9 @@ import { usePaginatedQuery, useQuery } from "convex/react";
 
 import { Card } from "@/components/ui/card";
 import { ExternalLink } from "lucide-react";
-import FloatingChat from "@/components/FloatingChat";
+import FloatingChat from "@/components/Chat/FloatingChat";
 import { Input } from "@/components/ui/input";
-import PartnershipApplication from "@/components/PartnershipApplication";
+import PartnershipApplication from "@/components/Partnership/PartnershipApplication";
 import { api } from "@cvx/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
 import siteConfig from "~/site.config";

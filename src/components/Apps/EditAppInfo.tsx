@@ -1,8 +1,8 @@
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { Doc } from "@cvx/_generated/dataModel";
-import { Input } from "./ui/input";
+import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
-import { Textarea } from "./ui/textarea";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useConvexMutation } from "@convex-dev/react-query";

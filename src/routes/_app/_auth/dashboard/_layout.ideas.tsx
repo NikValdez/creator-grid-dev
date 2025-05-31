@@ -15,9 +15,9 @@ import {
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { CountryDropdown } from "@/components/CountryDropdown";
+import { CountryDropdown } from "@/components/Ideas/CountryDropdown";
 import { Input } from "@/components/ui/input";
-import PlatformIcon from "@/components/PlatformIcon";
+import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Slider } from "@/components/ui/slider";
 import { api } from "@cvx/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";

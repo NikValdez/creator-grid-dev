@@ -3,8 +3,8 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "./ui/accordion";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+} from "@/components/ui/accordion";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,14 +14,14 @@ import {
 } from "lucide-react";
 import { useAction, useQuery } from "convex/react";
 
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Id } from "~/convex/_generated/dataModel";
-import { Input } from "./ui/input";
+import { Input } from "@/components/ui/input";
 import { ScriptGeneration } from "./ScriptGeneration";
 import { api } from "~/convex/_generated/api";
 import { useState } from "react";
-import { useToast } from "./ui/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 
 type FlowStage = "input" | "loading" | "analysis" | "script-generation";
 

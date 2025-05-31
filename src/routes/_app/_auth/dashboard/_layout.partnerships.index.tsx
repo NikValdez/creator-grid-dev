@@ -1,5 +1,5 @@
-import AppsPartnerships from "@/components/AppsPartnerships";
-import CreatorPartnerships from "@/components/CreatorPartnerships";
+import AppsPartnerships from "@/components/Apps/AppsPartnerships";
+import CreatorPartnerships from "@/components/Creators/CreatorPartnerships";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAccount } from "@/state/useAccount";
 

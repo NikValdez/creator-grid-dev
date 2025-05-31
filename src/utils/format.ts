@@ -42,6 +42,14 @@ export const formatTime = (seconds: number): string => {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
+// Helper function to format duration (different from timestamp formatting)
+export const formatDuration = (seconds: number): string => {
+  const totalSeconds = Math.round(seconds); // Round to nearest second for duration
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+};
+
 export const truncateText = (text: string, length: number = 10) => {
   return text.length > length ? text.substring(0, length) + "..." : text;
 };

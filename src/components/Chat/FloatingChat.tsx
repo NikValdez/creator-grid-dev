@@ -1,5 +1,5 @@
-import { Button } from "./ui/button";
-import { CreatorChat } from "./CreatorChat";
+import { Button } from "@/components/ui/button";
+import { CreatorChat } from "@/components/Chat/CreatorChat";
 import { Id } from "@cvx/_generated/dataModel";
 import { MessageCircle } from "lucide-react";
 import { cn } from "@/utils/misc";

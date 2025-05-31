@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
-import { Switch } from "./ui/switch";
+import { Switch } from "@/components/ui/switch";
 import { Trash2 } from "lucide-react";
 import { Upload } from "lucide-react";
 import { User } from "~/types";

@@ -2,17 +2,17 @@ import { ExternalLink, Loader2 } from "lucide-react";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { Button } from "./ui/button";
-import { Card } from "./ui/card";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
 import { Doc } from "@cvx/_generated/dataModel";
 import { ERRORS } from "~/errors";
 import { Info } from "lucide-react";
-import { Input } from "./ui/input";
-import { Textarea } from "./ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { useForm } from "@tanstack/react-form";
-import { useToast } from "./ui/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 import { z } from "zod";
 
 // Validation schema for the application form

@@ -1,15 +1,13 @@
 import { ConvexError, v } from "convex/values";
+import { api, internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 
-import { api } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { paginationOptsValidator } from "convex/server";
 
 export const getPaginatedCreatorVideoProjects = query({
   args: {
     contractId: v.id("creatorContracts"),
     accountType: v.union(v.literal("creator"), v.literal("founder")),
-    paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -40,9 +38,9 @@ export const getPaginatedCreatorVideoProjects = query({
       .query("creatorVideoProjects")
       .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
       .order("desc")
-      .paginate(args.paginationOpts);
+      .collect();
 
-    for (const project of videoProjects.page) {
+    for (const project of videoProjects) {
       const versions = await ctx.db
         .query("creatorVideoVersion")
         .withIndex("by_project", (q) => q.eq("projectId", project._id))
@@ -67,10 +65,7 @@ export const getPaginatedCreatorVideoProjects = query({
       });
     }
 
-    return {
-      ...videoProjects,
-      page: projectInfo,
-    };
+    return projectInfo;
   },
 });
 
@@ -113,6 +108,85 @@ export const createCreatorVideoProject = mutation({
     });
 
     return projectId;
+  },
+});
+
+export const deleteCreatorVideoProject = mutation({
+  args: {
+    projectId: v.id("creatorVideoProjects"),
+    accountType: v.union(v.literal("creator"), v.literal("founder")),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const project = await ctx.db.get(args.projectId);
+    if (!project) {
+      throw new ConvexError("Project not found");
+    }
+
+    const contract = await ctx.db.get(project.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const isAppFounderOrCreator = await ctx.runQuery(
+      api.helpers.isAppFounderOrAppCreator,
+      { accountType: args.accountType, appId: contract.appId },
+    );
+    if (!isAppFounderOrCreator) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Verify that the user is actually a creator (don't trust client accountType)
+    // isAppFounderOrCreator returns creatorId if creator, userId if founder
+    let isActuallyCreator = false;
+    try {
+      const creatorRecord = await ctx.db.get(isAppFounderOrCreator);
+      // If we can successfully get a record and it has the expected creator fields,
+      // then this is a creator ID
+      if (creatorRecord && "userId" in creatorRecord) {
+        isActuallyCreator = true;
+      }
+    } catch (error) {
+      // If we can't get it as a creator record, then it's a founder/user ID
+      isActuallyCreator = false;
+    }
+
+    // Only allow founders to delete projects
+    if (isActuallyCreator) {
+      throw new ConvexError("Unauthorized, only founders can delete projects");
+    }
+
+    // Delete all comments for all versions
+    const versions = await ctx.db
+      .query("creatorVideoVersion")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .collect();
+
+    for (const version of versions) {
+      // Delete all comments for this version
+      const comments = await ctx.db
+        .query("creatorVideoComments")
+        .withIndex("by_version", (q) => q.eq("versionId", version._id))
+        .collect();
+
+      for (const comment of comments) {
+        await ctx.db.delete(comment._id);
+      }
+
+      // Delete the version
+      await ctx.db.delete(version._id);
+    }
+
+    // Delete the project
+    await ctx.db.delete(args.projectId);
+
+    return {
+      success: true,
+    };
   },
 });
 
@@ -212,25 +286,24 @@ export const getVersionComments = query({
       author: userMap.get(comment.author) || comment.author,
     }));
 
-    // Separate top-level comments and replies
-    const topLevelComments = commentsWithUsers.filter(
-      (comment) => !comment.replyTo,
-    );
-    const replies = commentsWithUsers.filter((comment) => comment.replyTo);
+    // Helper function to recursively build comment hierarchy
+    const buildCommentHierarchy = (
+      parentId: string | undefined,
+    ): typeof commentsWithUsers => {
+      return commentsWithUsers
+        .filter((comment) => comment.replyTo === parentId)
+        .map((comment) => ({
+          ...comment,
+          replies: buildCommentHierarchy(comment._id),
+        }))
+        .sort((a, b) => b._creationTime - a._creationTime);
+    };
 
-    // Build the comment hierarchy by attaching replies to their parent comments
-    const commentsWithReplies = topLevelComments.map((comment) => ({
-      ...comment,
-      replies: replies.filter((reply) => reply.replyTo === comment._id),
-    }));
-
-    // Sort top-level comments by creation time descending (most recent first)
-    const sortedCommentsWithReplies = commentsWithReplies.sort(
-      (a, b) => b._creationTime - a._creationTime,
-    );
+    // Get top-level comments (no replyTo) with their nested replies
+    const commentsWithReplies = buildCommentHierarchy(undefined);
 
     return {
-      comments: sortedCommentsWithReplies,
+      comments: commentsWithReplies,
       versionId: args.versionId,
     };
   },
@@ -464,6 +537,50 @@ export const submitVersionForReview = mutation({
       status: "review",
     });
 
+    // Send email notification to founders
+    const app = await ctx.db.get(contract.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Get creator information - isAppFounderOrCreator returns creatorId for creators
+    const creatorRecord = await ctx.db.get(isAppFounderOrCreator);
+    if (!creatorRecord || !("userId" in creatorRecord)) {
+      throw new ConvexError("Creator record not found");
+    }
+
+    const creatorUser = await ctx.db.get(creatorRecord.userId);
+    if (!creatorUser) {
+      throw new ConvexError("Creator user not found");
+    }
+
+    // Get all founder emails for this app
+    const founders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+      .collect();
+
+    const founderEmails = [];
+    for (const founder of founders) {
+      const founderInfo = await ctx.db.get(founder.userId);
+      if (founderInfo && founderInfo.email) {
+        founderEmails.push(founderInfo.email as string);
+      }
+    }
+
+    if (founderEmails.length > 0) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.founderEmail.sendVideoSubmissionForReviewEmail,
+        {
+          appName: app.name,
+          creatorName: (creatorUser.name as string) || "Unknown Creator",
+          projectTitle: project.title,
+          founderEmails,
+        },
+      );
+    }
+
     return {
       success: true,
     };
@@ -605,7 +722,7 @@ export const updateVersionStatus = mutation({
       isActuallyCreator = false;
     }
 
-    // Only allow creators to submit for review
+    // Only allow founders to update the status of a video
     if (isActuallyCreator) {
       throw new ConvexError(
         "Unauthorized, only founders can update the status of a video",
@@ -615,6 +732,41 @@ export const updateVersionStatus = mutation({
     await ctx.db.patch(args.versionId, {
       status: args.status,
     });
+
+    // Send email notification to creator when status is approved or needs_revision
+    if (args.status === "approved" || args.status === "needs_revision") {
+      const app = await ctx.db.get(contract.appId);
+      if (!app) {
+        throw new ConvexError("App not found");
+      }
+
+      // Get the creator for this project
+      const creatorContract = await ctx.db.get(project.contractId);
+      if (!creatorContract) {
+        throw new ConvexError("Creator contract not found");
+      }
+
+      const creator = await ctx.db.get(creatorContract.creatorId);
+      if (!creator) {
+        throw new ConvexError("Creator not found");
+      }
+
+      const creatorUser = await ctx.db.get(creator.userId);
+      if (!creatorUser || !creatorUser.email) {
+        throw new ConvexError("Creator user or email not found");
+      }
+
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.creatorEmail.sendVideoStatusUpdateEmail,
+        {
+          email: creatorUser.email as string,
+          appName: app.name,
+          projectTitle: project.title,
+          status: args.status,
+        },
+      );
+    }
 
     return {
       success: true,

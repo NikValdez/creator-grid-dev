@@ -30,7 +30,7 @@ import EditAppInfo from "./EditAppInfo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import PlatformIcon from "@/components/PlatformIcon";
+import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { formatNumber } from "@/utils/format";

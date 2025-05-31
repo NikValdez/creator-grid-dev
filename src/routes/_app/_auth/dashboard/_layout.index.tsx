@@ -1,5 +1,5 @@
-import AppDashboard from "@/components/AppDashboard";
-import CreatorDashboard from "@/components/CreatorDashboard";
+import AppDashboard from "@/components/Apps/AppDashboard";
+import CreatorDashboard from "@/components/Creators/CreatorDashboard";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAccount } from "@/state/useAccount";
 

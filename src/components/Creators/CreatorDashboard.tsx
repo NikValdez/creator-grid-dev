@@ -24,13 +24,13 @@ import {
 } from "@/components/ui/select";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { ConvexError } from "convex/values";
 import { DateRange } from "react-day-picker";
 import { Route as DiscoverPartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
-import PlatformIcon from "./PlatformIcon";
-import StatCard from "./StatCard";
+import PlatformIcon from "@/components/Generic/PlatformIcon";
+import StatCard from "@/components/Generic/StatCard";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
@@ -39,7 +39,7 @@ import { format } from "date-fns";
 import { useAction } from "convex/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useToast } from "./ui/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 
 const NewPostDialog = ({
   creatorApps,

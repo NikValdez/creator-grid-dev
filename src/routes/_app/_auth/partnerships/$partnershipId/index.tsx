@@ -13,7 +13,7 @@ import {
 import {
   ContractDetails,
   PartnershipTermsDialog,
-} from "@/components/PartnershipTermsDialog";
+} from "@/components/Partnership/PartnershipTermsDialog";
 import {
   Dialog,
   DialogContent,
@@ -33,12 +33,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
 import { ERRORS } from "~/errors";
-import FloatingChat from "@/components/FloatingChat";
+import FloatingChat from "@/components/Chat/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
-import { PartnershipDocumentUpload } from "@/components/PartnershipDocumentUpload";
-import { PartnershipFeedbackVideos } from "@/components/PartnershipFeedbackVideos";
-import { PartnershipPerformance } from "@/components/PartnershipPerformance";
-import { PayoutCalculator } from "@/components/PayoutCalculator";
+import { PartnershipDocumentUpload } from "@/components/Partnership/PartnershipDocumentUpload";
+import { PartnershipFeedbackVideos } from "@/components/Partnership/VideoFeedback/PartnershipFeedbackVideos";
+import { PartnershipPerformance } from "@/components/Partnership/PartnershipPerformance";
+import { PayoutCalculator } from "@/components/Partnership/PayoutCalculator";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
 import siteConfig from "~/site.config";

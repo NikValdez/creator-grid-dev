@@ -1,37 +1,19 @@
 import { FileVideo, Loader2, Play, Plus, Upload } from "lucide-react";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Id } from "@cvx/_generated/dataModel";
-import StatusBadge from "./StatusBadge";
+import StatusBadge from "@/components/Generic/StatusBadge";
 import { VideoFeedbackDetail } from "./VideoFeedbackDetail";
+import { VideoProject } from "@/types/types";
 import { api } from "@cvx/_generated/api";
 import { formatDistance } from "date-fns";
 import { useAccount } from "@/state/useAccount";
-import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation } from "@tanstack/react-query";
-import { usePaginatedQuery } from "convex/react";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
-
-interface VideoVersion {
-  id: Id<"creatorVideoVersion">;
-  status: "draft" | "review" | "approved" | "needs_revision";
-  videoUrl: string | Id<"_storage">;
-}
-
-interface VideoProject {
-  projectId: Id<"creatorVideoProjects">;
-  status: "draft" | "review" | "approved" | "needs_revision";
-  title: string;
-  versions: VideoVersion[];
-  createdAt: number;
-}
-
-interface UploadResponse {
-  storageId: Id<"_storage">;
-}
 
 interface PartnershipFeedbackVideosProps {
   contractId: Id<"creatorContracts">;
@@ -130,15 +112,11 @@ export const PartnershipFeedbackVideos = ({
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { results: projects } = usePaginatedQuery(
-    api.creator_internal_videos.getPaginatedCreatorVideoProjects,
-    {
+  const { data: projects, refetch } = useQuery(
+    convexQuery(api.creator_internal_videos.getPaginatedCreatorVideoProjects, {
       contractId,
       accountType: creatorId ? "creator" : "founder",
-    },
-    {
-      initialNumItems: 10,
-    },
+    }),
   );
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
@@ -149,12 +127,17 @@ export const PartnershipFeedbackVideos = ({
     ),
   });
 
-  const [selectedProject, setSelectedProject] = useState<VideoProject | null>(
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     null,
   );
   const [showNewProjectForm, setShowNewProjectForm] = useState(false);
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [isCreatingProject, setIsCreatingProject] = useState(false);
+
+  // Derive the selected project from the projects array to ensure it's always up-to-date
+  const selectedProject = selectedProjectId
+    ? projects?.find((p) => p.projectId === selectedProjectId) || null
+    : null;
 
   const { startUpload } = useUploadFiles(generateUploadUrl, {
     onUploadComplete: async (uploaded) => {
@@ -162,7 +145,9 @@ export const PartnershipFeedbackVideos = ({
         fileInputRef.current.value = "";
       }
       try {
-        const uploadResponse = uploaded[0].response as UploadResponse;
+        const uploadResponse = uploaded[0].response as {
+          storageId: Id<"_storage">;
+        };
 
         await createProject({
           contractId,
@@ -200,7 +185,7 @@ export const PartnershipFeedbackVideos = ({
   });
 
   const handleSelectProject = (project: VideoProject) => {
-    setSelectedProject(project);
+    setSelectedProjectId(project.projectId);
   };
 
   const handleCreateProject = (files: File[]) => {
@@ -231,7 +216,8 @@ export const PartnershipFeedbackVideos = ({
     return (
       <VideoFeedbackDetail
         project={selectedProject}
-        onBack={() => setSelectedProject(null)}
+        onBack={() => setSelectedProjectId(null)}
+        refetch={refetch}
       />
     );
   }
@@ -318,13 +304,13 @@ export const PartnershipFeedbackVideos = ({
 
       {/* Project Browser */}
       <ProjectBrowser
-        projects={projects}
-        selectedProjectId={null}
+        projects={projects || []}
+        selectedProjectId={selectedProjectId}
         onSelectProject={handleSelectProject}
         onCreateProject={() => setShowNewProjectForm(true)}
       />
 
-      {projects.length === 0 && (
+      {projects && projects.length === 0 && (
         <Card className="p-12 text-center">
           <FileVideo className="h-12 w-12 text-primary/60 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-primary mb-2">

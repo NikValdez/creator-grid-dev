@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,12 +10,12 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { Id } from "~/convex/_generated/dataModel";
-import { Progress } from "./ui/progress";
+import { Progress } from "@/components/ui/progress";
 import { api } from "~/convex/_generated/api";
 import { useAction } from "convex/react";
-import { useToast } from "./ui/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 
 interface Hook {
   text: string;

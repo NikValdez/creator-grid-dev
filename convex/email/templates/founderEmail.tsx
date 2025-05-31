@@ -94,6 +94,12 @@ type TeamInviteOptions = {
   role?: string;
 };
 
+type VideoSubmissionForReviewOptions = FounderInfoOptions & {
+  creatorName: string;
+  projectTitle: string;
+  submissionMessage?: string;
+};
+
 /**
  * New Application Template
  */
@@ -711,6 +717,101 @@ export function TeamInviteEmail({
 }
 
 /**
+ * Video Submission for Review Template
+ */
+export function VideoSubmissionForReviewEmail({
+  appName,
+  creatorName,
+  projectTitle,
+  submissionMessage,
+}: VideoSubmissionForReviewOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        {creatorName} submitted "{projectTitle}" for review
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            {creatorName} has submitted "{projectTitle}" for review on {appName}
+            .
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0" }}>• Project: {projectTitle}</Text>
+            <Text style={{ margin: "5px 0" }}>• Creator: {creatorName}</Text>
+            <Text style={{ margin: "5px 0" }}>• Status: Awaiting Review</Text>
+          </Section>
+
+          {submissionMessage && (
+            <Section
+              style={{
+                margin: "20px 0",
+                padding: "20px",
+                backgroundColor: "#e3f2fd",
+                borderRadius: "5px",
+              }}
+            >
+              <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+                Message from {creatorName}:
+              </Text>
+              <Text style={{ margin: "5px 0", fontStyle: "italic" }}>
+                "{submissionMessage}"
+              </Text>
+            </Section>
+          )}
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Please review the video and provide feedback or approval.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/dashboard/projects`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Review Video
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
  * Renders
  */
 export function renderNewApplicationEmail(
@@ -737,6 +838,12 @@ export function renderChatNotificationEmail(args: ChatNotificationOptions) {
 
 export function renderTeamInviteEmail(args: TeamInviteOptions) {
   return render(<TeamInviteEmail {...args} />);
+}
+
+export function renderVideoSubmissionForReviewEmail(
+  args: VideoSubmissionForReviewOptions,
+) {
+  return render(<VideoSubmissionForReviewEmail {...args} />);
 }
 
 /**
@@ -903,5 +1010,29 @@ export const sendTeamInviteEmail = internalAction({
       subject: `Join ${args.appName} as a Team Member`,
       html,
     });
+  },
+});
+
+export const sendVideoSubmissionForReviewEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    projectTitle: v.string(),
+    submissionMessage: v.optional(v.string()),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (_, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderVideoSubmissionForReviewEmail(emailArgs);
+    await Promise.all(
+      founderEmails.map((email) =>
+        sendEmail({
+          to: email,
+          subject: `Video Review Required: "${args.projectTitle}" from ${args.creatorName}`,
+          html,
+        }),
+      ),
+    );
   },
 });

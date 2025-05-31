@@ -1,9 +1,9 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { AppSettings } from "@/components/AppSettings";
+import { AppSettings } from "@/components/Apps/AppSettings";
 import { Button } from "@/components/ui/button";
-import { CreatorSettings } from "@/components/CreatorSettings";
+import { CreatorSettings } from "@/components/Creators/CreatorSettings";
 import { api } from "~/convex/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAccount } from "@/state/useAccount";
