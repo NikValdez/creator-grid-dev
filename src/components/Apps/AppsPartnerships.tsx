@@ -26,14 +26,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import { Route as CreatorProfilePage } from "@/routes/_app/_auth/creators/$creatorId";
+import CreatorSocialCard from "../Creators/CreatorSocialCard";
 import EditAppInfo from "./EditAppInfo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
-import { formatNumber } from "@/utils/format";
 import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
@@ -99,40 +98,34 @@ const CreatorCard = ({
         )}
         <div className="flex flex-wrap gap-3">
           {creator.socials.youtube?.map((youtube) => (
-            <div
+            <CreatorSocialCard
               key={youtube.handle}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
-            >
-              <PlatformIcon platform="youtube" />
-              <span>@{youtube.handle}</span>
-              <span className="text-xs text-primary/60">
-                {formatNumber(youtube.followers)}
-              </span>
-            </div>
+              url={`https://www.youtube.com/results?search_query=${youtube.handle}`}
+              platform="youtube"
+              handle={youtube.handle}
+              followers={youtube.followers}
+              posts={youtube.posts}
+            />
           ))}
           {creator.socials.instagram?.map((instagram) => (
-            <div
+            <CreatorSocialCard
               key={instagram.handle}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
-            >
-              <PlatformIcon platform="instagram" />
-              <span>@{instagram.handle}</span>
-              <span className="text-xs text-primary/60">
-                {formatNumber(instagram.followers)}
-              </span>
-            </div>
+              url={`https://www.instagram.com/${instagram.handle}`}
+              platform="instagram"
+              handle={instagram.handle}
+              followers={instagram.followers}
+              posts={instagram.posts}
+            />
           ))}
           {creator.socials.tiktok?.map((tiktok) => (
-            <div
+            <CreatorSocialCard
               key={tiktok.handle}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
-            >
-              <PlatformIcon platform="tiktok" />
-              <span>@{tiktok.handle}</span>
-              <span className="text-xs text-primary/60">
-                {formatNumber(tiktok.followers)}
-              </span>
-            </div>
+              url={`https://www.tiktok.com/@${tiktok.handle}`}
+              platform="tiktok"
+              handle={tiktok.handle}
+              followers={tiktok.followers}
+              posts={tiktok.posts}
+            />
           ))}
         </div>
       </div>

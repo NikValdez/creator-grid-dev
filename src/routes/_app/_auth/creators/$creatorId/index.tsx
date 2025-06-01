@@ -15,7 +15,6 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import {
   formatDate,
-  formatNumber,
   getStatusColor,
   getStatusDisplayText,
 } from "@/utils/format";
@@ -24,9 +23,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
+import CreatorSocialCard from "@/components/Creators/CreatorSocialCard";
 import FloatingChat from "@/components/Chat/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
-import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
@@ -236,46 +235,31 @@ function CreatorProfile() {
 
                 <div className="mt-4 flex flex-wrap gap-3">
                   {creator.youtubeHandles?.map((youtube) => (
-                    <a
-                      href={`https://www.youtube.com/results?search_query=${youtube.handle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
-                    >
-                      <PlatformIcon platform="youtube" />
-                      <span>@{youtube.handle}</span>
-                      <span className="text-xs text-primary/60">
-                        {formatNumber(youtube.followers)}
-                      </span>
-                    </a>
+                    <CreatorSocialCard
+                      url={`https://www.youtube.com/results?search_query=${youtube.handle}`}
+                      platform="youtube"
+                      handle={youtube.handle}
+                      followers={youtube.followers}
+                      posts={youtube.posts}
+                    />
                   ))}
                   {creator.instagramHandles?.map((instagram) => (
-                    <a
-                      href={`https://www.instagram.com/${instagram.handle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
-                    >
-                      <PlatformIcon platform="instagram" />
-                      <span>@{instagram.handle}</span>
-                      <span className="text-xs text-primary/60">
-                        {formatNumber(instagram.followers)}
-                      </span>
-                    </a>
+                    <CreatorSocialCard
+                      url={`https://www.instagram.com/${instagram.handle}`}
+                      platform="instagram"
+                      handle={instagram.handle}
+                      followers={instagram.followers}
+                      posts={instagram.posts}
+                    />
                   ))}
                   {creator.tiktokHandles?.map((tiktok) => (
-                    <a
-                      href={`https://www.tiktok.com/@${tiktok.handle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-primary/60 hover:text-primary transition-colors text-sm"
-                    >
-                      <PlatformIcon platform="tiktok" />
-                      <span>@{tiktok.handle}</span>
-                      <span className="text-xs text-primary/60">
-                        {formatNumber(tiktok.followers)}
-                      </span>
-                    </a>
+                    <CreatorSocialCard
+                      url={`https://www.tiktok.com/@${tiktok.handle}`}
+                      platform="tiktok"
+                      handle={tiktok.handle}
+                      followers={tiktok.followers}
+                      posts={tiktok.posts}
+                    />
                   ))}
                 </div>
 
