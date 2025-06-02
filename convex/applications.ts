@@ -169,6 +169,14 @@ export const rejectApplication = mutation({
       rejectionReason: args.rejectionReason,
     });
 
+    await ctx.db.insert("notifications", {
+      userId: creator.userId,
+      message: `Your application to partner with ${app.name} has been rejected`,
+      redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+      isRead: false,
+      creatorId: application.creatorId,
+    });
+
     await ctx.scheduler.runAfter(
       0,
       internal.email.templates.creatorEmail.sendApplicationRejectedEmail,

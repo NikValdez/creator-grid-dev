@@ -1,13 +1,18 @@
 import {
+  AlertCircle,
   Bell,
   Check,
   ChevronDown,
   ChevronUp,
+  FileText,
   Loader2,
   LogOut,
+  MessageCircle,
   Plus,
   Settings,
   Slash,
+  Video,
+  X,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -55,7 +60,10 @@ export function Navigation({ user }: { user: User }) {
     status: notificationsStatus,
   } = usePaginatedQuery(
     api.notifications.getPaginatedNotifications,
-    {},
+    {
+      appId: appId,
+      creatorId: creatorId,
+    },
     {
       initialNumItems: 10,
     },
@@ -299,25 +307,52 @@ export function Navigation({ user }: { user: User }) {
                   {notifications?.map((notification) => (
                     <DropdownMenuItem
                       key={notification._id}
-                      onClick={() =>
-                        notification.redirectTo &&
-                        navigate({ to: notification.redirectTo })
-                      }
+                      onClick={() => {
+                        if (notification.redirectTo) {
+                          window.location.href = notification.redirectTo;
+                        }
+                      }}
                       className={cn(
-                        `flex items-center gap-3 ${notification.redirectTo ? "cursor-pointer" : ""}`,
+                        `flex items-center gap-3 max-w-[300px] ${notification.redirectTo ? "cursor-pointer" : ""}`,
                         !notification.isRead && "bg-blue-500/10",
                       )}
                     >
-                      {notification.image && (
-                        <img
-                          src={notification.image}
-                          alt=""
-                          className="h-8 w-8 rounded-full object-cover"
-                        />
+                      {notification.message.includes("new chat message") ||
+                      notification.message.includes("new comment") ? (
+                        <MessageCircle className="h-4 w-4 stroke-[1.5px] text-primary/60" />
+                      ) : notification.message.includes("rejected") ||
+                        notification.message.includes("terminated") ? (
+                        <X className="h-4 w-4 stroke-[1.5px] text-red-500/60" />
+                      ) : notification.message.includes("a new document") ? (
+                        <FileText className="h-4 w-4 stroke-[1.5px] text-primary/60" />
+                      ) : notification.message.includes("accepted") ||
+                        notification.message.includes("approved") ? (
+                        <Check className="h-4 w-4 stroke-[1.5px] text-green-500/60" />
+                      ) : notification.message.includes("needs revision") ? (
+                        <AlertCircle className="h-4 w-4 stroke-[1.5px] text-yellow-500/60" />
+                      ) : notification.message.includes(
+                          "submitted for review",
+                        ) ? (
+                        <Video className="h-4 w-4 stroke-[1.5px] text-yellow-500/60" />
+                      ) : (
+                        <Bell className="h-4 w-4 stroke-[1.5px] text-primary/60" />
                       )}
-                      <p className="text-sm font-medium text-primary/80">
-                        {notification.message}
-                      </p>
+                      <div className="flex flex-col gap-2">
+                        <p className="text-sm font-medium text-primary/80">
+                          {notification.message}
+                        </p>
+                        <p className="text-xs text-primary/40">
+                          {new Date(
+                            notification._creationTime,
+                          ).toLocaleDateString("en-US", {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "numeric",
+                          })}
+                        </p>
+                      </div>
                     </DropdownMenuItem>
                   ))}
                   {notificationsStatus === "LoadingMore" && (

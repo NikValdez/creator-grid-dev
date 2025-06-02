@@ -84,6 +84,40 @@ export const sendMessage = mutation({
       message: args.message,
     });
 
+    const founders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    if (args.accountType === "creator") {
+      for (const founder of founders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `You have a new chat message from ${creatorInfo.name}`,
+          redirectTo: `${process.env.SITE_URL}/creators/${args.creatorId}`,
+          isRead: false,
+          appId: args.appId,
+        });
+      }
+    } else {
+      const partnershipContract = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_creator_and_app", (q) =>
+          q.eq("creatorId", args.creatorId).eq("appId", args.appId),
+        )
+        .order("desc")
+        .first();
+      if (partnershipContract) {
+        await ctx.db.insert("notifications", {
+          userId: creator.userId,
+          message: `You have a new chat message from ${app.name}`,
+          redirectTo: `${process.env.SITE_URL}/partnerships/${partnershipContract._id}`,
+          isRead: false,
+          creatorId: args.creatorId,
+        });
+      }
+    }
+
     // If there was a message in the last 10 minutes, skip sending email notification
     if (
       lastMessage &&
@@ -104,10 +138,6 @@ export const sendMessage = mutation({
         },
       );
     } else {
-      const founders = await ctx.db
-        .query("appFounders")
-        .withIndex("by_app", (q) => q.eq("appId", args.appId))
-        .collect();
       const founderEmails = [];
       for (const founder of founders) {
         const founderInfo = await ctx.db.get(founder.userId);

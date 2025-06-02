@@ -337,8 +337,13 @@ const schema = defineSchema({
     message: v.string(),
     isRead: v.boolean(),
     redirectTo: v.optional(v.string()),
-    appId: v.optional(v.id("apps")), // if the notification is related to an app so we can show the app logo, otherwise fallback to the user profile image
-  }).index("by_user", ["userId"]),
+    // Either both are optional one of them should always be present
+    appId: v.optional(v.id("apps")), // if the notification is for a founder
+    creatorId: v.optional(v.id("creators")), // if the notification is for a creator
+  })
+    .index("by_user", ["userId"])
+    .index("by_userId_and_creatorId", ["userId", "creatorId"])
+    .index("by_userId_and_appId", ["userId", "appId"]),
 
   // flow experimental product
   exp__creatorVideos: defineTable({

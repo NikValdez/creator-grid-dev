@@ -340,7 +340,7 @@ export const createUpdatePartnership = mutation({
         throw new ConvexError("App not found");
       }
 
-      await ctx.db.insert("creatorContracts", {
+      const newPartnershipId = await ctx.db.insert("creatorContracts", {
         creatorId: creatorApplication.creatorId,
         appId: creatorApplication.appId,
         status: "pendingApproval",
@@ -357,6 +357,14 @@ export const createUpdatePartnership = mutation({
       await ctx.db.patch(creatorApplication._id, {
         status: "approved",
         respondedAt: Date.now(),
+      });
+
+      await ctx.db.insert("notifications", {
+        userId: creator.userId,
+        message: `Your application to partner with ${app.name} has been approved`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${newPartnershipId}`,
+        isRead: false,
+        creatorId: creatorApplication.creatorId,
       });
 
       await ctx.scheduler.runAfter(
@@ -579,6 +587,21 @@ export const approvePartnership = mutation({
       status: "active",
     });
 
+    const creatorInfo = await ctx.db.get(creator.userId);
+    if (!creatorInfo) {
+      throw new ConvexError("Creator info not found");
+    }
+
+    for (const founder of founders) {
+      await ctx.db.insert("notifications", {
+        userId: founder.userId,
+        message: `${creatorInfo.name} has accepted the partnership terms`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${args.partnershipId}`,
+        isRead: false,
+        appId: partnership.appId,
+      });
+    }
+
     await ctx.scheduler.runAfter(
       0,
       internal.email.templates.founderEmail.sendContractStatusUpdateEmail,
@@ -734,6 +757,47 @@ export const addDocumentToPartnership = mutation({
       documents: [...existingDocs, newDoc],
     });
 
+    const creator = await ctx.db.get(partnership.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const creatorInfo = await ctx.db.get(creator.userId);
+    if (!creatorInfo) {
+      throw new ConvexError("Creator info not found");
+    }
+
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", partnership.appId))
+      .collect();
+
+    // if the creator is not the one adding the document, that means a founder did it and we should send a notification to the creator
+    if (creator.userId !== userId) {
+      const app = await ctx.db.get(partnership.appId);
+      if (!app) {
+        throw new ConvexError("App not found");
+      }
+      await ctx.db.insert("notifications", {
+        userId: creator.userId,
+        message: `A new document has been added to the partnership with ${app.name}`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${args.partnershipId}`,
+        isRead: false,
+        creatorId: creator._id,
+      });
+    } else {
+      // if the creator is the one adding the document, we should send a notification to the founders
+      for (const founder of appFounders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `${creatorInfo.name} has added a new document to their partnership`,
+          redirectTo: `${process.env.SITE_URL}/partnerships/${args.partnershipId}`,
+          isRead: false,
+          appId: partnership.appId,
+        });
+      }
+    }
+
     return newDoc;
   },
 });
@@ -884,6 +948,14 @@ export const terminatePartnership = mutation({
 
     await ctx.db.patch(args.partnershipId, {
       status: "terminated",
+    });
+
+    await ctx.db.insert("notifications", {
+      userId: creator.userId,
+      message: `Your partnership with ${app.name} has been terminated`,
+      redirectTo: `${process.env.SITE_URL}/partnerships/${args.partnershipId}`,
+      isRead: false,
+      creatorId: creator._id,
     });
 
     // Send email notification to creator

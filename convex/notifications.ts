@@ -1,6 +1,8 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 
 import { ConvexError } from "convex/values";
+import { Doc } from "./_generated/dataModel";
+import { PaginationResult } from "convex/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -8,45 +10,44 @@ import { v } from "convex/values";
 export const getPaginatedNotifications = query({
   args: {
     paginationOpts: paginationOptsValidator,
+    creatorId: v.optional(v.id("creators")),
+    appId: v.optional(v.id("apps")),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Not authenticated");
     }
-    const notifications = await ctx.db
-      .query("notifications")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .paginate(args.paginationOpts);
 
-    const notificationsWithImages = await Promise.all(
-      notifications.page.map(async (notification) => {
-        if (notification.appId) {
-          const app = await ctx.db.get(notification.appId);
-          const user = await ctx.db.get(notification.userId);
-          return {
-            ...notification,
-            image:
-              app?.logo ??
-              user?.image ??
-              `https://api.dicebear.com/9.x/lorelei/svg?seed=${user?._id}`,
-          };
-        } else {
-          const user = await ctx.db.get(notification.userId);
-          return {
-            ...notification,
-            image:
-              user?.image ??
-              `https://api.dicebear.com/9.x/lorelei/svg?seed=${user?._id}`,
-          };
-        }
-      }),
-    );
+    if (!args.creatorId && !args.appId) {
+      throw new ConvexError("Either creatorId or appId must be provided");
+    }
 
-    return {
-      ...notifications,
-      page: notificationsWithImages,
+    let notifications: PaginationResult<Doc<"notifications">> = {
+      page: [],
+      isDone: true,
+      continueCursor: "",
     };
+
+    if (args.creatorId) {
+      notifications = await ctx.db
+        .query("notifications")
+        .withIndex("by_userId_and_creatorId", (q) =>
+          q.eq("userId", userId).eq("creatorId", args.creatorId),
+        )
+        .order("desc")
+        .paginate(args.paginationOpts);
+    } else {
+      notifications = await ctx.db
+        .query("notifications")
+        .withIndex("by_userId_and_appId", (q) =>
+          q.eq("userId", userId).eq("appId", args.appId),
+        )
+        .order("desc")
+        .paginate(args.paginationOpts);
+    }
+
+    return notifications;
   },
 });
 

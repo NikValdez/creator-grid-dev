@@ -358,6 +358,47 @@ export const addVersionComment = mutation({
       timestampRange: args.timestampRange,
     });
 
+    if (args.accountType === "creator") {
+      const creator = await ctx.db.get(contract.creatorId);
+      if (!creator) {
+        throw new ConvexError("Creator not found");
+      }
+
+      await ctx.db.insert("notifications", {
+        userId: creator.userId,
+        message: `A new comment has been added to ${project.title}`,
+        //TODO: update this redirectTo once videos have a searchquery
+        redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+        isRead: false,
+        creatorId: creator._id,
+      });
+    } else {
+      const appFounders = await ctx.db
+        .query("appFounders")
+        .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+        .collect();
+
+      const creator = await ctx.db.get(contract.creatorId);
+      if (!creator) {
+        throw new ConvexError("Creator not found");
+      }
+
+      const creatorInfo = await ctx.db.get(creator.userId);
+      if (!creatorInfo) {
+        throw new ConvexError("Creator info not found");
+      }
+
+      for (const founder of appFounders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `A new comment has been added by ${creatorInfo.name} to ${project.title}`,
+          redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+          isRead: false,
+          appId: contract.appId,
+        });
+      }
+    }
+
     return comment;
   },
 });
@@ -562,6 +603,15 @@ export const submitVersionForReview = mutation({
 
     const founderEmails = [];
     for (const founder of founders) {
+      await ctx.db.insert("notifications", {
+        userId: founder.userId,
+        message: `A new video version has been submitted for review by ${creatorUser.name}`,
+        //TODO: update this redirectTo once videos have a searchquery
+        redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+        isRead: false,
+        appId: contract.appId,
+      });
+
       const founderInfo = await ctx.db.get(founder.userId);
       if (founderInfo && founderInfo.email) {
         founderEmails.push(founderInfo.email as string);
@@ -755,6 +805,15 @@ export const updateVersionStatus = mutation({
       if (!creatorUser || !creatorUser.email) {
         throw new ConvexError("Creator user or email not found");
       }
+
+      await ctx.db.insert("notifications", {
+        userId: creator.userId,
+        message: `Your video ${project.title} has had its status updated to: ${args.status === "approved" ? "approved" : "needs revision"}`,
+        //TODO: update this redirectTo once videos have a searchquery
+        redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+        isRead: false,
+        creatorId: creator._id,
+      });
 
       await ctx.scheduler.runAfter(
         0,
