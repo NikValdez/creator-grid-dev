@@ -281,10 +281,15 @@ export function Navigation({ user }: { user: User }) {
               {notifications?.some(
                 (notification: { isRead: boolean }) => !notification.isRead,
               ) && (
-                <div className="relative bottom-[22px] left-[4px]">
-                  <span className="absolute h-2 w-2 rounded-full bg-red-600 ring-2 ring-card" />
-                  <span className="absolute h-2 w-2 rounded-full bg-red-600 opacity-75" />
-                  <span className="sr-only">New notification</span>
+                <div className="relative bottom-[25px] left-[12px]">
+                  <div className="absolute flex h-3 w-3 items-center justify-center rounded-full bg-red-600 ring-2 ring-card">
+                    <span className="text-[9px] font-medium text-white">
+                      {notifications.filter((n) => !n.isRead).length > 10
+                        ? "10+"
+                        : notifications.filter((n) => !n.isRead).length}
+                    </span>
+                  </div>
+                  <span className="sr-only">New notifications</span>
                 </div>
               )}
             </DropdownMenuTrigger>
