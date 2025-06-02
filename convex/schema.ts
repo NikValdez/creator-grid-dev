@@ -3,6 +3,8 @@ import { defineSchema, defineTable } from "convex/server";
 
 import { authTables } from "@convex-dev/auth/server";
 
+//TODO: add a little badge after applying to an app while the application is pending
+
 export const CURRENCIES = {
   USD: "usd",
   EUR: "eur",
@@ -49,8 +51,7 @@ const schema = defineSchema({
   ...authTables,
   users: defineTable({
     name: v.optional(v.string()),
-    imageId: v.optional(v.id("_storage")),
-    image: v.optional(v.string()),
+    image: v.optional(v.union(v.string(), v.id("_storage"))),
     email: v.optional(v.string()),
     emailVerificationTime: v.optional(v.number()),
     phone: v.optional(v.string()),
@@ -330,6 +331,14 @@ const schema = defineSchema({
     .index("by_invitee_email_and_app", ["inviteeEmail", "appId"])
     .index("by_app", ["appId"])
     .index("by_status", ["status"]),
+
+  notifications: defineTable({
+    userId: v.id("users"),
+    message: v.string(),
+    isRead: v.boolean(),
+    redirectTo: v.optional(v.string()),
+    appId: v.optional(v.id("apps")), // if the notification is related to an app so we can show the app logo, otherwise fallback to the user profile image
+  }).index("by_user", ["userId"]),
 
   // flow experimental product
   exp__creatorVideos: defineTable({

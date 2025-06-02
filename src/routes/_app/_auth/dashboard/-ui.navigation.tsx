@@ -1,7 +1,9 @@
 import {
+  Bell,
   Check,
   ChevronDown,
   ChevronUp,
+  Loader2,
   LogOut,
   Plus,
   Settings,
@@ -17,6 +19,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import { cn, useSignOut } from "@/utils/misc";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, usePaginatedQuery } from "convex/react";
 
 import { Route as BillingSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.billing";
 import { Button } from "@/components/ui/button";
@@ -30,6 +34,7 @@ import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.se
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { User } from "~/types";
 import { Route as UserTypeRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
+import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { useAccount } from "@/state/useAccount";
 
@@ -39,10 +44,71 @@ export function Navigation({ user }: { user: User }) {
   const navigate = useNavigate();
   const { creatorId, appId, setCreatorId, setAppId } = useAccount();
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
-  //   const isSettingsPath = matchRoute({ to: SettingsRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
   const isIdeasPath = matchRoute({ to: IdeasRoute.fullPath });
-  //   const isBillingPath = matchRoute({ to: BillingSettingsRoute.fullPath });
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const notificationsContentRef = useRef<HTMLDivElement>(null);
+
+  const {
+    results: notifications,
+    loadMore: loadMoreNotifications,
+    status: notificationsStatus,
+  } = usePaginatedQuery(
+    api.notifications.getPaginatedNotifications,
+    {},
+    {
+      initialNumItems: 10,
+    },
+  );
+
+  const setNotificationsAsRead = useMutation(
+    api.notifications.setNotificationsAsRead,
+  );
+
+  // Mark visible notifications as read when dropdown opens
+  useEffect(() => {
+    const markNotificationsAsRead = async () => {
+      if (isNotificationsOpen && notifications?.length > 0) {
+        // Get unread notification IDs
+        const unreadNotificationIds = notifications
+          .filter((notification) => !notification.isRead)
+          .map((notification) => notification._id);
+
+        if (unreadNotificationIds.length > 0) {
+          try {
+            await setNotificationsAsRead({
+              notificationIds: unreadNotificationIds,
+            });
+          } catch (error) {
+            console.error("Failed to mark notifications as read:", error);
+          }
+        }
+      }
+    };
+
+    markNotificationsAsRead();
+  }, [isNotificationsOpen, notifications, setNotificationsAsRead]);
+
+  // Handle infinite scrolling for notifications
+  useEffect(() => {
+    const handleScroll = () => {
+      const element = notificationsContentRef.current;
+      if (!element) return;
+
+      const { scrollTop, scrollHeight, clientHeight } = element;
+      const isNearBottom = scrollTop + clientHeight >= scrollHeight - 10; // 10px threshold
+
+      if (isNearBottom && notificationsStatus === "CanLoadMore") {
+        loadMoreNotifications(10);
+      }
+    };
+
+    const element = notificationsContentRef.current;
+    if (element && isNotificationsOpen) {
+      element.addEventListener("scroll", handleScroll);
+      return () => element.removeEventListener("scroll", handleScroll);
+    }
+  }, [isNotificationsOpen, notificationsStatus, loadMoreNotifications]);
 
   // Show notification dot when creator exists but has no socials
   const showNotificationDot =
@@ -200,7 +266,70 @@ export function Navigation({ user }: { user: User }) {
           </DropdownMenu>
         </div>
 
-        <div className="flex h-10 items-center gap-3">
+        <div className="flex h-10 items-center gap-5">
+          <DropdownMenu modal={false} onOpenChange={setIsNotificationsOpen}>
+            <DropdownMenuTrigger>
+              <Bell className="h-[20px] w-[20px] stroke-[1.5px] text-primary/60" />
+              {notifications?.some(
+                (notification: { isRead: boolean }) => !notification.isRead,
+              ) && (
+                <div className="relative bottom-[22px] left-[4px]">
+                  <span className="absolute h-2 w-2 rounded-full bg-red-600 ring-2 ring-card" />
+                  <span className="absolute h-2 w-2 rounded-full bg-red-600 opacity-75" />
+                  <span className="sr-only">New notification</span>
+                </div>
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              ref={notificationsContentRef}
+              sideOffset={8}
+              className="min-w-56 bg-card p-2 mr-4 max-h-96 overflow-y-auto"
+            >
+              {notifications?.length === 0 ? (
+                <div className="py-3 px-2 text-center">
+                  <p className="text-sm text-primary/60">
+                    No notifications yet
+                  </p>
+                  <p className="text-xs text-primary/40">
+                    We'll let you know when something happens!
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {notifications?.map((notification) => (
+                    <DropdownMenuItem
+                      key={notification._id}
+                      onClick={() =>
+                        notification.redirectTo &&
+                        navigate({ to: notification.redirectTo })
+                      }
+                      className={cn(
+                        `flex items-center gap-3 ${notification.redirectTo ? "cursor-pointer" : ""}`,
+                        !notification.isRead && "bg-blue-500/10",
+                      )}
+                    >
+                      {notification.image && (
+                        <img
+                          src={notification.image}
+                          alt=""
+                          className="h-8 w-8 rounded-full object-cover"
+                        />
+                      )}
+                      <p className="text-sm font-medium text-primary/80">
+                        {notification.message}
+                      </p>
+                    </DropdownMenuItem>
+                  ))}
+                  {notificationsStatus === "LoadingMore" && (
+                    <div className="py-2 px-2 text-center">
+                      <Loader2 className="h-4 w-4 animate-spin text-primary/60" />
+                    </div>
+                  )}
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-8 w-8 rounded-full">

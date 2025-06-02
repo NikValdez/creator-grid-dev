@@ -866,10 +866,34 @@ export const terminatePartnership = mutation({
         "You are not authorized to terminate this partnership",
       );
     }
-    //TODO: send email to creator
+
+    const creator = await ctx.db.get(partnership.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const creatorInfo = await ctx.db.get(creator.userId);
+    if (!creatorInfo) {
+      throw new ConvexError("Creator info not found");
+    }
+
+    const app = await ctx.db.get(partnership.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
 
     await ctx.db.patch(args.partnershipId, {
       status: "terminated",
     });
+
+    // Send email notification to creator
+    await ctx.scheduler.runAfter(
+      0,
+      internal.email.templates.creatorEmail.sendPartnershipTerminationEmail,
+      {
+        email: creatorInfo.email as string,
+        appName: app.name,
+      },
+    );
   },
 });

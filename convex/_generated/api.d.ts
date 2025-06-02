@@ -33,6 +33,7 @@ import type * as helpers from "../helpers.js";
 import type * as http from "../http.js";
 import type * as init from "../init.js";
 import type * as invites from "../invites.js";
+import type * as notifications from "../notifications.js";
 import type * as otp_ResendOTP from "../otp/ResendOTP.js";
 import type * as otp_VerificationCodeEmail from "../otp/VerificationCodeEmail.js";
 import type * as partnerships from "../partnerships.js";
@@ -69,6 +70,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   init: typeof init;
   invites: typeof invites;
+  notifications: typeof notifications;
   "otp/ResendOTP": typeof otp_ResendOTP;
   "otp/VerificationCodeEmail": typeof otp_VerificationCodeEmail;
   partnerships: typeof partnerships;

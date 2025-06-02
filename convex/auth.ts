@@ -343,7 +343,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
               }
             }
             await ctx.scheduler.runAfter(
-              0,
+              2000,
               internal.socials.updateCreatorStats,
               {
                 userId: user._id,

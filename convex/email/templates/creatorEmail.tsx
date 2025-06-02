@@ -50,6 +50,11 @@ type VideoStatusUpdateOptions = CreatorEmailOptions & {
   founderMessage?: string;
 };
 
+type PartnershipTerminationOptions = CreatorEmailOptions & {
+  founderMessage?: string;
+  terminationReason?: string;
+};
+
 /**
  * Application Templates
  */
@@ -439,6 +444,104 @@ export function VideoStatusUpdateEmail({
 }
 
 /**
+ * Partnership Termination Template
+ */
+export function PartnershipTerminationEmail({
+  appName,
+  founderMessage,
+  terminationReason,
+}: PartnershipTerminationOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Partnership with {appName} has been terminated</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            We regret to inform you that your partnership with {appName} has
+            been terminated.
+          </Text>
+
+          {terminationReason && (
+            <Section
+              style={{
+                margin: "20px 0",
+                padding: "20px",
+                backgroundColor: "#f8f9fa",
+                borderRadius: "5px",
+              }}
+            >
+              <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+                Reason for termination:
+              </Text>
+              <Text style={{ margin: "5px 0", fontStyle: "italic" }}>
+                "{terminationReason}"
+              </Text>
+            </Section>
+          )}
+
+          {founderMessage && (
+            <Section
+              style={{
+                margin: "20px 0",
+                padding: "20px",
+                backgroundColor: "#e3f2fd",
+                borderRadius: "5px",
+              }}
+            >
+              <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+                Message from the team:
+              </Text>
+              <Text style={{ margin: "5px 0", fontStyle: "italic" }}>
+                "{founderMessage}"
+              </Text>
+            </Section>
+          )}
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Thank you for your collaboration during our partnership. We
+            encourage you to explore other opportunities on our platform.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/dashboard/partnerships`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Dashboard
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
  * Renders
  */
 export function renderApplicationApprovedEmail(args: ApplicationEmailOptions) {
@@ -459,6 +562,12 @@ export function renderChatNotificationEmail(args: ChatNotificationOptions) {
 
 export function renderVideoStatusUpdateEmail(args: VideoStatusUpdateOptions) {
   return render(<VideoStatusUpdateEmail {...args} />);
+}
+
+export function renderPartnershipTerminationEmail(
+  args: PartnershipTerminationOptions,
+) {
+  return render(<PartnershipTerminationEmail {...args} />);
 }
 
 /**
@@ -549,6 +658,23 @@ export const sendVideoStatusUpdateEmail = internalAction({
     await sendEmail({
       to: args.email,
       subject: `Video "${args.projectTitle}" ${args.status === "approved" ? "Approved" : "Needs Revision"} - ${args.appName}`,
+      html,
+    });
+  },
+});
+
+export const sendPartnershipTerminationEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    founderMessage: v.optional(v.string()),
+    terminationReason: v.optional(v.string()),
+  },
+  handler: async (_, args) => {
+    const html = renderPartnershipTerminationEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `Partnership with ${args.appName} has been terminated`,
       html,
     });
   },

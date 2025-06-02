@@ -487,7 +487,6 @@ export const getVideoStats = internalAction({
       const data = await response.json();
       console.log(data);
 
-      //TODO: check that the video is owned by the creator
       const video = data.items?.[0];
       let isOwned = false;
       for (const account of creatorAuthTokens.youtube || []) {
@@ -533,7 +532,6 @@ export const updateCreatorStats = internalAction({
         creatorId: creator._id,
       },
     );
-
     for (const platform of ["instagram", "tiktok", "youtube"] as const) {
       const platformAuthTokens = creatorAuthTokens?.[platform];
       if (!platformAuthTokens || !platformAuthTokens.length) {
@@ -541,73 +539,82 @@ export const updateCreatorStats = internalAction({
       }
 
       for (const account of platformAuthTokens) {
-        if (platform === "instagram") {
-          const response = await fetch(
-            `https://graph.instagram.com/me?fields=followers_count,media_count&access_token=${account.accessToken}`,
-          );
-          const data = await response.json();
-          console.log(`INSTAGRAM: ${account.handle}`, data);
-          if (data.followers_count) {
-            console.log(
-              `INSTAGRAM: ${account.handle} has ${data.followers_count} followers and ${data.media_count} posts`,
+        console.log("Account", account);
+        try {
+          if (platform === "instagram") {
+            const response = await fetch(
+              `https://graph.instagram.com/me?fields=followers_count,media_count&access_token=${account.accessToken}`,
             );
-            await ctx.runMutation(internal.creators.updateCreatorInternal, {
-              creatorAuthId: creatorAuthTokens._id,
-              platform: "instagram",
-              handle: account.handle,
-              followerCount: data.followers_count,
-              postCount: data.media_count,
-            });
-          }
-        } else if (platform === "tiktok") {
-          const response = await fetch(
-            `https://open.tiktokapis.com/v2/user/info/?fields=follower_count,video_count`,
-            {
-              method: "GET",
-              headers: {
-                Authorization: `Bearer ${account.accessToken}`,
+            const data = await response.json();
+            console.log(`INSTAGRAM: ${account.handle}`, data);
+            if (data.followers_count) {
+              console.log(
+                `INSTAGRAM: ${account.handle} has ${data.followers_count} followers and ${data.media_count} posts`,
+              );
+              await ctx.runMutation(internal.creators.updateCreatorInternal, {
+                creatorAuthId: creatorAuthTokens._id,
+                platform: "instagram",
+                handle: account.handle,
+                followerCount: data.followers_count,
+                postCount: data.media_count,
+              });
+            }
+          } else if (platform === "tiktok") {
+            const response = await fetch(
+              `https://open.tiktokapis.com/v2/user/info/?fields=follower_count,video_count`,
+              {
+                method: "GET",
+                headers: {
+                  Authorization: `Bearer ${account.accessToken}`,
+                },
               },
-            },
-          );
-          const data = await response.json();
-          console.log(`TIKTOK: ${account.handle}`, data);
-          if (data.data?.user?.follower_count) {
-            console.log(
-              `TIKTOK: ${account.handle} has ${data.data.user.follower_count} followers and ${data.data.user.video_count} videos`,
             );
-            await ctx.runMutation(internal.creators.updateCreatorInternal, {
-              creatorAuthId: creatorAuthTokens._id,
-              platform: "tiktok",
-              handle: account.handle,
-              followerCount: data.data.user.follower_count,
-              postCount: data.data.user.video_count,
-            });
-          }
-        } else if (platform === "youtube") {
-          const response = await fetch(
-            `https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true`,
-            {
-              headers: {
-                Authorization: `Bearer ${account.accessToken}`,
-                Accept: "application/json",
+            const data = await response.json();
+            console.log(`TIKTOK: ${account.handle}`, data);
+            if (data.data?.user?.follower_count) {
+              console.log(
+                `TIKTOK: ${account.handle} has ${data.data.user.follower_count} followers and ${data.data.user.video_count} videos`,
+              );
+              await ctx.runMutation(internal.creators.updateCreatorInternal, {
+                creatorAuthId: creatorAuthTokens._id,
+                platform: "tiktok",
+                handle: account.handle,
+                followerCount: data.data.user.follower_count,
+                postCount: data.data.user.video_count,
+              });
+            }
+          } else if (platform === "youtube") {
+            const response = await fetch(
+              `https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true`,
+              {
+                headers: {
+                  Authorization: `Bearer ${account.accessToken}`,
+                  Accept: "application/json",
+                },
               },
-            },
-          );
-          const data = await response.json();
-          console.log(`YOUTUBE: ${account.handle}`, data);
-          if (data.items?.[0]?.statistics) {
-            const stats = data.items[0].statistics;
-            console.log(
-              `YOUTUBE: ${account.handle} has ${stats.subscriberCount} subscribers and ${stats.videoCount} videos`,
             );
-            await ctx.runMutation(internal.creators.updateCreatorInternal, {
-              creatorAuthId: creatorAuthTokens._id,
-              platform: "youtube",
-              handle: account.handle,
-              followerCount: parseInt(stats.subscriberCount),
-              postCount: parseInt(stats.videoCount),
-            });
+            const data = await response.json();
+            console.log(`YOUTUBE: ${account.handle}`, data);
+            if (data.items?.[0]?.statistics) {
+              const stats = data.items[0].statistics;
+              console.log(
+                `YOUTUBE: ${account.handle} has ${stats.subscriberCount} subscribers and ${stats.videoCount} videos`,
+              );
+              await ctx.runMutation(internal.creators.updateCreatorInternal, {
+                creatorAuthId: creatorAuthTokens._id,
+                platform: "youtube",
+                handle: account.handle,
+                followerCount: parseInt(stats.subscriberCount),
+                postCount: parseInt(stats.videoCount),
+              });
+            }
           }
+        } catch (error) {
+          console.error(
+            `Error updating stats for ${platform} account ${account.handle}:`,
+            error,
+          );
+          continue;
         }
       }
     }

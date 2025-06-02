@@ -214,7 +214,15 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
                     key={index}
                     className="flex items-center justify-between"
                   >
-                    <p className="text-sm text-primary/60">@{account.handle}</p>
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        @{account.handle}
+                      </p>
+                      <p className="text-xs text-primary/40">
+                        {account.followers.toLocaleString()} followers •{" "}
+                        {account.posts.toLocaleString()} posts
+                      </p>
+                    </div>
                     <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"
@@ -288,9 +296,15 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
                       key={index}
                       className="flex items-center justify-between"
                     >
-                      <p className="text-sm text-primary/60">
-                        @{account.handle}
-                      </p>
+                      <div>
+                        <p className="text-sm text-primary/60">
+                          @{account.handle}
+                        </p>
+                        <p className="text-xs text-primary/40">
+                          {account.followers.toLocaleString()} followers •{" "}
+                          {account.posts.toLocaleString()} posts
+                        </p>
+                      </div>
                       <div className="flex items-center gap-2">
                         <Button
                           variant="ghost"
@@ -366,7 +380,15 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
                     key={index}
                     className="flex items-center justify-between"
                   >
-                    <p className="text-sm text-primary/60">{account.handle}</p>
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        {account.handle}
+                      </p>
+                      <p className="text-xs text-primary/40">
+                        {account.followers.toLocaleString()} followers •{" "}
+                        {account.posts.toLocaleString()} posts
+                      </p>
+                    </div>
                     <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"

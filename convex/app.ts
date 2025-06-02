@@ -1,7 +1,7 @@
+import { Doc, Id } from "./_generated/dataModel";
 import { PLANS, currencyValidator } from "@cvx/schema";
 import { mutation, query } from "@cvx/_generated/server";
 
-import { Doc } from "./_generated/dataModel";
 import { User } from "~/types";
 import { asyncMap } from "convex-helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -67,9 +67,11 @@ export const getCurrentUser = query({
     const plan = subscription?.planId
       ? await ctx.db.get(subscription.planId)
       : undefined;
-    const avatarUrl = user.imageId
-      ? await ctx.storage.getUrl(user.imageId)
-      : user.image;
+    const avatarUrl = user.image
+      ? user.image.includes("https://")
+        ? user.image
+        : await ctx.storage.getUrl(user.image as Id<"_storage">)
+      : `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`;
     return {
       ...user,
       avatarUrl: avatarUrl || undefined,
@@ -150,7 +152,7 @@ export const updateUserImage = mutation({
     if (!userId) {
       return;
     }
-    ctx.db.patch(userId, { imageId: args.imageId });
+    ctx.db.patch(userId, { image: args.imageId });
   },
 });
 
@@ -161,7 +163,7 @@ export const removeUserImage = mutation({
     if (!userId) {
       return;
     }
-    ctx.db.patch(userId, { imageId: undefined, image: undefined });
+    ctx.db.patch(userId, { image: undefined });
   },
 });
 
