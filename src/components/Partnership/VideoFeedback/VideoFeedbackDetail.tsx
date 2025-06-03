@@ -200,10 +200,14 @@ export const VideoFeedbackDetail = ({
   project,
   onBack,
   refetch,
+  initialVersionId,
+  onNavigate,
 }: {
   project: VideoProject;
   onBack: () => void;
   refetch: () => void;
+  initialVersionId?: string;
+  onNavigate?: (projectId?: string, versionId?: string) => void;
 }) => {
   const [currentTime, setCurrentTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
@@ -328,9 +332,30 @@ export const VideoFeedbackDetail = ({
     }),
   );
 
-  const [activeVersion, setActiveVersion] = useState<VideoVersion>(
-    project.versions[project.versions.length - 1],
-  );
+  // Initialize activeVersion - check for initialVersionId first, then default to latest
+  const [activeVersion, setActiveVersion] = useState<VideoVersion>(() => {
+    if (initialVersionId) {
+      const foundVersion = project.versions.find(
+        (v) => v.id === initialVersionId,
+      );
+      if (foundVersion) {
+        return foundVersion;
+      }
+    }
+    return project.versions[project.versions.length - 1];
+  });
+
+  // Update activeVersion when initialVersionId changes
+  useEffect(() => {
+    if (initialVersionId) {
+      const foundVersion = project.versions.find(
+        (v) => v.id === initialVersionId,
+      );
+      if (foundVersion && foundVersion.id !== activeVersion.id) {
+        setActiveVersion(foundVersion);
+      }
+    }
+  }, [initialVersionId, project.versions, activeVersion.id]);
 
   // Update activeVersion when project changes (after refetch)
   useEffect(() => {
@@ -351,6 +376,13 @@ export const VideoFeedbackDetail = ({
     setVideoDuration(null);
     setCurrentTime(0);
   }, [activeVersion.id]);
+
+  // Handle version selection and URL update
+  const handleVersionSelect = (version: VideoVersion) => {
+    setActiveVersion(version);
+    // Update URL with new version
+    onNavigate?.(project.projectId, version.id);
+  };
 
   const { mutateAsync: submitVersionForReview } = useMutation({
     mutationFn: useConvexMutation(
@@ -702,7 +734,7 @@ export const VideoFeedbackDetail = ({
                     version.id === activeVersion.id ? "default" : "outline"
                   }
                   onClick={() => {
-                    setActiveVersion(version);
+                    handleVersionSelect(version);
                   }}
                 >
                   v{index + 1}

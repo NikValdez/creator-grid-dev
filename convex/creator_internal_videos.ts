@@ -367,8 +367,7 @@ export const addVersionComment = mutation({
       await ctx.db.insert("notifications", {
         userId: creator.userId,
         message: `A new comment has been added to ${project.title}`,
-        //TODO: update this redirectTo once videos have a searchquery
-        redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
         isRead: false,
         creatorId: creator._id,
       });
@@ -392,7 +391,7 @@ export const addVersionComment = mutation({
         await ctx.db.insert("notifications", {
           userId: founder.userId,
           message: `A new comment has been added by ${creatorInfo.name} to ${project.title}`,
-          redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+          redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
           isRead: false,
           appId: contract.appId,
         });
@@ -605,9 +604,8 @@ export const submitVersionForReview = mutation({
     for (const founder of founders) {
       await ctx.db.insert("notifications", {
         userId: founder.userId,
-        message: `A new video version has been submitted for review by ${creatorUser.name}`,
-        //TODO: update this redirectTo once videos have a searchquery
-        redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+        message: `A video version has been submitted for review by ${creatorUser.name}`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
         isRead: false,
         appId: contract.appId,
       });
@@ -626,6 +624,9 @@ export const submitVersionForReview = mutation({
           appName: app.name,
           creatorName: (creatorUser.name as string) || "Unknown Creator",
           projectTitle: project.title,
+          contractId: project.contractId,
+          projectId: project._id,
+          versionId: version._id,
           founderEmails,
         },
       );
@@ -809,8 +810,7 @@ export const updateVersionStatus = mutation({
       await ctx.db.insert("notifications", {
         userId: creator.userId,
         message: `Your video ${project.title} has had its status updated to: ${args.status === "approved" ? "approved" : "needs revision"}`,
-        //TODO: update this redirectTo once videos have a searchquery
-        redirectTo: `${process.env.SITE_URL}/dashboard/partnerships`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
         isRead: false,
         creatorId: creator._id,
       });
@@ -823,6 +823,9 @@ export const updateVersionStatus = mutation({
           appName: app.name,
           projectTitle: project.title,
           status: args.status,
+          contractId: project.contractId,
+          projectId: project._id,
+          versionId: version._id,
         },
       );
     }

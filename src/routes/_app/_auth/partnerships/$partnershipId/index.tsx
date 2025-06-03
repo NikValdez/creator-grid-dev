@@ -22,7 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { formatCurrency, formatDate } from "@/utils/format";
@@ -38,7 +38,9 @@ import { Id } from "@cvx/_generated/dataModel";
 import { PartnershipDocumentUpload } from "@/components/Partnership/PartnershipDocumentUpload";
 import { PartnershipFeedbackVideos } from "@/components/Partnership/VideoFeedback/PartnershipFeedbackVideos";
 import { PartnershipPerformance } from "@/components/Partnership/PartnershipPerformance";
+import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { PayoutCalculator } from "@/components/Partnership/PayoutCalculator";
+import StatusBadge from "@/components/Generic/StatusBadge";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
 import siteConfig from "~/site.config";
@@ -49,6 +51,22 @@ export const Route = createFileRoute(
   "/_app/_auth/partnerships/$partnershipId/",
 )({
   component: PartnershipDetails,
+  validateSearch: (search: Record<string, unknown>) => {
+    // URL search params support:
+    // - tab: "overview" | "performance" | "videos" (sets active tab)
+    // - projectId: string (opens specific video project when tab=videos)
+    // - versionId: string (opens specific version when projectId is also specified)
+    //
+    // Examples:
+    // - ?tab=videos - opens videos tab
+    // - ?tab=videos&projectId=123 - opens videos tab with project 123 selected
+    // - ?tab=videos&projectId=123&versionId=456 - opens project 123 with version 456
+    return {
+      tab: (search.tab as string) || undefined,
+      projectId: (search.projectId as string) || undefined,
+      versionId: (search.versionId as string) || undefined,
+    };
+  },
   //TODO: make sure you can't access this page if you're not the creator or one of the founder
   beforeLoad: () => ({
     title: `${siteConfig.siteTitle} - Partnership Details`,
@@ -58,7 +76,12 @@ export const Route = createFileRoute(
 });
 
 function PartnershipDetails() {
-  const [activeTab, setActiveTab] = useState("overview");
+  const navigate = useNavigate();
+  const search = Route.useSearch();
+  const { partnershipId } = Route.useParams();
+
+  // Initialize activeTab from URL search params
+  const [activeTab, setActiveTab] = useState(search.tab || "overview");
   const [showContractForm, setShowContractForm] = useState(false);
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -74,9 +97,36 @@ function PartnershipDetails() {
     maximumPaymentCapPerVideo: 0,
   });
 
-  const { partnershipId } = Route.useParams();
   const { toast } = useToast();
   const { appId, creatorId } = useAccount();
+
+  // Update activeTab when search params change
+  useEffect(() => {
+    if (search.tab && search.tab !== activeTab) {
+      setActiveTab(search.tab);
+    }
+  }, [search.tab]);
+
+  // Update URL when activeTab changes
+  const handleTabChange = (newTab: string) => {
+    setActiveTab(newTab);
+    navigate({
+      to: ".",
+      search: (prev: {
+        tab?: string;
+        projectId?: string;
+        versionId?: string;
+      }) => ({
+        ...prev,
+        tab: newTab,
+        // Clear project/version params when switching away from videos tab
+        ...(newTab !== "videos"
+          ? { projectId: undefined, versionId: undefined }
+          : {}),
+      }),
+      replace: true,
+    });
+  };
 
   const { mutateAsync: terminatePartnership } = useMutation({
     mutationFn: useConvexMutation(api.partnerships.terminatePartnership),
@@ -197,6 +247,24 @@ function PartnershipDetails() {
       });
     }
   }, [partnership]);
+
+  // Handle URL navigation for videos
+  const handleVideoNavigation = (projectId?: string, versionId?: string) => {
+    navigate({
+      to: ".",
+      search: (prev: {
+        tab?: string;
+        projectId?: string;
+        versionId?: string;
+      }) => ({
+        ...prev,
+        tab: "videos",
+        projectId: projectId || undefined,
+        versionId: versionId || undefined,
+      }),
+      replace: true,
+    });
+  };
 
   const handleRemoveDocument = async (documentName: string) => {
     try {
@@ -356,11 +424,11 @@ function PartnershipDetails() {
         <Card className="col-span-2">
           <div className="flex flex-col items-center justify-center p-12 h-full">
             <h2 className="text-lg font-medium text-primary">
-              Partnership Application Rejected
+              Partnership Application Terminated
             </h2>
             <p className="mt-2 text-center text-sm text-primary/60">
-              {contract.rejectionReason ||
-                "Your application was not approved at this time."}
+              This partnership has been terminated. Please contact the app owner
+              for more information.
             </p>
             <Button className="mt-4" variant="outline">
               Apply Again
@@ -617,14 +685,23 @@ function PartnershipDetails() {
 
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
-      <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
+      <div className="w-full">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => window.history.back()}
+              onClick={() => {
+                if (window.history.length >= 1) {
+                  console.log("window.history.length", window.history.length);
+                  window.history.back();
+                } else {
+                  navigate({
+                    to: PartnershipsRoute.fullPath,
+                  });
+                }
+              }}
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
@@ -642,24 +719,14 @@ function PartnershipDetails() {
               </div>
             </div>
           </div>
-          <span
-            className={cn(
-              "rounded-full px-4 py-2 text-sm font-medium",
-              contract.status === "active"
-                ? "bg-green-500/10 text-green-500"
-                : contract.status === "pendingApproval"
-                  ? "bg-yellow-500/10 text-yellow-500"
-                  : "bg-red-500/10 text-red-500",
-            )}
-          >
-            {contract.status === "pendingApproval"
-              ? "Pending Creator Approval"
-              : contract.status.charAt(0).toUpperCase() +
-                contract.status.slice(1)}
-          </span>
+          <StatusBadge status={contract.status} />
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+          className="w-full mt-4"
+        >
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             {contract.status === "active" && contract.performance && (
@@ -675,7 +742,7 @@ function PartnershipDetails() {
               {renderMainContent()}
 
               {/* Sidebar */}
-              <div className="space-y-6">
+              <div className="space-y-6 ">
                 {appId && (
                   <Card>
                     <div className="p-6 space-y-4">
@@ -688,6 +755,9 @@ function PartnershipDetails() {
                         <Button
                           className="w-full"
                           onClick={() => setShowDocumentUpload(true)}
+                          onMouseEnter={() => {
+                            console.log("mouse enter");
+                          }}
                         >
                           <Upload className="h-4 w-4 mr-2" />
                           Upload Document
@@ -871,6 +941,9 @@ function PartnershipDetails() {
             <TabsContent value="videos">
               <PartnershipFeedbackVideos
                 contractId={partnershipId as Id<"creatorContracts">}
+                initialProjectId={search.projectId}
+                initialVersionId={search.versionId}
+                onNavigate={handleVideoNavigation}
               />
             </TabsContent>
           )}

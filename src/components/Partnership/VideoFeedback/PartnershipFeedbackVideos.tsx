@@ -1,7 +1,15 @@
-import { FileVideo, Loader2, Play, Plus, Upload } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { FileVideo, Filter, Loader2, Play, Plus, Upload } from "lucide-react";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,6 +25,9 @@ import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 interface PartnershipFeedbackVideosProps {
   contractId: Id<"creatorContracts">;
+  initialProjectId?: string;
+  initialVersionId?: string;
+  onNavigate?: (projectId?: string, versionId?: string) => void;
 }
 
 const ProjectBrowser = ({
@@ -30,21 +41,124 @@ const ProjectBrowser = ({
   onSelectProject: (project: VideoProject) => void;
   onCreateProject: () => void;
 }) => {
+  const { creatorId } = useAccount();
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
+  const [hasInitialized, setHasInitialized] = useState(false);
+
+  // Get all unique statuses from projects
+  const allStatuses = Array.from(
+    new Set(
+      projects
+        .map((project) => project.versions[project.versions.length - 1]?.status)
+        .filter(Boolean),
+    ),
+  );
+
+  // Initialize selectedStatuses with all statuses when projects load (only once)
+  useEffect(() => {
+    if (allStatuses.length > 0 && !hasInitialized) {
+      setSelectedStatuses(allStatuses);
+      setHasInitialized(true);
+    }
+  }, [allStatuses.length, hasInitialized]);
+
+  // Filter projects based on selected statuses
+  const filteredProjects = projects.filter((project) => {
+    const latestVersion = project.versions[project.versions.length - 1];
+    return selectedStatuses.includes(latestVersion.status);
+  });
+
+  const handleStatusToggle = (status: string, checked: boolean) => {
+    if (checked) {
+      setSelectedStatuses((prev) => [...prev, status]);
+    } else {
+      setSelectedStatuses((prev) => prev.filter((s) => s !== status));
+    }
+  };
+
+  const handleSelectAll = () => {
+    setSelectedStatuses(allStatuses);
+  };
+
+  const handleSelectNone = () => {
+    setSelectedStatuses([]);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-medium text-primary">Video Projects</h3>
-        <button
-          onClick={onCreateProject}
-          className="inline-flex items-center px-3 py-2 text-sm font-medium text-primary bg-background border border-border rounded-lg hover:bg-accent hover:text-accent-foreground transition-colors"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          New Project
-        </button>
+        <div className="flex items-center gap-2">
+          {projects.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Filter className="h-4 w-4 mr-2" />
+                  Filter ({selectedStatuses.length}/{allStatuses.length})
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+
+                <div className="flex items-center justify-between px-2 py-1">
+                  <Button
+                    onClick={handleSelectAll}
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs h-6 px-2"
+                  >
+                    All
+                  </Button>
+                  <Button
+                    onClick={handleSelectNone}
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs h-6 px-2"
+                  >
+                    None
+                  </Button>
+                </div>
+
+                <DropdownMenuSeparator />
+
+                {allStatuses.map((status) => (
+                  <DropdownMenuCheckboxItem
+                    key={status}
+                    checked={selectedStatuses.includes(status)}
+                    onCheckedChange={(checked) =>
+                      handleStatusToggle(status, checked)
+                    }
+                  >
+                    <div className="flex items-center space-x-2">
+                      <StatusBadge status={status} />
+                      <span className="capitalize sr-only">
+                        {status.replace("_", " ")}
+                      </span>
+                    </div>
+                  </DropdownMenuCheckboxItem>
+                ))}
+
+                <DropdownMenuSeparator />
+
+                <div className="px-2 py-1 text-xs text-muted-foreground">
+                  Showing {filteredProjects.length} of {projects.length}{" "}
+                  projects
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {creatorId && (
+            <Button onClick={onCreateProject} variant="outline">
+              <Plus className="h-4 w-4 mr-2" />
+              New Project
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {projects.map((project) => {
+        {filteredProjects.map((project) => {
           const latestVersion = project.versions[project.versions.length - 1];
           const isSelected = selectedProjectId === project.projectId;
 
@@ -101,12 +215,65 @@ const ProjectBrowser = ({
           );
         })}
       </div>
+
+      {/* Empty state when no filters are selected */}
+      {projects && projects.length > 0 && selectedStatuses.length === 0 && (
+        <Card className="p-12 text-center">
+          <Filter className="h-12 w-12 text-primary/60 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-primary mb-2">
+            No status filters selected
+          </h3>
+          <p className="text-sm text-primary/60 mb-4">
+            You've deselected all status filters. Please select at least one
+            status to view your video projects.
+          </p>
+          <Button
+            onClick={() => setSelectedStatuses(allStatuses)}
+            variant="outline"
+          >
+            <Filter className="h-4 w-4 mr-2" />
+            Show All Projects
+          </Button>
+        </Card>
+      )}
+
+      {/* Empty state when no projects exist */}
+      {projects && projects.length === 0 && (
+        <Card className="p-12 text-center">
+          <FileVideo className="h-12 w-12 text-primary/60 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-primary mb-2">
+            No video projects yet
+          </h3>
+          <p className="text-sm text-primary/60 mb-4">
+            {creatorId ? (
+              "Create your first video project to start collaborating with timeline-specific feedback"
+            ) : (
+              <>
+                This is where creators will submit videos for your review and
+                feedback.
+                <br />
+                Once they do, you'll be able to provide timeline-specific
+                feedback and approve or request revisions.
+              </>
+            )}
+          </p>
+          {creatorId && (
+            <Button onClick={() => setSelectedStatuses(allStatuses)}>
+              <Filter className="h-4 w-4 mr-2" />
+              Show All Projects
+            </Button>
+          )}
+        </Card>
+      )}
     </div>
   );
 };
 
 export const PartnershipFeedbackVideos = ({
   contractId,
+  initialProjectId,
+  initialVersionId,
+  onNavigate,
 }: PartnershipFeedbackVideosProps) => {
   const { creatorId } = useAccount();
   const { toast } = useToast();
@@ -127,12 +294,20 @@ export const PartnershipFeedbackVideos = ({
     ),
   });
 
+  // Initialize selectedProjectId from URL params
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
-    null,
+    initialProjectId || null,
   );
   const [showNewProjectForm, setShowNewProjectForm] = useState(false);
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [isCreatingProject, setIsCreatingProject] = useState(false);
+
+  // Update selectedProjectId when initialProjectId changes
+  useEffect(() => {
+    if (initialProjectId !== undefined) {
+      setSelectedProjectId(initialProjectId);
+    }
+  }, [initialProjectId]);
 
   // Derive the selected project from the projects array to ensure it's always up-to-date
   const selectedProject = selectedProjectId
@@ -186,6 +361,14 @@ export const PartnershipFeedbackVideos = ({
 
   const handleSelectProject = (project: VideoProject) => {
     setSelectedProjectId(project.projectId);
+    // Update URL when project is selected
+    onNavigate?.(project.projectId);
+  };
+
+  const handleBackToProjects = () => {
+    setSelectedProjectId(null);
+    // Clear URL params when going back to projects list
+    onNavigate?.(undefined, undefined);
   };
 
   const handleCreateProject = (files: File[]) => {
@@ -216,8 +399,10 @@ export const PartnershipFeedbackVideos = ({
     return (
       <VideoFeedbackDetail
         project={selectedProject}
-        onBack={() => setSelectedProjectId(null)}
+        onBack={handleBackToProjects}
         refetch={refetch}
+        initialVersionId={initialVersionId}
+        onNavigate={onNavigate}
       />
     );
   }
@@ -309,23 +494,6 @@ export const PartnershipFeedbackVideos = ({
         onSelectProject={handleSelectProject}
         onCreateProject={() => setShowNewProjectForm(true)}
       />
-
-      {projects && projects.length === 0 && (
-        <Card className="p-12 text-center">
-          <FileVideo className="h-12 w-12 text-primary/60 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-primary mb-2">
-            No video projects yet
-          </h3>
-          <p className="text-sm text-primary/60 mb-4">
-            Create your first video project to start collaborating with
-            timeline-specific feedback
-          </p>
-          <Button onClick={() => setShowNewProjectForm(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create First Project
-          </Button>
-        </Card>
-      )}
     </div>
   );
 };

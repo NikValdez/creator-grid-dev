@@ -11,6 +11,7 @@ import {
   Text,
 } from "@react-email/components";
 
+import { Id } from "@cvx/_generated/dataModel";
 import { SITE_URL } from "@cvx/env";
 import { internalAction } from "@cvx/_generated/server";
 /* eslint-disable react-refresh/only-export-components */
@@ -48,6 +49,9 @@ type VideoStatusUpdateOptions = CreatorEmailOptions & {
   projectTitle: string;
   status: "approved" | "needs_revision";
   founderMessage?: string;
+  contractId: Id<"creatorContracts">;
+  projectId: Id<"creatorVideoProjects">;
+  versionId: Id<"creatorVideoVersion">;
 };
 
 type PartnershipTerminationOptions = CreatorEmailOptions & {
@@ -357,6 +361,9 @@ export function VideoStatusUpdateEmail({
   projectTitle,
   status,
   founderMessage,
+  contractId,
+  projectId,
+  versionId,
 }: VideoStatusUpdateOptions) {
   return (
     <Html>
@@ -419,7 +426,7 @@ export function VideoStatusUpdateEmail({
           )}
 
           <Button
-            href={`${SITE_URL}/dashboard/projects`}
+            href={`${SITE_URL}/partnerships/${contractId}?tab=videos&projectId=${projectId}&versionId=${versionId}`}
             style={{
               backgroundColor: "#000000",
               borderRadius: "5px",
@@ -650,6 +657,9 @@ export const sendVideoStatusUpdateEmail = internalAction({
     email: v.string(),
     appName: v.string(),
     projectTitle: v.string(),
+    contractId: v.id("creatorContracts"),
+    projectId: v.id("creatorVideoProjects"),
+    versionId: v.id("creatorVideoVersion"),
     status: v.union(v.literal("approved"), v.literal("needs_revision")),
     founderMessage: v.optional(v.string()),
   },

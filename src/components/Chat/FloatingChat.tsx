@@ -24,12 +24,13 @@ export default function FloatingChat({
 }) {
   return (
     <div className="fixed bottom-8 right-8 z-50">
+      {/* Chat Window - positioned above the button */}
       <div
         className={cn(
-          "transition-all duration-300 ease-in-out",
+          "absolute bottom-14 right-0 transition-all duration-300 ease-in-out",
           isChatOpen
-            ? "opacity-100 translate-y-0"
-            : "opacity-0 translate-y-4 pointer-events-none",
+            ? "opacity-100 translate-y-0 scale-100"
+            : "opacity-0 translate-y-4 scale-95 pointer-events-none",
         )}
       >
         <CreatorChat
@@ -39,15 +40,12 @@ export default function FloatingChat({
           onClose={() => setIsChatOpen(false)}
         />
       </div>
+
+      {/* Chat Toggle Button */}
       <Button
         size="icon"
-        className={cn(
-          "absolute bottom-0 right-0 h-12 w-12 rounded-full shadow-lg transition-all duration-300 ease-in-out",
-          isChatOpen
-            ? "opacity-0 scale-90 pointer-events-none"
-            : "opacity-100 scale-100 hover:scale-105",
-        )}
-        onClick={() => setIsChatOpen(true)}
+        className="h-12 w-12 rounded-full shadow-lg transition-all duration-300 ease-in-out hover:scale-105"
+        onClick={() => setIsChatOpen(!isChatOpen)}
       >
         <MessageCircle className="h-5 w-5" />
       </Button>

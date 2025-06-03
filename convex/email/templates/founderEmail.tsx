@@ -97,6 +97,9 @@ type TeamInviteOptions = {
 type VideoSubmissionForReviewOptions = FounderInfoOptions & {
   creatorName: string;
   projectTitle: string;
+  contractId: Id<"creatorContracts">;
+  projectId: Id<"creatorVideoProjects">;
+  versionId: Id<"creatorVideoVersion">;
   submissionMessage?: string;
 };
 
@@ -723,6 +726,9 @@ export function VideoSubmissionForReviewEmail({
   appName,
   creatorName,
   projectTitle,
+  contractId,
+  projectId,
+  versionId,
   submissionMessage,
 }: VideoSubmissionForReviewOptions) {
   return (
@@ -787,7 +793,7 @@ export function VideoSubmissionForReviewEmail({
           </Text>
 
           <Button
-            href={`${SITE_URL}/dashboard/projects`}
+            href={`${SITE_URL}/partnerships/${contractId}?tab=videos&projectId=${projectId}&versionId=${versionId}`}
             style={{
               backgroundColor: "#000000",
               borderRadius: "5px",
@@ -1019,6 +1025,9 @@ export const sendVideoSubmissionForReviewEmail = internalAction({
     founderName: v.optional(v.string()),
     creatorName: v.string(),
     projectTitle: v.string(),
+    contractId: v.id("creatorContracts"),
+    projectId: v.id("creatorVideoProjects"),
+    versionId: v.id("creatorVideoVersion"),
     submissionMessage: v.optional(v.string()),
     founderEmails: v.array(v.string()),
   },
