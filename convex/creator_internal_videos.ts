@@ -319,6 +319,16 @@ export const addVersionComment = mutation({
       start: v.number(),
       end: v.optional(v.number()),
     }),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id("_storage"),
+          name: v.string(),
+          type: v.string(), // MIME type
+          size: v.number(),
+        }),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -356,6 +366,7 @@ export const addVersionComment = mutation({
       message: args.message,
       replyTo: args.replyTo,
       timestampRange: args.timestampRange,
+      attachments: args.attachments,
     });
 
     if (args.accountType === "creator") {
@@ -442,8 +453,15 @@ export const deleteVersionComment = mutation({
       throw new ConvexError("Unauthorized");
     }
 
+    if (comment.attachments) {
+      for (const attachment of comment.attachments) {
+        await ctx.storage.delete(attachment.storageId);
+      }
+    }
+
     await ctx.db.patch(args.commentId, {
       message: "This comment has been deleted",
+      attachments: undefined,
     });
 
     return {
@@ -857,5 +875,15 @@ export const getAppFoundersByProjectId = query({
       .collect();
 
     return appFounders.map((appFounder) => appFounder.userId);
+  },
+});
+
+export const getAttachmentUrl = query({
+  args: {
+    storageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    const url = await ctx.storage.getUrl(args.storageId);
+    return url;
   },
 });

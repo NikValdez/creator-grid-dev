@@ -243,6 +243,16 @@ const schema = defineSchema({
       end: v.optional(v.number()),
     }),
     replyTo: v.optional(v.id("creatorVideoComments")),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id("_storage"),
+          name: v.string(),
+          type: v.string(), // MIME type
+          size: v.number(),
+        }),
+      ),
+    ),
   }).index("by_version", ["versionId"]),
 
   chatMessages: defineTable({

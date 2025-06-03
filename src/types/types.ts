@@ -11,6 +11,12 @@ export interface Comment {
   replyTo?: Id<"creatorVideoComments">;
   replies?: Comment[];
   _creationTime: number;
+  attachments?: Array<{
+    storageId: Id<"_storage">;
+    name: string;
+    type: string; // MIME type
+    size: number;
+  }>;
 }
 
 export interface VideoVersion {

@@ -1,4 +1,4 @@
-import { ChevronDown, Clock, Trash, Upload } from "lucide-react";
+import { ChevronDown, Loader2, Trash, Upload } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import {
   Select,
@@ -8,16 +8,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { VideoProject, VideoVersion } from "@/types/types";
-import { formatDuration, formatTime } from "@/utils/format";
 import { useEffect, useRef, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CommentSidebar } from "./CommentSidebar";
 import { ConvexError } from "convex/values";
+import { PopupCommentForm } from "./CommentPopUpForm";
 import StatusBadge from "@/components/Generic/StatusBadge";
-import { Textarea } from "@/components/ui/textarea";
 import { VideoPlayer } from "./VideoPlayer";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
@@ -27,174 +25,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
-
-// Add PopupCommentForm component before the main component
-const PopupCommentForm = ({
-  position,
-  timestamp,
-  selectedRange,
-  onSubmit,
-  onCancel,
-}: {
-  position: { x: number; y: number };
-  timestamp: number;
-  selectedRange?: { start: number; end: number };
-  onSubmit: (content: string) => void;
-  onCancel: () => void;
-}) => {
-  const [content, setContent] = useState("");
-  const formRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [formPosition, setFormPosition] = useState(position);
-
-  useEffect(() => {
-    // Initial positioning based on timestamp, not mouse
-    if (formRef.current) {
-      const rect = formRef.current.getBoundingClientRect();
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-
-      let adjustedX = position.x;
-      let adjustedY = position.y;
-
-      // Adjust horizontal position to stay in viewport
-      if (position.x + rect.width > viewportWidth) {
-        adjustedX = viewportWidth - rect.width - 20;
-      }
-      if (adjustedX < 20) {
-        adjustedX = 20;
-      }
-
-      // Adjust vertical position to stay in viewport
-      if (position.y < rect.height + 20) {
-        adjustedY = position.y + 80; // Position below instead
-      }
-      if (adjustedY + rect.height > viewportHeight) {
-        adjustedY = viewportHeight - rect.height - 20;
-      }
-
-      setFormPosition({ x: adjustedX, y: adjustedY });
-    }
-  }, [position]);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".drag-handle")) {
-      setIsDragging(true);
-      const rect = formRef.current?.getBoundingClientRect();
-      if (rect) {
-        setDragOffset({
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-        });
-      }
-    }
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (isDragging) {
-      setFormPosition({
-        x: e.clientX - dragOffset.x,
-        y: e.clientY - dragOffset.y,
-      });
-    }
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
-
-  useEffect(() => {
-    if (isDragging) {
-      const handleGlobalMouseMove = (e: MouseEvent) => {
-        setFormPosition({
-          x: e.clientX - dragOffset.x,
-          y: e.clientY - dragOffset.y,
-        });
-      };
-
-      const handleGlobalMouseUp = () => {
-        setIsDragging(false);
-      };
-
-      document.addEventListener("mousemove", handleGlobalMouseMove);
-      document.addEventListener("mouseup", handleGlobalMouseUp);
-
-      return () => {
-        document.removeEventListener("mousemove", handleGlobalMouseMove);
-        document.removeEventListener("mouseup", handleGlobalMouseUp);
-      };
-    }
-  }, [isDragging, dragOffset]);
-
-  const handleSubmit = () => {
-    if (content.trim()) {
-      onSubmit(content);
-    }
-  };
-
-  return (
-    <div
-      ref={formRef}
-      className="fixed z-50 bg-white dark:bg-gray-800 border border-border rounded-lg shadow-xl resize overflow-auto min-w-[320px] min-h-[200px] max-w-[500px] max-h-[400px]"
-      style={{
-        left: formPosition.x,
-        top: formPosition.y,
-      }}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-    >
-      {/* Draggable header */}
-      <div className="drag-handle cursor-move bg-gray-50 dark:bg-gray-700 px-4 py-2 rounded-t-lg border-b border-border flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Clock className="h-4 w-4 text-primary/60" />
-          <span className="text-sm font-medium">
-            {selectedRange
-              ? `Comment at ${formatTime(selectedRange.start)} - ${formatTime(selectedRange.end)}`
-              : `Comment at ${formatTime(timestamp)}`}
-          </span>
-          {selectedRange && (
-            <Badge variant="outline" className="text-xs">
-              Range: {formatDuration(selectedRange.end - selectedRange.start)}
-            </Badge>
-          )}
-        </div>
-        <button
-          onClick={onCancel}
-          className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-        >
-          ✕
-        </button>
-      </div>
-
-      {/* Content area */}
-      <div className="p-4 space-y-3">
-        <Textarea
-          placeholder="Add your feedback for this part of the video..."
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          className="min-h-[80px] resize-none"
-          autoFocus
-        />
-
-        <div className="flex gap-2">
-          <Button size="sm" onClick={handleSubmit}>
-            Add Comment
-          </Button>
-          <Button size="sm" variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-        </div>
-      </div>
-
-      {/* Resize handle */}
-      <div className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize bg-gray-300 dark:bg-gray-600 opacity-50 hover:opacity-75">
-        <div className="absolute bottom-1 right-1 w-2 h-2 border-r-2 border-b-2 border-gray-500"></div>
-      </div>
-    </div>
-  );
-};
 
 export const VideoFeedbackDetail = ({
   project,
@@ -215,6 +45,15 @@ export const VideoFeedbackDetail = ({
     start: number;
     end: number;
   } | null>(null);
+  const [isCompareMode, setIsCompareMode] = useState(false);
+  const [compareVersion, setCompareVersion] = useState<VideoVersion | null>(
+    null,
+  );
+  const [compareCurrentTime, setCompareCurrentTime] = useState(0);
+  const [compareVideoDuration, setCompareVideoDuration] = useState<
+    number | null
+  >(null);
+  const compareVideoPlayerSeekRef = useRef<(time: number) => void>();
   const { creatorId } = useAccount();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -390,13 +229,49 @@ export const VideoFeedbackDetail = ({
     ),
   });
 
-  const { data: commentsResults } = useQuery(
+  const { data: commentsResults, isPending: commentsLoading } = useQuery(
     convexQuery(api.creator_internal_videos.getVersionComments, {
       projectId: project.projectId,
       accountType: isCreator ? "creator" : "founder",
       versionId: activeVersion.id,
     }),
   );
+
+  // Add query for compare version comments
+  const { data: compareCommentsResults, isPending: compareCommentsLoading } =
+    useQuery({
+      ...convexQuery(api.creator_internal_videos.getVersionComments, {
+        projectId: project.projectId,
+        accountType: isCreator ? "creator" : "founder",
+        versionId: compareVersion?.id as Id<"creatorVideoVersion">,
+      }),
+      enabled: isCompareMode && !!compareVersion,
+    });
+
+  // Helper function to toggle compare mode
+  const handleToggleCompareMode = () => {
+    if (isCompareMode) {
+      setIsCompareMode(false);
+      setCompareVersion(null);
+      setCompareCurrentTime(0);
+      setCompareVideoDuration(null);
+    } else {
+      setIsCompareMode(true);
+      // Set default compare version to the first available version that's not the active one
+      const availableVersions = project.versions.filter(
+        (v) => v.id !== activeVersion.id,
+      );
+      if (availableVersions.length > 0) {
+        setCompareVersion(availableVersions[0]);
+      }
+    }
+  };
+
+  const handleCompareVersionSelect = (version: VideoVersion) => {
+    setCompareVersion(version);
+    setCompareCurrentTime(0);
+    setCompareVideoDuration(null);
+  };
 
   const handleShowCommentForm = (
     time: number,
@@ -407,7 +282,15 @@ export const VideoFeedbackDetail = ({
     setShowCommentForm(true);
   };
 
-  const handleAddComment = async (content: string) => {
+  const handleAddComment = async (
+    content: string,
+    attachments?: Array<{
+      storageId: Id<"_storage">;
+      name: string;
+      type: string;
+      size: number;
+    }>,
+  ) => {
     if (!commentFormData) return;
 
     try {
@@ -419,6 +302,7 @@ export const VideoFeedbackDetail = ({
           start: commentFormData.time ?? commentFormData.range?.start,
           end: commentFormData.range?.end,
         },
+        attachments,
       });
 
       toast({
@@ -450,6 +334,12 @@ export const VideoFeedbackDetail = ({
   const handleReply = async (
     commentId: Id<"creatorVideoComments">,
     content: string,
+    attachments?: Array<{
+      storageId: Id<"_storage">;
+      name: string;
+      type: string;
+      size: number;
+    }>,
   ) => {
     try {
       await addComment({
@@ -461,6 +351,7 @@ export const VideoFeedbackDetail = ({
           start: 0,
           end: 0,
         },
+        attachments,
       });
       toast({
         title: "Reply added",
@@ -704,7 +595,14 @@ export const VideoFeedbackDetail = ({
                 }}
                 disabled={!uploadFormData.videoFile || isUploadingVersion}
               >
-                {isUploadingVersion ? "Uploading..." : "Upload Version"}
+                {isUploadingVersion ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  "Upload Version"
+                )}
               </Button>
               <Button
                 variant="outline"
@@ -741,6 +639,47 @@ export const VideoFeedbackDetail = ({
                 </Button>
               ))}
             </div>
+
+            {/* Compare Versions Button */}
+            {project.versions.length > 1 && (
+              <Button
+                size="sm"
+                variant={isCompareMode ? "default" : "outline"}
+                onClick={handleToggleCompareMode}
+              >
+                {isCompareMode ? "Exit Compare" : "Compare Versions"}
+              </Button>
+            )}
+
+            {/* Compare Version Selector */}
+            {isCompareMode && compareVersion && (
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-primary/60">Compare with:</span>
+                <div className="flex gap-2">
+                  {project.versions
+                    .filter((v) => v.id !== activeVersion.id)
+                    .map((version) => {
+                      const originalIndex = project.versions.findIndex(
+                        (v) => v.id === version.id,
+                      );
+                      return (
+                        <Button
+                          key={version.id}
+                          size="sm"
+                          variant={
+                            version.id === compareVersion.id
+                              ? "default"
+                              : "outline"
+                          }
+                          onClick={() => handleCompareVersionSelect(version)}
+                        >
+                          v{originalIndex + 1}
+                        </Button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Status Management */}
@@ -787,35 +726,155 @@ export const VideoFeedbackDetail = ({
 
       {/* Main video interface - 2-column layout with equal heights */}
       {activeVersion && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[500px] pb-48">
-          {/* Video Section - Fixed height container */}
-          <div className="flex flex-col space-y-4 h-full">
-            <VideoPlayer
-              version={activeVersion}
-              videoDuration={videoDuration}
-              comments={commentsResults?.comments ?? []}
-              onTimeUpdate={setCurrentTime}
-              currentTime={currentTime}
-              selectedRange={selectedRange}
-              onRangeSelect={setSelectedRange}
-              onShowCommentForm={handleShowCommentForm}
-              onDurationLoaded={handleVideoDurationLoaded}
-              onExposeSeekFunction={(seekFn) => {
-                videoPlayerSeekRef.current = seekFn;
-              }}
-            />
+        <div
+          className={`grid gap-6 min-w-fit pb-48 ${
+            isCompareMode
+              ? "grid-cols-1 lg:grid-cols-3 h-[500px]"
+              : "grid-cols-1 lg:grid-cols-2 h-[500px]"
+          }`}
+        >
+          {/* Video Section(s) - Fixed height container */}
+          <div
+            className={`flex ${isCompareMode ? "lg:col-span-2" : "flex-col"} h-full ${
+              isCompareMode ? "gap-4" : "space-y-4"
+            }`}
+          >
+            {/* Primary Video */}
+            <div
+              className={`${isCompareMode ? "flex-1" : "w-full"} flex flex-col`}
+            >
+              {isCompareMode && (
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-medium text-primary">
+                    Version{" "}
+                    {project.versions.findIndex(
+                      (v) => v.id === activeVersion.id,
+                    ) + 1}
+                    {activeVersion.status && (
+                      <span className="ml-2">
+                        <StatusBadge status={activeVersion.status} />
+                      </span>
+                    )}
+                  </h3>
+                </div>
+              )}
+              <div className="flex-1">
+                <VideoPlayer
+                  version={activeVersion}
+                  videoDuration={videoDuration}
+                  comments={commentsResults?.comments ?? []}
+                  onTimeUpdate={setCurrentTime}
+                  currentTime={currentTime}
+                  selectedRange={selectedRange}
+                  onRangeSelect={setSelectedRange}
+                  onShowCommentForm={handleShowCommentForm}
+                  onDurationLoaded={handleVideoDurationLoaded}
+                  onExposeSeekFunction={(seekFn) => {
+                    videoPlayerSeekRef.current = seekFn;
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Comparison Video */}
+            {isCompareMode && compareVersion && (
+              <div className="flex-1 flex flex-col">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-medium text-primary">
+                    Version{" "}
+                    {project.versions.findIndex(
+                      (v) => v.id === compareVersion.id,
+                    ) + 1}
+                    {compareVersion.status && (
+                      <span className="ml-2">
+                        <StatusBadge status={compareVersion.status} />
+                      </span>
+                    )}
+                  </h3>
+                </div>
+                <div className="flex-1">
+                  <VideoPlayer
+                    version={compareVersion}
+                    videoDuration={compareVideoDuration}
+                    comments={compareCommentsResults?.comments ?? []}
+                    onTimeUpdate={setCompareCurrentTime}
+                    currentTime={compareCurrentTime}
+                    selectedRange={null}
+                    onRangeSelect={() => {}} // Disable range selection on compare video
+                    onShowCommentForm={(time, position) => {
+                      // Handle comment form for compare video
+                      setCommentFormData({ time, position });
+                      setShowCommentForm(true);
+                    }}
+                    onDurationLoaded={(duration) =>
+                      setCompareVideoDuration(duration)
+                    }
+                    onExposeSeekFunction={(seekFn) => {
+                      compareVideoPlayerSeekRef.current = seekFn;
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Comments Section - Fixed height with scrollable content */}
-          <div className="h-full overflow-hidden">
+          <div
+            className="h-full overflow-auto min-w-0"
+            style={{ minWidth: "400px" }}
+          >
             <CommentSidebar
-              comments={commentsResults?.comments ?? []}
+              comments={
+                isCompareMode && compareCommentsResults
+                  ? [
+                      ...(commentsResults?.comments ?? []).map((comment) => ({
+                        ...comment,
+                        _versionInfo: {
+                          versionNumber:
+                            project.versions.findIndex(
+                              (v) => v.id === activeVersion.id,
+                            ) + 1,
+                          versionId: activeVersion.id,
+                        },
+                      })),
+                      ...(compareCommentsResults.comments ?? []).map(
+                        (comment) => ({
+                          ...comment,
+                          _versionInfo: {
+                            versionNumber:
+                              project.versions.findIndex(
+                                (v) => v.id === (compareVersion?.id || ""),
+                              ) + 1,
+                            versionId: compareVersion?.id || "",
+                          },
+                        }),
+                      ),
+                    ].sort(
+                      (a, b) =>
+                        (a.timestampRange?.start || 0) -
+                        (b.timestampRange?.start || 0),
+                    )
+                  : (commentsResults?.comments ?? [])
+              }
               appFounders={appFounders ?? []}
               onReply={handleReply}
-              onSeekToComment={handleSeekToComment}
+              onSeekToComment={(time) => {
+                // In compare mode, seek both videos to the same time
+                handleSeekToComment(time);
+                if (isCompareMode && compareVideoPlayerSeekRef.current) {
+                  setCompareCurrentTime(time);
+                  compareVideoPlayerSeekRef.current(time);
+                }
+              }}
               onDeleteComment={handleDeleteComment}
               onEditComment={handleEditComment}
               currentUser={user as Doc<"users"> | undefined}
+              isCompareMode={isCompareMode}
+              isLoading={
+                isCompareMode
+                  ? commentsLoading || compareCommentsLoading
+                  : commentsLoading
+              }
             />
           </div>
         </div>
