@@ -101,11 +101,14 @@ function ApplyPartnership() {
                     onClick={() => setSelectedApp(app)}
                   >
                     <div className="flex items-center gap-3">
-                      {app.logo ? (
-                        <div dangerouslySetInnerHTML={{ __html: app.logo }} />
-                      ) : (
-                        <div className="h-8 w-8 rounded-full bg-gradient-to-br from-purple-400 from-10% via-pink-300 to-red-500" />
-                      )}
+                      <img
+                        className="h-8 w-8 rounded-full object-cover"
+                        alt={app.name}
+                        src={
+                          app.logo ??
+                          `https://api.dicebear.com/9.x/shapes/svg?seed=${app._id}`
+                        }
+                      />
                       <div className="flex-1">
                         <h3 className="text-lg font-semibold text-primary">
                           {app.name}

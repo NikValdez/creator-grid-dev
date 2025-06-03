@@ -498,6 +498,7 @@ export const acceptOrRejectCreatorInvite = mutation({
       if (!creator) {
         const creatorId = await ctx.db.insert("creators", {
           userId,
+          isPublic: true,
         });
         creator = await ctx.db.get(creatorId);
         if (!creator) {

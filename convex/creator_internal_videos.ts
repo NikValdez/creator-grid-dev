@@ -329,6 +329,7 @@ export const addVersionComment = mutation({
         }),
       ),
     ),
+    drawing: v.optional(v.string()), // SVG string for drawings
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -367,6 +368,7 @@ export const addVersionComment = mutation({
       replyTo: args.replyTo,
       timestampRange: args.timestampRange,
       attachments: args.attachments,
+      drawing: args.drawing,
     });
 
     if (args.accountType === "creator") {
@@ -462,6 +464,7 @@ export const deleteVersionComment = mutation({
     await ctx.db.patch(args.commentId, {
       message: "This comment has been deleted",
       attachments: undefined,
+      drawing: undefined,
     });
 
     return {

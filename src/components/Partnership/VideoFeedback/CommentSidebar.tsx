@@ -1,4 +1,5 @@
 import {
+  Brush,
   Clock,
   Download,
   Edit3,
@@ -60,6 +61,7 @@ interface CommentSidebarProps {
   currentUser: Doc<"users"> | undefined;
   isCompareMode?: boolean;
   isLoading?: boolean;
+  onDrawingDisplay?: (drawing: string | null) => void;
 }
 
 // Move RenderReplies component outside to prevent recreation on re-renders
@@ -142,289 +144,295 @@ const RenderReplies = ({
   getFileIcon: (type: string) => JSX.Element;
   formatFileSize: (bytes: number) => string;
   canSubmitReply: (commentId: string) => boolean;
-}) => (
-  <div
-    className={`mt-3 space-y-2 min-w-0${
-      depth === 0
-        ? "pl-4 border-l border-border"
-        : "pl-2 ml-2 border-l border-border/50"
-    }`}
-  >
-    {replies.map((reply) => (
-      <div key={reply._id} className="space-y-2 min-w-0">
-        <div className="flex gap-2 min-w-0">
-          <div className="h-6 w-6 rounded-full bg-secondary flex items-center justify-center text-xs">
-            {(reply.author as Doc<"users">).name?.charAt(0)}
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium">
-                  {(reply.author as Doc<"users">).name?.split(" ")[0]}
-                </span>
-                <Badge
-                  variant={
-                    appFounders.includes((reply.author as Doc<"users">)._id)
-                      ? "default"
-                      : "secondary"
-                  }
-                  className="text-xs py-0"
-                >
-                  {appFounders.includes((reply.author as Doc<"users">)._id)
-                    ? "Founder"
-                    : "Creator"}
-                </Badge>
-              </div>
-            </div>
+}) => {
+  // Filter out deleted replies
+  const visibleReplies = replies.filter(
+    (reply) => reply.message !== "This comment has been deleted",
+  );
 
-            {showEditForm[reply._id] ? (
-              <div className="space-y-2">
-                <Textarea
-                  value={editContent[reply._id] || ""}
-                  onChange={(e) =>
-                    setEditContent((prev) => ({
-                      ...prev,
-                      [reply._id]: e.target.value,
-                    }))
-                  }
-                  className="min-h-[50px] text-xs"
-                />
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => handleEdit(reply._id)}
-                    className="h-6 text-xs"
-                  >
-                    Save
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setShowEditForm((prev) => ({
-                        ...prev,
-                        [reply._id]: false,
-                      }))
+  return (
+    <div
+      className={`mt-3 space-y-2 min-w-0${
+        depth === 0
+          ? "pl-4 border-l border-border"
+          : "pl-2 ml-2 border-l border-border/50"
+      }`}
+    >
+      {visibleReplies.map((reply) => (
+        <div key={reply._id} className="space-y-2 min-w-0">
+          <div className="flex gap-2 min-w-0">
+            <div className="h-6 w-6 rounded-full bg-secondary flex items-center justify-center text-xs">
+              {(reply.author as Doc<"users">).name?.charAt(0)}
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center justify-between mb-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium">
+                    {(reply.author as Doc<"users">).name?.split(" ")[0]}
+                  </span>
+                  <Badge
+                    variant={
+                      appFounders.includes((reply.author as Doc<"users">)._id)
+                        ? "default"
+                        : "secondary"
                     }
-                    className="h-6 text-xs"
+                    className="text-xs py-0"
                   >
-                    Cancel
-                  </Button>
+                    {appFounders.includes((reply.author as Doc<"users">)._id)
+                      ? "Founder"
+                      : "Creator"}
+                  </Badge>
                 </div>
               </div>
-            ) : (
-              <>
-                <p
-                  className={`text-xs text-primary mb-1 ${reply.message === "This comment has been deleted" ? "italic text-gray-500" : ""}`}
-                >
-                  {reply.message}
-                </p>
 
-                {/* Display attachments for replies */}
-                {reply.attachments && reply.attachments.length > 0 && (
-                  <div className="space-y-1 mb-2">
-                    {reply.attachments.map((attachment, index) => (
-                      <AttachmentPreview key={index} attachment={attachment} />
+              {showEditForm[reply._id] ? (
+                <div className="space-y-2">
+                  <Textarea
+                    value={editContent[reply._id] || ""}
+                    onChange={(e) =>
+                      setEditContent((prev) => ({
+                        ...prev,
+                        [reply._id]: e.target.value,
+                      }))
+                    }
+                    className="min-h-[50px] text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => handleEdit(reply._id)}
+                      className="h-6 text-xs"
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setShowEditForm((prev) => ({
+                          ...prev,
+                          [reply._id]: false,
+                        }))
+                      }
+                      className="h-6 text-xs"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-primary mb-1">{reply.message}</p>
+
+                  {/* Display attachments for replies */}
+                  {reply.attachments && reply.attachments.length > 0 && (
+                    <div className="space-y-1 mb-2">
+                      {reply.attachments.map((attachment, index) => (
+                        <AttachmentPreview
+                          key={index}
+                          attachment={attachment}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setShowReplyForm((prev) => ({
+                          ...prev,
+                          [reply._id]: !prev[reply._id],
+                        }))
+                      }
+                      className="h-5 px-2 text-xs"
+                    >
+                      <Reply className="h-2 w-2 mr-1" />
+                      Reply
+                    </Button>
+                    {currentUser &&
+                      (reply.author as Doc<"users">)._id ===
+                        currentUser._id && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => startEdit(reply._id, reply.message)}
+                            className="h-5 px-2 text-xs"
+                          >
+                            <Edit3 className="h-2 w-2 mr-1" />
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleDelete(reply._id)}
+                            className="h-5 px-2 text-xs text-red-600 hover:text-red-700"
+                          >
+                            <Trash2 className="h-2 w-2 mr-1" />
+                            Delete
+                          </Button>
+                        </>
+                      )}
+                    <span className="text-xs text-primary/60 ml-auto">
+                      {formatDistance(reply._creationTime, new Date(), {
+                        addSuffix: true,
+                      })}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {showReplyForm[reply._id] && (
+            <div className="ml-8 space-y-2">
+              <Textarea
+                placeholder="Write a reply..."
+                value={replyContent[reply._id] || ""}
+                onChange={(e) =>
+                  setReplyContent((prev) => ({
+                    ...prev,
+                    [reply._id]: e.target.value,
+                  }))
+                }
+                className="min-h-[50px] text-xs"
+              />
+
+              {/* Reply attachments preview */}
+              {replyAttachments[reply._id] &&
+                replyAttachments[reply._id].length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-primary/60">
+                      Attachments
+                    </div>
+                    {replyAttachments[reply._id].map((attachment, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-2 p-2 bg-gray-50 dark:bg-gray-700 rounded border"
+                      >
+                        {getFileIcon(attachment.file.type)}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-medium truncate">
+                            {attachment.file.name}
+                          </div>
+                          <div className="text-xs text-primary/60">
+                            {formatFileSize(attachment.file.size)}
+                          </div>
+                        </div>
+                        {attachment.uploading ? (
+                          <div className="flex items-center gap-1 text-xs text-primary/60">
+                            <Loader2 className="h-2 w-2 animate-spin" />
+                            Uploading...
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() =>
+                              removeReplyAttachment(reply._id, index)
+                            }
+                            className="text-gray-400 hover:text-red-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 )}
 
-                <div className="flex items-center gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setShowReplyForm((prev) => ({
-                        ...prev,
-                        [reply._id]: !prev[reply._id],
-                      }))
-                    }
-                    className="h-5 px-2 text-xs"
-                  >
-                    <Reply className="h-2 w-2 mr-1" />
-                    Reply
-                  </Button>
-                  {currentUser &&
-                    (reply.author as Doc<"users">)._id === currentUser._id &&
-                    reply.message !== "This comment has been deleted" && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => startEdit(reply._id, reply.message)}
-                          className="h-5 px-2 text-xs"
-                        >
-                          <Edit3 className="h-2 w-2 mr-1" />
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDelete(reply._id)}
-                          className="h-5 px-2 text-xs text-red-600 hover:text-red-700"
-                        >
-                          <Trash2 className="h-2 w-2 mr-1" />
-                          Delete
-                        </Button>
-                      </>
-                    )}
-                  <span className="text-xs text-primary/60 ml-auto">
-                    {formatDistance(reply._creationTime, new Date(), {
-                      addSuffix: true,
-                    })}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-
-        {showReplyForm[reply._id] && (
-          <div className="ml-8 space-y-2">
-            <Textarea
-              placeholder="Write a reply..."
-              value={replyContent[reply._id] || ""}
-              onChange={(e) =>
-                setReplyContent((prev) => ({
-                  ...prev,
-                  [reply._id]: e.target.value,
-                }))
-              }
-              className="min-h-[50px] text-xs"
-            />
-
-            {/* Reply attachments preview */}
-            {replyAttachments[reply._id] &&
-              replyAttachments[reply._id].length > 0 && (
-                <div className="space-y-1">
-                  <div className="text-xs font-medium text-primary/60">
-                    Attachments
-                  </div>
-                  {replyAttachments[reply._id].map((attachment, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center gap-2 p-2 bg-gray-50 dark:bg-gray-700 rounded border"
-                    >
-                      {getFileIcon(attachment.file.type)}
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs font-medium truncate">
-                          {attachment.file.name}
-                        </div>
-                        <div className="text-xs text-primary/60">
-                          {formatFileSize(attachment.file.size)}
-                        </div>
-                      </div>
-                      {attachment.uploading ? (
-                        <div className="flex items-center gap-1 text-xs text-primary/60">
-                          <Loader2 className="h-2 w-2 animate-spin" />
-                          Uploading...
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() =>
-                            removeReplyAttachment(reply._id, index)
-                          }
-                          className="text-gray-400 hover:text-red-600"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  const input = replyFileInputRefs.current[reply._id];
-                  if (input) input.click();
-                }}
-                disabled={isUploadingReply[reply._id]}
-                className="h-6 text-xs"
-              >
-                <Paperclip className="h-2 w-2 mr-1" />
-                Attach
-              </Button>
-              <input
-                ref={(el) => {
-                  replyFileInputRefs.current[reply._id] = el;
-                }}
-                type="file"
-                multiple
-                accept="image/*,video/*,.pdf,.doc,.docx,.txt"
-                className="hidden"
-                onChange={(e) =>
-                  handleReplyFileSelect(reply._id, e.target.files)
-                }
-              />
-              <Button
-                size="sm"
-                onClick={() => handleReply(reply._id)}
-                disabled={!canSubmitReply(reply._id)}
-                className="h-6 text-xs"
-              >
-                Reply
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setShowReplyForm((prev) => ({
-                    ...prev,
-                    [reply._id]: false,
-                  }));
-                  // Clear reply data when canceling
-                  setReplyContent((prev) => ({ ...prev, [reply._id]: "" }));
-                  setReplyAttachments((prev) => ({
-                    ...prev,
-                    [reply._id]: [],
-                  }));
-                }}
-                className="h-6 text-xs"
-              >
-                Cancel
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const input = replyFileInputRefs.current[reply._id];
+                    if (input) input.click();
+                  }}
+                  disabled={isUploadingReply[reply._id]}
+                  className="h-6 text-xs"
+                >
+                  <Paperclip className="h-2 w-2 mr-1" />
+                  Attach
+                </Button>
+                <input
+                  ref={(el) => {
+                    replyFileInputRefs.current[reply._id] = el;
+                  }}
+                  type="file"
+                  multiple
+                  accept="image/*,video/*,.pdf,.doc,.docx,.txt"
+                  className="hidden"
+                  onChange={(e) =>
+                    handleReplyFileSelect(reply._id, e.target.files)
+                  }
+                />
+                <Button
+                  size="sm"
+                  onClick={() => handleReply(reply._id)}
+                  disabled={!canSubmitReply(reply._id)}
+                  className="h-6 text-xs"
+                >
+                  Reply
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setShowReplyForm((prev) => ({
+                      ...prev,
+                      [reply._id]: false,
+                    }));
+                    // Clear reply data when canceling
+                    setReplyContent((prev) => ({ ...prev, [reply._id]: "" }));
+                    setReplyAttachments((prev) => ({
+                      ...prev,
+                      [reply._id]: [],
+                    }));
+                  }}
+                  className="h-6 text-xs"
+                >
+                  Cancel
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Recursively render nested replies */}
-        {reply.replies && reply.replies.length > 0 && (
-          <RenderReplies
-            replies={reply.replies}
-            depth={depth + 1}
-            appFounders={appFounders}
-            currentUser={currentUser}
-            replyContent={replyContent}
-            setReplyContent={setReplyContent}
-            showReplyForm={showReplyForm}
-            setShowReplyForm={setShowReplyForm}
-            editContent={editContent}
-            setEditContent={setEditContent}
-            showEditForm={showEditForm}
-            setShowEditForm={setShowEditForm}
-            replyAttachments={replyAttachments}
-            setReplyAttachments={setReplyAttachments}
-            isUploadingReply={isUploadingReply}
-            replyFileInputRefs={replyFileInputRefs}
-            handleReply={handleReply}
-            handleReplyFileSelect={handleReplyFileSelect}
-            removeReplyAttachment={removeReplyAttachment}
-            handleEdit={handleEdit}
-            handleDelete={handleDelete}
-            startEdit={startEdit}
-            getFileIcon={getFileIcon}
-            formatFileSize={formatFileSize}
-            canSubmitReply={canSubmitReply}
-          />
-        )}
-      </div>
-    ))}
-  </div>
-);
+          {/* Recursively render nested replies */}
+          {reply.replies && reply.replies.length > 0 && (
+            <RenderReplies
+              replies={reply.replies}
+              depth={depth + 1}
+              appFounders={appFounders}
+              currentUser={currentUser}
+              replyContent={replyContent}
+              setReplyContent={setReplyContent}
+              showReplyForm={showReplyForm}
+              setShowReplyForm={setShowReplyForm}
+              editContent={editContent}
+              setEditContent={setEditContent}
+              showEditForm={showEditForm}
+              setShowEditForm={setShowEditForm}
+              replyAttachments={replyAttachments}
+              setReplyAttachments={setReplyAttachments}
+              isUploadingReply={isUploadingReply}
+              replyFileInputRefs={replyFileInputRefs}
+              handleReply={handleReply}
+              handleReplyFileSelect={handleReplyFileSelect}
+              removeReplyAttachment={removeReplyAttachment}
+              handleEdit={handleEdit}
+              handleDelete={handleDelete}
+              startEdit={startEdit}
+              getFileIcon={getFileIcon}
+              formatFileSize={formatFileSize}
+              canSubmitReply={canSubmitReply}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 export const CommentSidebar = ({
   comments,
@@ -654,10 +662,15 @@ export const CommentSidebar = ({
     (a, b) => b._creationTime - a._creationTime,
   );
 
+  // Filter out deleted comments
+  const visibleComments = sortedComments.filter(
+    (comment) => comment.message !== "This comment has been deleted",
+  );
+
   return (
     <div className="flex flex-col h-full" style={{ minWidth: "350px" }}>
       <h3 className="font-medium text-primary mb-4 flex-shrink-0">
-        Comments ({comments.length})
+        Comments ({visibleComments.length})
       </h3>
 
       <div className="flex-1 overflow-auto space-y-4 pr-2 scrollbar-hide [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] min-w-0">
@@ -670,7 +683,7 @@ export const CommentSidebar = ({
               <p className="text-sm">Loading comments...</p>
             </div>
           </Card>
-        ) : sortedComments.length === 0 ? (
+        ) : visibleComments.length === 0 ? (
           <Card className="p-6 text-center">
             <div className="text-primary/60">
               <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-secondary flex items-center justify-center">
@@ -685,7 +698,7 @@ export const CommentSidebar = ({
             </div>
           </Card>
         ) : (
-          sortedComments.map((comment) => (
+          visibleComments.map((comment) => (
             <Card key={comment._id} className="p-4 min-w-0 overflow-x-auto">
               <div className="flex gap-3 min-w-0">
                 <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-sm font-medium">
@@ -717,6 +730,16 @@ export const CommentSidebar = ({
                       {isCompareMode && comment._versionInfo && (
                         <Badge variant="outline" className="text-xs">
                           v{comment._versionInfo.versionNumber}
+                        </Badge>
+                      )}
+                      {/* Drawing indicator */}
+                      {comment.drawing && (
+                        <Badge
+                          variant="outline"
+                          className="text-xs flex items-center gap-1"
+                        >
+                          <Brush className="h-3 w-3" />
+                          Drawing
                         </Badge>
                       )}
                       <Button
@@ -769,9 +792,7 @@ export const CommentSidebar = ({
                       </div>
                     </div>
                   ) : (
-                    <p
-                      className={`text-sm text-primary mb-2 ${comment.message === "This comment has been deleted" ? "italic text-gray-500" : ""}`}
-                    >
+                    <p className="text-sm text-primary mb-2">
                       {comment.message}
                     </p>
                   )}
@@ -805,8 +826,7 @@ export const CommentSidebar = ({
                     </Button>
                     {currentUser &&
                       (comment.author as Doc<"users">)._id ===
-                        currentUser._id &&
-                      comment.message !== "This comment has been deleted" && (
+                        currentUser._id && (
                         <>
                           <Button
                             size="sm"

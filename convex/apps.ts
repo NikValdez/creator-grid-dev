@@ -40,6 +40,7 @@ export const updateApp = mutation({
     appId: v.id("apps"),
     description: v.optional(v.string()),
     website: v.optional(v.string()),
+    logo: v.optional(v.union(v.string(), v.id("_storage"))),
     iosAppStoreLink: v.optional(v.string()),
     androidAppStoreLink: v.optional(v.string()),
     testflight: v.optional(v.string()),
@@ -84,6 +85,7 @@ export const updateApp = mutation({
       budgetFlatFeeMin: args.budgetFlatFeeMin ?? existingApp?.budgetFlatFeeMin,
       budgetFlatFeeMax: args.budgetFlatFeeMax ?? existingApp?.budgetFlatFeeMax,
       status: args.status ?? existingApp?.status,
+      logo: args.logo ?? existingApp?.logo,
     });
   },
 });

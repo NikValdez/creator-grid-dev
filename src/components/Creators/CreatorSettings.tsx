@@ -55,10 +55,12 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
       });
     },
   });
-  const { mutateAsync: updateBio } = useMutation({
+  const { mutateAsync: updateCreator } = useMutation({
     mutationFn: useConvexMutation(api.creators.updateCreator),
   });
   const [localBio, setLocalBio] = useState(creator?.bio ?? "");
+
+  const [localIsPublic, setLocalIsPublic] = useState(creator?.isPublic ?? true);
 
   const showSocialsRecommendation =
     creatorId &&
@@ -66,7 +68,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
 
   // Update local state immediately but debounce the API call
   const debouncedUpdateBio = useDebouncedCallback(async (newBio: string) => {
-    await updateBio({
+    await updateCreator({
       bio: newBio,
     });
   }, 1000);
@@ -75,6 +77,11 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
   useEffect(() => {
     setLocalBio(creator?.bio ?? "");
   }, [creator?.bio]);
+
+  // Update localIsPublic when creator data changes
+  useEffect(() => {
+    setLocalIsPublic(creator?.isPublic ?? true);
+  }, [creator?.isPublic]);
 
   const handleRemoveSocialAccount = async (
     platform: "instagram" | "tiktok" | "youtube",
@@ -120,15 +127,14 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             htmlFor="avatar_field"
             className="group relative flex cursor-pointer overflow-hidden rounded-full transition active:scale-95"
           >
-            {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                className="h-20 w-20 rounded-full object-cover"
-                alt={user.name ?? user.email}
-              />
-            ) : (
-              <div className="h-20 w-20 rounded-full bg-gradient-to-br from-lime-400 from-10% via-cyan-300 to-blue-500" />
-            )}
+            <img
+              src={
+                user.avatarUrl ??
+                `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
+              }
+              className="h-20 w-20 rounded-full object-cover"
+              alt={user.name ?? user.email}
+            />
             <div className="absolute z-10 hidden h-full w-full items-center justify-center bg-primary/40 group-hover:flex">
               <Upload className="h-6 w-6 text-secondary" />
             </div>
@@ -448,16 +454,16 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
       {/* Bio */}
       <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
         <div className="flex flex-col gap-2 p-6">
-          <h2 className="text-xl font-medium text-primary">Bio</h2>
+          <h2 className="text-xl font-medium text-primary">Profile</h2>
           <p className="text-sm font-normal text-primary/60">
-            Tell others about yourself and what kind of content you create
+            Manage your creator profile information and visibility
           </p>
         </div>
 
-        <div className="flex w-full flex-col gap-4 p-6 pt-0">
+        <div className="flex w-full flex-col gap-6 p-6 pt-0">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="bio" className="text-sm font-medium text-primary">
-              Your Bio
+              Bio
             </label>
             <textarea
               id="bio"
@@ -470,13 +476,43 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
                 debouncedUpdateBio(newBio);
               }}
             />
+            <p className="text-xs text-primary/40">
+              Your bio will be visible to app founders when you apply to create
+              content
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-border pt-6">
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="isPublic"
+                className="text-sm font-medium text-primary"
+              >
+                {localIsPublic ? "Public Profile" : "Private Profile"}
+              </label>
+              <p className="text-sm text-primary/60">
+                {localIsPublic
+                  ? "Your profile is visible to app founders and can be discovered"
+                  : "Your profile is hidden from discovery but you can still apply to partnerships"}
+              </p>
+            </div>
+            <Switch
+              id="isPublic"
+              checked={localIsPublic}
+              onCheckedChange={async (checked) => {
+                setLocalIsPublic(checked);
+                await updateCreator({
+                  isPublic: checked,
+                });
+              }}
+            />
           </div>
         </div>
 
         <div className="flex min-h-14 w-full items-center justify-between rounded-lg rounded-t-none border-t border-border bg-secondary px-6 dark:bg-card">
           <p className="text-sm font-normal text-primary/60">
-            Your bio will be visible to app founders when you apply to create
-            content
+            Making your profile private won't affect existing partnerships or
+            applications
           </p>
         </div>
       </div>

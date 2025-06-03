@@ -1,9 +1,16 @@
-import { Doc } from "@cvx/_generated/dataModel";
-import { MessageSquarePlus, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import {
+  MessageSquarePlus,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Comment } from "@/types/types";
+import { Doc } from "@cvx/_generated/dataModel";
 import { VideoVersion } from "@/types/types";
 import { formatTime } from "@/utils/format";
 
@@ -22,6 +29,11 @@ interface VideoPlayerProps {
   ) => void;
   onDurationLoaded?: (duration: number) => void;
   onExposeSeekFunction: (seekFn: (time: number) => void) => void;
+  activeDrawing?: string | null;
+  onDrawingDisplay?: (drawing: string | null) => void;
+  onExposeVideoFrame?: (
+    getFrameFn: (targetTimestamp?: number) => string | null,
+  ) => void;
 }
 
 export const VideoPlayer = ({
@@ -35,9 +47,13 @@ export const VideoPlayer = ({
   onShowCommentForm,
   onDurationLoaded,
   onExposeSeekFunction,
+  activeDrawing,
+  onDrawingDisplay,
+  onExposeVideoFrame,
 }: VideoPlayerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
+  const videoContainerRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
@@ -76,11 +92,46 @@ export const VideoPlayer = ({
     }
   };
 
-  // Expose seekTo function to parent component
+  const captureVideoFrame = (targetTimestamp?: number): string | null => {
+    const video = videoRef.current;
+    if (!video) {
+      console.log("No video element found");
+      return null;
+    }
+
+    // Accept readyState 1 (metadata loaded) or higher
+    if (video.readyState < 1) {
+      console.log("Video not ready, readyState:", video.readyState);
+      return null;
+    }
+
+    // Use the target timestamp if provided, otherwise use current time
+    const timestamp =
+      targetTimestamp !== undefined ? targetTimestamp : video.currentTime;
+
+    // Video info that can be used to recreate the frame
+    const videoInfo = {
+      src: version.videoUrl,
+      currentTime: timestamp, // Use the specific timestamp for the comment
+      videoWidth: video.videoWidth || 640, // fallback dimensions
+      videoHeight: video.videoHeight || 360,
+      aspectRatio:
+        video.videoWidth && video.videoHeight
+          ? video.videoWidth / video.videoHeight
+          : 16 / 9,
+    };
+
+    console.log("Captured video info for timestamp", timestamp, ":", videoInfo);
+    return JSON.stringify(videoInfo);
+  };
+
+  // Expose functions to parent component
   useEffect(() => {
-    // Expose the seekTo function to the parent component
     onExposeSeekFunction(seekTo);
-  }, [onExposeSeekFunction]);
+    if (onExposeVideoFrame) {
+      onExposeVideoFrame(captureVideoFrame);
+    }
+  }, [onExposeSeekFunction, onExposeVideoFrame]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -291,16 +342,80 @@ export const VideoPlayer = ({
     ? (currentTime / videoDuration) * 100
     : 0;
 
+  // Automatic drawing display based on timestamp
+  useEffect(() => {
+    if (!videoDuration || !onDrawingDisplay) return;
+
+    // Filter out deleted comments and find comment with drawing that matches current time
+    const visibleComments = comments.filter(
+      (comment) => comment.message !== "This comment has been deleted",
+    );
+    const activeComment = visibleComments.find((comment) => {
+      if (!comment.drawing) return false;
+
+      const start = comment.timestampRange.start;
+      const end = comment.timestampRange.end || start + 1; // Show for 1 second if no end time
+
+      return currentTime >= start && currentTime <= end;
+    });
+
+    if (activeComment?.drawing) {
+      onDrawingDisplay(activeComment.drawing);
+    } else if (!activeComment) {
+      // Clear drawing if no active comment
+      onDrawingDisplay(null);
+    }
+  }, [currentTime, comments, videoDuration, onDrawingDisplay]);
+
+  // Filter out deleted comments for timeline markers
+  const visibleComments = comments.filter(
+    (comment) => comment.message !== "This comment has been deleted",
+  );
+
   return (
     <div className="bg-black rounded-lg overflow-hidden h-full flex flex-col">
-      <div className="relative flex-1 flex items-center justify-center min-h-0">
+      <div
+        ref={videoContainerRef}
+        className="relative flex-1 flex items-center justify-center min-h-0"
+      >
         <video
           ref={videoRef}
           src={version.videoUrl}
-          className="max-h-[500px] max-w-full aspect-[9/16] object-cover"
+          className="max-h-[500px] max-w-full aspect-[9/16] object-cover cursor-pointer"
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
+          onClick={togglePlay}
+          crossOrigin="anonymous"
         />
+
+        {/* Drawing Overlay */}
+        {activeDrawing && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div
+              className="max-h-[500px] max-w-full aspect-[9/16] relative"
+              style={{
+                width: videoRef.current?.clientWidth || "100%",
+                height: videoRef.current?.clientHeight || "100%",
+              }}
+            >
+              <div
+                className="absolute inset-0 opacity-80"
+                dangerouslySetInnerHTML={{ __html: activeDrawing }}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                }}
+              />
+              {/* Close drawing overlay button */}
+              <button
+                onClick={() => onDrawingDisplay?.(null)}
+                className="absolute top-2 right-2 bg-black/50 text-white rounded-full p-1 hover:bg-black/70 pointer-events-auto"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Loading overlay */}
         {(isVideoLoading || videoDuration === null) && (
@@ -315,16 +430,19 @@ export const VideoPlayer = ({
         )}
 
         {/* Play overlay for when video is paused */}
-        {!isPlaying && !isVideoLoading && videoDuration !== null && (
-          <div
-            className="absolute inset-0 flex items-center justify-center bg-black/20 cursor-pointer"
-            onClick={togglePlay}
-          >
-            <div className="bg-white/90 rounded-full p-4">
-              <Play className="h-8 w-8 text-black" />
+        {!isPlaying &&
+          !isVideoLoading &&
+          videoDuration !== null &&
+          !activeDrawing && (
+            <div
+              className="absolute inset-0 flex items-center justify-center bg-black/20 cursor-pointer"
+              onClick={togglePlay}
+            >
+              <div className="bg-white/90 rounded-full p-4">
+                <Play className="h-8 w-8 text-black" />
+              </div>
             </div>
-          </div>
-        )}
+          )}
       </div>
 
       {/* Custom Controls - Fixed at bottom */}
@@ -374,21 +492,32 @@ export const VideoPlayer = ({
               />
             )}
 
-            {/* Comment markers */}
+            {/* Comment markers - only show visible (non-deleted) comments */}
             {videoDuration &&
-              comments.map((comment) => (
+              visibleComments.map((comment) => (
                 <div
                   key={comment._id}
-                  className="absolute top-0 w-1 h-full bg-red-500 cursor-pointer hover:bg-red-400 transition-colors"
+                  className={`absolute top-0 w-1 h-full cursor-pointer hover:bg-red-400 transition-colors ${
+                    comment.drawing ? "bg-orange-500" : "bg-red-500"
+                  }`}
                   style={{
                     left: `${(comment.timestampRange.start / (videoDuration || 0)) * 100}%`,
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
                     seekTo(comment.timestampRange.start);
+                    // If comment has drawing, show it
+                    if (comment.drawing && onDrawingDisplay) {
+                      onDrawingDisplay(comment.drawing);
+                    }
                   }}
-                  title={`${(comment.author as Doc<"users">).name?.split(" ")[0]}: ${comment.message.substring(0, 50)}${comment.message.length > 50 ? "..." : ""}`}
-                />
+                  title={`${(comment.author as Doc<"users">).name?.split(" ")[0]}: ${comment.message.substring(0, 50)}${comment.message.length > 50 ? "..." : ""}${comment.drawing ? " (has drawing)" : ""}`}
+                >
+                  {/* Drawing indicator */}
+                  {comment.drawing && (
+                    <div className="absolute -top-1 left-0 w-1 h-1 bg-orange-300 rounded-full"></div>
+                  )}
+                </div>
               ))}
 
             {/* Current time indicator */}

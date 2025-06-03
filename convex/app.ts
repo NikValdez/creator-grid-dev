@@ -57,7 +57,19 @@ export const getCurrentUser = query({
 
     const appsList = await Promise.all(
       appFounderList.map(async (appFounder) => {
-        return await ctx.db.get(appFounder.appId);
+        const app = await ctx.db.get(appFounder.appId);
+        if (!app) {
+          return null;
+        }
+        const logo =
+          app.logo?.includes("https://") || !app.logo
+            ? app.logo
+            : ((await ctx.storage.getUrl(app.logo as Id<"_storage">)) ??
+              `https://api.dicebear.com/9.x/shapes/svg?seed=${appFounder.appId}`);
+        return {
+          ...app,
+          logo,
+        };
       }),
     );
 

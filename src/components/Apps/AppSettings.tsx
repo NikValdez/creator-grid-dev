@@ -40,6 +40,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const logoFileInputRef = useRef<HTMLInputElement>(null);
   const { startUpload } = useUploadFiles(generateUploadUrl, {
     onUploadComplete: async (uploaded) => {
       if (fileInputRef.current) {
@@ -51,6 +52,18 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
       });
     },
   });
+  const { startUpload: startLogoUpload } = useUploadFiles(generateUploadUrl, {
+    onUploadComplete: async (uploaded) => {
+      if (logoFileInputRef.current) {
+        logoFileInputRef.current.value = "";
+      }
+      await updateApp({
+        appId,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        logo: (uploaded[0].response as any).storageId,
+      });
+    },
+  });
 
   const currentApp = user.appsList.find((app) => app._id === appId);
   const [appDetails, setAppDetails] = useState({
@@ -59,6 +72,9 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
     iosAppStoreLink: currentApp?.iosAppStoreLink ?? "",
     androidAppStoreLink: currentApp?.androidAppStoreLink ?? "",
   });
+  const [logoUrl, setLogoUrl] = useState(
+    typeof currentApp?.logo === "string" ? currentApp.logo : "",
+  );
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
 
   const debouncedUpdateApp = useDebouncedCallback(
@@ -115,6 +131,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
         iosAppStoreLink: currentApp.iosAppStoreLink ?? "",
         androidAppStoreLink: currentApp.androidAppStoreLink ?? "",
       });
+      setLogoUrl(typeof currentApp.logo === "string" ? currentApp.logo : "");
     }
   }, [currentApp]);
 
@@ -133,15 +150,14 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
             htmlFor="avatar_field"
             className="group relative flex cursor-pointer overflow-hidden rounded-full transition active:scale-95"
           >
-            {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                className="h-20 w-20 rounded-full object-cover"
-                alt={user.name ?? user.email}
-              />
-            ) : (
-              <div className="h-20 w-20 rounded-full bg-gradient-to-br from-purple-400 from-10% via-pink-300 to-red-500" />
-            )}
+            <img
+              src={
+                user.avatarUrl ??
+                `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
+              }
+              className="h-20 w-20 rounded-full object-cover"
+              alt={user.name ?? user.email}
+            />
             <div className="absolute z-10 hidden h-full w-full items-center justify-center bg-primary/40 group-hover:flex">
               <Upload className="h-6 w-6 text-secondary" />
             </div>
@@ -216,6 +232,130 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
                 debouncedUpdateApp(newDetails);
               }}
             />
+          </div>
+
+          {/* App Logo Section */}
+          <div className="flex flex-col gap-4 rounded-lg border border-border bg-secondary/50 p-4">
+            <div className="flex flex-col gap-2">
+              <h3 className="text-lg font-medium text-primary">App Logo</h3>
+              <p className="text-sm font-normal text-primary/60">
+                Upload a logo file or provide a URL to your app's logo
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              {/* Logo Preview and Upload */}
+              <div className="flex flex-col gap-3">
+                <label
+                  htmlFor="logo_field"
+                  className="group relative flex cursor-pointer overflow-hidden rounded-lg border-2 border-dashed border-border transition hover:border-primary"
+                >
+                  {currentApp?.logo ? (
+                    <div className="flex h-24 w-24 items-center justify-center">
+                      {typeof currentApp.logo === "string" ? (
+                        <img
+                          src={currentApp.logo}
+                          className="h-full w-full rounded-lg object-cover"
+                          alt={`${currentApp.name} logo`}
+                        />
+                      ) : (
+                        <img
+                          src={`${process.env.NEXT_PUBLIC_CONVEX_URL}/api/storage/${currentApp.logo}`}
+                          className="h-full w-full rounded-lg object-cover"
+                          alt={`${currentApp.name} logo`}
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex h-24 w-24 items-center justify-center bg-secondary">
+                      <Upload className="h-6 w-6 text-primary/60" />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 hidden items-center justify-center bg-primary/40 group-hover:flex">
+                    <Upload className="h-6 w-6 text-secondary" />
+                  </div>
+                </label>
+                <input
+                  ref={logoFileInputRef}
+                  id="logo_field"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={async (event) => {
+                    if (!event.target.files) {
+                      return;
+                    }
+                    const files = Array.from(event.target.files);
+                    if (files.length === 0) {
+                      return;
+                    }
+                    startLogoUpload(files);
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => logoFileInputRef.current?.click()}
+                >
+                  Upload File
+                </Button>
+              </div>
+
+              {/* URL Input */}
+              <div className="flex flex-1 flex-col gap-2">
+                <label
+                  htmlFor="logoUrl"
+                  className="text-sm font-medium text-primary"
+                >
+                  Or provide a URL
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    id="logoUrl"
+                    className="flex-1 rounded-md border border-border bg-transparent p-3 text-sm text-primary outline-none focus:border-primary"
+                    placeholder="https://example.com/logo.png"
+                    value={logoUrl}
+                    onChange={(e) => setLogoUrl(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      if (logoUrl.trim()) {
+                        await updateApp({
+                          appId,
+                          logo: logoUrl.trim(),
+                        });
+                      }
+                    }}
+                  >
+                    Save URL
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Remove Logo */}
+            {currentApp?.logo && (
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                className="w-fit"
+                onClick={async () => {
+                  await updateApp({
+                    appId,
+                    logo: "",
+                  });
+                  setLogoUrl("");
+                }}
+              >
+                Remove Logo
+              </Button>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">

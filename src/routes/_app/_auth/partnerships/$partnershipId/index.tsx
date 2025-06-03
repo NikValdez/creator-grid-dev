@@ -707,11 +707,10 @@ function PartnershipDetails() {
             </Button>
             <div className="flex flex-col">
               <div className="flex items-center gap-3">
-                <div
-                  className="h-6 w-6 text-primary"
-                  dangerouslySetInnerHTML={{
-                    __html: partnership?.app?.logo as string,
-                  }}
+                <img
+                  className="h-8 w-8 rounded-full object-cover"
+                  alt={partnership?.app?.name}
+                  src={partnership?.app?.logo}
                 />
                 <h1 className="text-2xl font-semibold text-primary">
                   {partnership?.app?.name} Partnership

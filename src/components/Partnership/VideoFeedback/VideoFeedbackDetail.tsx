@@ -53,7 +53,10 @@ export const VideoFeedbackDetail = ({
   const [compareVideoDuration, setCompareVideoDuration] = useState<
     number | null
   >(null);
+  const [activeDrawing, setActiveDrawing] = useState<string | null>(null);
   const compareVideoPlayerSeekRef = useRef<(time: number) => void>();
+  const videoFrameCaptureRef =
+    useRef<(targetTimestamp?: number) => string | null>();
   const { creatorId } = useAccount();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -62,6 +65,7 @@ export const VideoFeedbackDetail = ({
     time: number;
     position: { x: number; y: number };
     range?: { start: number; end: number };
+    videoFrame?: string;
   } | null>(null);
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [uploadFormData, setUploadFormData] = useState({
@@ -278,7 +282,49 @@ export const VideoFeedbackDetail = ({
     position: { x: number; y: number },
     range?: { start: number; end: number },
   ) => {
-    setCommentFormData({ time, position, range });
+    console.log(
+      "handleShowCommentForm called, checking video frame capture...",
+    );
+
+    let capturedFrame: string | undefined;
+
+    if (!videoFrameCaptureRef.current) {
+      console.log("Video frame capture function not available yet");
+    } else {
+      // Capture the frame at the comment timestamp, not the current video time
+      const targetTime = range ? range.start : time;
+      capturedFrame = videoFrameCaptureRef.current(targetTime) || undefined;
+      console.log(
+        "Video frame capture result:",
+        capturedFrame ? "Success" : "Failed",
+      );
+    }
+
+    // Fallback: provide basic video info even if capture failed
+    if (!capturedFrame) {
+      console.log("Using fallback video info");
+      const targetTime = range ? range.start : time;
+      const fallbackVideoInfo = {
+        src: activeVersion.videoUrl,
+        currentTime: targetTime, // Use the comment timestamp
+        videoWidth: 640,
+        videoHeight: 360,
+        aspectRatio: 16 / 9,
+      };
+      capturedFrame = JSON.stringify(fallbackVideoInfo);
+    }
+
+    console.log(
+      "Final video frame data:",
+      capturedFrame?.substring(0, 100) + "...",
+    );
+
+    setCommentFormData({
+      time,
+      position,
+      range,
+      videoFrame: capturedFrame,
+    });
     setShowCommentForm(true);
   };
 
@@ -290,6 +336,7 @@ export const VideoFeedbackDetail = ({
       type: string;
       size: number;
     }>,
+    drawing?: string,
   ) => {
     if (!commentFormData) return;
 
@@ -303,6 +350,7 @@ export const VideoFeedbackDetail = ({
           end: commentFormData.range?.end,
         },
         attachments,
+        drawing,
       });
 
       toast({
@@ -531,6 +579,7 @@ export const VideoFeedbackDetail = ({
           selectedRange={commentFormData.range}
           onSubmit={handleAddComment}
           onCancel={handleCancelComment}
+          videoFrame={commentFormData.videoFrame}
         />
       )}
 
@@ -772,6 +821,11 @@ export const VideoFeedbackDetail = ({
                   onExposeSeekFunction={(seekFn) => {
                     videoPlayerSeekRef.current = seekFn;
                   }}
+                  onExposeVideoFrame={(getFrameFn) => {
+                    videoFrameCaptureRef.current = getFrameFn;
+                  }}
+                  activeDrawing={activeDrawing}
+                  onDrawingDisplay={setActiveDrawing}
                 />
               </div>
             </div>
@@ -812,6 +866,8 @@ export const VideoFeedbackDetail = ({
                     onExposeSeekFunction={(seekFn) => {
                       compareVideoPlayerSeekRef.current = seekFn;
                     }}
+                    activeDrawing={null} // Don't show drawings on compare video
+                    onDrawingDisplay={() => {}} // Disable drawing display on compare video
                   />
                 </div>
               </div>
@@ -875,6 +931,7 @@ export const VideoFeedbackDetail = ({
                   ? commentsLoading || compareCommentsLoading
                   : commentsLoading
               }
+              onDrawingDisplay={setActiveDrawing}
             />
           </div>
         </div>

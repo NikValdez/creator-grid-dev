@@ -17,6 +17,7 @@ export interface Comment {
     type: string; // MIME type
     size: number;
   }>;
+  drawing?: string; // SVG string for drawings
 }
 
 export interface VideoVersion {

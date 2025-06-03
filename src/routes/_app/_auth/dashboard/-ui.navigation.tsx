@@ -130,15 +130,24 @@ export function Navigation({ user }: { user: User }) {
 
   // Get the active account avatar
   const activeAccountAvatar = appId ? (
-    <span className="h-8 w-8 rounded-full bg-gradient-to-br from-purple-400 from-10% via-pink-300 to-red-500" />
-  ) : user.avatarUrl ? (
+    <img
+      className="h-8 w-8 rounded-full object-cover"
+      alt={user.appsList.find((app) => app._id === appId)?.name}
+      src={
+        user.appsList.find((app) => app._id === appId)?.logo
+          ? user.appsList.find((app) => app._id === appId)?.logo
+          : `https://api.dicebear.com/9.x/shapes/svg?seed=${appId}`
+      }
+    />
+  ) : (
     <img
       className="h-8 w-8 rounded-full object-cover"
       alt={user.name ?? user.email}
-      src={user.avatarUrl}
+      src={
+        user.avatarUrl ??
+        `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
+      }
     />
-  ) : (
-    <span className="h-8 w-8 rounded-full bg-gradient-to-br from-lime-400 from-10% via-cyan-300 to-blue-500" />
   );
 
   if (!user) {
@@ -197,15 +206,14 @@ export function Navigation({ user }: { user: User }) {
                   }}
                 >
                   <div className="flex items-center gap-2">
-                    {user.avatarUrl ? (
-                      <img
-                        className="h-6 w-6 rounded-full object-cover"
-                        alt={user.name ?? user.email}
-                        src={user.avatarUrl}
-                      />
-                    ) : (
-                      <span className="h-6 w-6 rounded-full bg-gradient-to-br from-lime-400 from-10% via-cyan-300 to-blue-500" />
-                    )}
+                    <img
+                      className="h-6 w-6 rounded-full object-cover"
+                      alt={user.name ?? user.email}
+                      src={
+                        user.avatarUrl ??
+                        `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
+                      }
+                    />
                     <p className="text-sm font-medium text-primary/80">
                       {user.name || ""}
                     </p>
@@ -229,7 +237,15 @@ export function Navigation({ user }: { user: User }) {
                   }}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="h-6 w-6 rounded-full bg-gradient-to-br from-purple-400 from-10% via-pink-300 to-red-500" />
+                    <img
+                      className="h-6 w-6 rounded-full object-cover"
+                      alt={app.name}
+                      src={
+                        app.logo
+                          ? app.logo
+                          : `https://api.dicebear.com/9.x/shapes/svg?seed=${app._id}`
+                      }
+                    />
                     <p className="text-sm font-medium text-primary/80">
                       {app.name}
                     </p>
@@ -373,15 +389,14 @@ export function Navigation({ user }: { user: User }) {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                {user.avatarUrl ? (
-                  <img
-                    className="min-h-8 min-w-8 rounded-full object-cover"
-                    alt={user.name ?? user.email}
-                    src={user.avatarUrl}
-                  />
-                ) : (
-                  <span className="min-h-8 min-w-8 rounded-full bg-gradient-to-br from-lime-400 from-10% via-cyan-300 to-blue-500" />
-                )}
+                <img
+                  className="min-h-8 min-w-8 rounded-full object-cover"
+                  alt={user.name ?? user.email}
+                  src={
+                    user.avatarUrl ??
+                    `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
+                  }
+                />
                 {showNotificationDot && (
                   <div className="absolute -right-[-8px] -top-[1px]">
                     <span className="absolute h-2 w-2 rounded-full bg-red-600 ring-2 ring-card" />

@@ -68,7 +68,10 @@ const schema = defineSchema({
   creators: defineTable({
     userId: v.id("users"),
     bio: v.optional(v.string()),
-  }).index("by_user", ["userId"]),
+    isPublic: v.optional(v.boolean()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_isPublic", ["isPublic"]),
 
   creatorAuthTokens: defineTable({
     creatorId: v.id("creators"),
@@ -253,6 +256,7 @@ const schema = defineSchema({
         }),
       ),
     ),
+    drawing: v.optional(v.string()), // SVG string for drawings
   }).index("by_version", ["versionId"]),
 
   chatMessages: defineTable({

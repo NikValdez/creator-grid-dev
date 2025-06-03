@@ -115,11 +115,14 @@ export default function PartnershipApplication({
 
       <Card className="p-6">
         <div className="flex items-center gap-3">
-          {selectedApp.logo ? (
-            <div dangerouslySetInnerHTML={{ __html: selectedApp.logo }} />
-          ) : (
-            <div className="h-8 w-8 rounded-full bg-gradient-to-br from-purple-400 from-10% via-pink-300 to-red-500" />
-          )}
+          <img
+            className="h-8 w-8 rounded-full object-cover"
+            alt={selectedApp.name}
+            src={
+              selectedApp.logo ??
+              `https://api.dicebear.com/9.x/shapes/svg?seed=${selectedApp._id}`
+            }
+          />
           <div>
             <h3 className="text-xl font-semibold text-primary">
               {selectedApp.name}

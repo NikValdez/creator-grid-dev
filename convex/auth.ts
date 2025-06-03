@@ -293,6 +293,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                 }
                 const creatorId = await ctx.db.insert("creators", {
                   userId: user._id,
+                  isPublic: true,
                 });
                 await ctx.db.insert("creatorAuthTokens", {
                   creatorId: creatorId,
@@ -311,6 +312,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                 }
                 const creatorId = await ctx.db.insert("creators", {
                   userId: user._id,
+                  isPublic: true,
                 });
                 await ctx.scheduler.runAfter(
                   0,
@@ -327,6 +329,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                 }
                 const creatorId = await ctx.db.insert("creators", {
                   userId: user._id,
+                  isPublic: true,
                 });
 
                 await ctx.db.insert("creatorAuthTokens", {

@@ -64,7 +64,8 @@ export const updateCreatorInternal = internalMutation({
 
 export const updateCreator = mutation({
   args: {
-    bio: v.string(),
+    bio: v.optional(v.string()),
+    isPublic: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -82,7 +83,8 @@ export const updateCreator = mutation({
     }
 
     await ctx.db.patch(creator._id, {
-      bio: args.bio,
+      bio: args.bio ?? creator.bio,
+      isPublic: args.isPublic ?? creator.isPublic,
     });
   },
 });
@@ -112,6 +114,7 @@ export const getCreatorByUserId = query({
       _creationTime: creator._creationTime,
       userId: creator.userId,
       bio: creator.bio,
+      isPublic: creator.isPublic,
       tiktokHandles: creatorSocials?.tiktok?.map((tiktok) => ({
         handle: tiktok.handle,
         followers: tiktok.followerCount || 0,
@@ -239,13 +242,19 @@ export const getPaginatedCreators = query({
         }),
       );
 
+      const validCreators = creators.filter(
+        (creator): creator is NonNullable<typeof creator> =>
+          creator !== null && creator.isPublic !== false,
+      );
+
       creatorsPaginationResult = {
         ...usersPaginationResult,
-        page: creators.filter((creator) => creator !== null),
+        page: validCreators,
       };
     } else {
       creatorsPaginationResult = await ctx.db
         .query("creators")
+        .withIndex("by_isPublic", (q) => q.eq("isPublic", true))
         .filter((q) => q.neq(q.field("userId"), userId))
         .paginate(args.paginationOpts);
     }
@@ -335,6 +344,7 @@ export const createCreator = mutation({
     // Create new creator
     return await ctx.db.insert("creators", {
       userId,
+      isPublic: true,
     });
   },
 });
