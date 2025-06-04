@@ -38,6 +38,8 @@ type PartnershipEmailOptions = CreatorEmailOptions & {
   minimumViewsRequiredPerVideo?: number;
   maximumPaymentCapPerVideo?: number;
   currency: "usd" | "eur" | "gbp";
+  cutoffPeriod?: number;
+  cpmType?: "totalViews" | "perVideo";
 };
 
 type ChatNotificationOptions = CreatorEmailOptions & {
@@ -186,6 +188,8 @@ export function PartnershipContractEmail({
   minimumViewsRequiredPerVideo,
   maximumPaymentCapPerVideo,
   currency,
+  cutoffPeriod,
+  cpmType = "perVideo",
 }: PartnershipEmailOptions) {
   const formatDate = (timestamp: number) =>
     new Date(timestamp).toLocaleDateString();
@@ -238,17 +242,33 @@ export function PartnershipContractEmail({
               <Text style={{ margin: "5px 0" }}>
                 • CPM Rate: {currencySymbol}
                 {cpm}
+                {cpmType === "totalViews" &&
+                  " for total views across all videos"}
+                {cpmType === "perVideo" && " per video"}
+                {cutoffPeriod && (
+                  <span>
+                    {" "}
+                    (calculated {cutoffPeriod} days after{" "}
+                    {cpmType === "totalViews"
+                      ? "contract ends"
+                      : "video is posted"}
+                    )
+                  </span>
+                )}
               </Text>
             )}
             {minimumViewsRequiredPerVideo && (
               <Text style={{ margin: "5px 0" }}>
-                • Minimum Views Required Per Video:{" "}
+                • Minimum Views Required
+                {cpmType === "totalViews" ? " (Total)" : " Per Video"}:{" "}
                 {minimumViewsRequiredPerVideo}
               </Text>
             )}
             {maximumPaymentCapPerVideo && (
               <Text style={{ margin: "5px 0" }}>
-                • Maximum Payment Cap Per Video: {currencySymbol}
+                • Maximum Payment Cap
+                {cpmType === "totalViews" ? " (Total)" : " Per Video"}:{" "}
+                {currencySymbol}
                 {maximumPaymentCapPerVideo}
               </Text>
             )}
@@ -625,6 +645,10 @@ export const sendPartnershipContractEmail = internalAction({
     minimumViewsRequiredPerVideo: v.optional(v.number()),
     maximumPaymentCapPerVideo: v.optional(v.number()),
     currency: v.union(v.literal("usd"), v.literal("eur")),
+    cutoffPeriod: v.optional(v.number()),
+    cpmType: v.optional(
+      v.union(v.literal("totalViews"), v.literal("perVideo")),
+    ),
   },
   handler: async (_, args) => {
     const html = renderPartnershipContractEmail(args);

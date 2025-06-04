@@ -199,12 +199,14 @@ const schema = defineSchema({
           threshold: v.number(), // 10K views
           rate: v.number(), // $2 CPM
           maxPayout: v.optional(v.number()),
+          cutoffPeriod: v.number(), // this represents the number of days after the contract ends to calculate the total views to account for videos posted on the last day
         }),
         v.object({
           type: v.literal("perVideo"),
           threshold: v.number(), // 25K views
           rate: v.number(), // $3 CPM
           maxPayout: v.optional(v.number()),
+          cutoffPeriod: v.number(), // this represents the number of days after a video is posted to calculate earnings
         }),
       ),
     ),
@@ -401,12 +403,14 @@ const schema = defineSchema({
           threshold: v.number(), // 10K views
           rate: v.number(), // $2 CPM
           maxPayout: v.optional(v.number()),
+          cutoffPeriod: v.number(), // this represents the number of days after the contract ends to calculate the total views to account for videos posted on the last day
         }),
         v.object({
           type: v.literal("perVideo"),
           threshold: v.number(), // 25K views
           rate: v.number(), // $3 CPM
           maxPayout: v.optional(v.number()),
+          cutoffPeriod: v.number(), // this represents the number of days after a video is posted to calculate earnings
         }),
       ),
     ),

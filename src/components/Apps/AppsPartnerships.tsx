@@ -72,6 +72,7 @@ interface InviteCreatorData {
     threshold: number;
     rate: number;
     maxPayout?: number;
+    cutoffPeriod: number;
   };
 }
 
@@ -308,6 +309,12 @@ const InviteCreatorDialog = ({
       email,
       ...contractData,
       customMessage: customMessage || undefined,
+      cpmRate: contractData.cpmRate
+        ? {
+            ...contractData.cpmRate,
+            cutoffPeriod: contractData.cpmRate.cutoffPeriod || 10,
+          }
+        : undefined,
     };
 
     try {

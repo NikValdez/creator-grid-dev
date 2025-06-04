@@ -58,6 +58,7 @@ type ContractStatusOptions = FounderInfoOptions & {
     threshold: number;
     rate: number;
     maxPayout?: number;
+    cutoffPeriod: number;
   };
   currency: "usd" | "eur" | "gbp";
   status: "approved" | "rejected";
@@ -96,6 +97,7 @@ type CreatorInviteOptions = FounderInfoOptions & {
       threshold: number;
       rate: number;
       maxPayout?: number;
+      cutoffPeriod: number;
     };
     currency: "usd" | "eur" | "gbp";
   };
@@ -331,8 +333,13 @@ export function ContractStatusUpdateEmail({
             )}
             {flatFee?.timePeriod && (
               <Text style={{ margin: "5px 0" }}>
-                • Flat Fee per {flatFee.timePeriod.days} days: {currencySymbol}
-                {flatFee.timePeriod.amount}
+                •{" "}
+                {Math.abs(
+                  (endDate - startDate) / (1000 * 60 * 60 * 24) -
+                    flatFee.timePeriod.days,
+                ) <= 1
+                  ? `One Time Payment: ${currencySymbol}${flatFee.timePeriod.amount}`
+                  : `Flat Fee per ${flatFee.timePeriod.days} days: ${currencySymbol}${flatFee.timePeriod.amount}`}
               </Text>
             )}
             {cpmRate?.type === "totalViews" && (
@@ -340,6 +347,12 @@ export function ContractStatusUpdateEmail({
                 • CPM Rate: {currencySymbol}
                 {cpmRate.rate} for total organic views across all videos,
                 kicking in after {cpmRate.threshold} views
+                {cpmRate.cutoffPeriod && (
+                  <span>
+                    {" "}
+                    (calculated {cpmRate.cutoffPeriod} days after contract ends)
+                  </span>
+                )}
               </Text>
             )}
             {cpmRate?.type === "perVideo" && (
@@ -347,6 +360,13 @@ export function ContractStatusUpdateEmail({
                 • CPM Rate: {currencySymbol}
                 {cpmRate.rate} for each video, kicking in after{" "}
                 {cpmRate.threshold} views
+                {cpmRate.cutoffPeriod && (
+                  <span>
+                    {" "}
+                    (calculated {cpmRate.cutoffPeriod} days after video is
+                    posted)
+                  </span>
+                )}
               </Text>
             )}
             {cpmRate?.maxPayout && (
@@ -548,9 +568,14 @@ export function CreatorInviteEmail({
             )}
             {contractTerms.flatFee?.timePeriod && (
               <Text style={{ margin: "5px 0" }}>
-                • Flat Fee per {contractTerms.flatFee.timePeriod.days} days:{" "}
-                {currencySymbol}
-                {contractTerms.flatFee.timePeriod.amount}
+                •{" "}
+                {Math.abs(
+                  (contractTerms.endDate - contractTerms.startDate) /
+                    (1000 * 60 * 60 * 24) -
+                    contractTerms.flatFee.timePeriod.days,
+                ) <= 1
+                  ? `One Time Payment: ${currencySymbol}${contractTerms.flatFee.timePeriod.amount}`
+                  : `Flat Fee per ${contractTerms.flatFee.timePeriod.days} days: ${currencySymbol}${contractTerms.flatFee.timePeriod.amount}`}
               </Text>
             )}
             {contractTerms.cpmRate?.type === "totalViews" && (
@@ -558,6 +583,13 @@ export function CreatorInviteEmail({
                 • CPM Rate: {currencySymbol}
                 {contractTerms.cpmRate.rate} for total organic views across all
                 videos, kicking in after {contractTerms.cpmRate.threshold} views
+                {contractTerms.cpmRate.cutoffPeriod && (
+                  <span>
+                    {" "}
+                    (calculated {contractTerms.cpmRate.cutoffPeriod} days after
+                    contract ends)
+                  </span>
+                )}
               </Text>
             )}
             {contractTerms.cpmRate?.type === "perVideo" && (
@@ -565,6 +597,13 @@ export function CreatorInviteEmail({
                 • CPM Rate: {currencySymbol}
                 {contractTerms.cpmRate.rate} for each video, kicking in after{" "}
                 {contractTerms.cpmRate.threshold} views
+                {contractTerms.cpmRate.cutoffPeriod && (
+                  <span>
+                    {" "}
+                    (calculated {contractTerms.cpmRate.cutoffPeriod} days after
+                    video is posted)
+                  </span>
+                )}
               </Text>
             )}
             {contractTerms.cpmRate?.maxPayout && (
@@ -977,12 +1016,14 @@ export const sendContractStatusUpdateEmail = internalAction({
           threshold: v.number(),
           rate: v.number(),
           maxPayout: v.optional(v.number()),
+          cutoffPeriod: v.number(),
         }),
         v.object({
           type: v.literal("perVideo"),
           threshold: v.number(),
           rate: v.number(),
           maxPayout: v.optional(v.number()),
+          cutoffPeriod: v.number(),
         }),
       ),
     ),
@@ -1064,12 +1105,14 @@ export const sendCreatorInviteEmail = internalAction({
             threshold: v.number(),
             rate: v.number(),
             maxPayout: v.optional(v.number()),
+            cutoffPeriod: v.number(),
           }),
           v.object({
             type: v.literal("perVideo"),
             threshold: v.number(),
             rate: v.number(),
             maxPayout: v.optional(v.number()),
+            cutoffPeriod: v.number(),
           }),
         ),
       ),

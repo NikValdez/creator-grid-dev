@@ -30,6 +30,7 @@ export type ContractTermsData = {
     threshold: number;
     rate: number;
     maxPayout?: number;
+    cutoffPeriod: number;
   };
 };
 
@@ -173,6 +174,14 @@ export function ContractTermsForm({
     contractData.endDate,
   );
 
+  const currentFlatFeeDurationOption = contractData.flatFee?.timePeriod?.days
+    ? getDurationFromDays(
+        contractData.flatFee.timePeriod.days,
+        contractData.startDate,
+        contractData.endDate,
+      )
+    : "monthly";
+
   const handleBasicChange = (
     field: keyof ContractTermsData,
     value: string | number | "usd" | "eur" | "gbp",
@@ -275,14 +284,35 @@ export function ContractTermsForm({
     }
   };
 
+  const handleFlatFeeDurationChange = (durationOption: DurationOption) => {
+    const days = getDaysFromDuration(
+      durationOption,
+      contractData.startDate,
+      contractData.endDate,
+    );
+    const currentFlatFee = contractData.flatFee || {};
+
+    onContractDataChange({
+      ...contractData,
+      flatFee: {
+        ...currentFlatFee,
+        timePeriod: {
+          amount: currentFlatFee.timePeriod?.amount || 0,
+          days: days,
+        },
+      },
+    });
+  };
+
   const handleCpmRateChange = (
-    field: "type" | "threshold" | "rate" | "maxPayout",
+    field: "type" | "threshold" | "rate" | "maxPayout" | "cutoffPeriod",
     value: string | "totalViews" | "perVideo",
   ) => {
     const currentCpmRate = contractData.cpmRate || {
       type: "perVideo",
       threshold: 0,
       rate: 0,
+      cutoffPeriod: 10, // Default to 10 days
     };
 
     if (field === "type") {
@@ -324,6 +354,14 @@ export function ContractTermsForm({
             typeof value === "string" && !value.trim()
               ? undefined
               : parsedValue, // maxPayout is optional
+        },
+      });
+    } else if (field === "cutoffPeriod") {
+      onContractDataChange({
+        ...contractData,
+        cpmRate: {
+          ...currentCpmRate,
+          cutoffPeriod: typeof value === "string" ? parseInt(value) || 10 : 10, // cutoffPeriod is required, default to 10
         },
       });
     }
@@ -505,17 +543,19 @@ export function ContractTermsForm({
               />
             </div>
             <div>
-              <Label htmlFor="flatFeeDays">Every X Days</Label>
-              <Input
-                id="flatFeeDays"
-                type="number"
-                min="1"
-                value={contractData.flatFee?.timePeriod?.days ?? ""}
-                onChange={(e) =>
-                  handleFlatFeeChange("timePeriodDays", e.target.value)
-                }
-                placeholder="e.g., 30"
-              />
+              <Label htmlFor="flatFeeDays">Frequency</Label>
+              <Select
+                value={currentFlatFeeDurationOption}
+                onValueChange={handleFlatFeeDurationChange}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="monthly">Monthly</SelectItem>
+                  <SelectItem value="contract">For Entire Contract</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </div>
@@ -544,6 +584,11 @@ export function ContractTermsForm({
                 <SelectItem value="totalViews">Total Views</SelectItem>
               </SelectContent>
             </Select>
+            <p className="text-xs text-gray-500 mt-1">
+              {contractData.cpmRate?.type === "totalViews"
+                ? "Payment based on total views across all videos"
+                : "Payment calculated separately for each video"}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -579,24 +624,44 @@ export function ContractTermsForm({
               />
             </div>
           </div>
-          <div>
-            <Label htmlFor="cpmMaxPayout">Maximum Payout (Optional)</Label>
-            <Input
-              id="cpmMaxPayout"
-              type="text"
-              value={getCurrencyInputValue(
-                "cpmMaxPayout",
-                contractData.cpmRate?.maxPayout,
-              )}
-              onChange={(e) =>
-                handleCurrencyInputChange("cpmMaxPayout", e.target.value)
-              }
-              onFocus={() => setFocusedField("cpmMaxPayout")}
-              onBlur={(e) =>
-                handleCurrencyInputBlur("cpmMaxPayout", e.target.value)
-              }
-              placeholder={`e.g., ${getCurrencySymbol(contractData.currency)}500.00`}
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="cpmMaxPayout">Maximum Payout (Optional)</Label>
+              <Input
+                id="cpmMaxPayout"
+                type="text"
+                value={getCurrencyInputValue(
+                  "cpmMaxPayout",
+                  contractData.cpmRate?.maxPayout,
+                )}
+                onChange={(e) =>
+                  handleCurrencyInputChange("cpmMaxPayout", e.target.value)
+                }
+                onFocus={() => setFocusedField("cpmMaxPayout")}
+                onBlur={(e) =>
+                  handleCurrencyInputBlur("cpmMaxPayout", e.target.value)
+                }
+                placeholder={`e.g., ${getCurrencySymbol(contractData.currency)}500.00`}
+              />
+            </div>
+            <div>
+              <Label htmlFor="cutoffPeriod">Cutoff Period (Days)</Label>
+              <Input
+                id="cutoffPeriod"
+                type="number"
+                min="1"
+                value={contractData.cpmRate?.cutoffPeriod ?? ""}
+                onChange={(e) =>
+                  handleCpmRateChange("cutoffPeriod", e.target.value)
+                }
+                placeholder="e.g., 30"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                {contractData.cpmRate?.type === "totalViews"
+                  ? "Days after contract ends to calculate total views"
+                  : "Days after video is posted to calculate earnings"}
+              </p>
+            </div>
           </div>
         </div>
       </div>

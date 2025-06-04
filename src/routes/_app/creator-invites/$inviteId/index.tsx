@@ -259,7 +259,14 @@ function CreatorInvitePage() {
             {invite.flatFee?.timePeriod && (
               <div className="flex justify-between">
                 <span className="font-medium">
-                  Flat Fee (Every {invite.flatFee.timePeriod.days} days):
+                  {Math.abs(
+                    (invite.endDate - invite.startDate) /
+                      (1000 * 60 * 60 * 24) -
+                      invite.flatFee.timePeriod.days,
+                  ) <= 1
+                    ? "One Time Payment"
+                    : `Flat Fee per ${invite.flatFee.timePeriod.days} days`}
+                  :
                 </span>
                 <span>
                   {formatCurrency(
@@ -353,6 +360,43 @@ function CreatorInvitePage() {
                 entire contract period.
               </div>
             ) : null}
+
+            {/* Cutoff Period */}
+            {invite.cpmRate?.cutoffPeriod && (
+              <>
+                <div className="flex justify-between">
+                  <span className="font-medium">CPM Calculation Cutoff:</span>
+                  <span>{invite.cpmRate.cutoffPeriod} days</span>
+                </div>
+
+                {invite.cpmRate.type === "totalViews" ? (
+                  <>
+                    <div className="text-sm text-primary/60 italic ml-4">
+                      Views will be counted {invite.cpmRate.cutoffPeriod} days
+                      after the contract ends (
+                      {formatDate(new Date(invite.endDate).toISOString())}).
+                      Your total cumulative views across all videos will be
+                      calculated on{" "}
+                      {formatDate(
+                        new Date(
+                          invite.endDate +
+                            invite.cpmRate.cutoffPeriod * 24 * 60 * 60 * 1000,
+                        ).toISOString(),
+                      )}
+                      .
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-sm text-primary/60 italic ml-4">
+                    For each video, we'll calculate your earnings{" "}
+                    {invite.cpmRate.cutoffPeriod} days after you post it. After
+                    that date, the earnings for that video are locked in and
+                    won't change even if the video gets more views at a later
+                    date.
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
 

@@ -157,7 +157,13 @@ export default function CreatorInvitesSettings() {
                     {invite.flatFee?.timePeriod && (
                       <div>
                         <span className="font-medium">
-                          Base Fee Every {invite.flatFee.timePeriod.days} Days:
+                          {Math.abs(
+                            (invite.endDate - invite.startDate) /
+                              (1000 * 60 * 60 * 24) -
+                              invite.flatFee.timePeriod.days,
+                          ) <= 1
+                            ? "One Time Payment:"
+                            : `Flat Fee per ${invite.flatFee.timePeriod.days} days:`}
                         </span>
                         <div>
                           {formatCurrency(invite.flatFee.timePeriod.amount)}
@@ -225,6 +231,34 @@ export default function CreatorInvitesSettings() {
                               0,
                           )}
                         </div>
+                      </div>
+                    )}
+
+                    {/* Cutoff Period */}
+                    {invite.cpmRate?.cutoffPeriod && (
+                      <div>
+                        <span className="font-medium">CPM Cutoff Period:</span>
+                        <div>
+                          {invite.cpmRate.cutoffPeriod} days after{" "}
+                          {invite.cpmRate.type === "totalViews"
+                            ? "contract ends"
+                            : "each video is posted"}
+                        </div>
+                        {invite.cpmRate.type === "totalViews" && (
+                          <div className="text-xs mt-1">
+                            Cutoff Date:{" "}
+                            {formatDate(
+                              new Date(
+                                invite.endDate +
+                                  invite.cpmRate.cutoffPeriod *
+                                    24 *
+                                    60 *
+                                    60 *
+                                    1000,
+                              ).toISOString(),
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

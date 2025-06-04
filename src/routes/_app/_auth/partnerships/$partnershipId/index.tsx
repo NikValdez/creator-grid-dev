@@ -105,6 +105,7 @@ function PartnershipDetails() {
       type: "perVideo",
       threshold: 0,
       rate: 0,
+      cutoffPeriod: 10, // Default cutoff period
     },
   });
 
@@ -265,6 +266,7 @@ function PartnershipDetails() {
                 partnership.partnership.minimumViewsRequiredPerVideo || 0,
               rate: partnership.partnership.cpm || 0,
               maxPayout: partnership.partnership.maximumPaymentCapPerVideo,
+              cutoffPeriod: 10, // Default for legacy data
             }
           : undefined);
 
@@ -390,17 +392,18 @@ function PartnershipDetails() {
                 {contractDetails.flatFee?.timePeriod && (
                   <div>
                     <p className="text-sm text-primary/60">
-                      Base Fee Every {contractDetails.flatFee.timePeriod.days}{" "}
-                      Days
+                      {Math.abs(
+                        (contractDetails.endDate - contractDetails.startDate) /
+                          (1000 * 60 * 60 * 24) -
+                          contractDetails.flatFee.timePeriod.days,
+                      ) <= 1
+                        ? "One Time Payment"
+                        : `Flat Fee per ${contractDetails.flatFee.timePeriod.days} days`}
                     </p>
                     <p className="text-sm font-medium text-primary">
                       {formatCurrency(
                         contractDetails.flatFee.timePeriod.amount,
                       )}
-                      {contractDetails.flatFee.timePeriod.days === 30 &&
-                        " (Monthly)"}
-                      {contractDetails.flatFee.timePeriod.days === 7 &&
-                        " (Weekly)"}
                     </p>
                   </div>
                 )}
@@ -616,17 +619,18 @@ function PartnershipDetails() {
                 {contractDetails.flatFee?.timePeriod && (
                   <div>
                     <p className="text-sm text-primary/60">
-                      Base Fee Every {contractDetails.flatFee.timePeriod.days}{" "}
-                      Days
+                      {Math.abs(
+                        (contractDetails.endDate - contractDetails.startDate) /
+                          (1000 * 60 * 60 * 24) -
+                          contractDetails.flatFee.timePeriod.days,
+                      ) <= 1
+                        ? "One Time Payment"
+                        : `Flat Fee per ${contractDetails.flatFee.timePeriod.days} days`}
                     </p>
                     <p className="text-sm font-medium text-primary">
                       {formatCurrency(
                         contractDetails.flatFee.timePeriod.amount,
                       )}
-                      {contractDetails.flatFee.timePeriod.days === 30 &&
-                        " (Monthly)"}
-                      {contractDetails.flatFee.timePeriod.days === 7 &&
-                        " (Weekly)"}
                     </p>
                   </div>
                 )}
@@ -777,13 +781,16 @@ function PartnershipDetails() {
             {contractDetails.flatFee?.timePeriod && (
               <div>
                 <p className="text-sm text-primary/60">
-                  Base Fee Every {contractDetails.flatFee.timePeriod.days} Days
+                  {Math.abs(
+                    (contractDetails.endDate - contractDetails.startDate) /
+                      (1000 * 60 * 60 * 24) -
+                      contractDetails.flatFee.timePeriod.days,
+                  ) <= 1
+                    ? "One Time Payment"
+                    : `Flat Fee per ${contractDetails.flatFee.timePeriod.days} days`}
                 </p>
                 <p className="text-sm font-medium text-primary">
                   {formatCurrency(contractDetails.flatFee.timePeriod.amount)}
-                  {contractDetails.flatFee.timePeriod.days === 30 &&
-                    " (Monthly)"}
-                  {contractDetails.flatFee.timePeriod.days === 7 && " (Weekly)"}
                 </p>
               </div>
             )}
@@ -1268,7 +1275,12 @@ function PartnershipDetails() {
               currency: contractDetails.currency,
               requiredVideos: contractDetails.requiredVideos,
               flatFee: contractDetails.flatFee,
-              cpmRate: contractDetails.cpmRate,
+              cpmRate: contractDetails.cpmRate
+                ? {
+                    ...contractDetails.cpmRate,
+                    cutoffPeriod: contractDetails.cpmRate.cutoffPeriod,
+                  }
+                : undefined,
             });
             setShowContractForm(false);
             toast({

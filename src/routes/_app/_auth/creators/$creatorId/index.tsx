@@ -177,7 +177,12 @@ function CreatorProfile() {
         currency: contractDetails.currency,
         requiredVideos: contractDetails.requiredVideos,
         flatFee: contractDetails.flatFee,
-        cpmRate: contractDetails.cpmRate,
+        cpmRate: contractDetails.cpmRate
+          ? {
+              ...contractDetails.cpmRate,
+              cutoffPeriod: contractDetails.cpmRate.cutoffPeriod,
+            }
+          : undefined,
       });
 
       toast({
