@@ -25,7 +25,7 @@ interface Contract extends BasePartnership {
   endDate: number;
   status: "active" | "completed" | "terminated" | "pendingApproval";
   currency: string;
-  requiredVideoCount: number;
+  requiredVideoCount?: number;
   flatFeePerVideo?: number;
   perViewPayment?: number;
   minimumViewsRequiredPerVideo?: number;

@@ -215,7 +215,7 @@ const ContentGoalsCard = ({
         activeApps: Array<{
           contract: {
             _id: Id<"creatorContracts">;
-            requiredVideoCount: number;
+            requiredVideoCount?: number;
           };
           app: {
             id: Id<"apps">;
