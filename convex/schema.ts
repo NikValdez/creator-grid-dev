@@ -165,13 +165,49 @@ const schema = defineSchema({
 
     currency: currencyValidator,
 
-    requiredVideoCount: v.number(),
-
-    // Payment details
+    // legacy fields
+    requiredVideoCount: v.optional(v.number()),
     flatFeePerVideo: v.optional(v.number()),
     cpm: v.optional(v.number()),
     minimumViewsRequiredPerVideo: v.optional(v.number()),
     maximumPaymentCapPerVideo: v.optional(v.number()),
+
+    // temporarily optional
+    requiredVideos: v.optional(
+      v.object({
+        count: v.number(),
+        duration: v.number(), // in days
+      }),
+    ),
+
+    flatFee: v.optional(
+      v.object({
+        perVideo: v.optional(v.number()),
+        timePeriod: v.optional(
+          v.object({
+            amount: v.number(),
+            days: v.number(), // number of days (for full flexibility if people want to pay out every 10 days or something)
+          }),
+        ),
+      }),
+    ),
+
+    cpmRate: v.optional(
+      v.union(
+        v.object({
+          type: v.literal("totalViews"),
+          threshold: v.number(), // 10K views
+          rate: v.number(), // $2 CPM
+          maxPayout: v.optional(v.number()),
+        }),
+        v.object({
+          type: v.literal("perVideo"),
+          threshold: v.number(), // 25K views
+          rate: v.number(), // $3 CPM
+          maxPayout: v.optional(v.number()),
+        }),
+      ),
+    ),
   })
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
@@ -330,11 +366,50 @@ const schema = defineSchema({
     startDate: v.number(),
     endDate: v.number(),
     currency: currencyValidator,
-    requiredVideoCount: v.number(),
+
+    // legacy fields
+    requiredVideoCount: v.optional(v.number()),
     flatFeePerVideo: v.optional(v.number()),
     cpm: v.optional(v.number()),
     minimumViewsRequiredPerVideo: v.optional(v.number()),
     maximumPaymentCapPerVideo: v.optional(v.number()),
+
+    // temporarily optional
+    requiredVideos: v.optional(
+      v.object({
+        count: v.number(),
+        duration: v.number(), // duration in days
+      }),
+    ),
+
+    flatFee: v.optional(
+      v.object({
+        perVideo: v.optional(v.number()),
+        timePeriod: v.optional(
+          v.object({
+            amount: v.number(),
+            days: v.number(), // number of days (for full flexibility if people want to pay out every 10 days or something)
+          }),
+        ),
+      }),
+    ),
+
+    cpmRate: v.optional(
+      v.union(
+        v.object({
+          type: v.literal("totalViews"),
+          threshold: v.number(), // 10K views
+          rate: v.number(), // $2 CPM
+          maxPayout: v.optional(v.number()),
+        }),
+        v.object({
+          type: v.literal("perVideo"),
+          threshold: v.number(), // 25K views
+          rate: v.number(), // $3 CPM
+          maxPayout: v.optional(v.number()),
+        }),
+      ),
+    ),
     // Optional custom message from founder
     customMessage: v.optional(v.string()),
     // Timestamp when responded

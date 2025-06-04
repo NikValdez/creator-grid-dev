@@ -70,6 +70,8 @@ export const getStatusColor = (status: string) => {
       return "text-blue-500";
     case "expired":
       return "text-gray-500";
+    case "terminated":
+      return "text-red-500";
     default:
       return "text-primary";
   }
@@ -91,6 +93,8 @@ export const getStatusDisplayText = (status: string) => {
       return "Rejected";
     case "expired":
       return "Expired";
+    case "terminated":
+      return "Terminated";
     default:
       return status.charAt(0).toUpperCase() + status.slice(1);
   }

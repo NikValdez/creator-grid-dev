@@ -220,54 +220,139 @@ function CreatorInvitePage() {
                 {formatDate(new Date(invite.endDate).toISOString())}
               </span>
             </div>
+
+            {/* Required Videos - New structure with fallback */}
             <div className="flex justify-between">
               <span className="font-medium">Required Videos:</span>
-              <span>{invite.requiredVideoCount}</span>
+              <span>
+                {invite.requiredVideos?.count || invite.requiredVideoCount || 0}
+                {invite.requiredVideos?.duration && (
+                  <span className="text-sm text-primary/60 ml-1">
+                    (
+                    {Math.abs(
+                      (invite.endDate - invite.startDate) /
+                        (1000 * 60 * 60 * 24) -
+                        invite.requiredVideos.duration,
+                    ) <= 1
+                      ? "for the duration of the contract"
+                      : `every ${invite.requiredVideos.duration} days`}
+                    )
+                  </span>
+                )}
+              </span>
             </div>
 
-            {invite.flatFeePerVideo && (
+            {/* Flat Fee Options - New structure with fallback */}
+            {(invite.flatFee?.perVideo || invite.flatFeePerVideo) && (
               <div className="flex justify-between">
                 <span className="font-medium">Flat Fee per Video:</span>
                 <span>
-                  {formatCurrency(invite.flatFeePerVideo, 2, invite.currency)}
-                </span>
-              </div>
-            )}
-
-            {invite.cpm && (
-              <div className="flex justify-between">
-                <span className="font-medium">
-                  CPM (Cost Per Thousand Views):
-                </span>
-                <span>{formatCurrency(invite.cpm, 2, invite.currency)}</span>
-              </div>
-            )}
-
-            {invite.minimumViewsRequiredPerVideo && (
-              <div className="flex justify-between">
-                <span className="font-medium">
-                  Minimum Views Required Per Video:
-                </span>
-                <span>
-                  {invite.minimumViewsRequiredPerVideo.toLocaleString()}
-                </span>
-              </div>
-            )}
-
-            {invite.maximumPaymentCapPerVideo && (
-              <div className="flex justify-between">
-                <span className="font-medium">
-                  Maximum Payment Cap Per Video:
-                </span>
-                <span>
                   {formatCurrency(
-                    invite.maximumPaymentCapPerVideo,
+                    invite.flatFee?.perVideo || invite.flatFeePerVideo || 0,
                     2,
                     invite.currency,
                   )}
                 </span>
               </div>
             )}
+
+            {invite.flatFee?.timePeriod && (
+              <div className="flex justify-between">
+                <span className="font-medium">
+                  Flat Fee (Every {invite.flatFee.timePeriod.days} days):
+                </span>
+                <span>
+                  {formatCurrency(
+                    invite.flatFee.timePeriod.amount,
+                    2,
+                    invite.currency,
+                  )}
+                </span>
+              </div>
+            )}
+
+            {/* CPM Rate - New structure with fallback */}
+            {(invite.cpmRate?.rate || invite.cpm) && (
+              <div className="flex justify-between">
+                <span className="font-medium">
+                  CPM (Cost Per Thousand Views):
+                </span>
+                <span>
+                  {formatCurrency(
+                    invite.cpmRate?.rate || invite.cpm || 0,
+                    2,
+                    invite.currency,
+                  )}
+                </span>
+              </div>
+            )}
+
+            {/* Minimum Views - New structure with fallback */}
+            {(invite.cpmRate?.threshold ||
+              invite.minimumViewsRequiredPerVideo) && (
+              <div className="flex justify-between">
+                <span className="font-medium">
+                  Minimum Views Required
+                  {invite.cpmRate?.type === "perVideo" ? " Per Video" : ""}:
+                </span>
+                <span>
+                  {(
+                    invite.cpmRate?.threshold ||
+                    invite.minimumViewsRequiredPerVideo ||
+                    0
+                  ).toLocaleString()}
+                </span>
+              </div>
+            )}
+
+            {/* Explanatory text for total views minimum */}
+            {(invite.cpmRate?.threshold ||
+              invite.minimumViewsRequiredPerVideo) &&
+            invite.cpmRate?.type === "totalViews" ? (
+              <div className="text-sm text-primary/60 italic ml-4">
+                You must surpass this minimum cumulative view count across all
+                videos posted during the contract period to receive CPM payouts.
+              </div>
+            ) : invite.cpmRate?.type === "perVideo" ? (
+              <div className="text-sm text-primary/60 italic ml-4">
+                You must surpass this minimum view count per video to receive
+                CPM payouts.
+              </div>
+            ) : null}
+
+            {/* Maximum Payout - New structure with fallback */}
+            {(invite.cpmRate?.maxPayout ||
+              invite.maximumPaymentCapPerVideo) && (
+              <div className="flex justify-between">
+                <span className="font-medium">
+                  Maximum Payment Cap
+                  {invite.cpmRate?.type === "perVideo" ? " Per Video" : ""}:
+                </span>
+                <span>
+                  {formatCurrency(
+                    invite.cpmRate?.maxPayout ||
+                      invite.maximumPaymentCapPerVideo ||
+                      0,
+                    2,
+                    invite.currency,
+                  )}
+                </span>
+              </div>
+            )}
+
+            {/* Explanatory text for total views maximum payout */}
+            {(invite.cpmRate?.maxPayout || invite.maximumPaymentCapPerVideo) &&
+            invite.cpmRate?.type === "totalViews" ? (
+              <div className="text-sm text-primary/60 italic ml-4">
+                This is the maximum total amount you can earn during the entire
+                contract period.
+              </div>
+            ) : invite.cpmRate?.type === "perVideo" ? (
+              <div className="text-sm text-primary/60 italic ml-4">
+                This is the maximum amount you can earn per video during the
+                entire contract period.
+              </div>
+            ) : null}
           </div>
         </div>
 

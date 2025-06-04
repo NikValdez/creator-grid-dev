@@ -33,7 +33,7 @@ export function PayoutCalculator({
   return (
     <Card className="p-6">
       <h3 className="text-lg font-medium text-primary mb-4">
-        Expected Payout Calculator
+        Expected Payout Calculator (Per Video Posted)
       </h3>
       <div className="space-y-6">
         <div className="space-y-2">
@@ -53,7 +53,9 @@ export function PayoutCalculator({
 
         <div className="space-y-4">
           <div className="flex justify-between items-baseline">
-            <span className="text-sm text-primary/60">Estimated Payout</span>
+            <span className="text-sm text-primary/60">
+              Estimated Payout (Per Video)
+            </span>
             <span className="text-2xl font-semibold text-primary">
               {formattedPayout}
             </span>

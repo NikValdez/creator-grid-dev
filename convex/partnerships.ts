@@ -272,11 +272,37 @@ export const createUpdatePartnership = mutation({
     startDate: v.number(),
     endDate: v.number(),
     currency: currencyValidator,
-    requiredVideoCount: v.number(),
-    flatFeePerVideo: v.optional(v.number()),
-    cpm: v.optional(v.number()),
-    minimumViewsRequiredPerVideo: v.optional(v.number()),
-    maximumPaymentCapPerVideo: v.optional(v.number()),
+    requiredVideos: v.object({
+      count: v.number(),
+      duration: v.number(), // in days
+    }),
+    flatFee: v.optional(
+      v.object({
+        perVideo: v.optional(v.number()),
+        timePeriod: v.optional(
+          v.object({
+            amount: v.number(),
+            days: v.number(), // number of days (for full flexibility if people want to pay out every 10 days or something)
+          }),
+        ),
+      }),
+    ),
+    cpmRate: v.optional(
+      v.union(
+        v.object({
+          type: v.literal("totalViews"),
+          threshold: v.number(),
+          rate: v.number(),
+          maxPayout: v.optional(v.number()),
+        }),
+        v.object({
+          type: v.literal("perVideo"),
+          threshold: v.number(),
+          rate: v.number(),
+          maxPayout: v.optional(v.number()),
+        }),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -347,11 +373,9 @@ export const createUpdatePartnership = mutation({
         startDate: args.startDate,
         endDate: args.endDate,
         currency: args.currency,
-        requiredVideoCount: args.requiredVideoCount,
-        flatFeePerVideo: args.flatFeePerVideo,
-        cpm: args.cpm,
-        minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
-        maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+        requiredVideos: args.requiredVideos,
+        flatFee: args.flatFee,
+        cpmRate: args.cpmRate,
       });
 
       await ctx.db.patch(creatorApplication._id, {
@@ -407,11 +431,9 @@ export const createUpdatePartnership = mutation({
           startDate: args.startDate,
           endDate: args.endDate,
           currency: args.currency,
-          requiredVideoCount: args.requiredVideoCount,
-          flatFeePerVideo: args.flatFeePerVideo,
-          cpm: args.cpm,
-          minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
-          maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+          requiredVideos: args.requiredVideos,
+          flatFee: args.flatFee,
+          cpmRate: args.cpmRate,
         });
 
         return;
@@ -494,11 +516,9 @@ export const createUpdatePartnership = mutation({
           startDate: args.startDate,
           endDate: args.endDate,
           currency: args.currency,
-          requiredVideoCount: args.requiredVideoCount,
-          flatFeePerVideo: args.flatFeePerVideo,
-          cpm: args.cpm,
-          minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
-          maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+          requiredVideos: args.requiredVideos,
+          flatFee: args.flatFee,
+          cpmRate: args.cpmRate,
         });
 
         await ctx.scheduler.runAfter(
@@ -512,11 +532,9 @@ export const createUpdatePartnership = mutation({
             contractTerms: {
               startDate: args.startDate,
               endDate: args.endDate,
-              requiredVideoCount: args.requiredVideoCount,
-              flatFeePerVideo: args.flatFeePerVideo,
-              cpm: args.cpm,
-              minimumViewsRequiredPerVideo: args.minimumViewsRequiredPerVideo,
-              maximumPaymentCapPerVideo: args.maximumPaymentCapPerVideo,
+              requiredVideos: args.requiredVideos,
+              flatFee: args.flatFee,
+              cpmRate: args.cpmRate,
               currency: args.currency,
             },
           },
@@ -610,11 +628,12 @@ export const approvePartnership = mutation({
         creatorName: userInfo.name as string,
         startDate: partnership.startDate,
         endDate: partnership.endDate,
-        requiredVideoCount: partnership.requiredVideoCount,
-        flatFeePerVideo: partnership.flatFeePerVideo,
-        cpm: partnership.cpm,
-        minimumViewsRequiredPerVideo: partnership.minimumViewsRequiredPerVideo,
-        maximumPaymentCapPerVideo: partnership.maximumPaymentCapPerVideo,
+        requiredVideos: partnership.requiredVideos || {
+          count: 0,
+          duration: 0,
+        },
+        flatFee: partnership.flatFee,
+        cpmRate: partnership.cpmRate,
         currency: partnership.currency,
         status: "approved",
         founderEmails,

@@ -1,18 +1,15 @@
 import { ArrowUpRight, Loader2, Mail, Search, Send, Users } from "lucide-react";
 import {
+  ContractTermsData,
+  ContractTermsForm,
+} from "../Partnership/ContractTermsForm";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import {
@@ -49,6 +46,32 @@ interface Creator {
     tiktok?: Array<{ handle: string; followers: number; posts: number }>;
     instagram?: Array<{ handle: string; followers: number; posts: number }>;
     youtube?: Array<{ handle: string; followers: number; posts: number }>;
+  };
+}
+
+interface InviteCreatorData {
+  appId: Id<"apps">;
+  email: string;
+  startDate: number;
+  endDate: number;
+  currency: "usd" | "eur" | "gbp";
+  requiredVideos: {
+    count: number;
+    duration: number;
+  };
+  customMessage?: string;
+  flatFee?: {
+    perVideo?: number;
+    timePeriod?: {
+      amount: number;
+      days: number;
+    };
+  };
+  cpmRate?: {
+    type: "totalViews" | "perVideo";
+    threshold: number;
+    rate: number;
+    maxPayout?: number;
   };
 }
 
@@ -222,17 +245,16 @@ const InviteCreatorDialog = ({
   appId: Id<"apps">;
 }) => {
   const [email, setEmail] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [currency, setCurrency] = useState<"usd" | "eur" | "gbp">("usd");
-  const [requiredVideoCount, setRequiredVideoCount] = useState("");
-  const [flatFeePerVideo, setFlatFeePerVideo] = useState("");
-  const [cpm, setCpm] = useState("");
-  const [minimumViewsRequiredPerVideo, setMinimumViewsRequiredPerVideo] =
-    useState("");
-  const [maximumPaymentCapPerVideo, setMaximumPaymentCapPerVideo] =
-    useState("");
   const [customMessage, setCustomMessage] = useState("");
+  const [contractData, setContractData] = useState<ContractTermsData>({
+    startDate: Date.now(),
+    endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
+    currency: "usd",
+    requiredVideos: {
+      count: 1,
+      duration: 30,
+    },
+  });
   const { toast } = useToast();
 
   const { mutateAsync: inviteCreator, isPending } = useMutation({
@@ -241,21 +263,27 @@ const InviteCreatorDialog = ({
 
   const resetForm = () => {
     setEmail("");
-    setStartDate("");
-    setEndDate("");
-    setCurrency("usd");
-    setRequiredVideoCount("");
-    setFlatFeePerVideo("");
-    setCpm("");
-    setMinimumViewsRequiredPerVideo("");
-    setMaximumPaymentCapPerVideo("");
     setCustomMessage("");
+    setContractData({
+      startDate: Date.now(),
+      endDate: Date.now() + 90 * 24 * 60 * 60 * 1000,
+      currency: "usd",
+      requiredVideos: {
+        count: 1,
+        duration: 30,
+      },
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!email || !startDate || !endDate || !requiredVideoCount) {
+    if (
+      !email ||
+      !contractData.startDate ||
+      !contractData.endDate ||
+      !contractData.requiredVideos.count
+    ) {
       toast({
         title: "Error",
         description: "Please fill in all required fields.",
@@ -265,7 +293,7 @@ const InviteCreatorDialog = ({
     }
 
     // Validate that end date is not before start date
-    if (new Date(endDate) <= new Date(startDate)) {
+    if (new Date(contractData.endDate) <= new Date(contractData.startDate)) {
       toast({
         title: "Error",
         description: "End date must be after the start date.",
@@ -274,26 +302,16 @@ const InviteCreatorDialog = ({
       return;
     }
 
+    // Build the invitation data
+    const inviteData: InviteCreatorData = {
+      appId,
+      email,
+      ...contractData,
+      customMessage: customMessage || undefined,
+    };
+
     try {
-      await inviteCreator({
-        appId,
-        email,
-        startDate: new Date(startDate).getTime(),
-        endDate: new Date(endDate).getTime(),
-        currency,
-        requiredVideoCount: parseInt(requiredVideoCount),
-        flatFeePerVideo: flatFeePerVideo
-          ? parseFloat(flatFeePerVideo)
-          : undefined,
-        cpm: cpm ? parseFloat(cpm) : undefined,
-        minimumViewsRequiredPerVideo: minimumViewsRequiredPerVideo
-          ? parseInt(minimumViewsRequiredPerVideo)
-          : undefined,
-        maximumPaymentCapPerVideo: maximumPaymentCapPerVideo
-          ? parseFloat(maximumPaymentCapPerVideo)
-          : undefined,
-        customMessage: customMessage || undefined,
-      });
+      await inviteCreator(inviteData);
 
       toast({
         title: "Invite sent!",
@@ -356,126 +374,11 @@ const InviteCreatorDialog = ({
           {/* Contract Terms */}
           <div className="space-y-4">
             <h3 className="text-lg font-medium">Contract Terms</h3>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="startDate">Start Date *</Label>
-                <Input
-                  id="startDate"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="endDate">End Date *</Label>
-                <Input
-                  id="endDate"
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  min={startDate || undefined}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="currency">Currency</Label>
-                <Select
-                  value={currency}
-                  onValueChange={(value: "usd" | "eur" | "gbp") =>
-                    setCurrency(value)
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="usd">USD ($)</SelectItem>
-                    <SelectItem value="eur">EUR (€)</SelectItem>
-                    <SelectItem value="gbp">GBP (£)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="videoCount">
-                  Required Video Count (Monthly) *
-                </Label>
-                <Input
-                  id="videoCount"
-                  type="number"
-                  min="1"
-                  value={requiredVideoCount}
-                  onChange={(e) => setRequiredVideoCount(e.target.value)}
-                  placeholder="e.g., 10"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Payment Terms */}
-            <div className="space-y-4">
-              <h4 className="font-medium">Payment Terms</h4>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="flatFee">Flat Fee per Video</Label>
-                  <Input
-                    id="flatFee"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={flatFeePerVideo}
-                    onChange={(e) => setFlatFeePerVideo(e.target.value)}
-                    placeholder="e.g., 100.00"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="cpm"> CPM (Cost Per Thousand Views)</Label>
-                  <Input
-                    id="cpm"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={cpm}
-                    onChange={(e) => setCpm(e.target.value)}
-                    placeholder="e.g., 5.00"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="minViews">Minimum Views Required</Label>
-                  <Input
-                    id="minViews"
-                    type="number"
-                    min="0"
-                    value={minimumViewsRequiredPerVideo}
-                    onChange={(e) =>
-                      setMinimumViewsRequiredPerVideo(e.target.value)
-                    }
-                    placeholder="e.g., 10000"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="maxPayment">Maximum Payment Cap</Label>
-                  <Input
-                    id="maxPayment"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={maximumPaymentCapPerVideo}
-                    onChange={(e) =>
-                      setMaximumPaymentCapPerVideo(e.target.value)
-                    }
-                    placeholder="e.g., 500.00"
-                  />
-                </div>
-              </div>
-            </div>
+            <ContractTermsForm
+              contractData={contractData}
+              onContractDataChange={setContractData}
+              showDateFields={true}
+            />
           </div>
 
           <div className="flex justify-end gap-2">

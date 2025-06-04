@@ -42,11 +42,23 @@ type ContractStatusOptions = FounderInfoOptions & {
   creatorName: string;
   startDate: number;
   endDate: number;
-  requiredVideoCount: number;
-  flatFeePerVideo?: number;
-  cpm?: number;
-  minimumViewsRequiredPerVideo?: number;
-  maximumPaymentCapPerVideo?: number;
+  requiredVideos: {
+    count: number;
+    duration: number; // in days
+  };
+  flatFee?: {
+    perVideo?: number;
+    timePeriod?: {
+      amount: number;
+      days: number; // number of days (for full flexibility if people want to pay out every 10 days or something)
+    };
+  };
+  cpmRate?: {
+    type: "totalViews" | "perVideo";
+    threshold: number;
+    rate: number;
+    maxPayout?: number;
+  };
   currency: "usd" | "eur" | "gbp";
   status: "approved" | "rejected";
 };
@@ -68,11 +80,23 @@ type CreatorInviteOptions = FounderInfoOptions & {
   contractTerms: {
     startDate: number;
     endDate: number;
-    requiredVideoCount: number;
-    flatFeePerVideo?: number;
-    cpm?: number;
-    minimumViewsRequiredPerVideo?: number;
-    maximumPaymentCapPerVideo?: number;
+    requiredVideos: {
+      count: number;
+      duration: number; // in days
+    };
+    flatFee?: {
+      perVideo?: number;
+      timePeriod?: {
+        amount: number;
+        days: number; // number of days (for full flexibility if people want to pay out every 10 days or something)
+      };
+    };
+    cpmRate?: {
+      type: "totalViews" | "perVideo";
+      threshold: number;
+      rate: number;
+      maxPayout?: number;
+    };
     currency: "usd" | "eur" | "gbp";
   };
 };
@@ -241,11 +265,9 @@ export function ContractStatusUpdateEmail({
   creatorName,
   startDate,
   endDate,
-  requiredVideoCount,
-  flatFeePerVideo,
-  cpm,
-  minimumViewsRequiredPerVideo,
-  maximumPaymentCapPerVideo,
+  requiredVideos,
+  flatFee,
+  cpmRate,
   currency,
   status,
 }: ContractStatusOptions) {
@@ -293,29 +315,46 @@ export function ContractStatusUpdateEmail({
               • Contract Period: {formatDate(startDate)} - {formatDate(endDate)}
             </Text>
             <Text style={{ margin: "5px 0" }}>
-              • Required Videos: {requiredVideoCount}
+              • Required Videos: {requiredVideos.count}{" "}
+              {Math.abs(
+                (endDate - startDate) / (1000 * 60 * 60 * 24) -
+                  requiredVideos.duration,
+              ) <= 1
+                ? "for the duration of the contract"
+                : `every ${requiredVideos.duration} days`}
             </Text>
-            {flatFeePerVideo && (
+            {flatFee?.perVideo && (
               <Text style={{ margin: "5px 0" }}>
                 • Flat Fee per Video: {currencySymbol}
-                {flatFeePerVideo}
+                {flatFee.perVideo}
               </Text>
             )}
-            {cpm && (
+            {flatFee?.timePeriod && (
+              <Text style={{ margin: "5px 0" }}>
+                • Flat Fee per {flatFee.timePeriod.days} days: {currencySymbol}
+                {flatFee.timePeriod.amount}
+              </Text>
+            )}
+            {cpmRate?.type === "totalViews" && (
               <Text style={{ margin: "5px 0" }}>
                 • CPM Rate: {currencySymbol}
-                {cpm}
+                {cpmRate.rate} for total organic views across all videos,
+                kicking in after {cpmRate.threshold} views
               </Text>
             )}
-            {minimumViewsRequiredPerVideo && (
+            {cpmRate?.type === "perVideo" && (
               <Text style={{ margin: "5px 0" }}>
-                • Minimum Views Required: {minimumViewsRequiredPerVideo}
+                • CPM Rate: {currencySymbol}
+                {cpmRate.rate} for each video, kicking in after{" "}
+                {cpmRate.threshold} views
               </Text>
             )}
-            {maximumPaymentCapPerVideo && (
+            {cpmRate?.maxPayout && (
               <Text style={{ margin: "5px 0" }}>
-                • Maximum Payment Cap: {currencySymbol}
-                {maximumPaymentCapPerVideo}
+                • Maximum Payout (
+                {cpmRate.type === "totalViews" ? "total views" : "per video"}):{" "}
+                {currencySymbol}
+                {cpmRate.maxPayout}
               </Text>
             )}
           </Section>
@@ -492,30 +531,50 @@ export function CreatorInviteEmail({
               {formatDate(contractTerms.endDate)}
             </Text>
             <Text style={{ margin: "5px 0" }}>
-              • Required Videos: {contractTerms.requiredVideoCount}
+              • Required Videos: {contractTerms.requiredVideos.count}{" "}
+              {Math.abs(
+                (contractTerms.endDate - contractTerms.startDate) /
+                  (1000 * 60 * 60 * 24) -
+                  contractTerms.requiredVideos.duration,
+              ) <= 1
+                ? "for the duration of the contract"
+                : `every ${contractTerms.requiredVideos.duration} days`}
             </Text>
-            {contractTerms.flatFeePerVideo && (
+            {contractTerms.flatFee?.perVideo && (
               <Text style={{ margin: "5px 0" }}>
                 • Flat Fee per Video: {currencySymbol}
-                {contractTerms.flatFeePerVideo}
+                {contractTerms.flatFee.perVideo}
               </Text>
             )}
-            {contractTerms.cpm && (
+            {contractTerms.flatFee?.timePeriod && (
+              <Text style={{ margin: "5px 0" }}>
+                • Flat Fee per {contractTerms.flatFee.timePeriod.days} days:{" "}
+                {currencySymbol}
+                {contractTerms.flatFee.timePeriod.amount}
+              </Text>
+            )}
+            {contractTerms.cpmRate?.type === "totalViews" && (
               <Text style={{ margin: "5px 0" }}>
                 • CPM Rate: {currencySymbol}
-                {contractTerms.cpm}
+                {contractTerms.cpmRate.rate} for total organic views across all
+                videos, kicking in after {contractTerms.cpmRate.threshold} views
               </Text>
             )}
-            {contractTerms.minimumViewsRequiredPerVideo && (
+            {contractTerms.cpmRate?.type === "perVideo" && (
               <Text style={{ margin: "5px 0" }}>
-                • Minimum Views Required:{" "}
-                {contractTerms.minimumViewsRequiredPerVideo}
+                • CPM Rate: {currencySymbol}
+                {contractTerms.cpmRate.rate} for each video, kicking in after{" "}
+                {contractTerms.cpmRate.threshold} views
               </Text>
             )}
-            {contractTerms.maximumPaymentCapPerVideo && (
+            {contractTerms.cpmRate?.maxPayout && (
               <Text style={{ margin: "5px 0" }}>
-                • Maximum Payment Cap: {currencySymbol}
-                {contractTerms.maximumPaymentCapPerVideo}
+                • Maximum Payout (
+                {contractTerms.cpmRate.type === "totalViews"
+                  ? "total views"
+                  : "per video"}
+                ): {currencySymbol}
+                {contractTerms.cpmRate.maxPayout}
               </Text>
             )}
           </Section>
@@ -896,11 +955,37 @@ export const sendContractStatusUpdateEmail = internalAction({
     creatorName: v.string(),
     startDate: v.number(),
     endDate: v.number(),
-    requiredVideoCount: v.number(),
-    flatFeePerVideo: v.optional(v.number()),
-    cpm: v.optional(v.number()),
-    minimumViewsRequiredPerVideo: v.optional(v.number()),
-    maximumPaymentCapPerVideo: v.optional(v.number()),
+    requiredVideos: v.object({
+      count: v.number(),
+      duration: v.number(), // in days
+    }),
+    flatFee: v.optional(
+      v.object({
+        perVideo: v.optional(v.number()),
+        timePeriod: v.optional(
+          v.object({
+            amount: v.number(),
+            days: v.number(), // number of days (for full flexibility if people want to pay out every 10 days or something)
+          }),
+        ),
+      }),
+    ),
+    cpmRate: v.optional(
+      v.union(
+        v.object({
+          type: v.literal("totalViews"),
+          threshold: v.number(),
+          rate: v.number(),
+          maxPayout: v.optional(v.number()),
+        }),
+        v.object({
+          type: v.literal("perVideo"),
+          threshold: v.number(),
+          rate: v.number(),
+          maxPayout: v.optional(v.number()),
+        }),
+      ),
+    ),
     currency: currencyValidator,
     status: v.union(v.literal("approved"), v.literal("rejected")),
     founderEmails: v.array(v.string()),
@@ -957,11 +1042,37 @@ export const sendCreatorInviteEmail = internalAction({
     contractTerms: v.object({
       startDate: v.number(),
       endDate: v.number(),
-      requiredVideoCount: v.number(),
-      flatFeePerVideo: v.optional(v.number()),
-      cpm: v.optional(v.number()),
-      minimumViewsRequiredPerVideo: v.optional(v.number()),
-      maximumPaymentCapPerVideo: v.optional(v.number()),
+      requiredVideos: v.object({
+        count: v.number(),
+        duration: v.number(), // in days
+      }),
+      flatFee: v.optional(
+        v.object({
+          perVideo: v.optional(v.number()),
+          timePeriod: v.optional(
+            v.object({
+              amount: v.number(),
+              days: v.number(), // number of days (for full flexibility if people want to pay out every 10 days or something)
+            }),
+          ),
+        }),
+      ),
+      cpmRate: v.optional(
+        v.union(
+          v.object({
+            type: v.literal("totalViews"),
+            threshold: v.number(),
+            rate: v.number(),
+            maxPayout: v.optional(v.number()),
+          }),
+          v.object({
+            type: v.literal("perVideo"),
+            threshold: v.number(),
+            rate: v.number(),
+            maxPayout: v.optional(v.number()),
+          }),
+        ),
+      ),
       currency: currencyValidator,
     }),
   },

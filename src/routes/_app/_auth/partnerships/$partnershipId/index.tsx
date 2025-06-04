@@ -31,6 +31,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ContractTermsData } from "@/components/Partnership/ContractTermsForm";
 import { ConvexError } from "convex/values";
 import { ERRORS } from "~/errors";
 import FloatingChat from "@/components/Chat/FloatingChat";
@@ -75,6 +76,9 @@ export const Route = createFileRoute(
   }),
 });
 
+// Update ContractDetails interface to match new structure
+export interface NewContractDetails extends ContractTermsData {}
+
 function PartnershipDetails() {
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -90,11 +94,18 @@ function PartnershipDetails() {
     startDate: Date.now(),
     endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
     currency: "usd",
-    requiredVideoCount: 1,
-    flatFeePerVideo: 0,
-    cpm: 0,
-    minimumViewsRequiredPerVideo: 0,
-    maximumPaymentCapPerVideo: 0,
+    requiredVideos: {
+      count: 1,
+      duration: 30, // 30 days default
+    },
+    flatFee: {
+      perVideo: 0,
+    },
+    cpmRate: {
+      type: "perVideo",
+      threshold: 0,
+      rate: 0,
+    },
   });
 
   const { toast } = useToast();
@@ -165,19 +176,37 @@ function PartnershipDetails() {
   const contract = useMemo(() => {
     if (!partnership) return null;
 
+    // Priority: use new fields first, fallback to legacy fields
+    const flatFeePerVideo =
+      partnership.partnership.flatFee?.perVideo ??
+      partnership.partnership.flatFeePerVideo ??
+      0;
+    const cpm =
+      partnership.partnership.cpmRate?.rate ?? partnership.partnership.cpm ?? 0;
+    const minimumViewsRequired =
+      partnership.partnership.cpmRate?.threshold ??
+      partnership.partnership.minimumViewsRequiredPerVideo ??
+      0;
+    const maximumPaymentCap =
+      partnership.partnership.cpmRate?.maxPayout ??
+      partnership.partnership.maximumPaymentCapPerVideo ??
+      0;
+    const requiredVideoCount =
+      partnership.partnership.requiredVideos?.count ??
+      partnership.partnership.requiredVideoCount ??
+      1;
+
     return {
       status: partnership.partnership.status,
       contractTerms: {
-        flatFeePerVideo: partnership.partnership.flatFeePerVideo || 0,
-        cpm: partnership.partnership.cpm || 0,
-        minimumViewsRequiredPerVideo:
-          partnership.partnership.minimumViewsRequiredPerVideo || 0,
-        maximumPaymentCapPerVideo:
-          partnership.partnership.maximumPaymentCapPerVideo || 0,
-        currency: partnership.partnership.currency || "usd", // Add currency
+        flatFeePerVideo,
+        cpm,
+        minimumViewsRequiredPerVideo: minimumViewsRequired,
+        maximumPaymentCapPerVideo: maximumPaymentCap,
+        currency: partnership.partnership.currency || "usd",
       },
       deliverables: {
-        requiredVideoCount: partnership.partnership.requiredVideoCount,
+        requiredVideoCount,
       },
       documents: partnership.partnership.documents,
       timeline: [
@@ -205,45 +234,47 @@ function PartnershipDetails() {
         name: partnership.creator.name,
         profilePicture: partnership.creator.image,
       },
-      performance: {
-        currentMonth: {
-          videosPosted: 3,
-          totalViews: 150000,
-          totalEarnings: 3000,
-          remainingVideos: 2,
-        },
-        previousMonths: [
-          {
-            month: "February 2024",
-            videosPosted: 5,
-            totalViews: 250000,
-            totalEarnings: 5000,
-          },
-          {
-            month: "January 2024",
-            videosPosted: 5,
-            totalViews: 200000,
-            totalEarnings: 4000,
-          },
-        ],
-      },
+      performance: true,
       rejectionReason: undefined,
     };
   }, [partnership]);
 
   useEffect(() => {
     if (partnership) {
+      // Priority: use new fields first, fallback to legacy fields
+      const requiredVideos = partnership.partnership.requiredVideos || {
+        count: partnership.partnership.requiredVideoCount || 1,
+        duration: 30, // Default to 30 days for legacy data
+      };
+
+      const flatFee =
+        partnership.partnership.flatFee ||
+        (partnership.partnership.flatFeePerVideo
+          ? {
+              perVideo: partnership.partnership.flatFeePerVideo,
+            }
+          : undefined);
+
+      const cpmRate =
+        partnership.partnership.cpmRate ||
+        (partnership.partnership.cpm ||
+        partnership.partnership.minimumViewsRequiredPerVideo
+          ? {
+              type: "perVideo" as const,
+              threshold:
+                partnership.partnership.minimumViewsRequiredPerVideo || 0,
+              rate: partnership.partnership.cpm || 0,
+              maxPayout: partnership.partnership.maximumPaymentCapPerVideo,
+            }
+          : undefined);
+
       setContractDetails({
         startDate: partnership.partnership.startDate,
         endDate: partnership.partnership.endDate,
         currency: partnership.partnership.currency,
-        requiredVideoCount: partnership.partnership.requiredVideoCount,
-        flatFeePerVideo: partnership.partnership.flatFeePerVideo,
-        cpm: partnership.partnership.cpm,
-        minimumViewsRequiredPerVideo:
-          partnership.partnership.minimumViewsRequiredPerVideo,
-        maximumPaymentCapPerVideo:
-          partnership.partnership.maximumPaymentCapPerVideo,
+        requiredVideos,
+        flatFee,
+        cpmRate,
       });
     }
   }, [partnership]);
@@ -338,49 +369,151 @@ function PartnershipDetails() {
                 : "Please review the partnership terms below. You can accept them or request changes."}
             </p>
             <div className="rounded-lg bg-secondary p-6 w-full max-w-lg space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
+                {/* Flat Fee Per Video */}
+                {(contractDetails.flatFee?.perVideo ||
+                  contract.contractTerms.flatFeePerVideo > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Flat Fee Per Video
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.flatFee?.perVideo ||
+                          contract.contractTerms.flatFeePerVideo,
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {/* Time Period Fee (Monthly/Recurring) */}
+                {contractDetails.flatFee?.timePeriod && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Base Fee Every {contractDetails.flatFee.timePeriod.days}{" "}
+                      Days
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.flatFee.timePeriod.amount,
+                      )}
+                      {contractDetails.flatFee.timePeriod.days === 30 &&
+                        " (Monthly)"}
+                      {contractDetails.flatFee.timePeriod.days === 7 &&
+                        " (Weekly)"}
+                    </p>
+                  </div>
+                )}
+
+                {/* CPM Rate */}
+                {(contractDetails.cpmRate ||
+                  contract.contractTerms.cpm > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      CPM (Cost Per Thousand Views)
+                      {contractDetails.cpmRate?.type === "totalViews" &&
+                        " - Total Views"}
+                      {contractDetails.cpmRate?.type === "perVideo" &&
+                        " - Per Video"}
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.cpmRate?.rate ||
+                          contract.contractTerms.cpm,
+                        3,
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {/* Minimum Views Threshold */}
+                {(contractDetails.cpmRate?.threshold ||
+                  contract.contractTerms.minimumViewsRequiredPerVideo > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Minimum Views Required
+                      {contractDetails.cpmRate?.type === "totalViews" &&
+                        " (Total)"}
+                      {contractDetails.cpmRate?.type === "perVideo" &&
+                        " (Per Video)"}
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {(
+                        contractDetails.cpmRate?.threshold ||
+                        contract.contractTerms.minimumViewsRequiredPerVideo
+                      ).toLocaleString()}{" "}
+                      views
+                    </p>
+                  </div>
+                )}
+
+                {/* Maximum Payment Cap */}
+                {(contractDetails.cpmRate?.maxPayout ||
+                  contract.contractTerms.maximumPaymentCapPerVideo > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Maximum Payment Cap
+                      {contractDetails.cpmRate?.type === "totalViews" &&
+                        " (Total)"}
+                      {contractDetails.cpmRate?.type === "perVideo" &&
+                        " (Per Video)"}
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.cpmRate?.maxPayout ||
+                          contract.contractTerms.maximumPaymentCapPerVideo,
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {/* Required Videos */}
                 <div>
-                  <p className="text-sm text-primary/60">Flat Fee Per Video</p>
+                  <p className="text-sm text-primary/60">Required Videos</p>
                   <p className="text-sm font-medium text-primary">
-                    {formatCurrency(contract.contractTerms.flatFeePerVideo)}
+                    {contractDetails.requiredVideos.count} video
+                    {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
+                    {contractDetails.requiredVideos.duration &&
+                    Math.abs(
+                      (contractDetails.endDate - contractDetails.startDate) /
+                        (1000 * 60 * 60 * 24) -
+                        contractDetails.requiredVideos.duration,
+                    ) <= 1
+                      ? " for the duration of the contract"
+                      : ` every ${contractDetails.requiredVideos.duration} days`}
                   </p>
                 </div>
+
+                {/* Contract Duration */}
                 <div>
-                  <p className="text-sm text-primary/60">
-                    CPM (Cost Per Thousand Views)
-                  </p>
+                  <p className="text-sm text-primary/60">Contract Duration</p>
                   <p className="text-sm font-medium text-primary">
-                    {formatCurrency(contract.contractTerms.cpm, 3)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-primary/60">
-                    Minimum Views Required
-                  </p>
-                  <p className="text-sm font-medium text-primary">
-                    {contract.contractTerms.minimumViewsRequiredPerVideo.toLocaleString()}{" "}
-                    views
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-primary/60">Maximum Payment Cap</p>
-                  <p className="text-sm font-medium text-primary">
-                    {formatCurrency(
-                      contract.contractTerms.maximumPaymentCapPerVideo,
+                    {formatDate(
+                      new Date(contractDetails.startDate).toISOString(),
                     )}{" "}
-                    per video
+                    -{" "}
+                    {formatDate(
+                      new Date(contractDetails.endDate).toISOString(),
+                    )}
                   </p>
                 </div>
               </div>
 
               <div className="mt-6">
                 <PayoutCalculator
-                  flatFeePerVideo={contract.contractTerms.flatFeePerVideo}
-                  cpm={contract.contractTerms.cpm}
+                  flatFeePerVideo={
+                    contractDetails.flatFee?.perVideo ||
+                    contract.contractTerms.flatFeePerVideo
+                  }
+                  cpm={
+                    contractDetails.cpmRate?.rate || contract.contractTerms.cpm
+                  }
                   minimumViewsRequired={
+                    contractDetails.cpmRate?.threshold ||
                     contract.contractTerms.minimumViewsRequiredPerVideo
                   }
                   maximumPaymentCap={
+                    contractDetails.cpmRate?.maxPayout ||
                     contract.contractTerms.maximumPaymentCapPerVideo
                   }
                 />
@@ -419,7 +552,7 @@ function PartnershipDetails() {
       );
     }
 
-    if (contract.status === "terminated") {
+    if (contract.status === "terminated" && creatorId) {
       return (
         <Card className="col-span-2">
           <div className="flex flex-col items-center justify-center p-12 h-full">
@@ -462,37 +595,132 @@ function PartnershipDetails() {
               <h2 className="text-lg font-medium text-primary">
                 Previous Contract Terms
               </h2>
-              <div className="mt-4 grid grid-cols-2 gap-4">
+              <div className="mt-4 grid grid-cols-1 gap-4">
+                {/* Flat Fee Per Video */}
+                {(contractDetails.flatFee?.perVideo ||
+                  contract.contractTerms.flatFeePerVideo > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Flat Fee Per Video
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.flatFee?.perVideo ||
+                          contract.contractTerms.flatFeePerVideo,
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {/* Time Period Fee (Monthly/Recurring) */}
+                {contractDetails.flatFee?.timePeriod && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Base Fee Every {contractDetails.flatFee.timePeriod.days}{" "}
+                      Days
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.flatFee.timePeriod.amount,
+                      )}
+                      {contractDetails.flatFee.timePeriod.days === 30 &&
+                        " (Monthly)"}
+                      {contractDetails.flatFee.timePeriod.days === 7 &&
+                        " (Weekly)"}
+                    </p>
+                  </div>
+                )}
+
+                {/* CPM Rate */}
+                {(contractDetails.cpmRate ||
+                  contract.contractTerms.cpm > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      CPM (Cost Per Thousand Views)
+                      {contractDetails.cpmRate?.type === "totalViews" &&
+                        " - Total Views"}
+                      {contractDetails.cpmRate?.type === "perVideo" &&
+                        " - Per Video"}
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.cpmRate?.rate ||
+                          contract.contractTerms.cpm,
+                        3,
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {/* Minimum Views Threshold */}
+                {(contractDetails.cpmRate?.threshold ||
+                  contract.contractTerms.minimumViewsRequiredPerVideo > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Minimum Views Required
+                      {contractDetails.cpmRate?.type === "totalViews" &&
+                        " (Total)"}
+                      {contractDetails.cpmRate?.type === "perVideo" &&
+                        " (Per Video)"}
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {(
+                        contractDetails.cpmRate?.threshold ||
+                        contract.contractTerms.minimumViewsRequiredPerVideo
+                      ).toLocaleString()}{" "}
+                      views
+                    </p>
+                  </div>
+                )}
+
+                {/* Maximum Payment Cap */}
+                {(contractDetails.cpmRate?.maxPayout ||
+                  contract.contractTerms.maximumPaymentCapPerVideo > 0) && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      Maximum Payment Cap
+                      {contractDetails.cpmRate?.type === "totalViews" &&
+                        " (Total)"}
+                      {contractDetails.cpmRate?.type === "perVideo" &&
+                        " (Per Video)"}
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {formatCurrency(
+                        contractDetails.cpmRate?.maxPayout ||
+                          contract.contractTerms.maximumPaymentCapPerVideo,
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {/* Required Videos */}
                 <div>
-                  <p className="text-sm text-primary/60">Flat Fee Per Video</p>
+                  <p className="text-sm text-primary/60">Required Videos</p>
                   <p className="text-sm font-medium text-primary">
-                    {formatCurrency(contract.contractTerms.flatFeePerVideo)}
+                    {contractDetails.requiredVideos.count} video
+                    {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
+                    {contractDetails.requiredVideos.duration &&
+                    Math.abs(
+                      (contractDetails.endDate - contractDetails.startDate) /
+                        (1000 * 60 * 60 * 24) -
+                        contractDetails.requiredVideos.duration,
+                    ) <= 1
+                      ? " for the duration of the contract"
+                      : ` every ${contractDetails.requiredVideos.duration} days`}
                   </p>
                 </div>
+
+                {/* Contract Duration */}
                 <div>
-                  <p className="text-sm text-primary/60">
-                    CPM (Cost Per Thousand Views)
-                  </p>
+                  <p className="text-sm text-primary/60">Contract Duration</p>
                   <p className="text-sm font-medium text-primary">
-                    {formatCurrency(contract.contractTerms.cpm, 3)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-primary/60">
-                    Minimum Views Required
-                  </p>
-                  <p className="text-sm font-medium text-primary">
-                    {contract.contractTerms.minimumViewsRequiredPerVideo.toLocaleString()}{" "}
-                    views
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-primary/60">Maximum Payment Cap</p>
-                  <p className="text-sm font-medium text-primary">
-                    {formatCurrency(
-                      contract.contractTerms.maximumPaymentCapPerVideo,
+                    {formatDate(
+                      new Date(contractDetails.startDate).toISOString(),
                     )}{" "}
-                    per video
+                    -{" "}
+                    {formatDate(
+                      new Date(contractDetails.endDate).toISOString(),
+                    )}
                   </p>
                 </div>
               </div>
@@ -505,58 +733,18 @@ function PartnershipDetails() {
                 <div className="mt-4 space-y-4">
                   <div className="rounded-lg bg-secondary p-4">
                     <p className="font-medium text-primary">
-                      {contract.deliverables.requiredVideoCount} videos per
-                      month
+                      {contractDetails.requiredVideos.count} video
+                      {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
+                      {contractDetails.requiredVideos.duration &&
+                      Math.abs(
+                        (contractDetails.endDate - contractDetails.startDate) /
+                          (1000 * 60 * 60 * 24) -
+                          contractDetails.requiredVideos.duration,
+                      ) <= 1
+                        ? " for the duration of the contract"
+                        : ` every ${contractDetails.requiredVideos.duration} days`}
                     </p>
-                    {/* <div className="mt-2 flex flex-wrap gap-2">
-                      {contract.deliverables.platforms.map((platform) => (
-                        <span
-                          key={platform}
-                          className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary"
-                        >
-                          {platform}
-                        </span>
-                      ))}
-                    </div> */}
                   </div>
-                </div>
-              </div>
-            )}
-            {contract.performance && (
-              <div className="p-6">
-                <h2 className="text-lg font-medium text-primary">
-                  Historical Performance
-                </h2>
-                <div className="mt-4 space-y-4">
-                  {contract.performance.previousMonths.map((month, index) => (
-                    <div key={index} className="rounded-lg bg-secondary p-4">
-                      <div className="flex items-center justify-between">
-                        <p className="font-medium text-primary">
-                          {month.month}
-                        </p>
-                        <p className="text-sm text-primary/60">
-                          {month.videosPosted}/
-                          {contract.deliverables.requiredVideoCount} videos
-                        </p>
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-4">
-                        <div>
-                          <p className="text-sm text-primary/60">Total Views</p>
-                          <p className="text-lg font-medium text-primary">
-                            {month.totalViews.toLocaleString()}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-sm text-primary/60">
-                            Total Earnings
-                          </p>
-                          <p className="text-lg font-medium text-primary">
-                            {formatCurrency(month.totalEarnings)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </div>
             )}
@@ -570,47 +758,134 @@ function PartnershipDetails() {
       <Card className="col-span-2 divide-y divide-border">
         <div className="p-6">
           <h2 className="text-lg font-medium text-primary">Contract Terms</h2>
-          <div className="mt-4 grid grid-cols-2 gap-4">
+          <div className="mt-4 grid grid-cols-1 gap-4">
+            {/* Flat Fee Per Video */}
+            {(contractDetails.flatFee?.perVideo ||
+              contract.contractTerms.flatFeePerVideo > 0) && (
+              <div>
+                <p className="text-sm text-primary/60">Flat Fee Per Video</p>
+                <p className="text-sm font-medium text-primary">
+                  {formatCurrency(
+                    contractDetails.flatFee?.perVideo ||
+                      contract.contractTerms.flatFeePerVideo,
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* Time Period Fee (Monthly/Recurring) */}
+            {contractDetails.flatFee?.timePeriod && (
+              <div>
+                <p className="text-sm text-primary/60">
+                  Base Fee Every {contractDetails.flatFee.timePeriod.days} Days
+                </p>
+                <p className="text-sm font-medium text-primary">
+                  {formatCurrency(contractDetails.flatFee.timePeriod.amount)}
+                  {contractDetails.flatFee.timePeriod.days === 30 &&
+                    " (Monthly)"}
+                  {contractDetails.flatFee.timePeriod.days === 7 && " (Weekly)"}
+                </p>
+              </div>
+            )}
+
+            {/* CPM Rate */}
+            {(contractDetails.cpmRate || contract.contractTerms.cpm > 0) && (
+              <div>
+                <p className="text-sm text-primary/60">
+                  CPM (Cost Per Thousand Views)
+                  {contractDetails.cpmRate?.type === "totalViews" &&
+                    " - Total Views"}
+                  {contractDetails.cpmRate?.type === "perVideo" &&
+                    " - Per Video"}
+                </p>
+                <p className="text-sm font-medium text-primary">
+                  {formatCurrency(
+                    contractDetails.cpmRate?.rate || contract.contractTerms.cpm,
+                    3,
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* Minimum Views Threshold */}
+            {(contractDetails.cpmRate?.threshold ||
+              contract.contractTerms.minimumViewsRequiredPerVideo > 0) && (
+              <div>
+                <p className="text-sm text-primary/60">
+                  Minimum Views Required
+                  {contractDetails.cpmRate?.type === "totalViews" && " (Total)"}
+                  {contractDetails.cpmRate?.type === "perVideo" &&
+                    " (Per Video)"}
+                </p>
+                <p className="text-sm font-medium text-primary">
+                  {(
+                    contractDetails.cpmRate?.threshold ||
+                    contract.contractTerms.minimumViewsRequiredPerVideo
+                  ).toLocaleString()}{" "}
+                  views
+                </p>
+              </div>
+            )}
+
+            {/* Maximum Payment Cap */}
+            {(contractDetails.cpmRate?.maxPayout ||
+              contract.contractTerms.maximumPaymentCapPerVideo > 0) && (
+              <div>
+                <p className="text-sm text-primary/60">
+                  Maximum Payment Cap
+                  {contractDetails.cpmRate?.type === "totalViews" && " (Total)"}
+                  {contractDetails.cpmRate?.type === "perVideo" &&
+                    " (Per Video)"}
+                </p>
+                <p className="text-sm font-medium text-primary">
+                  {formatCurrency(
+                    contractDetails.cpmRate?.maxPayout ||
+                      contract.contractTerms.maximumPaymentCapPerVideo,
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* Required Videos */}
             <div>
-              <p className="text-sm text-primary/60">Flat Fee Per Video</p>
+              <p className="text-sm text-primary/60">Required Videos</p>
               <p className="text-sm font-medium text-primary">
-                {formatCurrency(contract.contractTerms.flatFeePerVideo)}
+                {contractDetails.requiredVideos.count} video
+                {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
+                {contractDetails.requiredVideos.duration &&
+                Math.abs(
+                  (contractDetails.endDate - contractDetails.startDate) /
+                    (1000 * 60 * 60 * 24) -
+                    contractDetails.requiredVideos.duration,
+                ) <= 1
+                  ? " for the duration of the contract"
+                  : ` every ${contractDetails.requiredVideos.duration} days`}
               </p>
             </div>
+
+            {/* Contract Duration */}
             <div>
-              <p className="text-sm text-primary/60">
-                CPM (Cost Per Thousand Views)
-              </p>
+              <p className="text-sm text-primary/60">Contract Duration</p>
               <p className="text-sm font-medium text-primary">
-                {formatCurrency(contract.contractTerms.cpm, 3)}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-primary/60">Minimum Views Required</p>
-              <p className="text-sm font-medium text-primary">
-                {contract.contractTerms.minimumViewsRequiredPerVideo.toLocaleString()}{" "}
-                views
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-primary/60">Maximum Payment Cap</p>
-              <p className="text-sm font-medium text-primary">
-                {formatCurrency(
-                  contract.contractTerms.maximumPaymentCapPerVideo,
-                )}{" "}
-                per video
+                {formatDate(new Date(contractDetails.startDate).toISOString())}{" "}
+                - {formatDate(new Date(contractDetails.endDate).toISOString())}
               </p>
             </div>
           </div>
 
           <div className="mt-6">
             <PayoutCalculator
-              flatFeePerVideo={contract.contractTerms.flatFeePerVideo}
-              cpm={contract.contractTerms.cpm}
+              flatFeePerVideo={
+                contractDetails.flatFee?.perVideo ||
+                contract.contractTerms.flatFeePerVideo
+              }
+              cpm={contractDetails.cpmRate?.rate || contract.contractTerms.cpm}
               minimumViewsRequired={
+                contractDetails.cpmRate?.threshold ||
                 contract.contractTerms.minimumViewsRequiredPerVideo
               }
               maximumPaymentCap={
+                contractDetails.cpmRate?.maxPayout ||
                 contract.contractTerms.maximumPaymentCapPerVideo
               }
             />
@@ -623,21 +898,17 @@ function PartnershipDetails() {
             <div className="mt-4 space-y-4">
               <div className="rounded-lg bg-secondary p-4">
                 <p className="font-medium text-primary">
-                  {contract.deliverables.requiredVideoCount}{" "}
-                  {contract.deliverables.requiredVideoCount === 1
-                    ? "video per month"
-                    : "videos per month"}
+                  {contractDetails.requiredVideos.count} video
+                  {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
+                  {contractDetails.requiredVideos.duration &&
+                  Math.abs(
+                    (contractDetails.endDate - contractDetails.startDate) /
+                      (1000 * 60 * 60 * 24) -
+                      contractDetails.requiredVideos.duration,
+                  ) <= 1
+                    ? " for the duration of the contract"
+                    : ` every ${contractDetails.requiredVideos.duration} days`}
                 </p>
-                {/* <div className="mt-2 flex flex-wrap gap-2">
-                  {contract.deliverables.platforms.map((platform) => (
-                    <span
-                      key={platform}
-                      className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary"
-                    >
-                      {platform}
-                    </span>
-                  ))}
-                </div> */}
               </div>
             </div>
           </div>
@@ -923,14 +1194,30 @@ function PartnershipDetails() {
             <TabsContent value="performance">
               <PartnershipPerformance
                 contractId={partnershipId as Id<"creatorContracts">}
-                requiredVideoCount={contract.deliverables.requiredVideoCount}
-                flatFeePerVideo={contract.contractTerms.flatFeePerVideo || 0}
-                cpm={contract.contractTerms.cpm || 0}
+                requiredVideoCount={
+                  partnership?.partnership.requiredVideos?.count ||
+                  partnership?.partnership.requiredVideoCount ||
+                  1
+                }
+                flatFeePerVideo={
+                  partnership?.partnership.flatFee?.perVideo ||
+                  partnership?.partnership.flatFeePerVideo ||
+                  0
+                }
+                cpm={
+                  partnership?.partnership.cpmRate?.rate ||
+                  partnership?.partnership.cpm ||
+                  0
+                }
                 minimumViewsRequiredPerVideo={
-                  contract.contractTerms.minimumViewsRequiredPerVideo || 0
+                  partnership?.partnership.cpmRate?.threshold ||
+                  partnership?.partnership.minimumViewsRequiredPerVideo ||
+                  0
                 }
                 maximumPaymentCapPerVideo={
-                  contract.contractTerms.maximumPaymentCapPerVideo || 0
+                  partnership?.partnership.cpmRate?.maxPayout ||
+                  partnership?.partnership.maximumPaymentCapPerVideo ||
+                  0
                 }
               />
             </TabsContent>
@@ -969,12 +1256,19 @@ function PartnershipDetails() {
         open={showContractForm}
         onOpenChange={setShowContractForm}
         contractDetails={contractDetails}
-        onContractDetailsChange={setContractDetails}
+        onContractDetailsChange={(newDetails: ContractDetails) => {
+          setContractDetails(newDetails);
+        }}
         onSubmit={async () => {
           try {
             await createUpdatePartnership({
               partnershipId: partnershipId as Id<"creatorContracts">,
-              ...contractDetails,
+              startDate: contractDetails.startDate,
+              endDate: contractDetails.endDate,
+              currency: contractDetails.currency,
+              requiredVideos: contractDetails.requiredVideos,
+              flatFee: contractDetails.flatFee,
+              cpmRate: contractDetails.cpmRate,
             });
             setShowContractForm(false);
             toast({
@@ -1010,30 +1304,6 @@ function PartnershipDetails() {
               terms and conditions before proceeding.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <div className="rounded-lg bg-secondary p-4 space-y-3">
-              <div>
-                <p className="text-sm text-primary/60">Flat Fee Per Video</p>
-                <p className="text-sm font-medium text-primary">
-                  {formatCurrency(contract?.contractTerms.flatFeePerVideo || 0)}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-primary/60">
-                  CPM (Cost Per Thousand Views)
-                </p>
-                <p className="text-sm font-medium text-primary">
-                  {formatCurrency(contract?.contractTerms.cpm || 0, 3)}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-primary/60">Required Videos</p>
-                <p className="text-sm font-medium text-primary">
-                  {contract?.deliverables.requiredVideoCount} per month
-                </p>
-              </div>
-            </div>
-          </div>
           <DialogFooter>
             <Button
               variant="outline"

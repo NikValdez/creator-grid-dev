@@ -226,7 +226,7 @@ export function PartnershipContractEmail({
               • Contract Period: {formatDate(startDate)} - {formatDate(endDate)}
             </Text>
             <Text style={{ margin: "5px 0" }}>
-              • Required Videos: {requiredVideoCount}
+              • Required Videos : {requiredVideoCount}
             </Text>
             {flatFeePerVideo && (
               <Text style={{ margin: "5px 0" }}>
@@ -242,12 +242,13 @@ export function PartnershipContractEmail({
             )}
             {minimumViewsRequiredPerVideo && (
               <Text style={{ margin: "5px 0" }}>
-                • Minimum Views Required: {minimumViewsRequiredPerVideo}
+                • Minimum Views Required Per Video:{" "}
+                {minimumViewsRequiredPerVideo}
               </Text>
             )}
             {maximumPaymentCapPerVideo && (
               <Text style={{ margin: "5px 0" }}>
-                • Maximum Payment Cap: {currencySymbol}
+                • Maximum Payment Cap Per Video: {currencySymbol}
                 {maximumPaymentCapPerVideo}
               </Text>
             )}

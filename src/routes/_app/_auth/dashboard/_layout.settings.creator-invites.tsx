@@ -108,7 +108,7 @@ export default function CreatorInvitesSettings() {
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 text-xs text-primary/60">
+                  <div className="grid grid-cols-1 gap-4 text-xs text-primary/60">
                     <div>
                       <span className="font-medium">Contract Period:</span>
                       <div>
@@ -118,18 +118,113 @@ export default function CreatorInvitesSettings() {
                     </div>
                     <div>
                       <span className="font-medium">Required Videos:</span>
-                      <div>{invite.requiredVideoCount}</div>
+                      <div>
+                        {invite.requiredVideos?.count ||
+                          invite.requiredVideoCount ||
+                          1}{" "}
+                        video
+                        {(invite.requiredVideos?.count ||
+                          invite.requiredVideoCount ||
+                          1) !== 1
+                          ? "s"
+                          : ""}
+                        {invite.requiredVideos?.duration &&
+                        Math.abs(
+                          (invite.endDate - invite.startDate) /
+                            (1000 * 60 * 60 * 24) -
+                            invite.requiredVideos.duration,
+                        ) <= 1
+                          ? " for the duration of the contract"
+                          : ` every ${invite.requiredVideos?.duration} days`}
+                      </div>
                     </div>
-                    {invite.flatFeePerVideo && (
+
+                    {/* Flat Fee Per Video */}
+                    {(invite.flatFee?.perVideo || invite.flatFeePerVideo) && (
                       <div>
                         <span className="font-medium">Flat Fee per Video:</span>
-                        <div>{formatCurrency(invite.flatFeePerVideo)}</div>
+                        <div>
+                          {formatCurrency(
+                            invite.flatFee?.perVideo ||
+                              invite.flatFeePerVideo ||
+                              0,
+                          )}
+                        </div>
                       </div>
                     )}
-                    {invite.cpm && (
+
+                    {/* Time Period Fee (Monthly/Recurring) */}
+                    {invite.flatFee?.timePeriod && (
                       <div>
-                        <span className="font-medium">CPM Rate:</span>
-                        <div>{formatCurrency(invite.cpm)}</div>
+                        <span className="font-medium">
+                          Base Fee Every {invite.flatFee.timePeriod.days} Days:
+                        </span>
+                        <div>
+                          {formatCurrency(invite.flatFee.timePeriod.amount)}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* CPM Rate */}
+                    {(invite.cpmRate?.rate || invite.cpm) && (
+                      <div>
+                        <span className="font-medium">
+                          CPM Rate
+                          {invite.cpmRate?.type === "totalViews" &&
+                            " (Total Views)"}
+                          {invite.cpmRate?.type === "perVideo" &&
+                            " (Per Video)"}
+                          :
+                        </span>
+                        <div>
+                          {formatCurrency(
+                            invite.cpmRate?.rate || invite.cpm || 0,
+                            3,
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Minimum Views Required */}
+                    {(invite.cpmRate?.threshold ||
+                      invite.minimumViewsRequiredPerVideo) && (
+                      <div>
+                        <span className="font-medium">
+                          Minimum Views Required
+                          {invite.cpmRate?.type === "totalViews" && " (Total)"}
+                          {invite.cpmRate?.type === "perVideo" &&
+                            " (Per Video)"}
+                          :
+                        </span>
+                        <div>
+                          {(
+                            invite.cpmRate?.threshold ||
+                            invite.minimumViewsRequiredPerVideo ||
+                            0
+                          ).toLocaleString()}{" "}
+                          views
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Maximum Payment Cap */}
+                    {(invite.cpmRate?.maxPayout ||
+                      invite.maximumPaymentCapPerVideo) && (
+                      <div>
+                        <span className="font-medium">
+                          Maximum Payment Cap
+                          {invite.cpmRate?.type === "totalViews" && " (Total)"}
+                          {invite.cpmRate?.type === "perVideo" &&
+                            " (Per Video)"}
+                          :
+                        </span>
+                        <div>
+                          {formatCurrency(
+                            invite.cpmRate?.maxPayout ||
+                              invite.maximumPaymentCapPerVideo ||
+                              0,
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

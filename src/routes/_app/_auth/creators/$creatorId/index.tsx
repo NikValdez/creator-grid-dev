@@ -61,7 +61,10 @@ function CreatorProfile() {
     startDate: Date.now(),
     endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
     currency: "usd",
-    requiredVideoCount: 1,
+    requiredVideos: {
+      count: 1,
+      duration: 30, // 30 days default
+    },
   });
   const [showRejectionDialog, setShowRejectionDialog] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -172,12 +175,9 @@ function CreatorProfile() {
         startDate: new Date(contractDetails.startDate).getTime(),
         endDate: new Date(contractDetails.endDate).getTime(),
         currency: contractDetails.currency,
-        requiredVideoCount: contractDetails.requiredVideoCount,
-        flatFeePerVideo: contractDetails.flatFeePerVideo,
-        cpm: contractDetails.cpm,
-        minimumViewsRequiredPerVideo:
-          contractDetails.minimumViewsRequiredPerVideo,
-        maximumPaymentCapPerVideo: contractDetails.maximumPaymentCapPerVideo,
+        requiredVideos: contractDetails.requiredVideos,
+        flatFee: contractDetails.flatFee,
+        cpmRate: contractDetails.cpmRate,
       });
 
       toast({

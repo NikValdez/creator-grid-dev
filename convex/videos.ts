@@ -103,17 +103,20 @@ export const addPartnershipVideo = action({
       throw new ConvexError("Video was posted before the partnership started");
     }
 
-    const baseEarnings = partnership.minimumViewsRequiredPerVideo
-      ? stats.views >= partnership.minimumViewsRequiredPerVideo
-        ? (stats.views * (partnership.cpm ?? 0)) / 1000 +
-          (partnership.flatFeePerVideo ?? 0)
-        : (partnership.flatFeePerVideo ?? 0)
-      : (stats.views * (partnership.cpm ?? 0)) / 1000 +
-        (partnership.flatFeePerVideo ?? 0);
-
-    const earnings = partnership.maximumPaymentCapPerVideo
-      ? Math.min(baseEarnings, partnership.maximumPaymentCapPerVideo)
-      : baseEarnings;
+    // since this is per video, we handle the total views cpm + base monthly fee in another function
+    const flatFee = partnership.flatFee?.perVideo ?? 0;
+    const cpm =
+      partnership.cpmRate?.type === "perVideo" ? partnership.cpmRate.rate : 0;
+    const maxPayout = partnership.cpmRate?.maxPayout ?? 0;
+    const earnings = isNaN(
+      maxPayout
+        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+        : flatFee + (cpm * stats.views) / 1000,
+    )
+      ? 0
+      : maxPayout
+        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+        : flatFee + (cpm * stats.views) / 1000;
 
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       contractId: args.contractId,
@@ -231,17 +234,20 @@ export const updateVideoStats = internalAction({
       );
     }
 
-    const baseEarnings = partnership.minimumViewsRequiredPerVideo
-      ? stats.views >= partnership.minimumViewsRequiredPerVideo
-        ? (stats.views * (partnership.cpm ?? 0)) / 1000 +
-          (partnership.flatFeePerVideo ?? 0)
-        : (partnership.flatFeePerVideo ?? 0)
-      : (stats.views * (partnership.cpm ?? 0)) / 1000 +
-        (partnership.flatFeePerVideo ?? 0);
-
-    const earnings = partnership.maximumPaymentCapPerVideo
-      ? Math.min(baseEarnings, partnership.maximumPaymentCapPerVideo)
-      : baseEarnings;
+    // since this is per video, we handle the total views cpm + base monthly fee in another function
+    const flatFee = partnership.flatFee?.perVideo ?? 0;
+    const cpm =
+      partnership.cpmRate?.type === "perVideo" ? partnership.cpmRate.rate : 0;
+    const maxPayout = partnership.cpmRate?.maxPayout ?? 0;
+    const earnings = isNaN(
+      maxPayout
+        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+        : flatFee + (cpm * stats.views) / 1000,
+    )
+      ? 0
+      : maxPayout
+        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+        : flatFee + (cpm * stats.views) / 1000;
 
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       url: video.url,

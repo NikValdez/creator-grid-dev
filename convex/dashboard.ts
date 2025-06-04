@@ -108,7 +108,15 @@ export const getCreatorDashboard = query({
           description: app.description,
         },
         progress: {
-          required: contract.requiredVideoCount ?? 0,
+          required: Math.ceil(
+            ((contract.endDate - contract.startDate) /
+              ((contract.requiredVideos?.duration ?? 0) *
+                24 *
+                60 *
+                60 *
+                1000)) *
+              (contract.requiredVideos?.count ?? 0),
+          ),
           completed: appVideos.length,
         },
       };
