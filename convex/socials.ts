@@ -793,7 +793,7 @@ export const getAllInstagramPosts = internalAction({
     accessToken: v.string(),
     startDate: v.optional(v.number()),
   },
-  async handler(ctx, args) {
+  async handler(_, args) {
     const allVideos = [];
     let after = null;
     let hasMore = true;
@@ -868,7 +868,7 @@ export const getAllTiktokPosts = internalAction({
     accessToken: v.string(),
     startDate: v.optional(v.number()),
   },
-  async handler(ctx, args) {
+  async handler(_, args) {
     let allVideos = [];
     let cursor = null;
     let hasMore = true;
@@ -935,7 +935,7 @@ export const getAllYoutubePosts = internalAction({
     accessToken: v.string(),
     startDate: v.optional(v.number()), // Unix timestamp in milliseconds
   },
-  async handler(ctx, args) {
+  async handler(_, args) {
     // First, get the user's channel and uploads playlist ID
     const channelResponse = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true",

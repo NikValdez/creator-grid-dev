@@ -210,18 +210,6 @@ export default function CreatorDashboard() {
 
   const navigate = useNavigate();
 
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  const copyToClipboard = async (text: string, postId: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(postId);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch (err) {
-      console.error("Failed to copy text: ", err);
-    }
-  };
-
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
