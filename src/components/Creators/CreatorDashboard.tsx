@@ -1,4 +1,3 @@
-import { Check, Copy, Link, Plus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +8,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
+import { Link, Plus } from "lucide-react";
 import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import {
   Select,
@@ -354,9 +354,9 @@ export default function CreatorDashboard() {
                     <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                       Last Updated
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                    {/* <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                       UTM
-                    </th>
+                    </th> */}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -424,7 +424,7 @@ export default function CreatorDashboard() {
                             ? format(new Date(post.lastUpdated), "dd/MM/yy")
                             : "-"}
                         </td>
-                        <td className="px-6 py-4">
+                        {/* <td className="px-6 py-4">
                           {post.utm ? (
                             <div className="flex items-center gap-2">
                               <span className="text-sm text-primary/60">
@@ -444,7 +444,7 @@ export default function CreatorDashboard() {
                               </button>
                             </div>
                           ) : null}
-                        </td>
+                        </td> */}
                       </tr>
                     );
                   })}

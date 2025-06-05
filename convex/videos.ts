@@ -4,6 +4,7 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  mutation,
 } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 
@@ -72,7 +73,96 @@ export const addPartnershipVideo = action({
       );
     }
 
-    if (partnership.status !== "active") {
+    if (partnership.status !== "active" || partnership.endDate < Date.now()) {
+      throw new ConvexError("Partnership is not active");
+    }
+
+    const existingVideo = await ctx.runQuery(
+      internal.videos.getCreatorVideoInternal,
+      {
+        url: args.url,
+        creatorId: creator.id,
+      },
+    );
+
+    if (existingVideo) {
+      throw new ConvexError("Video with this url already exists");
+    }
+
+    const stats = await ctx.runAction(internal.socials.getVideoStats, {
+      url: args.url,
+      creatorId: creator.id,
+    });
+
+    if (!stats) {
+      throw new ConvexError(
+        "Could not get video stats, please try reconnecting your social account",
+      );
+    }
+
+    if (stats.postDate < partnership.startDate) {
+      throw new ConvexError("Video was posted before the partnership started");
+    }
+
+    // since this is per video, we handle the total views cpm + base monthly fee in another function
+    const flatFee = partnership.flatFee?.perVideo ?? 0;
+    const cpm =
+      partnership.cpmRate?.type === "perVideo" ? partnership.cpmRate.rate : 0;
+    const maxPayout = partnership.cpmRate?.maxPayout ?? 0;
+    const earnings = isNaN(
+      maxPayout
+        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+        : flatFee + (cpm * stats.views) / 1000,
+    )
+      ? 0
+      : maxPayout
+        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+        : flatFee + (cpm * stats.views) / 1000;
+
+    await ctx.runMutation(internal.videos.createUpdateVideoStats, {
+      contractId: args.contractId,
+      appId: partnership.appId,
+      url: args.url,
+      creatorId: creator.id,
+      title: stats.title,
+      postDate: stats.postDate,
+      platform: stats.platform,
+      views: stats.views,
+      likes: stats.likes,
+      shares: stats.shares,
+      bookmarks: stats.bookmarks,
+      comments: stats.comments,
+      earnings: earnings,
+    });
+  },
+});
+
+export const addPartnershipVideoInternal = internalAction({
+  args: {
+    contractId: v.id("creatorContracts"),
+    url: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const partnership = await ctx.runQuery(
+      internal.partnerships.getPartnershipInternal,
+      {
+        contractId: args.contractId,
+      },
+    );
+
+    if (!partnership) {
+      throw new ConvexError("Partnership not found");
+    }
+
+    const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
+      creatorId: partnership.creatorId,
+    });
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    if (partnership.status !== "active" || partnership.endDate < Date.now()) {
       throw new ConvexError("Partnership is not active");
     }
 
@@ -320,6 +410,247 @@ export const updateVideoStats = internalAction({
       bookmarks: stats.bookmarks ?? video.bookmarks,
       comments: stats.comments ?? video.comments,
       earnings: earnings ?? video.earnings,
+    });
+  },
+});
+
+export const updateVideoDownloadUrl = internalMutation({
+  args: {
+    contractVideoId: v.id("contractVideos"),
+    downloadUrl: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.contractVideoId, {
+      downloadUrl: args.downloadUrl,
+    });
+  },
+});
+
+export const startTrackingVideos = mutation({
+  args: {
+    contractId: v.id("creatorContracts"),
+    platform: v.union(
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+    ),
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const creator = await ctx.runQuery(api.creators.getCreatorByUserId, {
+      userId: userId,
+    });
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const contract = await ctx.db.get(args.contractId);
+
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    if (contract.creatorId !== creator._id) {
+      throw new ConvexError(
+        "You are not authorized to start tracking videos for this contract",
+      );
+    }
+
+    if (contract.status !== "active" || contract.endDate < Date.now()) {
+      throw new ConvexError("Contract is not active or has ended");
+    }
+
+    const creatorAuthAccount = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
+    if (!creatorAuthAccount) {
+      throw new ConvexError("Creator auth account not found");
+    }
+
+    const platformAuthAccount = creatorAuthAccount[args.platform]?.find(
+      (account) => account.handle === args.handle,
+    );
+
+    if (!platformAuthAccount) {
+      throw new ConvexError("Creator auth account not found");
+    }
+
+    if (platformAuthAccount.trackAutomatically?.includes(args.contractId)) {
+      throw new ConvexError("You are already tracking videos for this account");
+    }
+
+    const newCreatorAuthPlatformAccounts =
+      creatorAuthAccount[args.platform]?.map((account) => {
+        if (account.handle === args.handle) {
+          return {
+            ...account,
+            trackAutomatically: [
+              ...(account.trackAutomatically ?? []),
+              args.contractId,
+            ],
+          };
+        }
+        return account;
+      }) ?? [];
+
+    await ctx.db.patch(creatorAuthAccount._id, {
+      [args.platform]: newCreatorAuthPlatformAccounts,
+    });
+
+    await ctx.scheduler.runAfter(2000, internal.socials.autoTrackSocials, {
+      userId: userId,
+    });
+  },
+});
+
+export const stopTrackingVideos = mutation({
+  args: {
+    contractId: v.id("creatorContracts"),
+    platform: v.union(
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+    ),
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const creator = await ctx.runQuery(api.creators.getCreatorByUserId, {
+      userId: userId,
+    });
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const contract = await ctx.db.get(args.contractId);
+
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    if (contract.creatorId !== creator._id) {
+      throw new ConvexError(
+        "You are not authorized to stop tracking videos for this contract",
+      );
+    }
+
+    const creatorAuthAccount = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
+    if (!creatorAuthAccount) {
+      throw new ConvexError("Creator auth account not found");
+    }
+
+    const platformAuthAccount = creatorAuthAccount[args.platform]?.find(
+      (account) => account.handle === args.handle,
+    );
+
+    if (!platformAuthAccount) {
+      throw new ConvexError("Creator auth account not found");
+    }
+
+    if (!platformAuthAccount.trackAutomatically?.includes(args.contractId)) {
+      throw new ConvexError(
+        "You are not currently tracking videos for this account",
+      );
+    }
+
+    const newCreatorAuthPlatformAccounts =
+      creatorAuthAccount[args.platform]?.map((account) => {
+        if (account.handle === args.handle) {
+          return {
+            ...account,
+            trackAutomatically: (account.trackAutomatically ?? []).filter(
+              (id) => id !== args.contractId,
+            ),
+          };
+        }
+        return account;
+      }) ?? [];
+
+    await ctx.db.patch(creatorAuthAccount._id, {
+      [args.platform]: newCreatorAuthPlatformAccounts,
+    });
+  },
+});
+
+export const stopTrackingVideosInternal = internalMutation({
+  args: {
+    contractId: v.id("creatorContracts"),
+    platform: v.union(
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+    ),
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const contract = await ctx.db.get(args.contractId);
+
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const creator = await ctx.db.get(contract.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const creatorAuthAccount = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
+    if (!creatorAuthAccount) {
+      throw new ConvexError("Creator auth account not found");
+    }
+
+    const platformAuthAccount = creatorAuthAccount[args.platform]?.find(
+      (account) => account.handle === args.handle,
+    );
+
+    if (!platformAuthAccount) {
+      throw new ConvexError("Creator auth account not found");
+    }
+
+    if (!platformAuthAccount.trackAutomatically?.includes(args.contractId)) {
+      throw new ConvexError(
+        "You are not currently tracking videos for this account",
+      );
+    }
+
+    const newCreatorAuthPlatformAccounts =
+      creatorAuthAccount[args.platform]?.map((account) => {
+        if (account.handle === args.handle) {
+          return {
+            ...account,
+            trackAutomatically: (account.trackAutomatically ?? []).filter(
+              (id) => id !== args.contractId,
+            ),
+          };
+        }
+        return account;
+      }) ?? [];
+
+    await ctx.db.patch(creatorAuthAccount._id, {
+      [args.platform]: newCreatorAuthPlatformAccounts,
     });
   },
 });

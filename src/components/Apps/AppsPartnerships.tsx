@@ -3,9 +3,11 @@ import {
   Filter,
   Loader2,
   Mail,
+  Plus,
   Search,
   Send,
   Users,
+  X,
 } from "lucide-react";
 import {
   ContractTermsData,
@@ -64,7 +66,7 @@ interface Creator {
 
 interface InviteCreatorData {
   appId: Id<"apps">;
-  email: string;
+  emails: string[];
   startDate: number;
   endDate: number;
   currency: "usd" | "eur" | "gbp";
@@ -258,11 +260,15 @@ const InviteCreatorDialog = ({
   onOpenChange: (open: boolean) => void;
   appId: Id<"apps">;
 }) => {
-  const [email, setEmail] = useState("");
+  const [emails, setEmails] = useState<string[]>([""]);
   const [customMessage, setCustomMessage] = useState("");
   const [contractData, setContractData] = useState<ContractTermsData>({
     startDate: Date.now(),
-    endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
+    endDate: new Date(
+      new Date().getFullYear(),
+      new Date().getMonth() + 1,
+      0,
+    ).getTime(), // End of current month
     currency: "usd",
     requiredVideos: {
       count: 1,
@@ -276,7 +282,7 @@ const InviteCreatorDialog = ({
   });
 
   const resetForm = () => {
-    setEmail("");
+    setEmails([""]);
     setCustomMessage("");
     setContractData({
       startDate: Date.now(),
@@ -289,18 +295,53 @@ const InviteCreatorDialog = ({
     });
   };
 
+  const addEmailField = () => {
+    setEmails([...emails, ""]);
+  };
+
+  const removeEmailField = (index: number) => {
+    if (emails.length > 1) {
+      setEmails(emails.filter((_, i) => i !== index));
+    }
+  };
+
+  const updateEmail = (index: number, value: string) => {
+    const updatedEmails = [...emails];
+    updatedEmails[index] = value;
+    setEmails(updatedEmails);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Filter out empty emails and validate
+    const validEmails = emails.filter((email) => email.trim() !== "");
+
     if (
-      !email ||
+      validEmails.length === 0 ||
       !contractData.startDate ||
       !contractData.endDate ||
       !contractData.requiredVideos.count
     ) {
       toast({
         title: "Error",
-        description: "Please fill in all required fields.",
+        description:
+          "Please fill in all required fields and at least one email.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const invalidEmails = validEmails.filter(
+      (email) => !emailRegex.test(email.trim()),
+    );
+
+    if (invalidEmails.length > 0) {
+      toast({
+        title: "Error",
+        description: "Please enter valid email addresses for all fields.",
         variant: "destructive",
       });
       return;
@@ -319,7 +360,7 @@ const InviteCreatorDialog = ({
     // Build the invitation data
     const inviteData: InviteCreatorData = {
       appId,
-      email,
+      emails: validEmails.map((email) => email.trim()),
       ...contractData,
       customMessage: customMessage || undefined,
       cpmRate: contractData.cpmRate
@@ -334,9 +375,8 @@ const InviteCreatorDialog = ({
       await inviteCreator(inviteData);
 
       toast({
-        title: "Invite sent!",
-        description:
-          "The creator invitation has been sent successfully. You can review your creator invitations in the settings page.",
+        title: "Invites sent!",
+        description: `${validEmails.length} creator invitation${validEmails.length > 1 ? "s have" : " has"} been sent successfully. You can review your creator invitations in the settings page.`,
       });
 
       resetForm();
@@ -357,10 +397,14 @@ const InviteCreatorDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Invite Creator</DialogTitle>
+          <DialogTitle>
+            Invite Creator{emails.filter((e) => e.trim()).length > 1 ? "s" : ""}
+          </DialogTitle>
           <DialogDescription>
-            Send a partnership invitation to a creator with pre-defined contract
-            terms.
+            Send partnership invitation
+            {emails.filter((e) => e.trim()).length > 1 ? "s" : ""} to creator
+            {emails.filter((e) => e.trim()).length > 1 ? "s" : ""} with
+            pre-defined contract terms.
           </DialogDescription>
         </DialogHeader>
 
@@ -368,15 +412,53 @@ const InviteCreatorDialog = ({
           {/* Basic Information */}
           <div className="space-y-4">
             <div>
-              <Label htmlFor="email">Creator Email *</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="creator@example.com"
-                required
-              />
+              <div className="flex items-center justify-between mb-2">
+                <Label htmlFor="emails">
+                  Creator Email{emails.length > 1 ? "s" : ""} *
+                </Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addEmailField}
+                  className="text-xs"
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  Add Email
+                </Button>
+              </div>
+              <div className="space-y-2">
+                {emails.map((email, index) => (
+                  <div key={index} className="flex gap-2">
+                    <Input
+                      type="email"
+                      value={email}
+                      onChange={(e) => updateEmail(index, e.target.value)}
+                      placeholder={`creator${index > 0 ? index + 1 : ""}@example.com`}
+                      required={index === 0}
+                      className="flex-1"
+                    />
+                    {emails.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => removeEmailField(index)}
+                        className="px-2"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {emails.filter((e) => e.trim()).length > 1 && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {emails.filter((e) => e.trim()).length} creator
+                  {emails.filter((e) => e.trim()).length > 1 ? "s" : ""} will
+                  receive the same invitation
+                </p>
+              )}
             </div>
 
             <div>
@@ -410,7 +492,9 @@ const InviteCreatorDialog = ({
               Cancel
             </Button>
             <Button type="submit" disabled={isPending}>
-              {isPending ? "Sending..." : "Send Invitation"}
+              {isPending
+                ? "Sending..."
+                : `Send Invitation${emails.filter((e) => e.trim()).length > 1 ? "s" : ""}`}
             </Button>
           </div>
         </form>

@@ -59,7 +59,11 @@ function CreatorProfile() {
   const [showContractForm, setShowContractForm] = useState(false);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
-    endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
+    endDate: new Date(
+      new Date().getFullYear(),
+      new Date().getMonth() + 1,
+      0,
+    ).getTime(), // End of current month
     currency: "usd",
     requiredVideos: {
       count: 1,

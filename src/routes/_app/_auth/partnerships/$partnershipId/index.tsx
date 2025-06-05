@@ -92,7 +92,11 @@ function PartnershipDetails() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
-    endDate: Date.now() + 90 * 24 * 60 * 60 * 1000, // 90 days from now
+    endDate: new Date(
+      new Date().getFullYear(),
+      new Date().getMonth() + 1,
+      0,
+    ).getTime(), // End of current month
     currency: "usd",
     requiredVideos: {
       count: 1,
@@ -235,7 +239,6 @@ function PartnershipDetails() {
         name: partnership.creator.name,
         profilePicture: partnership.creator.image,
       },
-      performance: true,
       rejectionReason: undefined,
     };
   }, [partnership]);
@@ -1006,10 +1009,10 @@ function PartnershipDetails() {
         >
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            {contract.status === "active" && contract.performance && (
+            {contract.status !== "pendingApproval" && (
               <TabsTrigger value="performance">Performance</TabsTrigger>
             )}
-            {contract.status === "active" && (
+            {contract.status !== "pendingApproval" && (
               <TabsTrigger value="videos">Videos</TabsTrigger>
             )}
           </TabsList>
@@ -1197,40 +1200,15 @@ function PartnershipDetails() {
             </div>
           </TabsContent>
 
-          {contract.status === "active" && contract.performance && (
+          {contract.status !== "pendingApproval" && (
             <TabsContent value="performance">
               <PartnershipPerformance
                 contractId={partnershipId as Id<"creatorContracts">}
-                requiredVideoCount={
-                  partnership?.partnership.requiredVideos?.count ||
-                  partnership?.partnership.requiredVideoCount ||
-                  1
-                }
-                flatFeePerVideo={
-                  partnership?.partnership.flatFee?.perVideo ||
-                  partnership?.partnership.flatFeePerVideo ||
-                  0
-                }
-                cpm={
-                  partnership?.partnership.cpmRate?.rate ||
-                  partnership?.partnership.cpm ||
-                  0
-                }
-                minimumViewsRequiredPerVideo={
-                  partnership?.partnership.cpmRate?.threshold ||
-                  partnership?.partnership.minimumViewsRequiredPerVideo ||
-                  0
-                }
-                maximumPaymentCapPerVideo={
-                  partnership?.partnership.cpmRate?.maxPayout ||
-                  partnership?.partnership.maximumPaymentCapPerVideo ||
-                  0
-                }
               />
             </TabsContent>
           )}
 
-          {contract.status === "active" && (
+          {contract.status !== "pendingApproval" && (
             <TabsContent value="videos">
               <PartnershipFeedbackVideos
                 contractId={partnershipId as Id<"creatorContracts">}

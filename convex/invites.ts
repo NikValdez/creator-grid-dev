@@ -311,7 +311,7 @@ export const removeTeamMember = mutation({
 export const inviteCreator = mutation({
   args: {
     appId: v.id("apps"),
-    email: v.string(),
+    emails: v.array(v.string()),
     startDate: v.number(),
     endDate: v.number(),
     currency: currencyValidator,
@@ -378,102 +378,112 @@ export const inviteCreator = mutation({
       throw new ConvexError("Not authorized to invite creators");
     }
 
-    // Check if there's already a pending invite for this email and app
-    const existingInvite = await ctx.db
-      .query("creatorInvites")
-      .withIndex("by_invitee_email_and_app", (q) =>
-        q.eq("inviteeEmail", args.email).eq("appId", args.appId),
-      )
-      .first();
-
-    if (existingInvite && existingInvite.status === "pending") {
-      throw new ConvexError(
-        "Creator already has a pending invite for this app",
-      );
-    }
-
-    // Check if creator is already a user and has existing relationship
-    const existingUser = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", args.email))
-      .first();
-
-    if (existingUser) {
-      const creator = await ctx.db
-        .query("creators")
-        .withIndex("by_user", (q) => q.eq("userId", existingUser._id))
-        .first();
-
-      if (creator) {
-        // Check for existing contract
-        const existingContract = await ctx.db
-          .query("creatorContracts")
-          .withIndex("by_creator_and_app", (q) =>
-            q.eq("creatorId", creator._id).eq("appId", args.appId),
+    for (const email of args.emails) {
+      try {
+        // Check if there's already a pending invite for this email and app
+        const existingInvite = await ctx.db
+          .query("creatorInvites")
+          .withIndex("by_invitee_email_and_app", (q) =>
+            q.eq("inviteeEmail", email).eq("appId", args.appId),
           )
           .first();
 
-        const existingApplication = await ctx.db
-          .query("creatorApplications")
-          .withIndex("by_creator_and_app", (q) =>
-            q.eq("creatorId", creator._id).eq("appId", args.appId),
-          )
+        if (existingInvite && existingInvite.status === "pending") {
+          throw new ConvexError(
+            `Creator ${email} already has a pending invite for this app`,
+          );
+        }
+
+        // Check if creator is already a user and has existing relationship
+        const existingUser = await ctx.db
+          .query("users")
+          .withIndex("email", (q) => q.eq("email", email))
           .first();
 
-        if (existingApplication && existingApplication.status === "pending") {
-          throw new ConvexError(
-            "Creator already has an application for this app, please review it.",
-          );
+        if (existingUser) {
+          const creator = await ctx.db
+            .query("creators")
+            .withIndex("by_user", (q) => q.eq("userId", existingUser._id))
+            .first();
+
+          if (creator) {
+            // Check for existing contract
+            const existingContract = await ctx.db
+              .query("creatorContracts")
+              .withIndex("by_creator_and_app", (q) =>
+                q.eq("creatorId", creator._id).eq("appId", args.appId),
+              )
+              .first();
+
+            const existingApplication = await ctx.db
+              .query("creatorApplications")
+              .withIndex("by_creator_and_app", (q) =>
+                q.eq("creatorId", creator._id).eq("appId", args.appId),
+              )
+              .first();
+
+            if (
+              existingApplication &&
+              existingApplication.status === "pending"
+            ) {
+              throw new ConvexError(
+                `Creator ${email} already has an application for this app, please review it.`,
+              );
+            }
+
+            if (
+              existingContract &&
+              (existingContract.status === "active" ||
+                existingContract.status === "pendingApproval")
+            ) {
+              throw new ConvexError(
+                `Creator ${email} already has an active partnership for this app`,
+              );
+            }
+          }
         }
 
-        if (
-          existingContract &&
-          (existingContract.status === "active" ||
-            existingContract.status === "pendingApproval")
-        ) {
-          throw new ConvexError(
-            "Creator already has an active partnership for this app",
-          );
-        }
-      }
-    }
-
-    const inviteId = await ctx.db.insert("creatorInvites", {
-      invitorId: userId,
-      inviteeEmail: args.email,
-      appId: args.appId,
-      status: "pending",
-      startDate: args.startDate,
-      endDate: args.endDate,
-      currency: args.currency,
-      requiredVideos: args.requiredVideos,
-      flatFee: args.flatFee,
-      cpmRate: args.cpmRate,
-      customMessage: args.customMessage,
-    });
-
-    await ctx.scheduler.runAfter(
-      0,
-      internal.email.templates.founderEmail.sendCreatorInviteEmail,
-      {
-        appName: app.name,
-        creatorEmail: args.email,
-        founderName: invitor.name as string,
-        customMessage: args.customMessage,
-        appDescription: app.description,
-        inviteId,
-        contractTerms: {
+        const inviteId = await ctx.db.insert("creatorInvites", {
+          invitorId: userId,
+          inviteeEmail: email,
+          appId: args.appId,
+          status: "pending",
           startDate: args.startDate,
           endDate: args.endDate,
+          currency: args.currency,
           requiredVideos: args.requiredVideos,
           flatFee: args.flatFee,
           cpmRate: args.cpmRate,
-          currency: args.currency,
-        },
-      },
-    );
+          customMessage: args.customMessage,
+        });
 
-    return inviteId;
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.templates.founderEmail.sendCreatorInviteEmail,
+          {
+            appName: app.name,
+            creatorEmail: email,
+            founderName: invitor.name as string,
+            customMessage: args.customMessage,
+            appDescription: app.description,
+            inviteId,
+            contractTerms: {
+              startDate: args.startDate,
+              endDate: args.endDate,
+              requiredVideos: args.requiredVideos,
+              flatFee: args.flatFee,
+              cpmRate: args.cpmRate,
+              currency: args.currency,
+            },
+          },
+        );
+      } catch (error) {
+        console.error(error);
+        throw new ConvexError(`Error sending invite email to ${email}`);
+      }
+    }
+
+    return true;
   },
 });
 

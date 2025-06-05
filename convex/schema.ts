@@ -83,6 +83,7 @@ const schema = defineSchema({
           postCount: v.optional(v.number()),
           isPublic: v.boolean(),
           accessToken: v.string(),
+          trackAutomatically: v.optional(v.array(v.id("creatorContracts"))),
         }),
       ),
     ),
@@ -95,6 +96,7 @@ const schema = defineSchema({
           isPublic: v.boolean(),
           accessToken: v.string(),
           refreshToken: v.string(),
+          trackAutomatically: v.optional(v.array(v.id("creatorContracts"))),
         }),
       ),
     ),
@@ -108,6 +110,7 @@ const schema = defineSchema({
           isPublic: v.boolean(),
           accessToken: v.string(),
           refreshToken: v.string(),
+          trackAutomatically: v.optional(v.array(v.id("creatorContracts"))),
         }),
       ),
     ),
@@ -235,6 +238,7 @@ const schema = defineSchema({
     postDate: v.optional(v.number()),
     platform: v.optional(v.string()), // e.g., "tiktok", "instagram", etc.
     utm: v.optional(v.string()), // link for utm tracking
+    downloadUrl: v.optional(v.string()),
 
     // Metrics
     views: v.optional(v.number()),

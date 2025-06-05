@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { api, internal } from "./_generated/api";
 import {
   internalMutation,
   internalQuery,
@@ -120,18 +121,21 @@ export const getCreatorByUserId = query({
         followers: tiktok.followerCount || 0,
         posts: tiktok.postCount || 0,
         isPublic: tiktok.isPublic,
+        trackAutomatically: tiktok.trackAutomatically || [],
       })),
       instagramHandles: creatorSocials?.instagram?.map((instagram) => ({
         handle: instagram.handle,
         followers: instagram.followerCount || 0,
         posts: instagram.postCount || 0,
         isPublic: instagram.isPublic,
+        trackAutomatically: instagram.trackAutomatically || [],
       })),
       youtubeHandles: creatorSocials?.youtube?.map((youtube) => ({
         handle: youtube.handle,
         followers: youtube.followerCount || 0,
         posts: youtube.postCount || 0,
         isPublic: youtube.isPublic,
+        trackAutomatically: youtube.trackAutomatically || [],
       })),
     };
   },
@@ -346,5 +350,168 @@ export const createCreator = mutation({
       userId,
       isPublic: true,
     });
+  },
+});
+
+export const updateVisbilityOrRemoveSocialAccount = mutation({
+  args: {
+    creatorId: v.id("creators"),
+    handle: v.string(),
+    platform: v.union(
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+    ),
+    isPublic: v.boolean(),
+    remove: v.boolean(),
+  },
+  async handler(ctx, args) {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
+      creatorId: args.creatorId,
+    });
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    if (creator.userId !== userId) {
+      throw new ConvexError(
+        "You are not authorized to remove this social account",
+      );
+    }
+
+    const creatorAuthTokens = await ctx.runQuery(
+      internal.creators.getCreatorAuthTokens,
+      {
+        creatorId: args.creatorId,
+      },
+    );
+
+    if (!creatorAuthTokens) {
+      throw new ConvexError("No creator auth tokens found");
+    }
+
+    const socialAccount = creatorAuthTokens?.[args.platform]?.find(
+      (token) => token.handle === args.handle,
+    );
+
+    if (!socialAccount) {
+      throw new ConvexError("Social account not found");
+    }
+
+    if (args.remove) {
+      const newSocialAccounts = creatorAuthTokens[args.platform]?.filter(
+        (token) => token.handle !== args.handle,
+      );
+
+      await ctx.db.patch(creatorAuthTokens._id, {
+        [args.platform]: newSocialAccounts,
+      });
+    } else {
+      const newSocialAccounts = creatorAuthTokens[args.platform]?.map(
+        (account) =>
+          account.handle === args.handle
+            ? { ...account, isPublic: args.isPublic }
+            : account,
+      );
+
+      await ctx.db.patch(creatorAuthTokens._id, {
+        [args.platform]: newSocialAccounts,
+      });
+    }
+  },
+});
+
+// ---- Helper functions ---- //
+export const getCreatorAuthTokens = internalQuery({
+  args: {
+    creatorId: v.id("creators"),
+  },
+  async handler(ctx, args) {
+    return await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .first();
+  },
+});
+
+export const updateCreatorAuthTokens = internalMutation({
+  args: {
+    creatorId: v.id("creators"),
+    platform: v.union(
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+    ),
+    handle: v.string(),
+    accessToken: v.string(),
+    refreshToken: v.optional(v.string()), // instagram doesn't have a refresh token
+  },
+  handler: async (ctx, args) => {
+    const creatorAuthTokens = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .first();
+
+    if (!creatorAuthTokens) {
+      await ctx.db.insert("creatorAuthTokens", {
+        creatorId: args.creatorId,
+        [args.platform]: [
+          {
+            handle: args.handle,
+            accessToken: args.accessToken,
+            refreshToken: args.refreshToken,
+            isPublic: true,
+          },
+        ],
+      });
+      return;
+    }
+
+    const socialAccount = creatorAuthTokens?.[args.platform]?.find(
+      (token) => token.handle === args.handle,
+    );
+    if (!socialAccount) {
+      await ctx.db.patch(creatorAuthTokens._id, {
+        [args.platform]: [
+          ...(creatorAuthTokens[args.platform] || []),
+          args.platform === "instagram"
+            ? {
+                handle: args.handle,
+                accessToken: args.accessToken,
+                isPublic: true,
+              }
+            : {
+                handle: args.handle,
+                accessToken: args.accessToken,
+                refreshToken: args.refreshToken,
+                isPublic: true,
+              },
+        ],
+      });
+    } else {
+      await ctx.db.patch(creatorAuthTokens._id, {
+        [args.platform]: (creatorAuthTokens[args.platform] || []).map(
+          (token) =>
+            token.handle === args.handle
+              ? args.platform === "instagram"
+                ? {
+                    handle: args.handle,
+                    accessToken: args.accessToken,
+                  }
+                : {
+                    handle: args.handle,
+                    accessToken: args.accessToken,
+                    refreshToken: args.refreshToken,
+                  }
+              : token,
+        ),
+      });
+    }
   },
 });

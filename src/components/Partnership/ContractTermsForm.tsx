@@ -462,12 +462,15 @@ export function ContractTermsForm({
             <Label htmlFor="videoCount">Video Count</Label>
             <Input
               id="videoCount"
-              type="number"
+              type="string"
               min="1"
               value={safeRequiredVideos.count}
-              onChange={(e) =>
-                handleRequiredVideosChange("count", e.target.value)
-              }
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === "" || /^\d+$/.test(value)) {
+                  handleRequiredVideosChange("count", value);
+                }
+              }}
               placeholder="e.g., 10"
             />
           </div>
@@ -595,12 +598,15 @@ export function ContractTermsForm({
               <Label htmlFor="cpmThreshold">Minimum Views Required</Label>
               <Input
                 id="cpmThreshold"
-                type="number"
+                type="string"
                 min="0"
                 value={contractData.cpmRate?.threshold ?? ""}
-                onChange={(e) =>
-                  handleCpmRateChange("threshold", e.target.value)
-                }
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === "" || /^\d+$/.test(value)) {
+                    handleCpmRateChange("threshold", value);
+                  }
+                }}
                 placeholder="e.g., 10000"
               />
             </div>
@@ -648,12 +654,15 @@ export function ContractTermsForm({
               <Label htmlFor="cutoffPeriod">Cutoff Period (Days)</Label>
               <Input
                 id="cutoffPeriod"
-                type="number"
+                type="string"
                 min="1"
                 value={contractData.cpmRate?.cutoffPeriod ?? ""}
-                onChange={(e) =>
-                  handleCpmRateChange("cutoffPeriod", e.target.value)
-                }
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === "" || /^\d+$/.test(value)) {
+                    handleCpmRateChange("cutoffPeriod", value);
+                  }
+                }}
                 placeholder="e.g., 30"
               />
               <p className="text-xs text-gray-500 mt-1">

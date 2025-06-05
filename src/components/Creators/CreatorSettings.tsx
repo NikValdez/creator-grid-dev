@@ -1,8 +1,17 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { Id } from "~/convex/_generated/dataModel";
 import { Switch } from "@/components/ui/switch";
 import { Trash2 } from "lucide-react";
 import { Upload } from "lucide-react";
@@ -11,6 +20,7 @@ import { api } from "~/convex/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useDebouncedCallback } from "use-debounce";
+import { useToast } from "../ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 // Helper function to get full URL for OAuth redirect
@@ -23,11 +33,238 @@ interface CreatorSettingsProps {
   user: User;
 }
 
+interface VideoTrackingModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  platform: "instagram" | "tiktok" | "youtube";
+  handle: string;
+  onStartTracking: (contractId: Id<"creatorContracts">) => void;
+}
+
+interface SocialAccount {
+  handle: string;
+  followers: number;
+  posts: number;
+  isPublic: boolean;
+  trackAutomatically: Id<"creatorContracts">[];
+}
+
+interface SocialPlatformCardProps {
+  platform: "instagram" | "tiktok" | "youtube";
+  platformName: string;
+  accounts: SocialAccount[];
+  onRemoveAccount: (handle: string) => void;
+  onUpdateVisibility: (handle: string, isPublic: boolean) => void;
+  onStartTracking: (handle: string) => void;
+  onStopTracking: (handle: string, contractId: Id<"creatorContracts">) => void;
+  onConnectPlatform: () => void;
+  getAppNameFromContractId: (contractId: Id<"creatorContracts">) => string;
+  icon: React.ReactNode;
+}
+
+function VideoTrackingModal({
+  isOpen,
+  onClose,
+  platform,
+  handle,
+  onStartTracking,
+}: VideoTrackingModalProps) {
+  const { data: creatorApps } = useQuery(
+    convexQuery(api.dashboard.getCreatorApps, {}),
+  );
+
+  const handleSelectContract = (contractId: Id<"creatorContracts">) => {
+    onStartTracking(contractId);
+    onClose();
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Start Automatic Video Tracking</DialogTitle>
+          <DialogDescription>
+            Select which partnership contract you'd like to track videos for on{" "}
+            <span className="font-semibold">@{handle}</span> ({platform}). All
+            videos posted on this account will be automatically tracked until
+            the contract ends.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          {creatorApps && creatorApps.length > 0 ? (
+            creatorApps.map((app) => (
+              <div
+                key={app._id}
+                className="border border-border rounded-lg p-4"
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <img
+                    src={app.logo}
+                    alt={app.name}
+                    className="h-8 w-8 rounded-full"
+                  />
+                  <div>
+                    <h3 className="font-medium text-primary">{app.name}</h3>
+                    <p className="text-sm text-primary/60">
+                      Contract ends{" "}
+                      {new Date(app.contract.endDate).toLocaleDateString()}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  onClick={() => handleSelectContract(app.contract._id)}
+                  className="w-full"
+                  size="sm"
+                >
+                  Track videos for this partnership
+                </Button>
+              </div>
+            ))
+          ) : (
+            <div className="text-center py-6">
+              <p className="text-primary/60">
+                No active partnerships found. You need an active partnership to
+                track videos.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SocialPlatformCard({
+  platform,
+  platformName,
+  accounts,
+  onRemoveAccount,
+  onUpdateVisibility,
+  onStartTracking,
+  onStopTracking,
+  onConnectPlatform,
+  getAppNameFromContractId,
+  icon,
+}: SocialPlatformCardProps) {
+  const isAccountTracking = (trackAutomatically: Id<"creatorContracts">[]) => {
+    return trackAutomatically && trackAutomatically.length > 0;
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-sm font-medium text-primary">
+        {platformName} {platform === "youtube" ? "Channels" : "Accounts"}
+      </label>
+      {accounts && accounts.length > 0 && (
+        <div className="mb-2 flex flex-col gap-1">
+          {accounts.map((account, index) => (
+            <div key={index} className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-primary/60">
+                  {platform === "youtube" ? "" : "@"}
+                  {account.handle}
+                </p>
+                <p className="text-xs text-primary/40">
+                  {account.followers.toLocaleString()} followers •{" "}
+                  {account.posts.toLocaleString()} posts
+                </p>
+                {isAccountTracking(account.trackAutomatically) && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-green-600">
+                      Auto-tracking for:{" "}
+                      {account.trackAutomatically
+                        .map((contractId) =>
+                          getAppNameFromContractId(contractId),
+                        )
+                        .join(", ")}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {account.trackAutomatically.map((contractId) => (
+                        <Button
+                          key={contractId}
+                          variant="outline"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() =>
+                            onStopTracking(account.handle, contractId)
+                          }
+                        >
+                          Stop auto-tracking for{" "}
+                          {getAppNameFromContractId(contractId)}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {!isAccountTracking(account.trackAutomatically) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onStartTracking(account.handle)}
+                  >
+                    Auto-track videos
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0 text-primary/60 hover:text-destructive"
+                  onClick={() => onRemoveAccount(account.handle)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm text-primary/60">
+                    {account.isPublic === false ? "Private" : "Public"}
+                  </p>
+                  <Switch
+                    checked={account.isPublic}
+                    onCheckedChange={() =>
+                      onUpdateVisibility(account.handle, !account.isPublic)
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+          <p className="mt-1 text-xs text-primary/40">
+            To add another {platformName} account, please log into the new
+            account before connecting
+          </p>
+        </div>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full bg-transparent"
+        onClick={onConnectPlatform}
+      >
+        {icon}
+        {accounts?.length
+          ? `Connect Another ${platformName} ${platform === "youtube" ? "Channel" : "Account"}`
+          : `Connect ${platformName}`}
+      </Button>
+    </div>
+  );
+}
+
 export function CreatorSettings({ user }: CreatorSettingsProps) {
   const { data: creator } = useQuery(
     convexQuery(api.creators.getCreatorByUserId, {
       userId: user._id,
     }),
+  );
+  const { data: creatorApps } = useQuery(
+    convexQuery(api.dashboard.getCreatorApps, {}),
   );
   const { mutateAsync: updateUserImage } = useMutation({
     mutationFn: useConvexMutation(api.app.updateUserImage),
@@ -37,11 +274,18 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
   });
   const { mutateAsync: updateVisibilityOrRemoveSocialAccount } = useMutation({
     mutationFn: useConvexMutation(
-      api.socials.updateVisbilityOrRemoveSocialAccount,
+      api.creators.updateVisbilityOrRemoveSocialAccount,
     ),
+  });
+  const { mutateAsync: startTrackingVideos } = useMutation({
+    mutationFn: useConvexMutation(api.videos.startTrackingVideos),
+  });
+  const { mutateAsync: stopTrackingVideos } = useMutation({
+    mutationFn: useConvexMutation(api.videos.stopTrackingVideos),
   });
   const { signIn } = useAuthActions();
   const { appId, creatorId } = useAccount();
+  const { toast } = useToast();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { startUpload } = useUploadFiles(generateUploadUrl, {
@@ -59,12 +303,26 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     mutationFn: useConvexMutation(api.creators.updateCreator),
   });
   const [localBio, setLocalBio] = useState(creator?.bio ?? "");
-
   const [localIsPublic, setLocalIsPublic] = useState(creator?.isPublic ?? true);
+  const [trackingModal, setTrackingModal] = useState<{
+    isOpen: boolean;
+    platform: "instagram" | "tiktok" | "youtube";
+    handle: string;
+  }>({
+    isOpen: false,
+    platform: "instagram",
+    handle: "",
+  });
 
   const showSocialsRecommendation =
     creatorId &&
     (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
+
+  // Helper function to get app name from contract ID
+  const getAppNameFromContractId = (contractId: Id<"creatorContracts">) => {
+    const app = creatorApps?.find((app) => app.contract._id === contractId);
+    return app?.name || "Unknown App";
+  };
 
   // Update local state immediately but debounce the API call
   const debouncedUpdateBio = useDebouncedCallback(async (newBio: string) => {
@@ -111,6 +369,95 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
       remove: false,
     });
   };
+
+  const openTrackingModal = (
+    platform: "instagram" | "tiktok" | "youtube",
+    handle: string,
+  ) => {
+    setTrackingModal({
+      isOpen: true,
+      platform,
+      handle,
+    });
+  };
+
+  const closeTrackingModal = () => {
+    setTrackingModal({
+      isOpen: false,
+      platform: "instagram",
+      handle: "",
+    });
+  };
+
+  const handleStartTracking = async (contractId: Id<"creatorContracts">) => {
+    try {
+      await startTrackingVideos({
+        contractId,
+        platform: trackingModal.platform,
+        handle: trackingModal.handle,
+      });
+      toast({
+        title: "Video tracking started",
+        description: `Videos posted on @${trackingModal.handle} will now be automatically tracked for this partnership.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to start video tracking",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleStopTracking = async (
+    platform: "instagram" | "tiktok" | "youtube",
+    handle: string,
+    contractId: Id<"creatorContracts">,
+  ) => {
+    try {
+      await stopTrackingVideos({
+        contractId,
+        platform,
+        handle,
+      });
+      const appName = getAppNameFromContractId(contractId);
+      toast({
+        title: "Video tracking stopped",
+        description: `Videos posted on @${handle} will no longer be automatically tracked for ${appName}.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to stop video tracking",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Platform icons
+  const tiktokIcon = (
+    <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005 20.1a6.34 6.34 0 0011.14-4.02v-6.3a8.16 8.16 0 004.65 1.49v-3.39a4.85 4.85 0 01-1.2-.19z" />
+    </svg>
+  );
+
+  const instagramIcon = (
+    <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+    </svg>
+  );
+
+  const youtubeIcon = (
+    <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+    </svg>
+  );
 
   return (
     <div className="flex h-full w-full flex-col gap-6">
@@ -194,6 +541,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
           </div>
         </div>
       )}
+
       {/* Connected Social Accounts */}
       <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
         <div className="flex flex-col gap-2 p-6">
@@ -206,248 +554,74 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
         </div>
 
         <div className="flex w-full flex-col gap-4 p-6 pt-0">
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="tiktokHandle"
-              className="text-sm font-medium text-primary"
-            >
-              TikTok Accounts
-            </label>
-            {creator?.tiktokHandles && creator.tiktokHandles.length > 0 && (
-              <div className="mb-2 flex flex-col gap-1">
-                {creator.tiktokHandles.map((account, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="text-sm text-primary/60">
-                        @{account.handle}
-                      </p>
-                      <p className="text-xs text-primary/40">
-                        {account.followers.toLocaleString()} followers •{" "}
-                        {account.posts.toLocaleString()} posts
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-primary/60 hover:text-destructive"
-                        onClick={() =>
-                          handleRemoveSocialAccount("tiktok", account.handle)
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm text-primary/60">
-                          {account.isPublic === false ? "Private" : "Public"}
-                        </p>
-                        <Switch
-                          checked={account.isPublic}
-                          onCheckedChange={() =>
-                            handleUpdateVisibility(
-                              "tiktok",
-                              account.handle,
-                              !account.isPublic,
-                            )
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                <p className="mt-1 text-xs text-primary/40">
-                  To add another TikTok account, please log into the new account
-                  before connecting
-                </p>
-              </div>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full bg-transparent"
-              onClick={async () => {
-                await signIn("tiktok", {
-                  redirectTo: getFullRedirectUrl(),
-                });
-              }}
-            >
-              <svg
-                className="mr-2 h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005 20.1a6.34 6.34 0 0011.14-4.02v-6.3a8.16 8.16 0 004.65 1.49v-3.39a4.85 4.85 0 01-1.2-.19z" />
-              </svg>
-              {creator?.tiktokHandles?.length
-                ? "Connect Another TikTok Account"
-                : "Connect TikTok"}
-            </Button>
-          </div>
+          <SocialPlatformCard
+            platform="tiktok"
+            platformName="TikTok"
+            accounts={creator?.tiktokHandles ?? []}
+            onRemoveAccount={(handle) =>
+              handleRemoveSocialAccount("tiktok", handle)
+            }
+            onUpdateVisibility={(handle, isPublic) =>
+              handleUpdateVisibility("tiktok", handle, isPublic)
+            }
+            onStartTracking={(handle) => openTrackingModal("tiktok", handle)}
+            onStopTracking={(handle, contractId) =>
+              handleStopTracking("tiktok", handle, contractId)
+            }
+            onConnectPlatform={async () => {
+              await signIn("tiktok", {
+                redirectTo: getFullRedirectUrl(),
+              });
+            }}
+            getAppNameFromContractId={getAppNameFromContractId}
+            icon={tiktokIcon}
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="instagramHandle"
-              className="text-sm font-medium text-primary"
-            >
-              Instagram Accounts
-            </label>
-            {creator?.instagramHandles &&
-              creator.instagramHandles.length > 0 && (
-                <div className="mb-2 flex flex-col gap-1">
-                  {creator.instagramHandles.map((account, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between"
-                    >
-                      <div>
-                        <p className="text-sm text-primary/60">
-                          @{account.handle}
-                        </p>
-                        <p className="text-xs text-primary/40">
-                          {account.followers.toLocaleString()} followers •{" "}
-                          {account.posts.toLocaleString()} posts
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-primary/60 hover:text-destructive"
-                          onClick={() =>
-                            handleRemoveSocialAccount(
-                              "instagram",
-                              account.handle,
-                            )
-                          }
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm text-primary/60">
-                            {account.isPublic === false ? "Private" : "Public"}
-                          </p>
-                          <Switch
-                            checked={account.isPublic}
-                            onCheckedChange={() =>
-                              handleUpdateVisibility(
-                                "instagram",
-                                account.handle,
-                                !account.isPublic,
-                              )
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  <p className="mt-1 text-xs text-primary/40">
-                    To add another Instagram account, please log into the new
-                    account before connecting
-                  </p>
-                </div>
-              )}
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full bg-transparent"
-              onClick={async () => {
-                await signIn("instagram", {
-                  redirectTo: getFullRedirectUrl(),
-                });
-              }}
-            >
-              <svg
-                className="mr-2 h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-              </svg>
-              {creator?.instagramHandles?.length
-                ? "Connect Another Instagram Account"
-                : "Connect Instagram"}
-            </Button>
-          </div>
+          <SocialPlatformCard
+            platform="instagram"
+            platformName="Instagram"
+            accounts={creator?.instagramHandles ?? []}
+            onRemoveAccount={(handle) =>
+              handleRemoveSocialAccount("instagram", handle)
+            }
+            onUpdateVisibility={(handle, isPublic) =>
+              handleUpdateVisibility("instagram", handle, isPublic)
+            }
+            onStartTracking={(handle) => openTrackingModal("instagram", handle)}
+            onStopTracking={(handle, contractId) =>
+              handleStopTracking("instagram", handle, contractId)
+            }
+            onConnectPlatform={async () => {
+              await signIn("instagram", {
+                redirectTo: getFullRedirectUrl(),
+              });
+            }}
+            getAppNameFromContractId={getAppNameFromContractId}
+            icon={instagramIcon}
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="youtubeHandle"
-              className="text-sm font-medium text-primary"
-            >
-              YouTube Channels
-            </label>
-            {creator?.youtubeHandles && creator.youtubeHandles.length > 0 && (
-              <div className="mb-2 flex flex-col gap-1">
-                {creator.youtubeHandles.map((account, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="text-sm text-primary/60">
-                        {account.handle}
-                      </p>
-                      <p className="text-xs text-primary/40">
-                        {account.followers.toLocaleString()} followers •{" "}
-                        {account.posts.toLocaleString()} posts
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-primary/60 hover:text-destructive"
-                        onClick={() =>
-                          handleRemoveSocialAccount("youtube", account.handle)
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm text-primary/60">
-                          {account.isPublic === false ? "Private" : "Public"}
-                        </p>
-                        <Switch
-                          checked={account.isPublic}
-                          onCheckedChange={() =>
-                            handleUpdateVisibility(
-                              "youtube",
-                              account.handle,
-                              !account.isPublic,
-                            )
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full bg-transparent"
-              onClick={async () => {
-                await signIn("youtube", {
-                  redirectTo: getFullRedirectUrl(),
-                });
-              }}
-            >
-              <svg
-                className="mr-2 h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-              </svg>
-              {creator?.youtubeHandles?.length
-                ? "Connect Another YouTube Channel"
-                : "Connect YouTube"}
-            </Button>
-          </div>
+          <SocialPlatformCard
+            platform="youtube"
+            platformName="YouTube"
+            accounts={creator?.youtubeHandles ?? []}
+            onRemoveAccount={(handle) =>
+              handleRemoveSocialAccount("youtube", handle)
+            }
+            onUpdateVisibility={(handle, isPublic) =>
+              handleUpdateVisibility("youtube", handle, isPublic)
+            }
+            onStartTracking={(handle) => openTrackingModal("youtube", handle)}
+            onStopTracking={(handle, contractId) =>
+              handleStopTracking("youtube", handle, contractId)
+            }
+            onConnectPlatform={async () => {
+              await signIn("youtube", {
+                redirectTo: getFullRedirectUrl(),
+              });
+            }}
+            getAppNameFromContractId={getAppNameFromContractId}
+            icon={youtubeIcon}
+          />
         </div>
       </div>
 
@@ -516,6 +690,15 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
           </p>
         </div>
       </div>
+
+      {/* Video Tracking Modal */}
+      <VideoTrackingModal
+        isOpen={trackingModal.isOpen}
+        onClose={closeTrackingModal}
+        platform={trackingModal.platform}
+        handle={trackingModal.handle}
+        onStartTracking={handleStartTracking}
+      />
     </div>
   );
 }

@@ -1,13 +1,10 @@
-import { ConvexError, v } from "convex/values";
-import { api, internal } from "./_generated/api";
-import {
-  internalAction,
-  internalMutation,
-  internalQuery,
-  mutation,
-} from "./_generated/server";
+"use node";
 
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { ConvexError, v } from "convex/values";
+import { action, internalAction } from "./_generated/server";
+
+import { ApifyClient } from "apify-client";
+import { internal } from "./_generated/api";
 
 export const saveInstagramAccessToken = internalAction({
   args: {
@@ -47,7 +44,7 @@ export const saveInstagramAccessToken = internalAction({
 
     console.log("New Long Lived Token received");
 
-    await ctx.runMutation(internal.socials.updateCreatorAuthTokens, {
+    await ctx.runMutation(internal.creators.updateCreatorAuthTokens, {
       creatorId: args.creatorId,
       platform: "instagram",
       handle: args.handle,
@@ -70,7 +67,7 @@ export const refreshInstagramAccessToken = internalAction({
     }
 
     const creatorAuthTokens = await ctx.runQuery(
-      internal.socials.getCreatorAuthTokens,
+      internal.creators.getCreatorAuthTokens,
       {
         creatorId: creator._id,
       },
@@ -110,7 +107,7 @@ export const refreshInstagramAccessToken = internalAction({
       }
 
       // Update tokens for this account
-      await ctx.runMutation(internal.socials.updateCreatorAuthTokens, {
+      await ctx.runMutation(internal.creators.updateCreatorAuthTokens, {
         creatorId: creator._id,
         platform: "instagram",
         handle: instagramAccount.handle,
@@ -133,7 +130,7 @@ export const refreshTiktokAccessToken = internalAction({
     }
 
     const creatorAuthTokens = await ctx.runQuery(
-      internal.socials.getCreatorAuthTokens,
+      internal.creators.getCreatorAuthTokens,
       {
         creatorId: creator._id,
       },
@@ -187,7 +184,7 @@ export const refreshTiktokAccessToken = internalAction({
       }
 
       // Update tokens for this account
-      await ctx.runMutation(internal.socials.updateCreatorAuthTokens, {
+      await ctx.runMutation(internal.creators.updateCreatorAuthTokens, {
         creatorId: creator._id,
         platform: "tiktok",
         handle: tiktokAccount.handle,
@@ -211,7 +208,7 @@ export const refreshYouTubeAccessToken = internalAction({
     }
 
     const creatorAuthTokens = await ctx.runQuery(
-      internal.socials.getCreatorAuthTokens,
+      internal.creators.getCreatorAuthTokens,
       {
         creatorId: creator._id,
       },
@@ -259,7 +256,7 @@ export const refreshYouTubeAccessToken = internalAction({
       }
 
       // Update tokens for this account
-      await ctx.runMutation(internal.socials.updateCreatorAuthTokens, {
+      await ctx.runMutation(internal.creators.updateCreatorAuthTokens, {
         creatorId: creator._id,
         platform: "youtube",
         handle: youtubeAccount.handle,
@@ -300,7 +297,7 @@ export const getVideoStats = internalAction({
     }
 
     const creatorAuthTokens = await ctx.runQuery(
-      internal.socials.getCreatorAuthTokens,
+      internal.creators.getCreatorAuthTokens,
       {
         creatorId: args.creatorId,
       },
@@ -527,7 +524,7 @@ export const updateCreatorStats = internalAction({
     }
 
     const creatorAuthTokens = await ctx.runQuery(
-      internal.socials.getCreatorAuthTokens,
+      internal.creators.getCreatorAuthTokens,
       {
         creatorId: creator._id,
       },
@@ -621,165 +618,405 @@ export const updateCreatorStats = internalAction({
   },
 });
 
-export const updateVisbilityOrRemoveSocialAccount = mutation({
+export const getDownloadUrl = action({
   args: {
-    creatorId: v.id("creators"),
-    handle: v.string(),
-    platform: v.union(
-      v.literal("instagram"),
-      v.literal("tiktok"),
-      v.literal("youtube"),
-    ),
-    isPublic: v.boolean(),
-    remove: v.boolean(),
+    contractVideoId: v.id("contractVideos"),
+    url: v.string(),
   },
   async handler(ctx, args) {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      throw new ConvexError("User not found");
+    const APIFY_API_KEY = process.env.APIFY_API_KEY;
+    if (!APIFY_API_KEY) {
+      throw new ConvexError("APIFY_API_KEY is not set");
     }
 
-    const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
-      creatorId: args.creatorId,
+    const client = new ApifyClient({
+      token: APIFY_API_KEY,
+    });
+
+    // Prepare Actor input
+    const input = {
+      url: args.url,
+      ...(args.url.includes("instagram") || args.url.includes("tiktok")
+        ? { mergeAV: true }
+        : { mergeYoutube: { quality: 720 } }),
+      proxySettings: {
+        useApifyProxy: true,
+        apifyProxyGroups: ["RESIDENTIAL"],
+        apifyProxyCountry: "CA",
+      },
+    };
+
+    // Run the Actor and wait for it to finish
+    const run = await client.actor("hVlkT1FrZB15YsUDo").call(input);
+
+    // Fetch and print Actor results from the run's dataset (if any)
+    const { items } = await client.dataset(run.defaultDatasetId).listItems();
+    const item = items[0];
+    console.log("Item", item);
+
+    type DownloadFormat = { url: string };
+    type VideoFormat = DownloadFormat & { resolution: string };
+
+    const downloadUrl = item.download
+      ? (item.download as DownloadFormat[])[0]?.url
+      : (item.formats as VideoFormat[]).find((format) =>
+          format.resolution.includes("540"),
+        )?.url ||
+        (item.formats as DownloadFormat[])[
+          (item.formats as DownloadFormat[]).length - 1
+        ]?.url;
+
+    await ctx.runMutation(internal.videos.updateVideoDownloadUrl, {
+      contractVideoId: args.contractVideoId,
+      downloadUrl,
+    });
+
+    return downloadUrl;
+  },
+});
+
+// will call this function everyday
+export const autoTrackSocials = internalAction({
+  args: {
+    userId: v.id("users"),
+  },
+  async handler(ctx, args) {
+    const creator = await ctx.runQuery(internal.creators.getCreatorInternal, {
+      userId: args.userId,
     });
 
     if (!creator) {
       throw new ConvexError("Creator not found");
     }
 
-    if (creator.userId !== userId) {
-      throw new ConvexError(
-        "You are not authorized to remove this social account",
-      );
-    }
-
     const creatorAuthTokens = await ctx.runQuery(
-      internal.socials.getCreatorAuthTokens,
+      internal.creators.getCreatorAuthTokens,
       {
-        creatorId: args.creatorId,
+        creatorId: creator._id,
       },
     );
 
     if (!creatorAuthTokens) {
-      throw new ConvexError("No creator auth tokens found");
+      throw new ConvexError("Creator auth tokens not found");
     }
 
-    const socialAccount = creatorAuthTokens?.[args.platform]?.find(
-      (token) => token.handle === args.handle,
-    );
+    for (const platform of ["instagram", "tiktok", "youtube"] as const) {
+      const platformAuthTokens = creatorAuthTokens?.[platform];
+      if (!platformAuthTokens || !platformAuthTokens.length) {
+        continue;
+      }
 
-    if (!socialAccount) {
-      throw new ConvexError("Social account not found");
-    }
+      for (const account of platformAuthTokens) {
+        if (account.trackAutomatically) {
+          for (const contractId of account.trackAutomatically) {
+            // check if the contract is active and/or the end date is in the future
+            const contract = await ctx.runQuery(
+              internal.partnerships.getPartnershipInternal,
+              {
+                contractId: contractId,
+              },
+            );
+            if (!contract) {
+              throw new ConvexError("Contract not found");
+            }
+            if (contract.status !== "active" && contract.endDate < Date.now()) {
+              await ctx.runMutation(
+                internal.videos.stopTrackingVideosInternal,
+                {
+                  contractId: contractId,
+                  platform: platform,
+                  handle: account.handle,
+                },
+              );
+              continue;
+            } else {
+              let videos: { id: string; url: string }[] = [];
+              if (platform === "instagram") {
+                // retrieve all videos posted by the user since the contract start date
+                videos = await ctx.runAction(
+                  internal.socials.getAllInstagramPosts,
+                  {
+                    accessToken: account.accessToken,
+                    startDate: contract.startDate,
+                  },
+                );
+              } else if (platform === "tiktok") {
+                videos = await ctx.runAction(
+                  internal.socials.getAllTiktokPosts,
+                  {
+                    accessToken: account.accessToken,
+                    startDate: contract.startDate,
+                  },
+                );
 
-    if (args.remove) {
-      const newSocialAccounts = creatorAuthTokens[args.platform]?.filter(
-        (token) => token.handle !== args.handle,
-      );
+                videos = videos.map((video: { id: string }) => ({
+                  id: video.id,
+                  url: `https://www.tiktok.com/@${account.handle}/video/${video.id}`,
+                }));
+              } else if (platform === "youtube") {
+                videos = await ctx.runAction(
+                  internal.socials.getAllYoutubePosts,
+                  {
+                    accessToken: account.accessToken,
+                    startDate: contract.startDate,
+                  },
+                );
+              }
 
-      await ctx.db.patch(creatorAuthTokens._id, {
-        [args.platform]: newSocialAccounts,
-      });
-    } else {
-      const newSocialAccounts = creatorAuthTokens[args.platform]?.map(
-        (account) =>
-          account.handle === args.handle
-            ? { ...account, isPublic: args.isPublic }
-            : account,
-      );
-
-      await ctx.db.patch(creatorAuthTokens._id, {
-        [args.platform]: newSocialAccounts,
-      });
+              for (const video of videos) {
+                // check if the video is already part of the contract
+                // if the video is not part of the contract, create a new contract video
+                // if the video is part of the contract, skip it
+                try {
+                  await ctx.runAction(
+                    internal.videos.addPartnershipVideoInternal,
+                    {
+                      contractId: contractId,
+                      url: video.url,
+                    },
+                  );
+                } catch (error) {
+                  console.error("Error adding partnership video:", error);
+                  continue;
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
 });
 
-// ---- Helper functions ---- //
-export const getCreatorAuthTokens = internalQuery({
+export const getAllInstagramPosts = internalAction({
   args: {
-    creatorId: v.id("creators"),
+    accessToken: v.string(),
+    startDate: v.optional(v.number()),
   },
   async handler(ctx, args) {
-    return await ctx.db
-      .query("creatorAuthTokens")
-      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
-      .first();
+    const allVideos = [];
+    let after = null;
+    let hasMore = true;
+
+    while (hasMore) {
+      const url = new URL(`https://graph.instagram.com/me/media`);
+      url.searchParams.set(
+        "fields",
+        "id,caption,media_type,timestamp,permalink,shortcode",
+      );
+      url.searchParams.set("access_token", args.accessToken);
+      url.searchParams.set("limit", "25"); // Instagram's default/max per page
+
+      if (after) {
+        url.searchParams.set("after", after);
+      }
+
+      const allMediaResponse = await fetch(url.toString());
+
+      if (!allMediaResponse.ok) {
+        const errorText = await allMediaResponse.text();
+        console.error("Instagram API Error:", errorText);
+        throw new Error(
+          `Failed to fetch Instagram posts: ${allMediaResponse.statusText}`,
+        );
+      }
+
+      const allMedia = await allMediaResponse.json();
+      console.log("allMedia", allMedia);
+      console.log(`Fetched ${allMedia.data?.length || 0} Instagram posts`);
+
+      if (allMedia.data && allMedia.data.length > 0) {
+        allVideos.push(...allMedia.data);
+      }
+
+      // Check if there's more data to fetch
+      hasMore = allMedia.paging?.next ? true : false;
+      after = allMedia.paging?.cursors?.after || null;
+
+      // Add a small delay to avoid rate limiting
+      if (hasMore) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+
+    console.log("Filtering videos with startDate:", args.startDate);
+    console.log("Total videos before filtering:", allVideos.length);
+    const videos = args.startDate
+      ? allVideos.filter((video) => {
+          const videoTime = new Date(video.timestamp).getTime();
+          console.log(
+            "Video timestamp:",
+            videoTime,
+            "Start date:",
+            args.startDate,
+          );
+          return videoTime > (args.startDate as number);
+        })
+      : allVideos;
+    console.log("Total videos after filtering:", videos.length);
+
+    console.log(`Processed ${videos.length} Instagram posts`);
+    return videos.map((video) => ({
+      id: video.id,
+      url: `https://www.instagram.com/p/${video.shortcode}`,
+    }));
   },
 });
 
-export const updateCreatorAuthTokens = internalMutation({
+export const getAllTiktokPosts = internalAction({
   args: {
-    creatorId: v.id("creators"),
-    platform: v.union(
-      v.literal("instagram"),
-      v.literal("tiktok"),
-      v.literal("youtube"),
-    ),
-    handle: v.string(),
     accessToken: v.string(),
-    refreshToken: v.optional(v.string()), // instagram doesn't have a refresh token
+    startDate: v.optional(v.number()),
   },
-  handler: async (ctx, args) => {
-    const creatorAuthTokens = await ctx.db
-      .query("creatorAuthTokens")
-      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
-      .first();
+  async handler(ctx, args) {
+    let allVideos = [];
+    let cursor = null;
+    let hasMore = true;
 
-    if (!creatorAuthTokens) {
-      await ctx.db.insert("creatorAuthTokens", {
-        creatorId: args.creatorId,
-        [args.platform]: [
-          {
-            handle: args.handle,
-            accessToken: args.accessToken,
-            refreshToken: args.refreshToken,
-            isPublic: true,
+    while (hasMore) {
+      const response: Response = await fetch(
+        "https://open.tiktokapis.com/v2/video/list/?fields=id,create_time,video_description,cover_image_url,title",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${args.accessToken}`,
+            "Content-Type": "application/json",
           },
-        ],
-      });
-      return;
+          body: JSON.stringify({
+            max_count: 20,
+            ...(cursor && { cursor }),
+          }),
+        },
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error("TikTok API Error:", errorData);
+        throw new Error(
+          `TikTok API Error: ${errorData.error?.message || "Unknown error"}`,
+        );
+      }
+
+      const responseData = await response.json();
+
+      if (responseData.data?.videos) {
+        const videosWithIds = responseData.data.videos.map(
+          (video: { id: string; create_time: number }) => ({
+            id: video.id,
+            create_time: video.create_time,
+          }),
+        );
+        allVideos.push(...videosWithIds);
+      }
+
+      hasMore = responseData.data?.has_more || false;
+      cursor = responseData.data?.cursor || null;
+
+      // Add a small delay to avoid rate limiting
+      if (hasMore) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
     }
 
-    const socialAccount = creatorAuthTokens?.[args.platform]?.find(
-      (token) => token.handle === args.handle,
-    );
-    if (!socialAccount) {
-      await ctx.db.patch(creatorAuthTokens._id, {
-        [args.platform]: [
-          ...(creatorAuthTokens[args.platform] || []),
-          args.platform === "instagram"
-            ? {
-                handle: args.handle,
-                accessToken: args.accessToken,
-                isPublic: true,
-              }
-            : {
-                handle: args.handle,
-                accessToken: args.accessToken,
-                refreshToken: args.refreshToken,
-                isPublic: true,
-              },
-        ],
-      });
-    } else {
-      await ctx.db.patch(creatorAuthTokens._id, {
-        [args.platform]: (creatorAuthTokens[args.platform] || []).map(
-          (token) =>
-            token.handle === args.handle
-              ? args.platform === "instagram"
-                ? {
-                    handle: args.handle,
-                    accessToken: args.accessToken,
-                  }
-                : {
-                    handle: args.handle,
-                    accessToken: args.accessToken,
-                    refreshToken: args.refreshToken,
-                  }
-              : token,
-        ),
+    // Filter by startDate if provided
+    if (args.startDate) {
+      allVideos = allVideos.filter((video: { create_time: number }) => {
+        return video.create_time * 1000 >= (args.startDate as number); // Convert TikTok timestamp to milliseconds
       });
     }
+
+    console.log(`Processed ${allVideos.length} TikTok videos`);
+    return allVideos;
+  },
+});
+
+export const getAllYoutubePosts = internalAction({
+  args: {
+    accessToken: v.string(),
+    startDate: v.optional(v.number()), // Unix timestamp in milliseconds
+  },
+  async handler(ctx, args) {
+    // First, get the user's channel and uploads playlist ID
+    const channelResponse = await fetch(
+      "https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true",
+      {
+        headers: {
+          Authorization: `Bearer ${args.accessToken}`,
+          Accept: "application/json",
+        },
+      },
+    );
+
+    if (!channelResponse.ok) {
+      throw new Error(
+        `YouTube API error getting channel: ${channelResponse.status} ${channelResponse.statusText}`,
+      );
+    }
+
+    const channelData = await channelResponse.json();
+    console.log("channelData", channelData);
+    const uploadsPlaylistId =
+      channelData.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    console.log("uploadsPlaylistId", uploadsPlaylistId);
+    if (!uploadsPlaylistId) {
+      throw new Error(
+        "Could not get uploads playlist ID for the authenticated user",
+      );
+    }
+
+    let allVideos: {
+      snippet: { resourceId: { videoId: string }; publishedAt: string };
+    }[] = [];
+    let nextPageToken = "";
+
+    do {
+      const url = new URL(
+        "https://www.googleapis.com/youtube/v3/playlistItems",
+      );
+      url.searchParams.set("part", "snippet");
+      url.searchParams.set("playlistId", uploadsPlaylistId);
+      url.searchParams.set("maxResults", "50");
+      if (nextPageToken) {
+        url.searchParams.set("pageToken", nextPageToken);
+      }
+
+      const response = await fetch(url.toString(), {
+        headers: {
+          Authorization: `Bearer ${args.accessToken}`,
+          Accept: "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          `YouTube API error: ${response.status} ${response.statusText}`,
+        );
+      }
+
+      const data = await response.json();
+
+      if (data.items) {
+        allVideos = allVideos.concat(data.items);
+      }
+
+      console.log(`Fetched ${data.items?.length || 0} YouTube videos`);
+      nextPageToken = data.nextPageToken || "";
+    } while (nextPageToken);
+
+    // Filter by startDate if provided
+    if (args.startDate) {
+      allVideos = allVideos.filter((video) => {
+        const videoTime = new Date(video.snippet.publishedAt).getTime();
+        return videoTime >= (args.startDate as number);
+      });
+    }
+
+    console.log("allVideos", allVideos);
+    console.log(`Processed ${allVideos.length} YouTube videos`);
+
+    return allVideos.map((video) => ({
+      id: video.snippet.resourceId.videoId,
+      url: `https://www.youtube.com/watch?v=${video.snippet.resourceId.videoId}`,
+    }));
   },
 });

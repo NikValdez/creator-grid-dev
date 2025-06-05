@@ -1,5 +1,5 @@
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { DollarSign, Eye, Filter, Target } from "lucide-react";
+import { DollarSign, Download, Eye, Filter, Target } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -23,8 +23,10 @@ import { calculateEarningsForContract } from "@cvx/helpers";
 import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
 import { useAccount } from "@/state/useAccount";
+import { useAction } from "convex/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/components/ui/use-toast";
 
 type Video = Doc<"contractVideos">;
 
@@ -125,18 +127,24 @@ type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 export default function AppDashboard() {
   const navigate = useNavigate();
   const { appId } = useAccount();
+  const { toast } = useToast();
 
   // State for contract status filter
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([
     "active",
   ]);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [downloadingVideos, setDownloadingVideos] = useState<Set<string>>(
+    new Set(),
+  );
 
   const { data: dashboardData } = useQuery(
     convexQuery(api.dashboard.getAppFoundersDashboard, {
       appId: appId as Id<"apps">,
     }),
   );
+
+  const getDownloadUrlMutation = useAction(api.socials.getDownloadUrl);
 
   // Get all unique contract statuses
   const allStatuses: ContractStatus[] = Array.from(
@@ -194,6 +202,69 @@ export default function AppDashboard() {
       to: CreatorProfileRoute.fullPath,
       params: { creatorId },
     });
+  };
+
+  const handleVideoDownload = async (video: Video) => {
+    try {
+      setDownloadingVideos((prev) => new Set(prev).add(video._id));
+
+      let downloadUrl = video.downloadUrl;
+
+      // If no download URL exists, get it first
+      if (!downloadUrl) {
+        console.log("No download URL found, fetching...");
+
+        // Show patience message
+        toast({
+          title: "Preparing download...",
+          description:
+            "Please be patient, this may take 10 seconds to 2 minutes to process the video download.",
+          duration: 5000,
+        });
+
+        downloadUrl = await getDownloadUrlMutation({
+          contractVideoId: video._id,
+          url: video.url,
+        });
+      }
+
+      if (downloadUrl) {
+        // Show success message
+        toast({
+          title: "Download ready!",
+          description: "The video download should start shortly.",
+        });
+
+        // Create a temporary anchor element to trigger download
+        const link = document.createElement("a");
+        link.href = downloadUrl;
+        link.download = `${video.title || "video"}.mp4`;
+        link.target = "_blank";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        console.error("Failed to get download URL");
+        toast({
+          title: "Download failed",
+          description: "Failed to get download URL. Please try again.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error("Error downloading video:", error);
+      toast({
+        title: "Download failed",
+        description: "Failed to download video. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadingVideos((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(video._id);
+        return newSet;
+      });
+    }
   };
 
   return (
@@ -342,10 +413,13 @@ export default function AppDashboard() {
                           Payout
                         </th>
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                          Date
+                          Date Posted
                         </th>
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                           Last Updated
+                        </th>
+                        <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                          Download
                         </th>
                       </tr>
                     </thead>
@@ -354,6 +428,7 @@ export default function AppDashboard() {
                         const creator = filteredCreators.find(
                           (c) => c._id === post.creatorId,
                         );
+                        const isDownloading = downloadingVideos.has(post._id);
                         return (
                           <tr key={post._id} className="hover:bg-secondary/50">
                             <td className="px-6 py-4">
@@ -413,6 +488,28 @@ export default function AppDashboard() {
                               {post.lastUpdated
                                 ? format(new Date(post.lastUpdated), "dd/MM/yy")
                                 : "-"}
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="flex justify-center">
+                                <Button
+                                  onClick={() => handleVideoDownload(post)}
+                                  disabled={isDownloading}
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 w-8 p-0"
+                                  title={
+                                    isDownloading
+                                      ? "Processing download... This may take 10 seconds to 2 minutes"
+                                      : "Download video"
+                                  }
+                                >
+                                  {isDownloading ? (
+                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                  ) : (
+                                    <Download className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              </div>
                             </td>
                           </tr>
                         );
