@@ -1,15 +1,24 @@
 import { ConvexError, v } from "convex/values";
 
 import { Id } from "./_generated/dataModel";
+import { calculateEarningsForContract } from "./helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 
 export const getCreatorDashboard = query({
   args: {
-    startDate: v.number(),
-    endDate: v.number(),
+    contractId: v.optional(v.id("creatorContracts")),
   },
   handler: async (ctx, args) => {
+    if (!args.contractId) {
+      return {
+        videos: [],
+        earningsFlatFee: 0,
+        earningsPerVideoBonus: 0,
+        earningsCPM: 0,
+      };
+    }
+
     const user = await getAuthUserId(ctx);
 
     if (!user) {
@@ -25,144 +34,48 @@ export const getCreatorDashboard = query({
       throw new ConvexError("Creator not found");
     }
 
-    // TODO: potential performance issues
+    const contract = await ctx.db.get(
+      args.contractId as Id<"creatorContracts">,
+    );
+
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    if (contract.creatorId !== creator._id) {
+      throw new ConvexError("Unauthorized");
+    }
+
     const videos = await ctx.db
       .query("contractVideos")
-      .withIndex("by_creator_and_postDate", (q) =>
+      .withIndex("by_app_and_creator", (q) =>
         q
-          .eq("creatorId", creator._id)
-          .gte("postDate", args.startDate)
-          .lte("postDate", args.endDate),
+          .eq("appId", contract.appId as Id<"apps">)
+          .eq("creatorId", creator._id),
       )
       .collect();
 
-    //TODO: decide if we should show earnings irrelevant of whether or not they've been paid out
-    const earnings = videos.reduce(
-      (acc, video) => acc + (video.earnings ?? 0),
-      0,
-    );
-
-    const totalPosts = videos.length;
-    const dateRangeActiveApps = await Promise.all(
-      (
-        await ctx.db
-          .query("creatorContracts")
-          .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
-          .filter((q) =>
-            q.or(
-              // Case 1: Contract overlaps with date range
-              q.and(
-                q.lte(q.field("startDate"), args.endDate),
-                q.gte(q.field("endDate"), args.startDate),
-              ),
-              // Case 2: Contract is contained within date range
-              q.and(
-                q.gte(q.field("startDate"), args.startDate),
-                q.lte(q.field("endDate"), args.endDate),
-              ),
-            ),
-          )
-          .collect()
-      ).map(async (contract) => {
-        const app = await ctx.db.get(contract.appId);
-        if (!app) return null;
-
-        return {
-          contract,
-          app: {
-            _id: app._id,
-            name: app.name,
-          },
-        };
-      }),
-    ).then((results) =>
-      results.filter((r): r is NonNullable<typeof r> => r !== null),
-    );
-
-    const currentActiveApps = await ctx.db
-      .query("creatorContracts")
-      .withIndex("by_creator_and_status", (q) =>
-        q.eq("creatorId", creator._id).eq("status", "active"),
-      )
-      .collect();
-
-    // Fetch app details for each active app
-    const appDetailsPromises = currentActiveApps.map(async (contract) => {
-      const app = await ctx.db.get(contract.appId);
-      if (!app) return null;
-
-      // Count videos for this specific app's contract
-      const appVideos = videos.filter(
-        (video) =>
-          video.contractId === contract._id &&
-          video.postDate &&
-          video.postDate >= contract.startDate &&
-          video.postDate <= contract.endDate,
-      );
-
-      return {
-        contract,
-        app: {
-          id: app._id,
-          name: app.name,
-          description: app.description,
-        },
-        progress: {
-          required: isNaN(
-            Math.ceil(
-              ((contract.endDate - contract.startDate) /
-                ((contract.requiredVideos?.duration ?? 0) *
-                  24 *
-                  60 *
-                  60 *
-                  1000)) *
-                (contract.requiredVideos?.count ?? 0),
-            ),
-          )
-            ? 0
-            : Math.ceil(
-                ((contract.endDate - contract.startDate) /
-                  ((contract.requiredVideos?.duration ?? 0) *
-                    24 *
-                    60 *
-                    60 *
-                    1000)) *
-                  (contract.requiredVideos?.count ?? 0),
-              ),
-          completed: appVideos.length,
-        },
-      };
-    });
-
-    const appsWithProgress = (await Promise.all(appDetailsPromises)).filter(
-      (result): result is NonNullable<typeof result> => result !== null,
-    );
+    const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
+      calculateEarningsForContract(contract, videos);
 
     return {
       videos,
-      earnings,
-      totalPosts,
-      activeApps: appsWithProgress,
-      dateRangeActiveApps,
+      earningsFlatFee,
+      earningsPerVideoBonus,
+      earningsCPM,
+      daysLeftUntilContractEnds: Math.max(
+        0,
+        Math.floor((contract.endDate - Date.now()) / (1000 * 60 * 60 * 24)),
+      ),
     };
   },
 });
 
 export const getAppFoundersDashboard = query({
   args: {
-    appId: v.optional(v.id("apps")),
-    startDate: v.number(),
-    endDate: v.number(),
+    appId: v.id("apps"),
   },
   handler: async (ctx, args) => {
-    if (!args.appId) {
-      return {
-        videos: [],
-        totalToPay: 0,
-        activeCreators: [],
-      };
-    }
-
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
@@ -172,7 +85,7 @@ export const getAppFoundersDashboard = query({
     const isAppFounder = await ctx.db
       .query("appFounders")
       .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+        q.eq("userId", userId).eq("appId", args.appId),
       )
       .first();
 
@@ -182,17 +95,29 @@ export const getAppFoundersDashboard = query({
 
     const videos = await ctx.db
       .query("contractVideos")
-      .withIndex("by_app_and_postDate", (q) =>
-        q
-          .eq("appId", args.appId as Id<"apps">)
-          .gte("postDate", args.startDate)
-          .lte("postDate", args.endDate),
-      )
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
       .collect();
 
-    const totalToPay = videos
-      .filter((video) => !video.isPaid && video.earnings)
-      .reduce((acc, video) => acc + (video.earnings ?? 0), 0);
+    const appCreatorContracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    const unpaidCreatorContracts = appCreatorContracts.filter(
+      (contract) => !contract.paidAmount && contract.endDate < Date.now(),
+    );
+
+    let unpaidCreatorContractsToPay = 0;
+    for (const contract of unpaidCreatorContracts) {
+      const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
+        calculateEarningsForContract(
+          contract,
+          videos.filter((video) => video.contractId === contract._id),
+        );
+      unpaidCreatorContractsToPay +=
+        earningsFlatFee + earningsPerVideoBonus + earningsCPM;
+    }
+
     const activeCreators = await Promise.all(
       [...new Set(videos.map((video) => video.creatorId))].map(
         async (creatorId) => {
@@ -203,6 +128,9 @@ export const getAppFoundersDashboard = query({
           return {
             ...creator,
             name: creatorProfile.name,
+            contract: appCreatorContracts.find(
+              (contract) => contract.creatorId === creatorId,
+            ),
           };
         },
       ),
@@ -214,7 +142,7 @@ export const getAppFoundersDashboard = query({
 
     return {
       videos,
-      totalToPay,
+      unpaidCreatorContractsToPay,
       activeCreators,
     };
   },
@@ -238,30 +166,46 @@ export const getCreatorApps = query({
       throw new ConvexError("Creator not found");
     }
 
-    const creatorApps = await ctx.db
+    const creatorContracts = await ctx.db
       .query("creatorContracts")
       .withIndex("by_creator_and_status", (q) =>
         q.eq("creatorId", creator._id).eq("status", "active"),
       )
       .collect();
 
-    const appDetails = await Promise.all(
-      creatorApps.map(async (app) => {
-        return await ctx.db.get(app.appId);
+    const appsWithContracts = await Promise.all(
+      creatorContracts.map(async (contract) => {
+        const app = await ctx.db.get(contract.appId);
+        if (!app) return null;
+        return {
+          appInfo: app,
+          contract: contract,
+        };
       }),
     );
 
-    const formattedApps = appDetails
-      .filter((app): app is NonNullable<typeof app> => app !== null)
-      .map((app) => ({
-        _id: app._id,
-        name: app.name,
-        description: app.description,
-        website: app.website,
-        iosAppStoreLink: app.iosAppStoreLink,
-        androidAppStoreLink: app.androidAppStoreLink,
-        status: app.status,
-      }));
+    const formattedApps = await Promise.all(
+      appsWithContracts
+        .filter((app): app is NonNullable<typeof app> => app !== null)
+        .map(async (appWithContract) => ({
+          _id: appWithContract.appInfo._id,
+          name: appWithContract.appInfo.name,
+          description: appWithContract.appInfo.description,
+          website: appWithContract.appInfo.website,
+          logo:
+            appWithContract.appInfo.logo?.includes("https") ||
+            !appWithContract.appInfo.logo
+              ? appWithContract.appInfo.logo
+              : ((await ctx.storage.getUrl(
+                  appWithContract.appInfo.logo as Id<"_storage">,
+                )) ??
+                `https://api.dicebear.com/9.x/shapes/svg?seed=${appWithContract.appInfo._id}`),
+          iosAppStoreLink: appWithContract.appInfo.iosAppStoreLink,
+          androidAppStoreLink: appWithContract.appInfo.androidAppStoreLink,
+          status: appWithContract.appInfo.status,
+          contract: appWithContract.contract,
+        })),
+    );
 
     return formattedApps;
   },

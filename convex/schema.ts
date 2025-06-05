@@ -210,6 +210,11 @@ const schema = defineSchema({
         }),
       ),
     ),
+
+    // Payment tracking
+    paidAmount: v.optional(v.number()),
+    paymentDate: v.optional(v.number()),
+    paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
   })
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
@@ -230,28 +235,27 @@ const schema = defineSchema({
     postDate: v.optional(v.number()),
     platform: v.optional(v.string()), // e.g., "tiktok", "instagram", etc.
     utm: v.optional(v.string()), // link for utm tracking
+
     // Metrics
     views: v.optional(v.number()),
     likes: v.optional(v.number()),
     comments: v.optional(v.number()),
     shares: v.optional(v.number()),
     bookmarks: v.optional(v.number()),
-    // Payment tracking
-    isPaid: v.boolean(),
+
+    // Earnings
     earnings: v.optional(v.number()),
-    paymentDate: v.optional(v.number()),
-    paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
+    // to be removed
+    isPaid: v.optional(v.boolean()),
 
     // Cronjob tracking
     lastUpdated: v.optional(v.number()),
   })
     .index("by_contract", ["contractId"])
     .index("by_creator", ["creatorId"])
-    .index("by_creator_and_postDate", ["creatorId", "postDate"])
-    .index("by_app_and_postDate", ["appId", "postDate"])
     .index("by_app", ["appId"])
+    .index("by_app_and_creator", ["appId", "creatorId"])
     .index("by_url_and_creator", ["url", "creatorId"])
-    .index("by_payment_status", ["isPaid"])
     .index("by_contract_and_creator_and_app", [
       "contractId",
       "creatorId",

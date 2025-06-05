@@ -7,6 +7,7 @@ interface StatCardProps {
   value: string;
   subtitle: string | ReactNode;
   icon?: ReactNode;
+  logo?: string;
   backgroundColor?: string;
 }
 
@@ -15,16 +16,33 @@ const StatCard = ({
   value,
   subtitle,
   icon,
+  logo,
   backgroundColor,
 }: StatCardProps) => {
   return (
-    <Card className={cn("p-6", backgroundColor)}>
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-primary/60">{title}</h3>
-        {icon}
+    <Card
+      className={cn(
+        "p-6 flex flex-col justify-between h-full",
+        backgroundColor,
+      )}
+    >
+      <div>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-medium text-primary/60">{title}</h3>
+          <div className="flex items-center gap-2">
+            {logo && (
+              <img
+                src={logo}
+                alt="App logo"
+                className="h-6 w-6 rounded-full object-cover"
+              />
+            )}
+            {icon}
+          </div>
+        </div>
+        <p className="mt-2 text-3xl font-semibold text-primary">{value}</p>
       </div>
-      <p className="mt-2 text-3xl font-semibold text-primary">{value}</p>
-      <div className="mt-1 text-sm text-primary/60">{subtitle}</div>
+      <div className="mt-auto pt-1 text-sm text-primary/60">{subtitle}</div>
     </Card>
   );
 };

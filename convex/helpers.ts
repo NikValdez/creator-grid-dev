@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
+import { Doc, Id } from "./_generated/dataModel";
 
-import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 
@@ -54,3 +54,58 @@ export const isAppFounderOrAppCreator = query({
     }
   },
 });
+
+export function calculateEarningsForContract(
+  contract: Doc<"creatorContracts">,
+  videos: Doc<"contractVideos">[],
+) {
+  const daysSinceContractHasStarted = Math.floor(
+    (Date.now() - contract.startDate) / (1000 * 60 * 60 * 24),
+  );
+  const daysSinceContractHasEnded = Math.floor(
+    (contract.endDate - contract.startDate) / (1000 * 60 * 60 * 24),
+  );
+  const daysToCalculate = Math.min(
+    daysSinceContractHasStarted,
+    daysSinceContractHasEnded,
+  );
+
+  const earningsFlatFee = contract.flatFee?.timePeriod
+    ? daysToCalculate >= contract.flatFee.timePeriod.days
+      ? Math.floor(daysToCalculate / contract.flatFee.timePeriod.days) *
+        contract.flatFee.timePeriod.amount
+      : 0
+    : 0;
+
+  const earningsPerVideoBonus =
+    (contract.flatFee?.perVideo ?? contract.flatFeePerVideo ?? 0) *
+    videos.length;
+
+  const viewsSoFarAcrossAllVideos = videos.reduce((acc, video) => {
+    if (video.views) {
+      return acc + video.views;
+    }
+    return acc;
+  }, 0);
+
+  // TODO: handle cutoff periods for tracking of videos
+  const earningsCPM =
+    contract.cpmRate?.type === "perVideo" || contract.cpm
+      ? videos.reduce((acc, video) => {
+          if (video.earnings) {
+            return acc + video.earnings;
+          }
+          return acc;
+        }, 0)
+      : contract.cpmRate?.type === "totalViews"
+        ? viewsSoFarAcrossAllVideos > contract.cpmRate.threshold
+          ? contract.cpmRate.rate * viewsSoFarAcrossAllVideos
+          : 0
+        : 0;
+
+  return {
+    earningsFlatFee,
+    earningsPerVideoBonus,
+    earningsCPM,
+  };
+}

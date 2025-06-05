@@ -178,7 +178,6 @@ export const createUpdateVideoStats = internalMutation({
         bookmarks: args.bookmarks ?? undefined,
         comments: args.comments,
         url: args.url,
-        isPaid: false,
         earnings: args.earnings,
         lastUpdated: Date.now(),
       });
