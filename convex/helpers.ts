@@ -88,7 +88,6 @@ export function calculateEarningsForContract(
     return acc;
   }, 0);
 
-  // TODO: handle cutoff periods for tracking of videos
   const earningsCPM =
     contract.cpmRate?.type === "perVideo" || contract.cpm
       ? videos.reduce((acc, video) => {

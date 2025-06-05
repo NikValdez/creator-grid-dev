@@ -57,7 +57,7 @@ export const updateAllVideoStats = internalMutation({
 const crons = cronJobs();
 
 crons.cron(
-  "check if it is time to update streaks",
+  "update video stats",
   "0 * * * *", // Run every hour (e.g., 8:00, 9:00, 10:00, etc.)
   internal.crons.updateAllVideoStats,
   { cursor: null, numItems: 100 },

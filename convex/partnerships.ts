@@ -146,12 +146,6 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
       const applications = await ctx.db
         .query("creatorApplications")
         .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
-        .filter((q) =>
-          q.or(
-            q.eq(q.field("status"), "pending"),
-            q.eq(q.field("status"), "rejected"),
-          ),
-        )
         .order("desc")
         .paginate(args.paginationOpts);
 
@@ -915,7 +909,10 @@ export const getPartnershipHistoricalPerformance = query({
       )
       .collect();
 
-    return videos;
+    return {
+      videos,
+      contract,
+    };
   },
 });
 

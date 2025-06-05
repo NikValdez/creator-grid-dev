@@ -118,9 +118,23 @@ export const getAppFoundersDashboard = query({
         earningsFlatFee + earningsPerVideoBonus + earningsCPM;
     }
 
-    const activeCreators = await Promise.all(
-      [...new Set(videos.map((video) => video.creatorId))].map(
-        async (creatorId) => {
+    const allCreators = await Promise.all(
+      [...new Set(appCreatorContracts.map((contract) => contract.creatorId))]
+        .sort((a, b) => {
+          // Get contracts for both creators
+          const contractA = appCreatorContracts.find((c) => c.creatorId === a);
+          const contractB = appCreatorContracts.find((c) => c.creatorId === b);
+
+          // Active contracts should be first
+          if (contractA?.status === "active" && contractB?.status !== "active")
+            return -1;
+          if (contractA?.status !== "active" && contractB?.status === "active")
+            return 1;
+
+          // If same status, maintain stable sort
+          return 0;
+        })
+        .map(async (creatorId) => {
           const creator = await ctx.db.get(creatorId);
           if (!creator) return null;
           const creatorProfile = await ctx.db.get(creator.userId);
@@ -132,8 +146,7 @@ export const getAppFoundersDashboard = query({
               (contract) => contract.creatorId === creatorId,
             ),
           };
-        },
-      ),
+        }),
     ).then((creators) =>
       creators.filter(
         (creator): creator is NonNullable<typeof creator> => creator !== null,
@@ -143,7 +156,7 @@ export const getAppFoundersDashboard = query({
     return {
       videos,
       unpaidCreatorContractsToPay,
-      activeCreators,
+      allCreators,
     };
   },
 });

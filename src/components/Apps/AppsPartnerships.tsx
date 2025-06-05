@@ -1,4 +1,12 @@
-import { ArrowUpRight, Loader2, Mail, Search, Send, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  Filter,
+  Loader2,
+  Mail,
+  Search,
+  Send,
+  Users,
+} from "lucide-react";
 import {
   ContractTermsData,
   ContractTermsForm,
@@ -10,13 +18,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
-import {
-  formatDate,
-  getStatusColor,
-  getStatusDisplayText,
-} from "@/utils/format";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -28,8 +39,10 @@ import EditAppInfo from "./EditAppInfo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import StatusBadge from "../Generic/StatusBadge";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
+import { formatDate } from "@/utils/format";
 import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
@@ -413,6 +426,22 @@ export default function AppsPartnerships() {
   const [showInviteCreatorDialog, setShowInviteCreatorDialog] = useState(false);
   const { toast } = useToast();
 
+  // Define the status types
+  type ContractStatus =
+    | "pendingApproval"
+    | "active"
+    | "completed"
+    | "terminated";
+  type ApplicationStatus = "pending" | "approved" | "rejected";
+
+  // State for status filters - separate for contracts and applications
+  const [selectedContractStatuses, setSelectedContractStatuses] = useState<
+    string[]
+  >(["active"]);
+  const [selectedApplicationStatuses, setSelectedApplicationStatuses] =
+    useState<string[]>(["pending"]);
+  const [hasInitialized, setHasInitialized] = useState(false);
+
   const { data: app, isLoading: isLoadingApp } = useQuery(
     convexQuery(api.apps.getApp, {
       appId: appId,
@@ -438,6 +467,109 @@ export default function AppsPartnerships() {
     { appId: appId, type: "applications" },
     { initialNumItems: 10 },
   );
+
+  // Get all unique statuses for both contracts and applications
+  const allContractStatuses: ContractStatus[] = Array.from(
+    new Set(
+      contracts
+        ?.map((contract) => contract.status)
+        .filter((status): status is ContractStatus => status !== undefined) ||
+        [],
+    ),
+  );
+
+  const allApplicationStatuses: ApplicationStatus[] = Array.from(
+    new Set(
+      applications
+        ?.map((application) => application.status)
+        .filter(
+          (status): status is ApplicationStatus => status !== undefined,
+        ) || [],
+    ),
+  );
+
+  // Initialize selectedStatuses when data loads (only once)
+  useEffect(() => {
+    if (
+      (allContractStatuses.length > 0 || allApplicationStatuses.length > 0) &&
+      !hasInitialized
+    ) {
+      // Smart defaults based on what statuses actually exist in the data
+
+      // For contracts: prefer "active" if it exists, otherwise show all available statuses
+      if (allContractStatuses.length > 0) {
+        const hasActiveContracts = allContractStatuses.includes("active");
+        setSelectedContractStatuses(
+          hasActiveContracts ? ["active"] : [...allContractStatuses],
+        );
+      }
+
+      // For applications: prefer "pending" if it exists, otherwise show all available statuses
+      if (allApplicationStatuses.length > 0) {
+        const hasPendingApplications =
+          allApplicationStatuses.includes("pending");
+        setSelectedApplicationStatuses(
+          hasPendingApplications ? ["pending"] : [...allApplicationStatuses],
+        );
+      }
+
+      setHasInitialized(true);
+    }
+  }, [
+    allContractStatuses.length,
+    allApplicationStatuses.length,
+    hasInitialized,
+    allContractStatuses,
+    allApplicationStatuses,
+  ]);
+
+  // Filter contracts and applications based on selected statuses
+  const filteredContracts =
+    contracts?.filter(
+      (contract) =>
+        contract.status && selectedContractStatuses.includes(contract.status),
+    ) || [];
+
+  const filteredApplications =
+    applications?.filter(
+      (application) =>
+        application.status &&
+        selectedApplicationStatuses.includes(application.status),
+    ) || [];
+
+  const handleContractStatusToggle = (status: string, checked: boolean) => {
+    if (checked) {
+      setSelectedContractStatuses((prev) => [...prev, status]);
+    } else {
+      setSelectedContractStatuses((prev) => prev.filter((s) => s !== status));
+    }
+  };
+
+  const handleApplicationStatusToggle = (status: string, checked: boolean) => {
+    if (checked) {
+      setSelectedApplicationStatuses((prev) => [...prev, status]);
+    } else {
+      setSelectedApplicationStatuses((prev) =>
+        prev.filter((s) => s !== status),
+      );
+    }
+  };
+
+  const handleSelectAllContracts = () => {
+    setSelectedContractStatuses([...allContractStatuses]);
+  };
+
+  const handleSelectNoneContracts = () => {
+    setSelectedContractStatuses([]);
+  };
+
+  const handleSelectAllApplications = () => {
+    setSelectedApplicationStatuses([...allApplicationStatuses]);
+  };
+
+  const handleSelectNoneApplications = () => {
+    setSelectedApplicationStatuses([]);
+  };
 
   const navigate = useNavigate();
 
@@ -476,10 +608,19 @@ export default function AppsPartnerships() {
     );
   }
 
-  const hasContracts = contracts && contracts.length > 0;
-  const hasApplications = applications && applications.length > 0;
+  const hasContracts = filteredContracts && filteredContracts.length > 0;
+  const hasApplications =
+    filteredApplications && filteredApplications.length > 0;
   const showCreatorsList =
     app?.status === "active" && !hasContracts && !hasApplications;
+
+  const totalSelectedStatuses =
+    selectedContractStatuses.length + selectedApplicationStatuses.length;
+  const totalAvailableStatuses =
+    allContractStatuses.length + allApplicationStatuses.length;
+
+  console.log(selectedContractStatuses);
+  console.log(selectedApplicationStatuses);
 
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
@@ -508,6 +649,125 @@ export default function AppsPartnerships() {
             </Button>
           </div>
           <div className="flex items-center gap-4 ml-auto">
+            {/* Status Filter */}
+            {totalAvailableStatuses > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <Filter className="h-4 w-4 mr-2" />
+                    Filter ({totalSelectedStatuses}/{totalAvailableStatuses})
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" side="left" className="w-64">
+                  <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+
+                  {/* Contract Statuses Section */}
+                  {allContractStatuses.length > 0 && (
+                    <>
+                      <DropdownMenuLabel className="text-xs font-medium text-primary/80">
+                        Contract Statuses
+                      </DropdownMenuLabel>
+
+                      <div className="flex items-center justify-between px-2 py-1">
+                        <Button
+                          onClick={handleSelectAllContracts}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          All
+                        </Button>
+                        <Button
+                          onClick={handleSelectNoneContracts}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          None
+                        </Button>
+                      </div>
+
+                      {allContractStatuses.map((status) => (
+                        <DropdownMenuCheckboxItem
+                          key={`contract-${status}`}
+                          checked={selectedContractStatuses.includes(status)}
+                          onCheckedChange={(checked) =>
+                            handleContractStatusToggle(status, checked)
+                          }
+                        >
+                          <div className="flex items-center space-x-2">
+                            <StatusBadge status={status} />
+                            <span className="sr-only">
+                              {status.replace("_", " ")}
+                            </span>
+                          </div>
+                        </DropdownMenuCheckboxItem>
+                      ))}
+
+                      {allApplicationStatuses.length > 0 && (
+                        <DropdownMenuSeparator />
+                      )}
+                    </>
+                  )}
+
+                  {/* Application Statuses Section */}
+                  {allApplicationStatuses.length > 0 && (
+                    <>
+                      <DropdownMenuLabel className="text-xs font-medium text-primary/80">
+                        Application Statuses
+                      </DropdownMenuLabel>
+
+                      <div className="flex items-center justify-between px-2 py-1">
+                        <Button
+                          onClick={handleSelectAllApplications}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          All
+                        </Button>
+                        <Button
+                          onClick={handleSelectNoneApplications}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          None
+                        </Button>
+                      </div>
+
+                      {allApplicationStatuses.map((status) => (
+                        <DropdownMenuCheckboxItem
+                          key={`application-${status}`}
+                          checked={selectedApplicationStatuses.includes(status)}
+                          onCheckedChange={(checked) =>
+                            handleApplicationStatusToggle(status, checked)
+                          }
+                        >
+                          <div className="flex items-center space-x-2">
+                            <StatusBadge status={status} />
+                            <span className="sr-only">
+                              {status.replace("_", " ")}
+                            </span>
+                          </div>
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </>
+                  )}
+
+                  <DropdownMenuSeparator />
+
+                  <div className="px-2 py-1 text-xs text-muted-foreground">
+                    Contracts: {filteredContracts.length} of{" "}
+                    {contracts?.length || 0}
+                    <br />
+                    Applications: {filteredApplications.length} of{" "}
+                    {applications?.length || 0}
+                  </div>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <Button
               variant="secondary"
               onClick={() => setEditingApp(!editingApp)}
@@ -552,12 +812,14 @@ export default function AppsPartnerships() {
                 <TabsTrigger value="contracts">Active Creators</TabsTrigger>
                 <TabsTrigger value="applications">
                   Applications
-                  {applications?.filter((app) => app.status === "pending")
-                    .length > 0 && (
+                  {filteredApplications?.filter(
+                    (app) => app.status === "pending",
+                  ).length > 0 && (
                     <span className="ml-2 px-2 py-0.5 text-xs bg-primary/10 rounded-full">
                       {
-                        applications.filter((app) => app.status === "pending")
-                          .length
+                        filteredApplications.filter(
+                          (app) => app.status === "pending",
+                        ).length
                       }
                     </span>
                   )}
@@ -567,78 +829,78 @@ export default function AppsPartnerships() {
               <TabsContent value="contracts" className="mt-0">
                 <div className="rounded-lg border border-border bg-card">
                   <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="border-b border-border bg-secondary">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Creator Name
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Start Date
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            End Date
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {contractsStatus === "LoadingMore" ? (
+                    {!filteredContracts || filteredContracts.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-12">
+                        <p className="mb-4 text-lg text-primary/60">
+                          {selectedContractStatuses.length === 0
+                            ? "No contract status selected"
+                            : "No contracts found"}
+                        </p>
+                        <p className="text-sm text-primary/60">
+                          {selectedContractStatuses.length === 0
+                            ? "Please select at least one contract status to view partnerships"
+                            : "No partnerships match the selected status filters"}
+                        </p>
+                      </div>
+                    ) : (
+                      <table className="w-full">
+                        <thead className="border-b border-border bg-secondary">
                           <tr>
-                            <td colSpan={4} className="px-6 py-4 text-center">
-                              <Loader2 className="animate-spin" />
-                            </td>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Creator Name
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Start Date
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              End Date
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Status
+                            </th>
                           </tr>
-                        ) : contracts && contracts.length > 0 ? (
-                          contracts.map((partnership) => (
-                            <tr
-                              key={partnership.creatorId}
-                              className="cursor-pointer hover:bg-secondary/50"
-                              onClick={() => {
-                                handleApplicationClick(partnership.creatorId);
-                              }}
-                            >
-                              <td className="px-6 py-4 text-sm text-primary hover:underline">
-                                {partnership.creator?.name}
-                              </td>
-                              <td className="px-6 py-4 text-sm text-primary">
-                                {formatDate(
-                                  new Date(
-                                    partnership._creationTime,
-                                  ).toISOString(),
-                                )}
-                              </td>
-                              <td className="px-6 py-4 text-sm text-primary">
-                                -
-                              </td>
-                              <td className="px-6 py-4 text-sm">
-                                <span
-                                  className={`font-medium ${getStatusColor(
-                                    partnership.status,
-                                  )}`}
-                                >
-                                  {getStatusDisplayText(partnership.status)}
-                                </span>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {contractsStatus === "LoadingMore" ? (
+                            <tr>
+                              <td colSpan={4} className="px-6 py-4 text-center">
+                                <Loader2 className="animate-spin" />
                               </td>
                             </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-6 py-4 text-center text-primary/60"
-                            >
-                              No partnerships found
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            filteredContracts.map((partnership) => (
+                              <tr
+                                key={partnership.creatorId}
+                                className="cursor-pointer hover:bg-secondary/50"
+                                onClick={() => {
+                                  handleApplicationClick(partnership.creatorId);
+                                }}
+                              >
+                                <td className="px-6 py-4 text-sm text-primary hover:underline">
+                                  {partnership.creator?.name}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {formatDate(
+                                    new Date(
+                                      partnership._creationTime,
+                                    ).toISOString(),
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  -
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <StatusBadge status={partnership.status} />
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
-                  {contracts &&
-                    contracts.length > 0 &&
+                  {filteredContracts &&
+                    filteredContracts.length > 0 &&
                     contractsStatus === "CanLoadMore" && (
                       <div className="flex justify-center p-4 border-t border-border">
                         <Button
@@ -655,73 +917,74 @@ export default function AppsPartnerships() {
               <TabsContent value="applications" className="mt-0">
                 <div className="rounded-lg border border-border bg-card">
                   <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="border-b border-border bg-secondary">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Creator Name
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Apply Date
-                          </th>
-
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {applicationsStatus === "LoadingMore" ? (
+                    {!filteredApplications ||
+                    filteredApplications.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-12">
+                        <p className="mb-4 text-lg text-primary/60">
+                          {selectedApplicationStatuses.length === 0
+                            ? "No application status selected"
+                            : "No applications found"}
+                        </p>
+                        <p className="text-sm text-primary/60">
+                          {selectedApplicationStatuses.length === 0
+                            ? "Please select at least one application status to view applications"
+                            : "No applications match the selected status filters"}
+                        </p>
+                      </div>
+                    ) : (
+                      <table className="w-full">
+                        <thead className="border-b border-border bg-secondary">
                           <tr>
-                            <td colSpan={4} className="px-6 py-4 text-center">
-                              <Loader2 className="animate-spin" />
-                            </td>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Creator Name
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Apply Date
+                            </th>
+
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Status
+                            </th>
                           </tr>
-                        ) : applications && applications.length > 0 ? (
-                          applications.map((partnership) => (
-                            <tr
-                              key={partnership.creatorId}
-                              className="cursor-pointer hover:bg-secondary/50"
-                              onClick={() => {
-                                handleApplicationClick(partnership.creatorId);
-                              }}
-                            >
-                              <td className="px-6 py-4 text-sm text-primary hover:underline">
-                                {partnership.creator?.name}
-                              </td>
-                              <td className="px-6 py-4 text-sm text-primary">
-                                {formatDate(
-                                  new Date(
-                                    partnership._creationTime,
-                                  ).toISOString(),
-                                )}
-                              </td>
-                              <td className="px-6 py-4 text-sm">
-                                <span
-                                  className={`font-medium ${getStatusColor(
-                                    partnership.status,
-                                  )}`}
-                                >
-                                  {getStatusDisplayText(partnership.status)}
-                                </span>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {applicationsStatus === "LoadingMore" ? (
+                            <tr>
+                              <td colSpan={4} className="px-6 py-4 text-center">
+                                <Loader2 className="animate-spin" />
                               </td>
                             </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-6 py-4 text-center text-primary/60"
-                            >
-                              No applications found
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            filteredApplications.map((partnership) => (
+                              <tr
+                                key={partnership.creatorId}
+                                className="cursor-pointer hover:bg-secondary/50"
+                                onClick={() => {
+                                  handleApplicationClick(partnership.creatorId);
+                                }}
+                              >
+                                <td className="px-6 py-4 text-sm text-primary hover:underline">
+                                  {partnership.creator?.name}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {formatDate(
+                                    new Date(
+                                      partnership._creationTime,
+                                    ).toISOString(),
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <StatusBadge status={partnership.status} />
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
-                  {applications &&
-                    applications.length > 0 &&
+                  {filteredApplications &&
+                    filteredApplications.length > 0 &&
                     applicationsStatus === "CanLoadMore" && (
                       <div className="flex justify-center p-4 border-t border-border">
                         <Button
@@ -740,145 +1003,146 @@ export default function AppsPartnerships() {
               {hasContracts && (
                 <div className="rounded-lg border border-border bg-card">
                   <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="border-b border-border bg-secondary">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Creator Name
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Start Date
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            End Date
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {contractsStatus === "LoadingMore" ? (
+                    {!filteredContracts || filteredContracts.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-12">
+                        <p className="mb-4 text-lg text-primary/60">
+                          {selectedContractStatuses.length === 0
+                            ? "No contract status selected"
+                            : "No contracts found"}
+                        </p>
+                        <p className="text-sm text-primary/60">
+                          {selectedContractStatuses.length === 0
+                            ? "Please select at least one contract status to view partnerships"
+                            : "No partnerships match the selected status filters"}
+                        </p>
+                      </div>
+                    ) : (
+                      <table className="w-full">
+                        <thead className="border-b border-border bg-secondary">
                           <tr>
-                            <td colSpan={4} className="px-6 py-4 text-center">
-                              <Loader2 className="animate-spin" />
-                            </td>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Creator Name
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Start Date
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              End Date
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Status
+                            </th>
                           </tr>
-                        ) : contracts && contracts.length > 0 ? (
-                          contracts.map((partnership) => (
-                            <tr
-                              key={partnership.creatorId}
-                              className="cursor-pointer hover:bg-secondary/50"
-                              onClick={() => {
-                                handleApplicationClick(partnership.creatorId);
-                              }}
-                            >
-                              <td className="px-6 py-4 text-sm text-primary hover:underline">
-                                {partnership.creator?.name}
-                              </td>
-                              <td className="px-6 py-4 text-sm text-primary">
-                                {formatDate(
-                                  new Date(
-                                    partnership._creationTime,
-                                  ).toISOString(),
-                                )}
-                              </td>
-                              <td className="px-6 py-4 text-sm text-primary">
-                                -
-                              </td>
-                              <td className="px-6 py-4 text-sm">
-                                <span
-                                  className={`font-medium ${getStatusColor(
-                                    partnership.status,
-                                  )}`}
-                                >
-                                  {getStatusDisplayText(partnership.status)}
-                                </span>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {contractsStatus === "LoadingMore" ? (
+                            <tr>
+                              <td colSpan={4} className="px-6 py-4 text-center">
+                                <Loader2 className="animate-spin" />
                               </td>
                             </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-6 py-4 text-center text-primary/60"
-                            >
-                              No partnerships found
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            filteredContracts.map((partnership) => (
+                              <tr
+                                key={partnership.creatorId}
+                                className="cursor-pointer hover:bg-secondary/50"
+                                onClick={() => {
+                                  handleApplicationClick(partnership.creatorId);
+                                }}
+                              >
+                                <td className="px-6 py-4 text-sm text-primary hover:underline">
+                                  {partnership.creator?.name}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {formatDate(
+                                    new Date(
+                                      partnership._creationTime,
+                                    ).toISOString(),
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  -
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <StatusBadge status={partnership.status} />
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 </div>
               )}
               {hasApplications && (
                 <div className="rounded-lg border border-border bg-card">
                   <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="border-b border-border bg-secondary">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Creator Name
-                          </th>
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Apply Date
-                          </th>
-
-                          <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {applicationsStatus === "LoadingMore" ? (
+                    {!filteredApplications ||
+                    filteredApplications.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-12">
+                        <p className="mb-4 text-lg text-primary/60">
+                          {selectedApplicationStatuses.length === 0
+                            ? "No application status selected"
+                            : "No applications found"}
+                        </p>
+                        <p className="text-sm text-primary/60">
+                          {selectedApplicationStatuses.length === 0
+                            ? "Please select at least one application status to view applications"
+                            : "No applications match the selected status filters"}
+                        </p>
+                      </div>
+                    ) : (
+                      <table className="w-full">
+                        <thead className="border-b border-border bg-secondary">
                           <tr>
-                            <td colSpan={4} className="px-6 py-4 text-center">
-                              <Loader2 className="animate-spin" />
-                            </td>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Creator Name
+                            </th>
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Apply Date
+                            </th>
+
+                            <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                              Status
+                            </th>
                           </tr>
-                        ) : applications && applications.length > 0 ? (
-                          applications.map((partnership) => (
-                            <tr
-                              key={partnership.creatorId}
-                              className="cursor-pointer hover:bg-secondary/50"
-                              onClick={() => {
-                                handleApplicationClick(partnership.creatorId);
-                              }}
-                            >
-                              <td className="px-6 py-4 text-sm text-primary hover:underline">
-                                {partnership.creator?.name}
-                              </td>
-                              <td className="px-6 py-4 text-sm text-primary">
-                                {formatDate(
-                                  new Date(
-                                    partnership._creationTime,
-                                  ).toISOString(),
-                                )}
-                              </td>
-                              <td className="px-6 py-4 text-sm">
-                                <span
-                                  className={`font-medium ${getStatusColor(
-                                    partnership.status,
-                                  )}`}
-                                >
-                                  {getStatusDisplayText(partnership.status)}
-                                </span>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {applicationsStatus === "LoadingMore" ? (
+                            <tr>
+                              <td colSpan={4} className="px-6 py-4 text-center">
+                                <Loader2 className="animate-spin" />
                               </td>
                             </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-6 py-4 text-center text-primary/60"
-                            >
-                              No applications found
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            filteredApplications.map((partnership) => (
+                              <tr
+                                key={partnership.creatorId}
+                                className="cursor-pointer hover:bg-secondary/50"
+                                onClick={() => {
+                                  handleApplicationClick(partnership.creatorId);
+                                }}
+                              >
+                                <td className="px-6 py-4 text-sm text-primary hover:underline">
+                                  {partnership.creator?.name}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {formatDate(
+                                    new Date(
+                                      partnership._creationTime,
+                                    ).toISOString(),
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 text-sm">
+                                  <StatusBadge status={partnership.status} />
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 </div>
               )}

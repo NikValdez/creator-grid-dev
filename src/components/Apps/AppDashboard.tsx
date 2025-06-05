@@ -1,12 +1,23 @@
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { DollarSign, Eye, Target } from "lucide-react";
+import { DollarSign, Eye, Filter, Target } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency, formatNumber } from "@/utils/format";
+import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import PlatformIcon from "../Generic/PlatformIcon";
 import StatCard from "../Generic/StatCard";
+import StatusBadge from "../Generic/StatusBadge";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
 import { convexQuery } from "@convex-dev/react-query";
@@ -108,15 +119,75 @@ const MedianPerformanceCard = ({ videos }: { videos: Video[] }) => {
   );
 };
 
+// Define the contract status type
+type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
+
 export default function AppDashboard() {
   const navigate = useNavigate();
   const { appId } = useAccount();
+
+  // State for contract status filter
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([
+    "active",
+  ]);
+  const [hasInitialized, setHasInitialized] = useState(false);
 
   const { data: dashboardData } = useQuery(
     convexQuery(api.dashboard.getAppFoundersDashboard, {
       appId: appId as Id<"apps">,
     }),
   );
+
+  // Get all unique contract statuses
+  const allStatuses: ContractStatus[] = Array.from(
+    new Set(
+      dashboardData?.allCreators
+        .map((creator) => creator.contract?.status)
+        .filter((status): status is ContractStatus => status !== undefined) ||
+        [],
+    ),
+  );
+
+  // Initialize selectedStatuses with ["active"] when data loads (only once)
+  useEffect(() => {
+    if (allStatuses.length > 0 && !hasInitialized) {
+      // Keep the default ["active"] selection
+      setHasInitialized(true);
+    }
+  }, [allStatuses.length, hasInitialized]);
+
+  // Filter creators and videos based on selected contract statuses
+  const filteredCreators =
+    dashboardData?.allCreators.filter(
+      (creator) =>
+        creator.contract?.status &&
+        selectedStatuses.includes(creator.contract.status),
+    ) || [];
+
+  const filteredCreatorIds = new Set(
+    filteredCreators.map((creator) => creator._id),
+  );
+
+  const filteredVideos =
+    dashboardData?.videos.filter((video) =>
+      filteredCreatorIds.has(video.creatorId),
+    ) || [];
+
+  const handleStatusToggle = (status: string, checked: boolean) => {
+    if (checked) {
+      setSelectedStatuses((prev) => [...prev, status]);
+    } else {
+      setSelectedStatuses((prev) => prev.filter((s) => s !== status));
+    }
+  };
+
+  const handleSelectAll = () => {
+    setSelectedStatuses([...allStatuses]);
+  };
+
+  const handleSelectNone = () => {
+    setSelectedStatuses([]);
+  };
 
   const handleCreatorClick = (creatorId: Id<"creators">) => {
     navigate({
@@ -141,15 +212,15 @@ export default function AppDashboard() {
           <StatCard
             title="Total Views"
             value={formatNumber(
-              dashboardData?.videos.reduce(
+              filteredVideos.reduce(
                 (sum, video) => sum + (video.views ?? 0),
                 0,
-              ) ?? 0,
+              ),
             )}
             subtitle="Across all posts"
             icon={<Eye className="h-5 w-5 text-primary/60" />}
           />
-          <MedianPerformanceCard videos={dashboardData?.videos ?? []} />
+          <MedianPerformanceCard videos={filteredVideos} />
         </div>
 
         <Tabs defaultValue="posts" className="w-full">
@@ -158,19 +229,85 @@ export default function AppDashboard() {
               <TabsTrigger value="posts">Posts</TabsTrigger>
               <TabsTrigger value="creators">Creators</TabsTrigger>
             </TabsList>
+
+            {/* Contract Status Filter */}
+            {allStatuses.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <Filter className="h-4 w-4 mr-2" />
+                    Filter ({selectedStatuses.length}/{allStatuses.length})
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel>
+                    Filter by Contract Status
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+
+                  <div className="flex items-center justify-between px-2 py-1">
+                    <Button
+                      onClick={handleSelectAll}
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs h-6 px-2"
+                    >
+                      All
+                    </Button>
+                    <Button
+                      onClick={handleSelectNone}
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs h-6 px-2"
+                    >
+                      None
+                    </Button>
+                  </div>
+
+                  <DropdownMenuSeparator />
+
+                  {allStatuses.map((status) => (
+                    <DropdownMenuCheckboxItem
+                      key={status}
+                      checked={selectedStatuses.includes(status)}
+                      onCheckedChange={(checked) =>
+                        handleStatusToggle(status, checked)
+                      }
+                    >
+                      <div className="flex items-center space-x-2">
+                        <StatusBadge status={status} />
+                        <span className="sr-only">
+                          {status.replace("_", " ")}
+                        </span>
+                      </div>
+                    </DropdownMenuCheckboxItem>
+                  ))}
+
+                  <DropdownMenuSeparator />
+
+                  <div className="px-2 py-1 text-xs text-muted-foreground">
+                    Showing {filteredCreators.length} of{" "}
+                    {dashboardData?.allCreators.length || 0} creators
+                  </div>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
 
           <TabsContent value="posts" className="mt-4">
             <div className="rounded-lg border border-border bg-card">
               <div className="overflow-x-auto">
-                {!dashboardData?.videos || dashboardData.videos.length === 0 ? (
+                {!filteredVideos || filteredVideos.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12">
                     <p className="mb-4 text-lg text-primary/60">
-                      No content has been posted yet
+                      {selectedStatuses.length === 0
+                        ? "No contract status selected"
+                        : "No content has been posted yet"}
                     </p>
                     <p className="text-sm text-primary/60">
-                      Content from your creators will appear here once they
-                      start posting
+                      {selectedStatuses.length === 0
+                        ? "Please select at least one contract status to view posts"
+                        : "Content from your creators will appear here once they start posting"}
                     </p>
                   </div>
                 ) : (
@@ -213,8 +350,8 @@ export default function AppDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {dashboardData?.videos.map((post: Video) => {
-                        const creator = dashboardData.activeCreators.find(
+                      {filteredVideos.map((post: Video) => {
+                        const creator = filteredCreators.find(
                           (c) => c._id === post.creatorId,
                         );
                         return (
@@ -290,15 +427,17 @@ export default function AppDashboard() {
           <TabsContent value="creators" className="mt-4">
             <div className="rounded-lg border border-border bg-card">
               <div className="overflow-x-auto">
-                {!dashboardData?.activeCreators ||
-                dashboardData.activeCreators.length === 0 ? (
+                {!filteredCreators || filteredCreators.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12">
                     <p className="mb-4 text-lg text-primary/60">
-                      No active creators yet
+                      {selectedStatuses.length === 0
+                        ? "No contract status selected"
+                        : "No active creators yet"}
                     </p>
                     <p className="text-sm text-primary/60">
-                      Partner with creators to start seeing their performance
-                      metrics here
+                      {selectedStatuses.length === 0
+                        ? "Please select at least one contract status to view creators"
+                        : "Partner with creators to start seeing their performance metrics here"}
                     </p>
                   </div>
                 ) : (
@@ -307,6 +446,9 @@ export default function AppDashboard() {
                       <tr>
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Creator
+                        </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Contract Status
                         </th>
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                           Total Views
@@ -320,8 +462,8 @@ export default function AppDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {dashboardData?.activeCreators.map((creator) => {
-                        const creatorVideos = dashboardData.videos.filter(
+                      {filteredCreators.map((creator) => {
+                        const creatorVideos = filteredVideos.filter(
                           (video: Video) => video.creatorId === creator._id,
                         );
                         const totalViews = creatorVideos.reduce(
@@ -348,6 +490,11 @@ export default function AppDashboard() {
                               <span className="text-sm font-medium text-primary">
                                 {creator.name ?? "Unnamed Creator"}
                               </span>
+                            </td>
+                            <td className="px-6 py-4">
+                              {creator.contract?.status && (
+                                <StatusBadge status={creator.contract.status} />
+                              )}
                             </td>
                             <td className="px-6 py-4 text-right text-sm text-primary">
                               {formatNumber(totalViews)}

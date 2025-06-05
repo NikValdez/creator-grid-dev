@@ -8,20 +8,24 @@ const StatusBadge = ({
     | "review"
     | "approved"
     | "needs_revision"
+    | "pending"
     | "pendingApproval"
     | "active"
     | "completed"
-    | "terminated";
+    | "terminated"
+    | "rejected";
 }) => {
   const variants = {
     draft: "bg-gray-500 text-gray-900",
 
     review: "bg-yellow-500 text-yellow-900",
 
+    pending: "bg-blue-500 text-blue-900",
     pendingApproval: "bg-blue-500 text-blue-900",
 
     needs_revision: "bg-red-500 text-red-900",
     terminated: "bg-red-500 text-red-900",
+    rejected: "bg-red-500 text-red-900",
 
     approved: "bg-green-500 text-green-900",
     active: "bg-green-500 text-green-900",
@@ -31,12 +35,14 @@ const StatusBadge = ({
   const labels = {
     draft: "Draft",
     review: "In Review",
+    pending: "Pending",
     pendingApproval: "Pending Approval",
     approved: "Approved",
     needs_revision: "Needs Revision",
     active: "Active",
     completed: "Completed",
     terminated: "Terminated",
+    rejected: "Rejected",
   };
 
   return <Badge className={variants[status]}>{labels[status]}</Badge>;

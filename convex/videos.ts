@@ -233,20 +233,78 @@ export const updateVideoStats = internalAction({
       );
     }
 
-    // since this is per video, we handle the total views cpm + base monthly fee in another function
-    const flatFee = partnership.flatFee?.perVideo ?? 0;
-    const cpm =
-      partnership.cpmRate?.type === "perVideo" ? partnership.cpmRate.rate : 0;
-    const maxPayout = partnership.cpmRate?.maxPayout ?? 0;
-    const earnings = isNaN(
-      maxPayout
-        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
-        : flatFee + (cpm * stats.views) / 1000,
-    )
-      ? 0
-      : maxPayout
-        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
-        : flatFee + (cpm * stats.views) / 1000;
+    if (partnership.cpmRate?.type === "perVideo") {
+      // Check if video post date exists
+      if (!stats.postDate) {
+        throw new Error("Video post date not found");
+      }
+
+      // Calculate days since video was posted
+      const daysSincePosted = Math.floor(
+        (Date.now() - stats.postDate) / (1000 * 60 * 60 * 24),
+      );
+
+      console.log(
+        `Video (${video.title}) has been posted for ${daysSincePosted} days`,
+      );
+
+      // If we've passed the cutoff period, return early since earnings are finalized
+      if (daysSincePosted > partnership.cpmRate.cutoffPeriod) {
+        console.log(
+          "The cutoff period of ",
+          partnership.cpmRate.cutoffPeriod,
+          "days has been reached, skipping video update",
+        );
+        return;
+      }
+    } else if (partnership.cpmRate?.type === "totalViews") {
+      // Check if contract end date exists
+      if (!partnership.endDate) {
+        throw new Error("Contract end date not found");
+      }
+
+      // Calculate days since contract ended
+      const daysSinceContractEnded = Math.floor(
+        (Date.now() - partnership.endDate) / (1000 * 60 * 60 * 24),
+      );
+
+      console.log(`Contract has ended ${daysSinceContractEnded} days ago`);
+
+      // If we've passed the cutoff period, return early since earnings are finalized
+      if (daysSinceContractEnded > partnership.cpmRate.cutoffPeriod) {
+        console.log(
+          "The cutoff period of ",
+          partnership.cpmRate.cutoffPeriod,
+          "days has been reached, skipping video update",
+        );
+        return;
+      }
+    }
+
+    const flatFee =
+      partnership.flatFee?.perVideo ?? partnership.flatFeePerVideo ?? 0;
+    const cpm = partnership.cpmRate?.rate ?? partnership.cpm ?? 0;
+    const maxPayout =
+      partnership.cpmRate?.maxPayout ??
+      partnership.maximumPaymentCapPerVideo ??
+      false;
+
+    // even though we still show the earnings per video for total view cpm,
+    // in helpers.ts (calculateEarningsForContract) we handle the nullification of earnings per video for total view cpm if the threshold is not reached.
+    const minimumViewsRequired =
+      partnership.cpmRate?.threshold ??
+      partnership.minimumViewsRequiredPerVideo ??
+      0;
+
+    let earnings =
+      partnership.cpmRate?.type === "perVideo" &&
+      stats.views < minimumViewsRequired
+        ? 0
+        : maxPayout
+          ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+          : flatFee + (cpm * stats.views) / 1000;
+
+    earnings = isNaN(earnings) ? 0 : earnings;
 
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       url: video.url,
