@@ -1,4 +1,4 @@
-import { ChevronDown, Loader2, Trash, Upload } from "lucide-react";
+import { ChevronDown, Download, Loader2, Trash, Upload } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import {
   Select,
@@ -73,6 +73,7 @@ export const VideoFeedbackDetail = ({
   });
   const [isUploadingVersion, setIsUploadingVersion] = useState(false);
   const videoPlayerSeekRef = useRef<(time: number) => void>();
+  const [isDownloadingVersion, setIsDownloadingVersion] = useState(false);
 
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   console.log("project", project);
@@ -569,6 +570,38 @@ export const VideoFeedbackDetail = ({
     }
   };
 
+  const handleDownloadActiveVersion = async () => {
+    if (!activeVersion?.videoUrl || isDownloadingVersion) return;
+
+    setIsDownloadingVersion(true);
+
+    try {
+      // Fetch the video to create a blob for direct download
+      const response = await fetch(activeVersion.videoUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+
+      const versionNumber =
+        project.versions.findIndex((v) => v.id === activeVersion.id) + 1;
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${project.title}_v${versionNumber}.mp4`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error downloading video:", error);
+      toast({
+        title: "Error downloading video",
+        description: "There was an error downloading the video",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDownloadingVersion(false);
+    }
+  };
+
   return (
     <div className="space-y-6 mb-48">
       {/* Popup Comment Form */}
@@ -595,6 +628,28 @@ export const VideoFeedbackDetail = ({
           </h2>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={handleDownloadActiveVersion}
+            disabled={isDownloadingVersion}
+            title={
+              isDownloadingVersion
+                ? "Downloading..."
+                : `Download version ${project.versions.findIndex((v) => v.id === activeVersion.id) + 1}`
+            }
+          >
+            {isDownloadingVersion ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Downloading...
+              </>
+            ) : (
+              <>
+                <Download className="h-4 w-4 mr-2" />
+                Download
+              </>
+            )}
+          </Button>
           {isCreator && (
             <Button onClick={() => setShowUploadForm(true)}>
               <Upload className="h-4 w-4 mr-2" />

@@ -1,4 +1,13 @@
 import {
+  Download,
+  FileVideo,
+  Filter,
+  Loader2,
+  Play,
+  Plus,
+  Upload,
+} from "lucide-react";
+import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -6,7 +15,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FileVideo, Filter, Loader2, Play, Plus, Upload } from "lucide-react";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -44,6 +52,9 @@ const ProjectBrowser = ({
   const { creatorId } = useAccount();
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [downloadingProjectId, setDownloadingProjectId] = useState<
+    string | null
+  >(null);
 
   // Get all unique statuses from projects
   const allStatuses = Array.from(
@@ -82,6 +93,39 @@ const ProjectBrowser = ({
 
   const handleSelectNone = () => {
     setSelectedStatuses([]);
+  };
+
+  const handleDownloadVideo = async (
+    project: VideoProject,
+    e: React.MouseEvent,
+  ) => {
+    e.stopPropagation(); // Prevent project selection when clicking download
+
+    if (downloadingProjectId === project.projectId) return; // Prevent multiple downloads
+
+    const latestVersion = project.versions[project.versions.length - 1];
+    if (!latestVersion?.videoUrl) return;
+
+    setDownloadingProjectId(project.projectId);
+
+    try {
+      // Fetch the video to create a blob for direct download
+      const response = await fetch(latestVersion.videoUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${project.title}_v${project.versions.length}.mp4`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error downloading video:", error);
+    } finally {
+      setDownloadingProjectId(null);
+    }
   };
 
   return (
@@ -194,6 +238,26 @@ const ProjectBrowser = ({
                 </div>
                 <div className="absolute top-2 right-2">
                   <StatusBadge status={latestVersion.status} />
+                </div>
+                <div className="absolute top-2 left-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => handleDownloadVideo(project, e)}
+                    disabled={downloadingProjectId === project.projectId}
+                    className="bg-black/60 text-white hover:bg-black/80 p-2 h-8 w-8 disabled:opacity-50"
+                    title={
+                      downloadingProjectId === project.projectId
+                        ? "Downloading..."
+                        : "Download latest version"
+                    }
+                  >
+                    {downloadingProjectId === project.projectId ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                  </Button>
                 </div>
               </div>
 

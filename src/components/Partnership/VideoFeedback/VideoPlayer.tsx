@@ -1,4 +1,6 @@
 import {
+  Download,
+  Loader2,
   MessageSquarePlus,
   Pause,
   Play,
@@ -61,6 +63,7 @@ export const VideoPlayer = ({
   const [dragStart, setDragStart] = useState<number | null>(null);
   const [commentMode, setCommentMode] = useState(false);
   const [isVideoLoading, setIsVideoLoading] = useState(true);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   // Helper function to calculate popup position based on timestamp
   const calculatePopupPosition = (
@@ -89,6 +92,31 @@ export const VideoPlayer = ({
   const seekTo = (time: number) => {
     if (videoRef.current) {
       videoRef.current.currentTime = time;
+    }
+  };
+
+  const handleDownloadVideo = async () => {
+    if (!version?.videoUrl || isDownloading) return;
+
+    setIsDownloading(true);
+
+    try {
+      // Fetch the video to create a blob for direct download
+      const response = await fetch(version.videoUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `video_${version.id}.mp4`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error downloading video:", error);
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -565,6 +593,21 @@ export const VideoPlayer = ({
               title={commentMode ? "Exit comment mode" : "Enter comment mode"}
             >
               <MessageSquarePlus className="h-4 w-4" />
+            </Button>
+
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={handleDownloadVideo}
+              disabled={isDownloading}
+              className="text-white hover:bg-white/10 disabled:opacity-50"
+              title={isDownloading ? "Downloading..." : "Download video"}
+            >
+              {isDownloading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
             </Button>
 
             <Button
