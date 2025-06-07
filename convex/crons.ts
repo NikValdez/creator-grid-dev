@@ -30,12 +30,13 @@ export const updateAllVideoStats = internalMutation({
     let processedCount = 0;
 
     for (const video of page) {
-      // wait 1 second between each video
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      await ctx.scheduler.runAfter(0, internal.videos.updateVideoStats, {
-        contractVideoId: video._id,
-      });
+      await ctx.scheduler.runAfter(
+        300 * processedCount,
+        internal.videos.updateVideoStats,
+        {
+          contractVideoId: video._id,
+        },
+      );
 
       processedCount++;
     }
@@ -79,12 +80,13 @@ export const autoTrackVideos = internalMutation({
     let processedCount = 0;
 
     for (const user of page) {
-      // wait 5 seconds between each user
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-
-      await ctx.scheduler.runAfter(0, internal.socials.autoTrackSocials, {
-        userId: user._id,
-      });
+      await ctx.scheduler.runAfter(
+        300 * processedCount,
+        internal.socials.autoTrackSocials,
+        {
+          userId: user._id,
+        },
+      );
 
       processedCount++;
     }
