@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
 
+import { VideoStats } from "./socials";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 
@@ -83,6 +84,28 @@ export const calculateVideoRequirements = (
 
   // If neither field is set, return null to indicate no requirement
   return null;
+};
+
+export const calculateVideoEarnings = (
+  contract: Doc<"creatorContracts">,
+  stats: VideoStats,
+) => {
+  const flatFee = contract.flatFee?.perVideo ?? 0;
+  const cpm = contract.cpmRate?.type === "perVideo" ? contract.cpmRate.rate : 0;
+  const maxPayout = contract.cpmRate?.maxPayout ?? 0;
+  const hasAchievedMinimumViewsForVideo =
+    stats.views >=
+    (contract.minimumViewsRequiredPerVideo ?? contract.cpmRate?.threshold ?? 0);
+
+  if (!hasAchievedMinimumViewsForVideo) {
+    return 0;
+  }
+
+  const earnings = maxPayout
+    ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
+    : flatFee + (cpm * stats.views) / 1000;
+
+  return isNaN(earnings) ? 0 : earnings;
 };
 
 export function calculateEarningsForContract(

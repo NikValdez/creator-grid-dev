@@ -9,6 +9,7 @@ import {
 import { api, internal } from "./_generated/api";
 
 import { Id } from "./_generated/dataModel";
+import { calculateVideoEarnings } from "./helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
 export const getCreatorVideoInternal = internalQuery({
@@ -105,19 +106,7 @@ export const addPartnershipVideo = action({
     }
 
     // since this is per video, we handle the total views cpm + base monthly fee in another function
-    const flatFee = partnership.flatFee?.perVideo ?? 0;
-    const cpm =
-      partnership.cpmRate?.type === "perVideo" ? partnership.cpmRate.rate : 0;
-    const maxPayout = partnership.cpmRate?.maxPayout ?? 0;
-    const earnings = isNaN(
-      maxPayout
-        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
-        : flatFee + (cpm * stats.views) / 1000,
-    )
-      ? 0
-      : maxPayout
-        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
-        : flatFee + (cpm * stats.views) / 1000;
+    const earnings = calculateVideoEarnings(partnership, stats);
 
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       contractId: args.contractId,
@@ -194,19 +183,7 @@ export const addPartnershipVideoInternal = internalAction({
     }
 
     // since this is per video, we handle the total views cpm + base monthly fee in another function
-    const flatFee = partnership.flatFee?.perVideo ?? 0;
-    const cpm =
-      partnership.cpmRate?.type === "perVideo" ? partnership.cpmRate.rate : 0;
-    const maxPayout = partnership.cpmRate?.maxPayout ?? 0;
-    const earnings = isNaN(
-      maxPayout
-        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
-        : flatFee + (cpm * stats.views) / 1000,
-    )
-      ? 0
-      : maxPayout
-        ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
-        : flatFee + (cpm * stats.views) / 1000;
+    const earnings = calculateVideoEarnings(partnership, stats);
 
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       contractId: args.contractId,
