@@ -90,9 +90,13 @@ export const calculateVideoEarnings = (
   contract: Doc<"creatorContracts">,
   stats: VideoStats,
 ) => {
-  const flatFee = contract.flatFee?.perVideo ?? 0;
-  const cpm = contract.cpmRate?.type === "perVideo" ? contract.cpmRate.rate : 0;
-  const maxPayout = contract.cpmRate?.maxPayout ?? 0;
+  const flatFee = contract.flatFee?.perVideo ?? contract.flatFeePerVideo ?? 0;
+  const cpm =
+    contract.cpmRate?.type === "perVideo"
+      ? contract.cpmRate.rate
+      : (contract.cpm ?? 0);
+  const maxPayout =
+    contract.cpmRate?.maxPayout ?? contract.maximumPaymentCapPerVideo ?? 0;
   const hasAchievedMinimumViewsForVideo =
     stats.views >=
     (contract.minimumViewsRequiredPerVideo ?? contract.cpmRate?.threshold ?? 0);
