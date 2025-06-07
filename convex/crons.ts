@@ -11,7 +11,7 @@ export const updateAllVideoStats = internalMutation({
     numItems: v.number(),
   },
   handler: async (ctx, args) => {
-    if (process.env.NODE_ENV !== "production") {
+    if (process.env.NODE_ENVIRONMENT !== "production") {
       console.log("Skipping video stats update in development");
       return;
     }
@@ -60,7 +60,7 @@ export const autoTrackVideos = internalMutation({
     numItems: v.number(),
   },
   handler: async (ctx, args) => {
-    if (process.env.NODE_ENV !== "production") {
+    if (process.env.NODE_ENVIRONMENT !== "production") {
       console.log("Skipping video stats update in development");
       return;
     }
