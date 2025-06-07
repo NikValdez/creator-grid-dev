@@ -105,6 +105,69 @@ export const autoTrackVideos = internalMutation({
   },
 });
 
+export const refreshCreatorAuthTokens = internalMutation({
+  args: {
+    cursor: v.union(v.string(), v.null()),
+    numItems: v.number(),
+  },
+  handler: async (ctx, args) => {
+    if (process.env.NODE_ENVIRONMENT !== "production") {
+      console.log("Skipping creator auth token refresh in development");
+      return;
+    }
+
+    const { page, continueCursor, isDone } = await ctx.db
+      .query("users")
+      .order("desc")
+      .paginate(args);
+
+    if (page.length === 0) {
+      console.log("No more tokens to process");
+      return { processed: 0 };
+    }
+
+    let processedCount = 0;
+
+    for (const user of page) {
+      await ctx.scheduler.runAfter(
+        300 * processedCount,
+        internal.socials.refreshInstagramAccessToken,
+        {
+          userId: user._id,
+        },
+      );
+
+      await ctx.scheduler.runAfter(
+        300 * processedCount,
+        internal.socials.refreshTiktokAccessToken,
+        {
+          userId: user._id,
+        },
+      );
+
+      await ctx.scheduler.runAfter(
+        300 * processedCount,
+        internal.socials.refreshYouTubeAccessToken,
+        {
+          userId: user._id,
+        },
+      );
+      processedCount++;
+    }
+
+    if (!isDone) {
+      await ctx.scheduler.runAfter(0, internal.crons.refreshCreatorAuthTokens, {
+        cursor: continueCursor,
+        numItems: args.numItems,
+      });
+    }
+
+    console.log(`Processed ${processedCount} users`);
+
+    return { processed: processedCount };
+  },
+});
+
 const crons = cronJobs();
 
 crons.cron(
@@ -114,11 +177,17 @@ crons.cron(
   { cursor: null, numItems: 100 },
 );
 
-// need to add all the cronjobs that refresh the tokens
 crons.cron(
   "auto-track videos",
   "0 8,20 * * *", // Run at 8am and 8pm every day
   internal.crons.autoTrackVideos,
+  { cursor: null, numItems: 100 },
+);
+
+crons.cron(
+  "refresh creator auth tokens",
+  "0 0 */2 * *", // Run at midnight every 2 days
+  internal.crons.refreshCreatorAuthTokens,
   { cursor: null, numItems: 100 },
 );
 
