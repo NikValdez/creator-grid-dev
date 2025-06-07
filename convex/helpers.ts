@@ -55,6 +55,36 @@ export const isAppFounderOrAppCreator = query({
   },
 });
 
+export const calculateVideoRequirements = (
+  contract: Doc<"creatorContracts">,
+  videos: Doc<"contractVideos">[],
+) => {
+  // Use legacy field if available
+  if (contract.requiredVideoCount) {
+    return {
+      totalRequired: contract.requiredVideoCount,
+      postsLeft: Math.max(0, contract.requiredVideoCount - videos.length),
+    };
+  }
+
+  // Use new requiredVideos structure
+  if (contract.requiredVideos) {
+    const { count, duration } = contract.requiredVideos;
+    const contractDurationInDays = Math.ceil(
+      (contract.endDate - contract.startDate) / (1000 * 60 * 60 * 24),
+    );
+    const numberOfPeriods = Math.ceil(contractDurationInDays / duration);
+    const totalRequired = numberOfPeriods * count;
+    return {
+      totalRequired,
+      postsLeft: Math.max(0, totalRequired - videos.length),
+    };
+  }
+
+  // If neither field is set, return null to indicate no requirement
+  return null;
+};
+
 export function calculateEarningsForContract(
   contract: Doc<"creatorContracts">,
   videos: Doc<"contractVideos">[],

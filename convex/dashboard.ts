@@ -1,7 +1,10 @@
 import { ConvexError, v } from "convex/values";
+import {
+  calculateEarningsForContract,
+  calculateVideoRequirements,
+} from "./helpers";
 
 import { Id } from "./_generated/dataModel";
-import { calculateEarningsForContract } from "./helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query } from "./_generated/server";
 
@@ -16,6 +19,8 @@ export const getCreatorDashboard = query({
         earningsFlatFee: 0,
         earningsPerVideoBonus: 0,
         earningsCPM: 0,
+        totalRequiredVideos: null,
+        postsLeft: null,
       };
     }
 
@@ -58,11 +63,15 @@ export const getCreatorDashboard = query({
     const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
       calculateEarningsForContract(contract, videos);
 
+    const videoRequirements = calculateVideoRequirements(contract, videos);
+
     return {
       videos,
       earningsFlatFee,
       earningsPerVideoBonus,
       earningsCPM,
+      totalRequiredVideos: videoRequirements?.totalRequired ?? null,
+      postsLeft: videoRequirements?.postsLeft ?? null,
       daysLeftUntilContractEnds: Math.max(
         0,
         Math.floor((contract.endDate - Date.now()) / (1000 * 60 * 60 * 24)),

@@ -228,12 +228,72 @@ export default function CreatorDashboard() {
             subtitle=""
             logo={selectedApp?.logo}
           />
-          <StatCard
-            title="Total Posts"
-            value={dashboardData?.videos.length.toString() ?? "0"}
-            subtitle=""
-            logo={selectedApp?.logo}
-          />
+          {dashboardData?.postsLeft !== null &&
+          dashboardData?.postsLeft !== undefined ? (
+            <div className="rounded-lg border border-border bg-card p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-medium text-primary/60">
+                  Content Progress
+                </h3>
+                {selectedApp?.logo && (
+                  <img
+                    src={selectedApp.logo}
+                    alt={selectedApp.name}
+                    className="h-6 w-6 rounded-full"
+                  />
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-2xl font-bold text-primary">
+                    {dashboardData?.videos.length ?? 0} of{" "}
+                    {dashboardData?.totalRequiredVideos ?? 0}
+                  </span>
+                  <span className="text-sm text-primary/60">
+                    {dashboardData?.totalRequiredVideos
+                      ? Math.round(
+                          ((dashboardData?.videos.length ?? 0) /
+                            dashboardData.totalRequiredVideos) *
+                            100,
+                        )
+                      : 0}
+                    %
+                  </span>
+                </div>
+
+                <div className="w-full bg-secondary rounded-full h-2">
+                  <div
+                    className="bg-primary h-2 rounded-full transition-all duration-300"
+                    style={{
+                      width: `${
+                        dashboardData?.totalRequiredVideos
+                          ? Math.min(
+                              100,
+                              ((dashboardData?.videos.length ?? 0) /
+                                dashboardData.totalRequiredVideos) *
+                                100,
+                            )
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-sm text-primary/60">
+                  <span>Posts completed</span>
+                  <span>{dashboardData?.postsLeft ?? 0} posts left</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <StatCard
+              title="Total Posts"
+              value={dashboardData?.videos.length.toString() ?? "0"}
+              subtitle=""
+              logo={selectedApp?.logo}
+            />
+          )}
           <StatCard
             title="Days Left Until Contract Ends"
             value={dashboardData?.daysLeftUntilContractEnds?.toString() ?? "0"}

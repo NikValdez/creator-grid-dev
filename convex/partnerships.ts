@@ -3,6 +3,7 @@ import { internalQuery, mutation, query } from "./_generated/server";
 
 import { ConvexError } from "convex/values";
 import { Id } from "./_generated/dataModel";
+import { calculateVideoRequirements } from "./helpers";
 import { currencyValidator } from "./schema";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
@@ -909,9 +910,13 @@ export const getPartnershipHistoricalPerformance = query({
       )
       .collect();
 
+    const videoRequirements = calculateVideoRequirements(contract, videos);
+
     return {
       videos,
       contract,
+      totalRequiredVideos: videoRequirements?.totalRequired ?? null,
+      postsLeft: videoRequirements?.postsLeft ?? null,
     };
   },
 });

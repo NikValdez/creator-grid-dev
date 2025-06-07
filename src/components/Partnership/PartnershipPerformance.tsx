@@ -62,12 +62,62 @@ export function PartnershipPerformance({
             Contract Performance
           </h2>
           <div className="mt-4 grid grid-cols-3 gap-4">
-            <div className="rounded-lg bg-secondary p-4">
-              <p className="text-sm text-primary/60">Total Videos</p>
-              <p className="text-2xl font-medium text-primary">
-                {partnershipData.videos.length}
-              </p>
-            </div>
+            {partnershipData?.postsLeft !== null &&
+            partnershipData?.postsLeft !== undefined ? (
+              <div className="rounded-lg bg-secondary p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-sm text-primary/60">Content Progress</p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-lg font-bold text-primary">
+                      {partnershipData.videos.length} of{" "}
+                      {partnershipData?.totalRequiredVideos ?? 0}
+                    </span>
+                    <span className="text-xs text-primary/60">
+                      {partnershipData?.totalRequiredVideos
+                        ? Math.round(
+                            (partnershipData.videos.length /
+                              partnershipData.totalRequiredVideos) *
+                              100,
+                          )
+                        : 0}
+                      %
+                    </span>
+                  </div>
+
+                  <div className="w-full bg-background rounded-full h-1.5">
+                    <div
+                      className="bg-primary h-1.5 rounded-full transition-all duration-300"
+                      style={{
+                        width: `${
+                          partnershipData?.totalRequiredVideos
+                            ? Math.min(
+                                100,
+                                (partnershipData.videos.length /
+                                  partnershipData.totalRequiredVideos) *
+                                  100,
+                              )
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+
+                  <div className="text-xs text-primary/60">
+                    {partnershipData?.postsLeft ?? 0} posts left
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-lg bg-secondary p-4">
+                <p className="text-sm text-primary/60">Total Videos</p>
+                <p className="text-2xl font-medium text-primary">
+                  {partnershipData.videos.length}
+                </p>
+              </div>
+            )}
             <div className="rounded-lg bg-secondary p-4">
               <p className="text-sm text-primary/60">Total Views</p>
               <p className="text-2xl font-medium text-primary">
