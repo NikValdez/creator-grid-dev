@@ -576,20 +576,16 @@ export const VideoFeedbackDetail = ({
     setIsDownloadingVersion(true);
 
     try {
-      // Fetch the video to create a blob for direct download
-      const response = await fetch(activeVersion.videoUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-
+      // Create download link directly from video URL
       const versionNumber =
         project.versions.findIndex((v) => v.id === activeVersion.id) + 1;
       const link = document.createElement("a");
-      link.href = url;
+      link.href = activeVersion.videoUrl;
       link.download = `${project.title}_v${versionNumber}.mp4`;
+      link.target = "_blank"; // Open in new tab as fallback
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Error downloading video:", error);
       toast({

@@ -109,18 +109,14 @@ const ProjectBrowser = ({
     setDownloadingProjectId(project.projectId);
 
     try {
-      // Fetch the video to create a blob for direct download
-      const response = await fetch(latestVersion.videoUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-
+      // Create download link directly from video URL
       const link = document.createElement("a");
-      link.href = url;
+      link.href = latestVersion.videoUrl;
       link.download = `${project.title}_v${project.versions.length}.mp4`;
+      link.target = "_blank"; // Open in new tab as fallback
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Error downloading video:", error);
     } finally {
