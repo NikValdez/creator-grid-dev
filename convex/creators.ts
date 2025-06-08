@@ -503,11 +503,15 @@ export const updateCreatorAuthTokens = internalMutation({
                 ? {
                     handle: args.handle,
                     accessToken: args.accessToken,
+                    isPublic:
+                      token.isPublic === undefined ? true : token.isPublic,
                   }
                 : {
                     handle: args.handle,
                     accessToken: args.accessToken,
                     refreshToken: args.refreshToken,
+                    isPublic:
+                      token.isPublic === undefined ? true : token.isPublic,
                   }
               : token,
         ),
