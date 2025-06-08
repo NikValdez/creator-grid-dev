@@ -143,13 +143,10 @@ export const refreshTiktokAccessToken = internalAction({
     // Refresh tokens for all TikTok accounts
     for (const tiktokAccount of creatorAuthTokens.tiktok || []) {
       const formData = new URLSearchParams();
-      formData.append(
-        "client_key",
-        process.env.AUTH_TIKTOK_CLIENT_KEY as string,
-      );
+      formData.append("client_key", process.env.AUTH_TIKTOK_ID as string);
       formData.append(
         "client_secret",
-        process.env.AUTH_TIKTOK_CLIENT_SECRET as string,
+        process.env.AUTH_TIKTOK_SECRET as string,
       );
       formData.append("grant_type", "refresh_token");
       formData.append("refresh_token", tiktokAccount.refreshToken);
