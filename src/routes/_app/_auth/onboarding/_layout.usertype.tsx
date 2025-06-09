@@ -50,11 +50,7 @@ export default function OnboardingUserType() {
         </p>
       </div>
 
-      <div
-        className={`grid w-full ${
-          user?.creator ? "grid-cols-1" : "grid-cols-2"
-        } gap-4`}
-      >
+      <div className={`grid w-full gap-4`}>
         {!user?.creator && (
           <button
             onClick={() => setSelectedType("creator")}

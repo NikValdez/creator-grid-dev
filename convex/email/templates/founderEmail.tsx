@@ -975,15 +975,14 @@ export const sendNewApplicationEmail = internalAction({
   handler: async (_, args) => {
     const { founderEmails, founderName, ...emailArgs } = args;
     const html = renderNewApplicationEmail(emailArgs);
-    await Promise.all(
-      founderEmails.map((email) =>
-        sendEmail({
-          to: email,
-          subject: `New Creator Application for ${args.appName}`,
-          html,
-        }),
-      ),
-    );
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `New Creator Application for ${args.appName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
   },
 });
 
@@ -1034,15 +1033,14 @@ export const sendContractStatusUpdateEmail = internalAction({
   handler: async (_, args) => {
     const { founderEmails, ...emailArgs } = args;
     const html = renderContractStatusUpdateEmail(emailArgs);
-    await Promise.all(
-      founderEmails.map((email) =>
-        sendEmail({
-          to: email,
-          subject: `Partnership Contract ${args.status === "approved" ? "Approved" : "Rejected"} by ${args.creatorName}`,
-          html,
-        }),
-      ),
-    );
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `Partnership Contract ${args.status === "approved" ? "Approved" : "Rejected"} by ${args.creatorName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
   },
 });
 
@@ -1059,15 +1057,14 @@ export const sendNewVideoSubmissionEmail = internalAction({
   handler: async (_, args) => {
     const { founderEmails, ...emailArgs } = args;
     const html = renderNewVideoSubmissionEmail(emailArgs);
-    await Promise.all(
-      founderEmails.map((email) =>
-        sendEmail({
-          to: email,
-          subject: `New Video Submission from ${args.creatorName}`,
-          html,
-        }),
-      ),
-    );
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `New Video Submission from ${args.creatorName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
   },
 });
 
@@ -1141,15 +1138,14 @@ export const sendFounderChatNotificationEmail = internalAction({
   handler: async (_, args) => {
     const { founderEmails, ...emailArgs } = args;
     const html = renderChatNotificationEmail(emailArgs);
-    await Promise.all(
-      founderEmails.map((email) =>
-        sendEmail({
-          to: email,
-          subject: `New message from ${args.creatorName} - ${args.appName}`,
-          html,
-        }),
-      ),
-    );
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `New message from ${args.creatorName} - ${args.appName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
   },
 });
 
@@ -1188,14 +1184,13 @@ export const sendVideoSubmissionForReviewEmail = internalAction({
   handler: async (_, args) => {
     const { founderEmails, ...emailArgs } = args;
     const html = renderVideoSubmissionForReviewEmail(emailArgs);
-    await Promise.all(
-      founderEmails.map((email) =>
-        sendEmail({
-          to: email,
-          subject: `Video Review Required: "${args.projectTitle}" from ${args.creatorName}`,
-          html,
-        }),
-      ),
-    );
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `Video Review Required: "${args.projectTitle}" from ${args.creatorName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
   },
 });

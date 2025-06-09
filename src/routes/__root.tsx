@@ -10,7 +10,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 
 const TanStackRouterDevtools =
-  process.env.NODE_ENVIRONMENT === "production"
+  process.env.NODE_ENV === "production"
     ? () => null // Render nothing in production
     : React.lazy(() =>
         // Lazy load in development
