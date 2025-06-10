@@ -102,7 +102,7 @@ export const getAppFoundersDashboard = query({
       throw new ConvexError("Unauthorized");
     }
 
-    const videos = await ctx.db
+    const publishedVideos = await ctx.db
       .query("contractVideos")
       .withIndex("by_app", (q) => q.eq("appId", args.appId))
       .collect();
@@ -111,6 +111,56 @@ export const getAppFoundersDashboard = query({
       .query("creatorContracts")
       .withIndex("by_app", (q) => q.eq("appId", args.appId))
       .collect();
+
+    const videoStatusCountsByContractStatus: Record<
+      string,
+      {
+        draft: number;
+        review: number;
+        approved: number;
+        needs_revision: number;
+      }
+    > = {};
+
+    for (const contract of appCreatorContracts) {
+      const contractStatus = contract.status;
+
+      // Initialize counts for this contract status if not exists
+      if (!videoStatusCountsByContractStatus[contractStatus]) {
+        videoStatusCountsByContractStatus[contractStatus] = {
+          draft: 0,
+          review: 0,
+          approved: 0,
+          needs_revision: 0,
+        };
+      }
+
+      const videoProjects = await ctx.db
+        .query("creatorVideoProjects")
+        .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+        .collect();
+
+      for (const project of videoProjects) {
+        const latestVersion = await ctx.db
+          .query("creatorVideoVersion")
+          .withIndex("by_project", (q) => q.eq("projectId", project._id))
+          .order("desc")
+          .first();
+
+        const status = latestVersion?.status;
+
+        // Count statuses for breakdown, grouped by contract status
+        if (status === "draft") {
+          videoStatusCountsByContractStatus[contractStatus].draft++;
+        } else if (status === "review") {
+          videoStatusCountsByContractStatus[contractStatus].review++;
+        } else if (status === "approved") {
+          videoStatusCountsByContractStatus[contractStatus].approved++;
+        } else if (status === "needs_revision") {
+          videoStatusCountsByContractStatus[contractStatus].needs_revision++;
+        }
+      }
+    }
 
     const unpaidCreatorContracts = appCreatorContracts.filter(
       (contract) => !contract.paidAmount && contract.endDate < Date.now(),
@@ -121,7 +171,7 @@ export const getAppFoundersDashboard = query({
       const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
         calculateEarningsForContract(
           contract,
-          videos.filter((video) => video.contractId === contract._id),
+          publishedVideos.filter((video) => video.contractId === contract._id),
         );
       unpaidCreatorContractsToPay +=
         earningsFlatFee + earningsPerVideoBonus + earningsCPM;
@@ -163,9 +213,119 @@ export const getAppFoundersDashboard = query({
     );
 
     return {
-      videos,
+      publishedVideos,
+      videoStatusCountsByContractStatus,
       unpaidCreatorContractsToPay,
       allCreators,
+    };
+  },
+});
+
+export const getAppFoundersVideoDashboard = query({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!isAppFounder) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const creatorContracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    const videoStatusCountsByContractStatus: Record<
+      string,
+      {
+        draft: number;
+        review: number;
+        approved: number;
+        needs_revision: number;
+      }
+    > = {};
+
+    const videoProjectsDetails: Array<{
+      creatorName: string;
+      projectTitle: string;
+      status: string;
+      contractStatus: string;
+      projectId: string;
+      creatorId: string;
+      contractId: string;
+    }> = [];
+
+    for (const contract of creatorContracts) {
+      // Initialize counts for this contract status if not exists
+      if (!videoStatusCountsByContractStatus[contract.status]) {
+        videoStatusCountsByContractStatus[contract.status] = {
+          draft: 0,
+          review: 0,
+          approved: 0,
+          needs_revision: 0,
+        };
+      }
+
+      // Get creator information
+      const creator = await ctx.db.get(contract.creatorId);
+      const creatorProfile = creator ? await ctx.db.get(creator.userId) : null;
+      const creatorName =
+        creatorProfile?.name || creatorProfile?.email || "Unknown Creator";
+
+      const videoProjects = await ctx.db
+        .query("creatorVideoProjects")
+        .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+        .collect();
+
+      for (const project of videoProjects) {
+        const latestVersion = await ctx.db
+          .query("creatorVideoVersion")
+          .withIndex("by_project", (q) => q.eq("projectId", project._id))
+          .order("desc")
+          .first();
+
+        const status = latestVersion?.status || "draft";
+
+        // Add to detailed list
+        videoProjectsDetails.push({
+          creatorName,
+          projectTitle: project.title,
+          status,
+          contractStatus: contract.status,
+          projectId: project._id,
+          creatorId: contract.creatorId,
+          contractId: contract._id,
+        });
+
+        // Count statuses for breakdown, grouped by contract status
+        if (status === "draft") {
+          videoStatusCountsByContractStatus[contract.status].draft++;
+        } else if (status === "review") {
+          videoStatusCountsByContractStatus[contract.status].review++;
+        } else if (status === "approved") {
+          videoStatusCountsByContractStatus[contract.status].approved++;
+        } else if (status === "needs_revision") {
+          videoStatusCountsByContractStatus[contract.status].needs_revision++;
+        }
+      }
+    }
+
+    return {
+      videoStatusCountsByContractStatus,
+      videoProjectsDetails,
     };
   },
 });

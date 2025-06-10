@@ -1,5 +1,12 @@
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { DollarSign, Download, Eye, Filter, Target } from "lucide-react";
+import {
+  DollarSign,
+  Download,
+  Eye,
+  FileVideo,
+  Filter,
+  Target,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -121,6 +128,72 @@ const MedianPerformanceCard = ({ videos }: { videos: Video[] }) => {
   );
 };
 
+// Custom component for the total videos stat with breakdown
+const TotalVideosCard = ({
+  publishedCount,
+  videoStatusCounts,
+  onUnpublishedClick,
+}: {
+  publishedCount: number;
+  videoStatusCounts: {
+    draft: number;
+    review: number;
+    approved: number;
+    needs_revision: number;
+  };
+  onUnpublishedClick: () => void;
+}) => {
+  const totalUnpublished = Object.values(videoStatusCounts).reduce(
+    (sum, count) => sum + count,
+    0,
+  );
+  const totalVideos = publishedCount + totalUnpublished;
+
+  const formatStatusLabel = (status: string) => {
+    switch (status) {
+      case "draft":
+        return "Drafts";
+      case "review":
+        return "In Review";
+      case "approved":
+        return "Approved";
+      case "needs_revision":
+        return "Need Revision";
+      default:
+        return status;
+    }
+  };
+
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-primary/60">Total Videos</h3>
+        <FileVideo className="h-5 w-5 text-primary/60" />
+      </div>
+      <div className="mt-2">
+        <p className="text-3xl font-semibold text-primary">{totalVideos}</p>
+      </div>
+      <div className="mt-4 space-y-1">
+        <div className="text-sm text-primary/80">
+          {publishedCount} published
+        </div>
+        {totalUnpublished > 0 && (
+          <Button onClick={onUnpublishedClick} variant="link" className="p-0">
+            {Object.entries(videoStatusCounts)
+              .filter(([_, count]) => count > 0)
+              .map(([status, count], index, filteredEntries) => (
+                <span key={status}>
+                  {count} {formatStatusLabel(status).toLowerCase()}
+                  {index < filteredEntries.length - 1 ? ", " : ""}
+                </span>
+              ))}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+};
+
 // Define the contract status type
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 
@@ -177,9 +250,29 @@ export default function AppDashboard() {
   );
 
   const filteredVideos =
-    dashboardData?.videos.filter((video) =>
+    dashboardData?.publishedVideos.filter((video) =>
       filteredCreatorIds.has(video.creatorId),
     ) || [];
+
+  // Calculate filtered video status counts based on selected contract statuses
+  const filteredVideoStatusCounts = {
+    draft: 0,
+    review: 0,
+    approved: 0,
+    needs_revision: 0,
+  };
+
+  if (dashboardData?.videoStatusCountsByContractStatus) {
+    selectedStatuses.forEach((status) => {
+      const counts = dashboardData.videoStatusCountsByContractStatus[status];
+      if (counts) {
+        filteredVideoStatusCounts.draft += counts.draft;
+        filteredVideoStatusCounts.review += counts.review;
+        filteredVideoStatusCounts.approved += counts.approved;
+        filteredVideoStatusCounts.needs_revision += counts.needs_revision;
+      }
+    });
+  }
 
   const handleStatusToggle = (status: string, checked: boolean) => {
     if (checked) {
@@ -267,11 +360,15 @@ export default function AppDashboard() {
     }
   };
 
+  const handleUnpublishedVideosClick = () => {
+    navigate({ to: "/dashboard/videosoverview" });
+  };
+
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
         {/* Stats Section */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <StatCard
             title="Total to Pay Out"
             value={formatCurrency(
@@ -280,11 +377,16 @@ export default function AppDashboard() {
             subtitle="Pending creator payments"
             icon={<DollarSign className="h-5 w-5 text-primary/60" />}
           />
+          <TotalVideosCard
+            publishedCount={filteredVideos.length}
+            videoStatusCounts={filteredVideoStatusCounts}
+            onUnpublishedClick={handleUnpublishedVideosClick}
+          />
           <StatCard
             title="Total Views"
             value={formatNumber(
               filteredVideos.reduce(
-                (sum, video) => sum + (video.views ?? 0),
+                (sum: number, video: Video) => sum + (video.views ?? 0),
                 0,
               ),
             )}

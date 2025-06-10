@@ -35,6 +35,7 @@ import { Route as AppAuthOnboardingLayoutUsertypeImport } from './routes/_app/_a
 import { Route as AppAuthOnboardingLayoutNameImport } from './routes/_app/_auth/onboarding/_layout.name'
 import { Route as AppAuthOnboardingLayoutCreatoronboardingImport } from './routes/_app/_auth/onboarding/_layout.creator_onboarding'
 import { Route as AppAuthOnboardingLayoutApponboardingImport } from './routes/_app/_auth/onboarding/_layout.app_onboarding'
+import { Route as AppAuthDashboardLayoutVideosoverviewImport } from './routes/_app/_auth/dashboard/_layout.videosoverview'
 import { Route as AppAuthDashboardLayoutSettingsImport } from './routes/_app/_auth/dashboard/_layout.settings'
 import { Route as AppAuthDashboardLayoutIdeasImport } from './routes/_app/_auth/dashboard/_layout.ideas'
 import { Route as AppAuthDashboardLayoutCheckoutImport } from './routes/_app/_auth/dashboard/_layout.checkout'
@@ -210,6 +211,12 @@ const AppAuthOnboardingLayoutApponboardingRoute =
   AppAuthOnboardingLayoutApponboardingImport.update({
     path: '/app_onboarding',
     getParentRoute: () => AppAuthOnboardingLayoutRoute,
+  } as any)
+
+const AppAuthDashboardLayoutVideosoverviewRoute =
+  AppAuthDashboardLayoutVideosoverviewImport.update({
+    path: '/videosoverview',
+    getParentRoute: () => AppAuthDashboardLayoutRoute,
   } as any)
 
 const AppAuthDashboardLayoutSettingsRoute =
@@ -443,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthDashboardLayoutSettingsImport
       parentRoute: typeof AppAuthDashboardLayoutImport
     }
+    '/_app/_auth/dashboard/_layout/videosoverview': {
+      id: '/_app/_auth/dashboard/_layout/videosoverview'
+      path: '/videosoverview'
+      fullPath: '/dashboard/videosoverview'
+      preLoaderRoute: typeof AppAuthDashboardLayoutVideosoverviewImport
+      parentRoute: typeof AppAuthDashboardLayoutImport
+    }
     '/_app/_auth/onboarding/_layout/app_onboarding': {
       id: '/_app/_auth/onboarding/_layout/app_onboarding'
       path: '/app_onboarding'
@@ -576,6 +590,7 @@ export const routeTree = rootRoute.addChildren({
               AppAuthDashboardLayoutSettingsTeamRoute,
               AppAuthDashboardLayoutSettingsIndexRoute,
             }),
+          AppAuthDashboardLayoutVideosoverviewRoute,
           AppAuthDashboardLayoutIndexRoute,
           AppAuthDashboardLayoutPartnershipsApplyRoute,
           AppAuthDashboardLayoutPartnershipsIndexRoute,
@@ -705,6 +720,7 @@ export const routeTree = rootRoute.addChildren({
         "/_app/_auth/dashboard/_layout/checkout",
         "/_app/_auth/dashboard/_layout/ideas",
         "/_app/_auth/dashboard/_layout/settings",
+        "/_app/_auth/dashboard/_layout/videosoverview",
         "/_app/_auth/dashboard/_layout/",
         "/_app/_auth/dashboard/_layout/partnerships/apply",
         "/_app/_auth/dashboard/_layout/partnerships/"
@@ -769,6 +785,10 @@ export const routeTree = rootRoute.addChildren({
         "/_app/_auth/dashboard/_layout/settings/team",
         "/_app/_auth/dashboard/_layout/settings/"
       ]
+    },
+    "/_app/_auth/dashboard/_layout/videosoverview": {
+      "filePath": "_app/_auth/dashboard/_layout.videosoverview.tsx",
+      "parent": "/_app/_auth/dashboard/_layout"
     },
     "/_app/_auth/onboarding/_layout/app_onboarding": {
       "filePath": "_app/_auth/onboarding/_layout.app_onboarding.tsx",
