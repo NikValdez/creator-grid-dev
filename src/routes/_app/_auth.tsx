@@ -4,6 +4,7 @@ import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useEffect } from "react";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_app/_auth")({
@@ -14,12 +15,14 @@ function AuthLayout() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const { setCreatorId, setAppId, creatorId, appId } = useAccount();
+  const { identify } = useMixpanel();
   const navigate = useNavigate();
 
   // Handle account type setting first
   useEffect(() => {
     if (!user || appId) return;
 
+    identify(user.email ?? user._id);
     if (user.creator) {
       if (user.creator._id === creatorId) return;
       console.log("auth setting creatorId", user.creator);

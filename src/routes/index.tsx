@@ -32,8 +32,6 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const { appId, creatorId } = useAccount();
-  console.log("🔍 App ID:", appId);
-  console.log("🔍 Creator ID:", creatorId);
 
   const [view, setView] = useState<"creators" | "brands">("creators");
 

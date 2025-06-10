@@ -7,6 +7,7 @@ import { ConvexQueryClient } from "@convex-dev/react-query";
 import { ConvexReactClient } from "convex/react";
 import { HelmetProvider } from "react-helmet-async";
 import { RouterProvider } from "@tanstack/react-router";
+import { initMixpanel } from "./utils/mixpanel";
 import { router } from "@/router";
 
 // Convex client
@@ -21,6 +22,7 @@ const queryClient = new QueryClient({
     },
   },
 });
+initMixpanel();
 
 convexQueryClient.connect(queryClient);
 
