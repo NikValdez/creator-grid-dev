@@ -10,9 +10,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import { Id } from "@cvx/_generated/dataModel";
+import { Input } from "@/components/ui/input";
+import { Loader2 } from "lucide-react";
 import { api } from "~/convex/_generated/api";
 import { useAuthActions } from "@convex-dev/auth/react";
+import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
+import { useToast } from "@/components/ui/use-toast";
+import { z } from "zod";
+import { zodValidator } from "@tanstack/zod-form-adapter";
 
 export const Route = createFileRoute("/_app/creator-invites/$inviteId/")({
   component: CreatorInvitePage,
@@ -22,8 +28,13 @@ function CreatorInvitePage() {
   const { inviteId } = Route.useParams();
   const navigate = useNavigate();
   const [error, setError] = useState<string>();
+  const [loginStep, setLoginStep] = useState<
+    "signIn" | "signUp" | { email: string; type: "verification" }
+  >("signIn");
+  const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { signIn } = useAuthActions();
+  const { toast } = useToast();
 
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const {
@@ -37,6 +48,159 @@ function CreatorInvitePage() {
   const { mutateAsync: acceptOrRejectInvite, isPending } = useMutation({
     mutationFn: useConvexMutation(api.invites.acceptOrRejectCreatorInvite),
   });
+
+  // Email/password form
+  const form = useForm({
+    validatorAdapter: zodValidator(),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+    onSubmit: async ({ value }) => {
+      setIsSubmittingAuth(true);
+
+      try {
+        console.log("🚀 Starting authentication with:", {
+          step: loginStep,
+          email: value.email,
+        });
+
+        const result = await signIn("password", {
+          ...value,
+          flow: loginStep as "signIn" | "signUp",
+        });
+
+        console.log("✅ Sign-in result:", {
+          result,
+          step: loginStep,
+          resultType: typeof result,
+        });
+
+        // For sign-up, if verification is configured, we need to show verification form
+        if (loginStep === "signUp") {
+          console.log("📝 Processing sign-up result:", result);
+          // If result.signingIn is false, email verification is required
+          if (
+            result &&
+            typeof result === "object" &&
+            "signingIn" in result &&
+            !result.signingIn
+          ) {
+            console.log(
+              "📧 Verification required - redirecting to verification form",
+            );
+            setLoginStep({ email: value.email, type: "verification" });
+            toast({
+              title: "Verification required",
+              description: "Please check your email for a verification code.",
+            });
+            return;
+          } else {
+            // Sign-up was successful without verification needed
+            console.log("🎉 Sign-up successful without verification needed");
+            toast({
+              title: "Account created!",
+              description:
+                "Welcome! Your account has been created successfully.",
+            });
+          }
+        } else if (loginStep === "signIn") {
+          console.log("🔑 Processing sign-in result:", result);
+          // For sign-in, if result.signingIn is false, might need verification
+          if (
+            result &&
+            typeof result === "object" &&
+            "signingIn" in result &&
+            !result.signingIn
+          ) {
+            console.log("📧 Sign-in verification required");
+            setLoginStep({ email: value.email, type: "verification" });
+            toast({
+              title: "Verification required",
+              description: "Please check your email for a verification code.",
+            });
+            return;
+          } else {
+            console.log("🎉 Sign-in successful");
+            toast({
+              title: "Success",
+              description: "Welcome back! You've been signed in.",
+            });
+          }
+        }
+      } catch (error) {
+        console.error("❌ Authentication error:", error);
+        toast({
+          variant: "destructive",
+          title: "Authentication failed",
+          description:
+            error instanceof ConvexError
+              ? error.data
+              : "An unexpected error occurred. Please try again.",
+        });
+      } finally {
+        setIsSubmittingAuth(false);
+      }
+    },
+  });
+
+  // Verification form
+  const verificationForm = useForm({
+    validatorAdapter: zodValidator(),
+    defaultValues: {
+      code: "",
+    },
+    onSubmit: async ({ value }) => {
+      if (typeof loginStep !== "object") return;
+
+      setIsSubmittingAuth(true);
+
+      try {
+        await signIn("password", {
+          email: loginStep.email,
+          code: value.code,
+          flow: "email-verification",
+        });
+
+        toast({
+          title: "Email verified!",
+          description: "Your account has been successfully verified.",
+        });
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          title: "Verification failed",
+          description:
+            error instanceof ConvexError
+              ? error.data
+              : "Invalid verification code. Please try again.",
+        });
+      } finally {
+        setIsSubmittingAuth(false);
+      }
+    },
+  });
+
+  const handleResendCode = async () => {
+    if (typeof loginStep !== "object") return;
+
+    try {
+      await signIn("password", { email: loginStep.email, flow: "signUp" });
+      toast({
+        title: "Code sent",
+        description: "A new verification code has been sent to your email.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Failed to send code",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "Unable to send verification code. Please try again.",
+      });
+    }
+  };
 
   const handleResponse = async (status: "accepted" | "rejected") => {
     try {
@@ -60,6 +224,95 @@ function CreatorInvitePage() {
   };
 
   if (!isAuthenticated && !isLoading) {
+    // Show verification form if in verification step
+    if (typeof loginStep === "object" && loginStep.type === "verification") {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
+          <div className="w-full max-w-md rounded-lg border border-border bg-card p-6">
+            <h1 className="mb-6 text-center text-2xl font-semibold text-primary">
+              Check your inbox!
+            </h1>
+            <p className="mb-8 text-center text-sm text-primary/60">
+              We've just emailed you a verification code at{" "}
+              <strong>{loginStep.email}</strong>.
+              <br />
+              Please enter it below to complete your account setup and view your
+              partnership invitation.
+            </p>
+
+            <form
+              className="mb-4 flex w-full flex-col items-start gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                verificationForm.handleSubmit();
+              }}
+            >
+              <div className="flex w-full flex-col gap-1.5">
+                <verificationForm.Field
+                  name="code"
+                  validators={{
+                    onSubmit: z
+                      .string()
+                      .min(8, "Code must be at least 8 characters."),
+                  }}
+                  children={(field) => (
+                    <Input
+                      placeholder="Verification Code"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      className={`bg-transparent ${
+                        field.state.meta?.errors.length > 0 &&
+                        "border-destructive focus-visible:ring-destructive"
+                      }`}
+                    />
+                  )}
+                />
+                {verificationForm.state.fieldMeta.code?.errors.length > 0 && (
+                  <span className="text-sm text-destructive dark:text-destructive-foreground">
+                    {verificationForm.state.fieldMeta.code?.errors.join(" ")}
+                  </span>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                className="w-full mt-3"
+                disabled={isSubmittingAuth}
+              >
+                {isSubmittingAuth ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  "Verify Email"
+                )}
+              </Button>
+            </form>
+
+            <div className="flex w-full flex-col gap-2">
+              <p className="text-center text-sm font-normal text-primary/60">
+                Didn't receive the code?
+              </p>
+              <Button
+                onClick={handleResendCode}
+                variant="ghost"
+                className="w-full hover:bg-transparent"
+              >
+                Resend Code
+              </Button>
+              <Button
+                onClick={() => setLoginStep("signIn")}
+                variant="ghost"
+                className="w-full hover:bg-transparent"
+              >
+                Back to Sign In
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
         <div className="w-full max-w-md rounded-lg border border-border bg-card p-6">
@@ -69,12 +322,130 @@ function CreatorInvitePage() {
           <p className="mb-8 text-center text-sm text-primary/60">
             Please sign in to view and respond to your partnership invitation.
           </p>
+
+          {/* Email/Password Form */}
+          <form
+            className="mb-4 flex w-full flex-col items-start gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              form.handleSubmit();
+            }}
+          >
+            <div className="flex w-full flex-col gap-3">
+              <div className="flex w-full flex-col gap-1.5">
+                <form.Field
+                  name="email"
+                  validators={{
+                    onSubmit: z
+                      .string()
+                      .max(256)
+                      .email("Email address is not valid."),
+                  }}
+                  children={(field) => (
+                    <Input
+                      placeholder="Email"
+                      type="email"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      className={`bg-transparent ${
+                        field.state.meta?.errors.length > 0 &&
+                        "border-destructive focus-visible:ring-destructive"
+                      }`}
+                    />
+                  )}
+                />
+                {form.state.fieldMeta.email?.errors.length > 0 && (
+                  <span className="text-sm text-destructive dark:text-destructive-foreground">
+                    {form.state.fieldMeta.email?.errors.join(" ")}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex w-full flex-col gap-1.5">
+                <form.Field
+                  name="password"
+                  validators={{
+                    onSubmit: z
+                      .string()
+                      .min(8, "Password must be at least 8 characters."),
+                  }}
+                  children={(field) => (
+                    <Input
+                      placeholder="Password"
+                      type="password"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      className={`bg-transparent ${
+                        field.state.meta?.errors.length > 0 &&
+                        "border-destructive focus-visible:ring-destructive"
+                      }`}
+                    />
+                  )}
+                />
+                {form.state.fieldMeta.password?.errors.length > 0 && (
+                  <span className="text-sm text-destructive dark:text-destructive-foreground">
+                    {form.state.fieldMeta.password?.errors.join(" ")}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full mt-3"
+              disabled={isSubmittingAuth}
+            >
+              {isSubmittingAuth ? (
+                <Loader2 className="animate-spin" />
+              ) : loginStep === "signIn" ? (
+                "Sign In"
+              ) : (
+                "Create Account"
+              )}
+            </Button>
+          </form>
+
+          <Button
+            variant="ghost"
+            className="w-full mb-4"
+            onClick={() =>
+              setLoginStep(loginStep === "signIn" ? "signUp" : "signIn")
+            }
+          >
+            {loginStep === "signIn"
+              ? "Don't have an account? Sign up"
+              : "Already have an account? Sign in"}
+          </Button>
+
+          <div className="relative flex w-full items-center justify-center mb-4">
+            <span className="absolute w-full border-b border-border" />
+            <span className="z-10 bg-card px-2 text-xs font-medium uppercase text-primary/60">
+              Or continue with
+            </span>
+          </div>
+
           <Button
             variant="outline"
             className="w-full gap-2 bg-transparent"
-            onClick={() =>
-              signIn("google", { redirectTo: window.location.pathname })
-            }
+            onClick={async () => {
+              try {
+                await signIn("google", {
+                  redirectTo: window.location.pathname,
+                });
+              } catch (error) {
+                toast({
+                  variant: "destructive",
+                  title: "Google sign-in failed",
+                  description:
+                    error instanceof ConvexError
+                      ? error.data
+                      : "Unable to sign in with Google. Please try again.",
+                });
+              }
+            }}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

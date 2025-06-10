@@ -18,13 +18,14 @@ function AuthLayout() {
 
   // Handle account type setting first
   useEffect(() => {
-    if (!user || creatorId || appId) return;
+    if (!user || appId) return;
 
     if (user.creator) {
-      console.log("user.creator", user.creator);
+      if (user.creator._id === creatorId) return;
+      console.log("auth setting creatorId", user.creator);
       setCreatorId(user.creator._id);
     } else if (user.appsList.length > 0) {
-      console.log("user.appsList", user.appsList);
+      console.log("auth setting appId", user.appsList);
       setAppId(user.appsList[0]._id);
     }
   }, [user, setCreatorId, setAppId]);

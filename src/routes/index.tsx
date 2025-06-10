@@ -32,6 +32,9 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const { appId, creatorId } = useAccount();
+  console.log("🔍 App ID:", appId);
+  console.log("🔍 Creator ID:", creatorId);
+
   const [view, setView] = useState<"creators" | "brands">("creators");
 
   const gradientStyles = {
@@ -86,6 +89,15 @@ function Index() {
         <Link to="/" className="flex h-10 items-center gap-1">
           <Logo />
         </Link>
+        {/* <button
+          onClick={() => {
+            localStorage.clear();
+            window.location.reload();
+          }}
+          className="px-4 py-2 text-sm font-medium rounded-md bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors"
+        >
+          Clear Storage
+        </button> */}
         {view === "creators" && (
           <Link
             to={

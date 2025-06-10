@@ -575,7 +575,7 @@ export const acceptOrRejectCreatorInvite = mutation({
             internal.email.templates.founderEmail.sendContractStatusUpdateEmail,
             {
               appName: app.name,
-              creatorName: userInfo.name as string,
+              creatorName: userInfo.name ?? creatorInvite.inviteeEmail,
               founderEmails,
               status: "approved",
               currency: creatorInvite.currency,
@@ -618,7 +618,7 @@ export const acceptOrRejectCreatorInvite = mutation({
             internal.email.templates.founderEmail.sendContractStatusUpdateEmail,
             {
               appName: app.name,
-              creatorName: userInfo.name as string,
+              creatorName: userInfo.name ?? creatorInvite.inviteeEmail,
               founderEmails,
               status: "rejected",
               currency: creatorInvite.currency,

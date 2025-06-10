@@ -1,5 +1,6 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Route as AppOnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.app_onboarding";
@@ -8,7 +9,6 @@ import { LogOut } from "lucide-react";
 import { Route as PartnershipsApplyRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { api } from "@cvx/_generated/api";
 import { useSignOut } from "@/utils/misc";
-import { useState } from "react";
 
 export const Route = createFileRoute("/_app/_auth/onboarding/_layout/usertype")(
   {
@@ -27,6 +27,12 @@ export default function OnboardingUserType() {
   const { mutateAsync: createCreator } = useMutation({
     mutationFn: useConvexMutation(api.creators.createCreator),
   });
+
+  useEffect(() => {
+    if (user?.creator) {
+      navigate({ to: PartnershipsApplyRoute.fullPath });
+    }
+  }, [user]);
 
   const handleContinue = async () => {
     if (!selectedType) return;
