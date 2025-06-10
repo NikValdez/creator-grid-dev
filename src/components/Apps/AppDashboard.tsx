@@ -178,16 +178,47 @@ const TotalVideosCard = ({
           {publishedCount} published
         </div>
         {totalUnpublished > 0 && (
-          <Button onClick={onUnpublishedClick} variant="link" className="p-0">
-            {Object.entries(videoStatusCounts)
-              .filter(([_, count]) => count > 0)
-              .map(([status, count], index, filteredEntries) => (
-                <span key={status}>
-                  {count} {formatStatusLabel(status).toLowerCase()}
-                  {index < filteredEntries.length - 1 ? ", " : ""}
-                </span>
-              ))}
-          </Button>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              {Object.entries(videoStatusCounts)
+                .filter(([_, count]) => count > 0)
+                .map(([status, count]) => {
+                  const getStatusColor = (status: string) => {
+                    switch (status) {
+                      case "draft":
+                        return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                      case "review":
+                        return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800";
+                      case "approved":
+                        return "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800";
+                      case "needs_revision":
+                        return "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800";
+                      default:
+                        return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700";
+                    }
+                  };
+
+                  return (
+                    <button
+                      key={status}
+                      onClick={onUnpublishedClick}
+                      className={`
+                        inline-flex items-center justify-between px-3 py-2
+                        rounded-lg border text-xs font-medium
+                        transition-all duration-200 ease-in-out
+                        hover:scale-105 hover:shadow-sm
+                        ${getStatusColor(status)}
+                      `}
+                    >
+                      <span className="truncate">
+                        {formatStatusLabel(status)}
+                      </span>
+                      <span className="ml-2 font-semibold">{count}</span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
         )}
       </div>
     </Card>
