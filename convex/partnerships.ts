@@ -992,3 +992,40 @@ export const terminatePartnership = mutation({
     );
   },
 });
+
+export const getPartnershipsForCreator = query({
+  args: {},
+  handler: async (ctx, _) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const partnerships = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_creator_and_status", (q) =>
+        q.eq("creatorId", creator._id).eq("status", "active"),
+      )
+      .order("desc")
+      .collect();
+
+    const partnershipsWithApps = await Promise.all(
+      partnerships.map(async (partnership) => {
+        const app = await ctx.db.get(partnership.appId);
+        return { ...partnership, app };
+      }),
+    );
+
+    return partnershipsWithApps;
+  },
+});

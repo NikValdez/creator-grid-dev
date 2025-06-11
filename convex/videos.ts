@@ -5,12 +5,14 @@ import {
   internalMutation,
   internalQuery,
   mutation,
+  query,
 } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 
 import { Id } from "./_generated/dataModel";
 import { calculateVideoEarnings } from "./helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { paginationOptsValidator } from "convex/server";
 
 export const getCreatorVideoInternal = internalQuery({
   args: {
@@ -629,5 +631,55 @@ export const stopTrackingVideosInternal = internalMutation({
     await ctx.db.patch(creatorAuthAccount._id, {
       [args.platform]: newCreatorAuthPlatformAccounts,
     });
+  },
+});
+
+export const getVideosForApp = query({
+  args: {
+    appId: v.id("apps"),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const creator = await ctx.runQuery(api.creators.getCreatorByUserId, {
+      userId: userId,
+    });
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const contractWithApp = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_creator_and_app", (q) =>
+        q.eq("creatorId", creator._id).eq("appId", args.appId),
+      )
+      .order("desc")
+      .first();
+
+    if (!contractWithApp) {
+      throw new ConvexError("Contract not found");
+    }
+
+    if (
+      contractWithApp.status !== "active" ||
+      contractWithApp.endDate < Date.now()
+    ) {
+      throw new ConvexError("Contract is not active or has ended");
+    }
+
+    const videos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .filter((q) => q.eq(q.field("platform"), "tiktok"))
+      .order("desc")
+      .paginate(args.paginationOpts);
+
+    return videos;
   },
 });

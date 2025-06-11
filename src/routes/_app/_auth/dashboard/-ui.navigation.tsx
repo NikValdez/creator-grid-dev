@@ -30,7 +30,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { Route as BillingSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.billing";
 import { Button } from "@/components/ui/button";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
-import { Route as IdeasRoute } from "@/routes/_app/_auth/dashboard/_layout.ideas";
+import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Logo } from "@/components/ui/logo";
 import { PLANS } from "@cvx/schema";
@@ -50,7 +50,7 @@ export function Navigation({ user }: { user: User }) {
   const { creatorId, appId, setCreatorId, setAppId } = useAccount();
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
-  const isIdeasPath = matchRoute({ to: IdeasRoute.fullPath });
+  const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsContentRef = useRef<HTMLDivElement>(null);
 
@@ -509,16 +509,16 @@ export function Navigation({ user }: { user: User }) {
             <div
               className={cn(
                 `flex h-12 items-center border-b-2`,
-                isIdeasPath ? "border-primary" : "border-transparent",
+                isGetInspiredPath ? "border-primary" : "border-transparent",
               )}
             >
               <Link
-                to={IdeasRoute.fullPath}
+                to={GetInspiredRoute.fullPath}
                 className={cn(
                   `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
                 )}
               >
-                Ideas
+                Get Inspired
               </Link>
             </div>
           )}
