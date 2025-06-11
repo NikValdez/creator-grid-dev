@@ -646,9 +646,10 @@ export const getVideosForApp = query({
       throw new ConvexError("User not found");
     }
 
-    const creator = await ctx.runQuery(api.creators.getCreatorByUserId, {
-      userId: userId,
-    });
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
 
     if (!creator) {
       throw new ConvexError("Creator not found");
@@ -675,8 +676,10 @@ export const getVideosForApp = query({
 
     const videos = await ctx.db
       .query("contractVideos")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
-      .filter((q) => q.eq(q.field("platform"), "tiktok"))
+      .withIndex("by_app_and_platform", (q) =>
+        q.eq("appId", args.appId).eq("platform", "tiktok"),
+      )
+      .filter((q) => q.neq(q.field("creatorId"), creator._id))
       .order("desc")
       .paginate(args.paginationOpts);
 

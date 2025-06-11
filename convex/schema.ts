@@ -259,6 +259,7 @@ const schema = defineSchema({
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
     .index("by_app_and_creator", ["appId", "creatorId"])
+    .index("by_app_and_platform", ["appId", "platform"])
     .index("by_url_and_creator", ["url", "creatorId"])
     .index("by_contract_and_creator_and_app", [
       "contractId",
