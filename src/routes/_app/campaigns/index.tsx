@@ -116,44 +116,48 @@ function PublicCampaignView() {
               </div>
             )}
 
-            <div>
-              <h4 className="font-medium text-primary">Try the App</h4>
-              <div className="mt-2 flex flex-wrap gap-3">
-                {campaign.app.iosAppStoreLink && (
-                  <a
-                    href={campaign.app.iosAppStoreLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    App Store
-                  </a>
-                )}
-                {campaign.app.androidAppStoreLink && (
-                  <a
-                    href={campaign.app.androidAppStoreLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    Play Store
-                  </a>
-                )}
-                {campaign.app.testflight && (
-                  <a
-                    href={campaign.app.testflight}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    TestFlight (Extended Trial)
-                  </a>
-                )}
+            {(campaign.app.iosAppStoreLink ||
+              campaign.app.androidAppStoreLink ||
+              campaign.app.testflight) && (
+              <div>
+                <h4 className="font-medium text-primary">Try the App</h4>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {campaign.app.iosAppStoreLink && (
+                    <a
+                      href={campaign.app.iosAppStoreLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      App Store
+                    </a>
+                  )}
+                  {campaign.app.androidAppStoreLink && (
+                    <a
+                      href={campaign.app.androidAppStoreLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      Play Store
+                    </a>
+                  )}
+                  {campaign.app.testflight && (
+                    <a
+                      href={campaign.app.testflight}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      TestFlight (Extended Trial)
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </Card>
 

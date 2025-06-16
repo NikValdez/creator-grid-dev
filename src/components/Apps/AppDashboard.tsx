@@ -158,7 +158,7 @@ const TotalVideosCard = ({
     approved: number;
     needs_revision: number;
   };
-  onUnpublishedClick: () => void;
+  onUnpublishedClick: (status: string) => void;
 }) => {
   const totalUnpublished = Object.values(videoStatusCounts).reduce(
     (sum, count) => sum + count,
@@ -296,7 +296,7 @@ const TotalVideosCard = ({
                 return (
                   <button
                     key={status}
-                    onClick={onUnpublishedClick}
+                    onClick={() => onUnpublishedClick(status)}
                     className={`
                       inline-flex items-center justify-between px-3 py-2
                       rounded-lg border text-xs font-medium
@@ -490,8 +490,11 @@ export default function AppDashboard({
     }
   };
 
-  const handleUnpublishedVideosClick = () => {
-    navigate({ to: "/dashboard/videosoverview" });
+  const handleUnpublishedVideosClick = (status?: string) => {
+    navigate({
+      to: "/dashboard/videosoverview",
+      search: status ? { status } : undefined,
+    });
   };
 
   return (

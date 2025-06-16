@@ -26,6 +26,7 @@ export default function CampaignsList({
     results: campaigns,
     status: campaignsStatus,
     loadMore: loadMoreCampaigns,
+    isLoading: isLoadingCampaigns,
   } = usePaginatedQuery(
     api.campaigns.getCampaigns,
     { appId },
@@ -120,7 +121,11 @@ export default function CampaignsList({
 
         <div className="rounded-lg border border-border bg-card">
           <div className="overflow-x-auto">
-            {!campaigns || campaigns.length === 0 ? (
+            {isLoadingCampaigns ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <Loader2 className="animate-spin mx-auto" />
+              </div>
+            ) : !campaigns || campaigns.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <p className="mb-4 text-lg text-primary/60">
                   No campaigns found
@@ -164,80 +169,72 @@ export default function CampaignsList({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {campaignsStatus === "LoadingMore" ? (
-                    <tr>
-                      <td colSpan={8} className="px-6 py-4 text-center">
-                        <Loader2 className="animate-spin mx-auto" />
+                  {campaigns.map((campaign) => (
+                    <tr
+                      key={campaign._id}
+                      className="cursor-pointer hover:bg-secondary/50"
+                      onClick={() => handleCampaignClick(campaign._id)}
+                    >
+                      <td className="px-6 py-4 text-sm text-primary hover:underline font-medium">
+                        {campaign.name}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-primary">
+                        <span
+                          className={`px-2 py-1 text-xs font-medium rounded-full ${
+                            campaign.type === "CiR"
+                              ? "bg-blue-500/10 text-blue-500"
+                              : "bg-purple-500/10 text-purple-500"
+                          }`}
+                        >
+                          {campaign.type === "CiR"
+                            ? "Creator in Residence"
+                            : "Influencer"}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        <StatusBadge status={campaign.status} />
+                      </td>
+                      <td className="px-6 py-4 text-sm text-primary">
+                        <span
+                          className={`px-2 py-1 text-xs font-medium rounded-full ${
+                            campaign.isPublic
+                              ? "bg-green-500/10 text-green-500"
+                              : "bg-gray-500/10 text-gray-500"
+                          }`}
+                        >
+                          {campaign.isPublic ? "Public" : "Private"}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-primary text-center">
+                        {campaign.creatorContracts?.filter(
+                          (contract) => contract.status === "active",
+                        ).length || 0}
+                      </td>
+
+                      <td className="px-6 py-4 text-sm text-primary">
+                        {campaign.endDate ? (
+                          formatDate(new Date(campaign.endDate).toISOString())
+                        ) : (
+                          <span className="text-primary/60">No end date</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-primary">
+                        {formatDate(
+                          new Date(campaign._creationTime).toISOString(),
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-primary">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => handleEditCampaign(e, campaign)}
+                          className="hover:bg-secondary"
+                        >
+                          <Settings className="w-4 h-4" />
+                        </Button>
                       </td>
                     </tr>
-                  ) : (
-                    campaigns.map((campaign) => (
-                      <tr
-                        key={campaign._id}
-                        className="cursor-pointer hover:bg-secondary/50"
-                        onClick={() => handleCampaignClick(campaign._id)}
-                      >
-                        <td className="px-6 py-4 text-sm text-primary hover:underline font-medium">
-                          {campaign.name}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-primary">
-                          <span
-                            className={`px-2 py-1 text-xs font-medium rounded-full ${
-                              campaign.type === "CiR"
-                                ? "bg-blue-500/10 text-blue-500"
-                                : "bg-purple-500/10 text-purple-500"
-                            }`}
-                          >
-                            {campaign.type === "CiR"
-                              ? "Creator in Residence"
-                              : "Influencer"}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-sm">
-                          <StatusBadge status={campaign.status} />
-                        </td>
-                        <td className="px-6 py-4 text-sm text-primary">
-                          <span
-                            className={`px-2 py-1 text-xs font-medium rounded-full ${
-                              campaign.isPublic
-                                ? "bg-green-500/10 text-green-500"
-                                : "bg-gray-500/10 text-gray-500"
-                            }`}
-                          >
-                            {campaign.isPublic ? "Public" : "Private"}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-sm text-primary text-center">
-                          {campaign.creatorContracts?.filter(
-                            (contract) => contract.status === "active",
-                          ).length || 0}
-                        </td>
-
-                        <td className="px-6 py-4 text-sm text-primary">
-                          {campaign.endDate ? (
-                            formatDate(new Date(campaign.endDate).toISOString())
-                          ) : (
-                            <span className="text-primary/60">No end date</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-primary">
-                          {formatDate(
-                            new Date(campaign._creationTime).toISOString(),
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-primary">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => handleEditCampaign(e, campaign)}
-                            className="hover:bg-secondary"
-                          >
-                            <Settings className="w-4 h-4" />
-                          </Button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
             )}

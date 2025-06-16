@@ -7,7 +7,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -54,13 +58,10 @@ type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 function VideosOverview() {
   const { appId } = useAccount();
   const navigate = useNavigate();
+  const { status } = useSearch({ from: Route.fullPath });
 
   // State for video status filter
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([
-    "draft",
-    "review",
-    "needs_revision",
-  ]);
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   // State for contract status filter
   const [selectedContractStatuses, setSelectedContractStatuses] = useState<
     string[]
@@ -104,15 +105,23 @@ function VideosOverview() {
       allContractStatuses.length > 0 &&
       !hasInitialized
     ) {
-      // Filter selectedStatuses to only include statuses that actually exist in the data
-      const defaultUnpublishedStatuses = ["draft", "review", "needs_revision"];
-      const availableDefaultStatuses = defaultUnpublishedStatuses.filter(
-        (status) => allStatuses.includes(status as VideoStatus),
-      );
-      setSelectedStatuses(availableDefaultStatuses);
+      // If status is provided in URL, use it as the initial filter
+      if (status && allStatuses.includes(status as VideoStatus)) {
+        setSelectedStatuses([status]);
+      } else {
+        // Otherwise use default unpublished statuses that exist in the data
+        const defaultUnpublishedStatuses = [
+          "draft",
+          "review",
+          "needs_revision",
+        ];
+        const availableDefaultStatuses = defaultUnpublishedStatuses.filter(
+          (status) => allStatuses.includes(status as VideoStatus),
+        );
+        setSelectedStatuses(availableDefaultStatuses);
+      }
 
       // Filter selectedContractStatuses to only include statuses that actually exist in the data
-      // Default to "active" if it exists, otherwise use all available contract statuses
       if (allContractStatuses.includes("active")) {
         setSelectedContractStatuses(["active"]);
       } else {
@@ -121,7 +130,7 @@ function VideosOverview() {
 
       setHasInitialized(true);
     }
-  }, [allStatuses.length, allContractStatuses.length, hasInitialized]);
+  }, [allStatuses.length, allContractStatuses.length, hasInitialized, status]);
 
   // Calculate total counts for videos from selected contract statuses (for stat cards)
   const allVideos = videoDashboardData?.videoProjectsDetails || [];
@@ -206,6 +215,17 @@ function VideosOverview() {
         return status;
     }
   };
+
+  // Update URL when filters change
+  useEffect(() => {
+    if (hasInitialized) {
+      navigate({
+        search:
+          selectedStatuses.length === 1 ? { status: selectedStatuses[0] } : {},
+        replace: true,
+      });
+    }
+  }, [selectedStatuses, hasInitialized, navigate]);
 
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
@@ -453,5 +473,8 @@ export const Route = createFileRoute(
     title: "Videos Overview",
     headerTitle: "Videos Overview",
     headerDescription: "Track the status of all video content projects",
+  }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    status: search.status as string | undefined,
   }),
 });
