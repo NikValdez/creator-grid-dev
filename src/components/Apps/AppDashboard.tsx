@@ -368,15 +368,23 @@ export default function AppDashboard({
   }, [allStatuses.length, hasInitialized]);
 
   // Filter creators and videos based on selected contract statuses
-  const filteredCreators =
-    dashboardData?.allCreators.filter(
-      (creator) =>
-        creator.contract?.status &&
-        selectedStatuses.includes(creator.contract.status),
-    ) || [];
+  const filteredCreatorsAndContracts =
+    dashboardData?.appCreatorContracts
+      .filter((contract) => selectedStatuses.includes(contract.status))
+      .map((contract) => {
+        const creator = dashboardData?.allCreators.find(
+          (c) => c._id === contract.creatorId,
+        );
+        if (!creator) return null;
+        return {
+          ...creator,
+          contract,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null) || [];
 
   const filteredCreatorIds = new Set(
-    filteredCreators.map((creator) => creator._id),
+    filteredCreatorsAndContracts.map((creator) => creator._id),
   );
 
   const filteredVideos =
@@ -631,7 +639,7 @@ export default function AppDashboard({
                   <DropdownMenuSeparator />
 
                   <div className="px-2 py-1 text-xs text-muted-foreground">
-                    Showing {filteredCreators.length} of{" "}
+                    Showing {filteredCreatorsAndContracts.length} of{" "}
                     {dashboardData?.allCreators.length || 0} creators
                   </div>
                 </DropdownMenuContent>
@@ -699,7 +707,7 @@ export default function AppDashboard({
                     </thead>
                     <tbody className="divide-y divide-border">
                       {filteredVideos.map((post: Video) => {
-                        const creator = filteredCreators.find(
+                        const creator = filteredCreatorsAndContracts.find(
                           (c) => c._id === post.creatorId,
                         );
                         const isDownloading = downloadingVideos.has(post._id);
@@ -798,7 +806,8 @@ export default function AppDashboard({
           <TabsContent value="creators" className="mt-4">
             <div className="rounded-lg border border-border bg-card">
               <div className="overflow-x-auto">
-                {!filteredCreators || filteredCreators.length === 0 ? (
+                {!filteredCreatorsAndContracts ||
+                filteredCreatorsAndContracts.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12">
                     <p className="mb-4 text-lg text-primary/60">
                       {selectedStatuses.length === 0
@@ -833,7 +842,7 @@ export default function AppDashboard({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {filteredCreators.map((creator) => {
+                      {filteredCreatorsAndContracts.map((creator) => {
                         const creatorVideos = filteredVideos.filter(
                           (video: Video) => video.creatorId === creator._id,
                         );

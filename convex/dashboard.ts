@@ -245,38 +245,32 @@ export const getAppFoundersDashboard = query({
     }
 
     const allCreators = await Promise.all(
-      [...new Set(appCreatorContracts.map((contract) => contract.creatorId))]
-        .sort((a, b) => {
-          // Get contracts for both creators
-          const contractA = appCreatorContracts.find((c) => c.creatorId === a);
-          const contractB = appCreatorContracts.find((c) => c.creatorId === b);
-
-          // Active contracts should be first
-          if (contractA?.status === "active" && contractB?.status !== "active")
-            return -1;
-          if (contractA?.status !== "active" && contractB?.status === "active")
-            return 1;
-
-          // If same status, maintain stable sort
-          return 0;
-        })
+      appCreatorContracts
+        .map((contract) => contract.creatorId)
         .map(async (creatorId) => {
           const creator = await ctx.db.get(creatorId);
           if (!creator) return null;
           const creatorProfile = await ctx.db.get(creator.userId);
           if (!creatorProfile) return null;
-          return {
+
+          // Get all contracts for this creator
+          const creatorContracts = appCreatorContracts.filter(
+            (c) => c.creatorId === creatorId,
+          );
+
+          // Return an entry for each contract
+          return creatorContracts.map((contract) => ({
             ...creator,
             name: creatorProfile.name,
-            contract: appCreatorContracts.find(
-              (contract) => contract.creatorId === creatorId,
-            ),
-          };
+            contract,
+          }));
         }),
-    ).then((creators) =>
-      creators.filter(
-        (creator): creator is NonNullable<typeof creator> => creator !== null,
-      ),
+    ).then((creatorsArrays) =>
+      creatorsArrays
+        .filter(
+          (creator): creator is NonNullable<typeof creator> => creator !== null,
+        )
+        .flat(),
     );
 
     const campaign = await ctx.db.get(args.campaignId);
@@ -287,6 +281,7 @@ export const getAppFoundersDashboard = query({
       unpaidCreatorContractsToPay,
       allCreators,
       campaign,
+      appCreatorContracts,
     };
   },
 });
