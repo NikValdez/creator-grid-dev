@@ -28,12 +28,14 @@ import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 export const VideoFeedbackDetail = ({
   project,
+  allLinkedVideos,
   onBack,
   refetch,
   initialVersionId,
   onNavigate,
 }: {
   project: VideoProject;
+  allLinkedVideos: Id<"contractVideos">[] | undefined;
   onBack: () => void;
   refetch: () => void;
   initialVersionId?: string;
@@ -116,6 +118,10 @@ export const VideoFeedbackDetail = ({
     mutationFn: useConvexMutation(
       api.creator_internal_videos.deleteCreatorVideoProject,
     ),
+  });
+
+  const { mutateAsync: linkVideoToPublished } = useMutation({
+    mutationFn: useConvexMutation(api.videos.linkVideoProjectToContractVideo),
   });
 
   const { startUpload } = useUploadFiles(generateUploadUrl, {
@@ -252,6 +258,16 @@ export const VideoFeedbackDetail = ({
       }),
       enabled: isCompareMode && !!compareVersion,
     });
+
+  // Query for published videos when version is approved
+  const { data: publishedVideos, isLoading: publishedVideosLoading } = useQuery(
+    {
+      ...convexQuery(api.videos.getCreatorPublishedVideosByContract, {
+        contractId: project.contractId,
+      }),
+      enabled: activeVersion?.status === "approved",
+    },
+  );
 
   // Helper function to toggle compare mode
   const handleToggleCompareMode = () => {
@@ -598,6 +614,34 @@ export const VideoFeedbackDetail = ({
     }
   };
 
+  const handleLinkToPublishedVideo = async (
+    contractVideoId: Id<"contractVideos">,
+  ) => {
+    try {
+      await linkVideoToPublished({
+        projectId: project.projectId,
+        contractVideoId: contractVideoId,
+      });
+
+      toast({
+        title: "Video linked successfully",
+        description: "The project has been linked to the published video",
+      });
+
+      refetch();
+    } catch (error) {
+      console.error("Error linking video:", error);
+      toast({
+        title: "Error linking video",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "There was an error linking the video",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="space-y-6 mb-48">
       {/* Popup Comment Form */}
@@ -646,12 +690,13 @@ export const VideoFeedbackDetail = ({
               </>
             )}
           </Button>
-          {isCreator && (
-            <Button onClick={() => setShowUploadForm(true)}>
-              <Upload className="h-4 w-4 mr-2" />
-              Upload New Version
-            </Button>
-          )}
+          {isCreator &&
+            project.versions.some((v) => v.status !== "approved") && (
+              <Button onClick={() => setShowUploadForm(true)}>
+                <Upload className="h-4 w-4 mr-2" />
+                Upload New Version
+              </Button>
+            )}
           {isFounder && (
             <Button variant="destructive" onClick={handleDeleteProject}>
               <Trash className="h-4 w-4 mr-2" />
@@ -789,34 +834,101 @@ export const VideoFeedbackDetail = ({
 
               {isFounder ? (
                 // Founder sees full status dropdown
-                <Select
-                  value={activeVersion.status}
-                  onValueChange={(value) =>
-                    handleStatusChange(value as VideoVersion["status"])
-                  }
-                >
-                  <SelectTrigger className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="review">In Review</SelectItem>
-                    <SelectItem value="needs_revision">
-                      Needs Revision
-                    </SelectItem>
-                    <SelectItem value="approved">Approved</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={activeVersion.status}
+                    onValueChange={(value) =>
+                      handleStatusChange(value as VideoVersion["status"])
+                    }
+                  >
+                    <SelectTrigger className="w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="draft">Draft</SelectItem>
+                      <SelectItem value="review">In Review</SelectItem>
+                      <SelectItem value="needs_revision">
+                        Needs Revision
+                      </SelectItem>
+                      {!project.versions.some(
+                        (v) =>
+                          v.status === "approved" && v.id !== activeVersion.id,
+                      ) && <SelectItem value="approved">Approved</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                  {activeVersion.status === "approved" && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-primary/60">
+                        Link to published video:
+                      </span>
+                      <Select
+                        value={project.contractVideoId ?? undefined}
+                        onValueChange={(value) => {
+                          if (value && value !== "placeholder") {
+                            handleLinkToPublishedVideo(
+                              value as Id<"contractVideos">,
+                            );
+                          }
+                        }}
+                        disabled={publishedVideosLoading}
+                      >
+                        <SelectTrigger className="w-80">
+                          {project.contractVideoId ? (
+                            <SelectValue>
+                              {publishedVideos?.find(
+                                (v) => v._id === project.contractVideoId,
+                              )?.title ||
+                                publishedVideos?.find(
+                                  (v) => v._id === project.contractVideoId,
+                                )?.url ||
+                                "Linked published video"}
+                            </SelectValue>
+                          ) : (
+                            <SelectValue
+                              placeholder={
+                                publishedVideosLoading
+                                  ? "Loading videos..."
+                                  : "Select a published video to link"
+                              }
+                            />
+                          )}
+                        </SelectTrigger>
+                        <SelectContent>
+                          {publishedVideos && publishedVideos.length > 0 ? (
+                            publishedVideos
+                              // Show all published videos, but allow selecting the one already linked even if it's in allLinkedVideos
+                              .filter(
+                                (video) =>
+                                  !allLinkedVideos?.includes(video._id) ||
+                                  video._id === project.contractVideoId,
+                              )
+                              .map((video) => (
+                                <SelectItem key={video._id} value={video._id}>
+                                  {video.title || video.url} -{" "}
+                                  {video.views?.toLocaleString() || 0} views
+                                </SelectItem>
+                              ))
+                          ) : (
+                            <SelectItem value="placeholder" disabled>
+                              No published videos found
+                            </SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
               ) : (
                 // Creator sees status badge and submit button
                 <div className="flex items-center gap-3">
                   <StatusBadge status={activeVersion.status} />
-                  {(activeVersion.status === "draft" ||
-                    activeVersion.status === "needs_revision") && (
-                    <Button size="sm" onClick={handleSubmitForReview}>
-                      Submit for Review
-                    </Button>
-                  )}
+                  {project.versions.some((v) => v.status !== "approved") &&
+                    (activeVersion.status === "draft" ||
+                      activeVersion.status === "needs_revision") && (
+                      <Button size="sm" onClick={handleSubmitForReview}>
+                        Submit for Review
+                      </Button>
+                    )}
                 </div>
               )}
             </div>

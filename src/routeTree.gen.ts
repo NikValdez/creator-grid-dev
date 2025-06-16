@@ -19,9 +19,9 @@ import { Route as AppImport } from './routes/_app'
 import { Route as IndexImport } from './routes/index'
 import { Route as AppAuthImport } from './routes/_app/_auth'
 import { Route as AppFlowIndexImport } from './routes/_app/flow/index'
-import { Route as AppApplicationsIndexImport } from './routes/_app/applications/index'
+import { Route as AppCampaignsIndexImport } from './routes/_app/campaigns/index'
 import { Route as AppLoginLayoutImport } from './routes/_app/login/_layout'
-import { Route as AppApplicationsLayoutImport } from './routes/_app/applications/_layout'
+import { Route as AppCampaignsLayoutImport } from './routes/_app/campaigns/_layout'
 import { Route as AppLoginLayoutIndexImport } from './routes/_app/login/_layout.index'
 import { Route as AppInvitesInviteIdIndexImport } from './routes/_app/invites/$inviteId/index'
 import { Route as AppCreatorInvitesInviteIdIndexImport } from './routes/_app/creator-invites/$inviteId/index'
@@ -51,7 +51,7 @@ import { Route as AppAuthDashboardLayoutPartnershipsApplyImport } from './routes
 // Create Virtual Routes
 
 const AppLoginImport = createFileRoute('/_app/login')()
-const AppApplicationsImport = createFileRoute('/_app/applications')()
+const AppCampaignsImport = createFileRoute('/_app/campaigns')()
 const AppAuthOnboardingImport = createFileRoute('/_app/_auth/onboarding')()
 const AppAuthDashboardImport = createFileRoute('/_app/_auth/dashboard')()
 const AppAuthPartnershipsPartnershipIdImport = createFileRoute(
@@ -88,8 +88,8 @@ const AppLoginRoute = AppLoginImport.update({
   getParentRoute: () => AppRoute,
 } as any)
 
-const AppApplicationsRoute = AppApplicationsImport.update({
-  path: '/applications',
+const AppCampaignsRoute = AppCampaignsImport.update({
+  path: '/campaigns',
   getParentRoute: () => AppRoute,
 } as any)
 
@@ -113,9 +113,9 @@ const AppFlowIndexRoute = AppFlowIndexImport.update({
   getParentRoute: () => AppRoute,
 } as any)
 
-const AppApplicationsIndexRoute = AppApplicationsIndexImport.update({
+const AppCampaignsIndexRoute = AppCampaignsIndexImport.update({
   path: '/',
-  getParentRoute: () => AppApplicationsRoute,
+  getParentRoute: () => AppCampaignsRoute,
 } as any)
 
 const AppLoginLayoutRoute = AppLoginLayoutImport.update({
@@ -123,9 +123,9 @@ const AppLoginLayoutRoute = AppLoginLayoutImport.update({
   getParentRoute: () => AppLoginRoute,
 } as any)
 
-const AppApplicationsLayoutRoute = AppApplicationsLayoutImport.update({
+const AppCampaignsLayoutRoute = AppCampaignsLayoutImport.update({
   id: '/_layout',
-  getParentRoute: () => AppApplicationsRoute,
+  getParentRoute: () => AppCampaignsRoute,
 } as any)
 
 const AppAuthPartnershipsPartnershipIdRoute =
@@ -324,19 +324,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthImport
       parentRoute: typeof AppImport
     }
-    '/_app/applications': {
-      id: '/_app/applications'
-      path: '/applications'
-      fullPath: '/applications'
-      preLoaderRoute: typeof AppApplicationsImport
+    '/_app/campaigns': {
+      id: '/_app/campaigns'
+      path: '/campaigns'
+      fullPath: '/campaigns'
+      preLoaderRoute: typeof AppCampaignsImport
       parentRoute: typeof AppImport
     }
-    '/_app/applications/_layout': {
-      id: '/_app/applications/_layout'
-      path: '/applications'
-      fullPath: '/applications'
-      preLoaderRoute: typeof AppApplicationsLayoutImport
-      parentRoute: typeof AppApplicationsRoute
+    '/_app/campaigns/_layout': {
+      id: '/_app/campaigns/_layout'
+      path: '/campaigns'
+      fullPath: '/campaigns'
+      preLoaderRoute: typeof AppCampaignsLayoutImport
+      parentRoute: typeof AppCampaignsRoute
     }
     '/_app/login': {
       id: '/_app/login'
@@ -352,12 +352,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLoginLayoutImport
       parentRoute: typeof AppLoginRoute
     }
-    '/_app/applications/': {
-      id: '/_app/applications/'
+    '/_app/campaigns/': {
+      id: '/_app/campaigns/'
       path: '/'
-      fullPath: '/applications/'
-      preLoaderRoute: typeof AppApplicationsIndexImport
-      parentRoute: typeof AppApplicationsImport
+      fullPath: '/campaigns/'
+      preLoaderRoute: typeof AppCampaignsIndexImport
+      parentRoute: typeof AppCampaignsImport
     }
     '/_app/flow/': {
       id: '/_app/flow/'
@@ -612,8 +612,8 @@ export const routeTree = rootRoute.addChildren({
           AppAuthPartnershipsPartnershipIdIndexRoute,
         }),
     }),
-    AppApplicationsRoute: AppApplicationsRoute.addChildren({
-      AppApplicationsIndexRoute,
+    AppCampaignsRoute: AppCampaignsRoute.addChildren({
+      AppCampaignsIndexRoute,
     }),
     AppLoginRoute: AppLoginRoute.addChildren({
       AppLoginLayoutRoute: AppLoginLayoutRoute.addChildren({
@@ -649,7 +649,7 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "_app.tsx",
       "children": [
         "/_app/_auth",
-        "/_app/applications",
+        "/_app/campaigns",
         "/_app/login",
         "/_app/flow/",
         "/_app/creator-invites/$inviteId/",
@@ -672,17 +672,17 @@ export const routeTree = rootRoute.addChildren({
         "/_app/_auth/partnerships/$partnershipId"
       ]
     },
-    "/_app/applications": {
-      "filePath": "_app/applications",
+    "/_app/campaigns": {
+      "filePath": "_app/campaigns",
       "parent": "/_app",
       "children": [
-        "/_app/applications/_layout",
-        "/_app/applications/"
+        "/_app/campaigns/_layout",
+        "/_app/campaigns/"
       ]
     },
-    "/_app/applications/_layout": {
-      "filePath": "_app/applications/_layout.tsx",
-      "parent": "/_app/applications"
+    "/_app/campaigns/_layout": {
+      "filePath": "_app/campaigns/_layout.tsx",
+      "parent": "/_app/campaigns"
     },
     "/_app/login": {
       "filePath": "_app/login",
@@ -698,9 +698,9 @@ export const routeTree = rootRoute.addChildren({
         "/_app/login/_layout/"
       ]
     },
-    "/_app/applications/": {
-      "filePath": "_app/applications/index.tsx",
-      "parent": "/_app/applications"
+    "/_app/campaigns/": {
+      "filePath": "_app/campaigns/index.tsx",
+      "parent": "/_app/campaigns"
     },
     "/_app/flow/": {
       "filePath": "_app/flow/index.tsx",

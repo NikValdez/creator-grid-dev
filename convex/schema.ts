@@ -47,23 +47,58 @@ const pricesValidator = v.object({
   [CURRENCIES.GBP]: priceValidator,
 });
 
+export const appFields = {
+  name: v.string(),
+  description: v.string(),
+  logo: v.optional(v.union(v.string(), v.id("_storage"))),
+  creatorBrief: v.optional(v.string()), // To be removed
+  budgetCpmMin: v.optional(v.number()), // To be removed
+  budgetCpmMax: v.optional(v.number()), // To be removed
+  budgetFlatFeeMin: v.optional(v.number()), // To be removed
+  budgetFlatFeeMax: v.optional(v.number()), // To be removed
+  status: v.optional(v.union(v.literal("active"), v.literal("inactive"))), // To be removed
+  testflight: v.optional(v.string()),
+  website: v.optional(v.string()),
+  iosAppStoreLink: v.optional(v.string()),
+  androidAppStoreLink: v.optional(v.string()),
+};
+
+export const userFields = {
+  name: v.optional(v.string()),
+  image: v.optional(v.union(v.string(), v.id("_storage"))),
+  email: v.optional(v.string()),
+  emailVerificationTime: v.optional(v.number()),
+  phone: v.optional(v.string()),
+  phoneVerificationTime: v.optional(v.number()),
+  isAnonymous: v.optional(v.boolean()),
+  customerId: v.optional(v.string()),
+};
+
 const schema = defineSchema({
   ...authTables,
-  users: defineTable({
-    name: v.optional(v.string()),
-    image: v.optional(v.union(v.string(), v.id("_storage"))),
-    email: v.optional(v.string()),
-    emailVerificationTime: v.optional(v.number()),
-    phone: v.optional(v.string()),
-    phoneVerificationTime: v.optional(v.number()),
-    isAnonymous: v.optional(v.boolean()),
-    customerId: v.optional(v.string()),
-  })
+  users: defineTable(userFields)
     .searchIndex("search_name", {
       searchField: "name",
     })
     .index("email", ["email"])
     .index("customerId", ["customerId"]),
+
+  campaigns: defineTable({
+    name: v.string(),
+    appId: v.id("apps"),
+    status: v.union(v.literal("active"), v.literal("ended")),
+    type: v.union(v.literal("CiR"), v.literal("influencer")), // CiR = Creator in Residence, Influencer = Influencer campaign
+    isPublic: v.boolean(), // if true, the campaign is public and can be seen by all creators & can be applied to by all creators
+
+    creatorBrief: v.optional(v.string()),
+    budgetCpmMin: v.optional(v.number()),
+    budgetCpmMax: v.optional(v.number()),
+    budgetFlatFeeMin: v.optional(v.number()),
+    budgetFlatFeeMax: v.optional(v.number()),
+    endDate: v.optional(v.number()),
+  })
+    .index("by_app", ["appId"])
+    .index("by_status_and_isPublic", ["status", "isPublic"]),
 
   creators: defineTable({
     userId: v.id("users"),
@@ -118,6 +153,7 @@ const schema = defineSchema({
 
   // Table to track creator applications (as in applying to create content for an app) to apps
   creatorApplications: defineTable({
+    campaignId: v.optional(v.id("campaigns")),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
     status: v.union(
@@ -134,14 +170,28 @@ const schema = defineSchema({
     rejectionReason: v.optional(v.string()),
   })
     .index("by_creator", ["creatorId"])
+    .index("by_campaign", ["campaignId"])
+    .index("by_campaign_and_creator", ["campaignId", "creatorId"])
     .index("by_app", ["appId"])
     .index("by_status", ["status"])
     .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_creator_and_status", ["creatorId", "status"])
     .index("by_app_and_status", ["appId", "status"]),
 
+  creatorContractRevisions: defineTable({
+    contractId: v.id("creatorContracts"),
+    status: v.union(
+      v.literal("pendingCreatorApproval"),
+      v.literal("pendingAppFounderApproval"),
+      v.literal("approved"),
+      v.literal("rejected"),
+    ),
+    newEndDate: v.optional(v.number()),
+  }).index("by_contract", ["contractId"]),
+
   // Table for creator contracts
   creatorContracts: defineTable({
+    campaignId: v.optional(v.id("campaigns")),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
     // Contract status
@@ -158,6 +208,7 @@ const schema = defineSchema({
           name: v.string(),
           url: v.union(v.string(), v.id("_storage")), // can be a url or uploaded file
           uploadedDate: v.number(),
+          uploadedBy: v.optional(v.id("users")),
         }),
       ),
     ),
@@ -221,6 +272,8 @@ const schema = defineSchema({
   })
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
+    .index("by_campaign", ["campaignId"])
+    .index("by_campaign_and_creator", ["campaignId", "creatorId"])
     .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_status", ["status"])
     .index("by_creator_and_status", ["creatorId", "status"])
@@ -271,6 +324,7 @@ const schema = defineSchema({
   creatorVideoProjects: defineTable({
     contractId: v.id("creatorContracts"),
     title: v.string(),
+    contractVideoId: v.optional(v.id("contractVideos")), // link the project to a contract video once it gets published
   }).index("by_contract", ["contractId"]),
 
   creatorVideoVersion: defineTable({
@@ -309,33 +363,17 @@ const schema = defineSchema({
   chatMessages: defineTable({
     creatorId: v.id("creators"),
     appId: v.id("apps"),
+    campaignId: v.optional(v.id("campaigns")),
     senderId: v.union(v.id("creators"), v.id("users")), // creator or founder
     message: v.string(),
     media: v.optional(v.id("_storage")),
   })
+    .index("by_campaign_and_creator", ["campaignId", "creatorId"])
     .index("by_creator_and_app", ["creatorId", "appId"])
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"]),
 
-  apps: defineTable({
-    name: v.string(),
-    description: v.string(),
-    logo: v.optional(v.union(v.string(), v.id("_storage"))),
-
-    creatorBrief: v.optional(v.string()),
-    budgetCpmMin: v.optional(v.number()),
-    budgetCpmMax: v.optional(v.number()),
-    budgetFlatFeeMin: v.optional(v.number()),
-    budgetFlatFeeMax: v.optional(v.number()),
-    testflight: v.optional(v.string()),
-
-    // add ads manager data later on
-
-    website: v.optional(v.string()),
-    iosAppStoreLink: v.optional(v.string()),
-    androidAppStoreLink: v.optional(v.string()),
-    status: v.union(v.literal("active"), v.literal("inactive")), // e.g., 'active' -> accepting creators, 'inactive' -> not accepting creators
-  }).index("by_status", ["status"]),
+  apps: defineTable(appFields),
 
   // Junction table for founders and the apps they own
   appFounders: defineTable({
@@ -367,6 +405,7 @@ const schema = defineSchema({
   creatorInvites: defineTable({
     invitorId: v.id("users"), // app founder who sent the invite
     inviteeEmail: v.string(), // creator's email
+    campaignId: v.optional(v.id("campaigns")),
     appId: v.id("apps"),
     status: v.union(
       v.literal("pending"),
@@ -430,7 +469,8 @@ const schema = defineSchema({
   })
     .index("by_invitor", ["invitorId"])
     .index("by_invitee_email", ["inviteeEmail"])
-    .index("by_invitee_email_and_app", ["inviteeEmail", "appId"])
+    .index("by_invitee_email_and_campaign", ["inviteeEmail", "campaignId"])
+    .index("by_campaign", ["campaignId"])
     .index("by_app", ["appId"])
     .index("by_status", ["status"]),
 
@@ -439,12 +479,15 @@ const schema = defineSchema({
     message: v.string(),
     isRead: v.boolean(),
     redirectTo: v.optional(v.string()),
-    // Either both are optional one of them should always be present
-    appId: v.optional(v.id("apps")), // if the notification is for a founder
+
+    appId: v.optional(v.id("apps")), // used to easily show all the notifications across all campaigns
+    campaignId: v.optional(v.id("campaigns")), // used to pinpoint the specific campaign this notification is for
+
     creatorId: v.optional(v.id("creators")), // if the notification is for a creator
   })
     .index("by_user", ["userId"])
     .index("by_userId_and_creatorId", ["userId", "creatorId"])
+    .index("by_userId_and_campaignId", ["userId", "campaignId"])
     .index("by_userId_and_appId", ["userId", "appId"]),
 
   // flow experimental product

@@ -100,7 +100,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
         });
         if (user.creator) {
           setCreatorId(user.creator._id);
-          if (user.creatorPartnerships.length === 0) {
+          if (!user?.creatorPartnerships.some((p) => p.status === "active")) {
             navigate({ to: PartnershipsRoute.fullPath });
           } else {
             navigate({ to: DashboardRoute.fullPath });
@@ -151,10 +151,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
             className="group relative flex cursor-pointer overflow-hidden rounded-full transition active:scale-95"
           >
             <img
-              src={
-                user.avatarUrl ??
-                `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
-              }
+              src={user.avatarUrl}
               className="h-20 w-20 rounded-full object-cover"
               alt={user.name ?? user.email}
             />

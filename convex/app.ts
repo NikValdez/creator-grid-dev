@@ -1,7 +1,7 @@
-import { Doc, Id } from "./_generated/dataModel";
 import { PLANS, currencyValidator } from "@cvx/schema";
 import { mutation, query } from "@cvx/_generated/server";
 
+import { Doc } from "./_generated/dataModel";
 import { User } from "~/types";
 import { asyncMap } from "convex-helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -61,11 +61,9 @@ export const getCurrentUser = query({
         if (!app) {
           return null;
         }
-        const logo =
-          app.logo?.includes("https://") || !app.logo
-            ? app.logo
-            : ((await ctx.storage.getUrl(app.logo as Id<"_storage">)) ??
-              `https://api.dicebear.com/9.x/shapes/svg?seed=${appFounder.appId}`);
+        const logo = await ctx.runQuery(internal.helpers.getAppLogo, {
+          ...app,
+        });
         return {
           ...app,
           logo,
@@ -79,11 +77,9 @@ export const getCurrentUser = query({
     const plan = subscription?.planId
       ? await ctx.db.get(subscription.planId)
       : undefined;
-    const avatarUrl = user.image
-      ? user.image.includes("https://")
-        ? user.image
-        : await ctx.storage.getUrl(user.image as Id<"_storage">)
-      : `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`;
+    const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
+      ...user,
+    });
     return {
       ...user,
       avatarUrl: avatarUrl || undefined,
@@ -277,18 +273,30 @@ export const deleteCurrentUserAccount = mutation({
       });
     }
 
-    await ctx.db.delete(userId);
-    await asyncMap(["resend-otp", "google"], async (provider) => {
-      const authAccount = await ctx.db
-        .query("authAccounts")
-        .withIndex("userIdAndProvider", (q) =>
-          q.eq("userId", userId).eq("provider", provider),
-        )
-        .unique();
-      if (!authAccount) {
-        return;
-      }
-      await ctx.db.delete(authAccount._id);
+    const notifications = await ctx.db
+      .query("notifications")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    await asyncMap(notifications, async (notification) => {
+      await ctx.db.delete(notification._id);
     });
+
+    await ctx.db.delete(userId);
+    await asyncMap(
+      ["resend-otp", "google", "password", "youtube", "instagram", "tiktok"],
+      async (provider) => {
+        const authAccount = await ctx.db
+          .query("authAccounts")
+          .withIndex("userIdAndProvider", (q) =>
+            q.eq("userId", userId).eq("provider", provider),
+          )
+          .unique();
+        if (!authAccount) {
+          return;
+        }
+        await ctx.db.delete(authAccount._id);
+      },
+    );
   },
 });

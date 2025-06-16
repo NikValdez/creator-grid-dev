@@ -1,8 +1,8 @@
+import { Doc, Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { internalQuery, mutation, query } from "./_generated/server";
 
 import { ConvexError } from "convex/values";
-import { Id } from "./_generated/dataModel";
 import { calculateVideoRequirements } from "./helpers";
 import { currencyValidator } from "./schema";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -40,16 +40,16 @@ export const getPaginatedCreatorPartnershipsForCreator = query({
         .order("desc")
         .paginate(args.paginationOpts);
 
-      const contractsWithApps = await Promise.all(
+      const contractsWithCampaigns = await Promise.all(
         contracts.page.map(async (contract) => ({
           ...contract,
           type: "contract",
-          app: await ctx.db.get(contract.appId),
+          campaign: await ctx.db.get(contract.campaignId as Id<"campaigns">),
         })),
       );
 
       return {
-        page: contractsWithApps,
+        page: contractsWithCampaigns,
         isDone: contracts.isDone,
         continueCursor: contracts.continueCursor,
       };
@@ -66,16 +66,16 @@ export const getPaginatedCreatorPartnershipsForCreator = query({
         .order("desc")
         .paginate(args.paginationOpts);
 
-      const applicationsWithApps = await Promise.all(
+      const applicationsWithCampaigns = await Promise.all(
         applications.page.map(async (application) => ({
           ...application,
           type: "application",
-          app: await ctx.db.get(application.appId),
+          campaign: await ctx.db.get(application.campaignId as Id<"campaigns">),
         })),
       );
 
       return {
-        page: applicationsWithApps,
+        page: applicationsWithCampaigns,
         isDone: applications.isDone,
         continueCursor: applications.continueCursor,
       };
@@ -86,13 +86,13 @@ export const getPaginatedCreatorPartnershipsForCreator = query({
 export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
   args: {
     paginationOpts: paginationOptsValidator,
-    appId: v.optional(v.id("apps")),
+    campaignId: v.optional(v.id("campaigns")),
     type: v.optional(
       v.union(v.literal("contracts"), v.literal("applications")),
     ),
   },
   handler: async (ctx, args) => {
-    if (!args.appId) {
+    if (!args.campaignId) {
       return {
         page: [],
         isDone: true,
@@ -106,10 +106,20 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
       throw new ConvexError("Unauthorized");
     }
 
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
     const isAppFounder = await ctx.db
       .query("appFounders")
       .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+        q.eq("userId", userId).eq("appId", app._id),
       )
       .first();
 
@@ -120,7 +130,7 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
     if (!args.type || args.type === "contracts") {
       const contracts = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
+        .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
         .order("desc")
         .paginate(args.paginationOpts);
 
@@ -146,7 +156,7 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
     } else {
       const applications = await ctx.db
         .query("creatorApplications")
-        .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
+        .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
         .order("desc")
         .paginate(args.paginationOpts);
 
@@ -172,7 +182,7 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
   },
 });
 
-export const getPaginatedAppsAvailableForPartnerships = query({
+export const getPaginatedCampaignsAvailableForPartnerships = query({
   args: {
     paginationOpts: paginationOptsValidator,
   },
@@ -188,18 +198,42 @@ export const getPaginatedAppsAvailableForPartnerships = query({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .collect();
 
-    const apps = await ctx.db
-      .query("apps")
-      .withIndex("by_status", (q) => q.eq("status", "active"))
+    const campaigns = await ctx.db
+      .query("campaigns")
+      .withIndex("by_status_and_isPublic", (q) =>
+        q.eq("status", "active").eq("isPublic", true),
+      )
       .paginate(args.paginationOpts);
 
-    const appsThatUserIsNotFounderOf = apps.page.filter(
-      (app) => !founderApps.some((founder) => founder.appId === app._id),
+    const founderAppIds = new Set(founderApps.map((fa) => fa.appId));
+    const campaignsUserIsNotFounderOf = campaigns.page.filter(
+      (campaign) => !founderAppIds.has(campaign.appId),
+    );
+    const campaignsWithApps = await Promise.all(
+      (
+        await Promise.all(
+          campaignsUserIsNotFounderOf.map(async (campaign) => {
+            const app = await ctx.db.get(campaign.appId);
+            if (!app) {
+              // Skip this campaign if the app doesn't exist
+              return null;
+            }
+
+            const logoUrl: string = await ctx.runQuery(
+              internal.helpers.getAppLogo,
+              {
+                ...app,
+              },
+            );
+            return { ...campaign, app: { ...app, logo: logoUrl } };
+          }),
+        )
+      ).filter((item) => item !== null),
     );
 
     return {
-      ...apps,
-      page: appsThatUserIsNotFounderOf,
+      ...campaigns,
+      page: campaignsWithApps,
     };
   },
 });
@@ -235,7 +269,8 @@ export const getCreatorPartnershipsAndApplicationsWithApp = query({
       );
     }
 
-    const creatorPartnerships = await ctx.db
+    // Fetch partnerships and applications as before
+    const creatorPartnershipsRaw = await ctx.db
       .query("creatorContracts")
       .withIndex("by_creator_and_app", (q) =>
         q.eq("creatorId", args.creatorId).eq("appId", args.appId),
@@ -243,7 +278,7 @@ export const getCreatorPartnershipsAndApplicationsWithApp = query({
       .order("desc")
       .collect();
 
-    const creatorApplications = await ctx.db
+    const creatorApplicationsRaw = await ctx.db
       .query("creatorApplications")
       .withIndex("by_creator_and_app", (q) =>
         q.eq("creatorId", args.creatorId).eq("appId", args.appId),
@@ -251,15 +286,71 @@ export const getCreatorPartnershipsAndApplicationsWithApp = query({
       .order("desc")
       .collect();
 
+    // Collect unique campaignIds from partnerships
+    const campaignIdSet = new Set<string>();
+    for (const partnership of creatorPartnershipsRaw) {
+      if (partnership.campaignId) {
+        campaignIdSet.add(partnership.campaignId);
+      }
+    }
+
+    for (const application of creatorApplicationsRaw) {
+      if (application.campaignId) {
+        campaignIdSet.add(application.campaignId);
+      }
+    }
+
+    // Fetch all unique campaigns
+    const campaignIdToData: Record<string, Doc<"campaigns"> | null> = {};
+    for (const campaignId of campaignIdSet) {
+      const campaign = await ctx.db.get(campaignId as Id<"campaigns">);
+      campaignIdToData[campaignId] = campaign;
+    }
+
+    // Fetch all available campaigns for this app (for direct invites)
+    const availableCampaigns = await ctx.db
+      .query("campaigns")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .filter((q) => q.eq(q.field("status"), "active"))
+      .order("desc")
+      .collect();
+
+    // Attach campaign data to each partnership
+    const creatorPartnershipsWithCampaignData = creatorPartnershipsRaw.map(
+      (partnership) => ({
+        ...partnership,
+        campaign: partnership.campaignId
+          ? campaignIdToData[partnership.campaignId]
+          : null,
+        campaignName: partnership.campaignId
+          ? (campaignIdToData[partnership.campaignId]?.name ?? null)
+          : null,
+      }),
+    );
+
+    const creatorApplicationsWithCampaignData = creatorApplicationsRaw.map(
+      (application) => ({
+        ...application,
+        campaign: application.campaignId
+          ? campaignIdToData[application.campaignId]
+          : null,
+        campaignName: application.campaignId
+          ? (campaignIdToData[application.campaignId]?.name ?? null)
+          : null,
+      }),
+    );
+
     return {
-      creatorPartnerships,
-      creatorApplications,
+      creatorPartnerships: creatorPartnershipsWithCampaignData,
+      creatorApplications: creatorApplicationsWithCampaignData,
+      availableCampaigns,
     };
   },
 });
 
 export const createUpdatePartnership = mutation({
   args: {
+    campaignId: v.id("campaigns"),
     creatorApplicationId: v.optional(v.id("creatorApplications")),
     partnershipId: v.optional(v.id("creatorContracts")),
     creatorId: v.optional(v.id("creators")),
@@ -332,10 +423,10 @@ export const createUpdatePartnership = mutation({
       // Creating new partnership
       const latestCreatorContract = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_creator_and_app", (q) =>
+        .withIndex("by_campaign_and_creator", (q) =>
           q
-            .eq("creatorId", creatorApplication.creatorId)
-            .eq("appId", creatorApplication.appId),
+            .eq("campaignId", args.campaignId)
+            .eq("creatorId", creatorApplication.creatorId),
         )
         .order("desc")
         .first();
@@ -363,7 +454,17 @@ export const createUpdatePartnership = mutation({
         throw new ConvexError("App not found");
       }
 
+      const campaign = await ctx.db.get(args.campaignId);
+      if (!campaign) {
+        throw new ConvexError("Campaign not found");
+      }
+
+      if (campaign.endDate && args.endDate > campaign.endDate) {
+        throw new ConvexError("End date cannot be after campaign end date");
+      }
+
       const newPartnershipId = await ctx.db.insert("creatorContracts", {
+        campaignId: args.campaignId,
         creatorId: creatorApplication.creatorId,
         appId: creatorApplication.appId,
         status: "pendingApproval",
@@ -424,6 +525,15 @@ export const createUpdatePartnership = mutation({
           );
         }
 
+        const campaign = await ctx.db.get(args.campaignId);
+        if (!campaign) {
+          throw new ConvexError("Campaign not found");
+        }
+
+        if (campaign.endDate && args.endDate > campaign.endDate) {
+          throw new ConvexError("End date cannot be after campaign end date");
+        }
+
         await ctx.db.patch(args.partnershipId, {
           startDate: args.startDate,
           endDate: args.endDate,
@@ -437,8 +547,8 @@ export const createUpdatePartnership = mutation({
       } else {
         // create new partnership (case: create invite creator manually)
         // TODO: add potential custom message
-        if (!args.creatorId || !args.appId) {
-          throw new ConvexError("Creator ID and app ID are required");
+        if (!args.creatorId || !args.campaignId) {
+          throw new ConvexError("Creator ID and campaign ID are required");
         }
 
         const creator = await ctx.db.get(args.creatorId);
@@ -473,11 +583,12 @@ export const createUpdatePartnership = mutation({
         // check if creator already has an active partnership for this app
         const existingPartnership = await ctx.db
           .query("creatorContracts")
-          .withIndex("by_creator_and_app", (q) =>
+          .withIndex("by_campaign_and_creator", (q) =>
             q
-              .eq("creatorId", args.creatorId as Id<"creators">)
-              .eq("appId", args.appId as Id<"apps">),
+              .eq("campaignId", args.campaignId as Id<"campaigns">)
+              .eq("creatorId", args.creatorId as Id<"creators">),
           )
+          .order("desc")
           .first();
 
         if (existingPartnership?.status === "active") {
@@ -501,14 +612,20 @@ export const createUpdatePartnership = mutation({
           );
         }
 
-        const app = await ctx.db.get(args.appId);
+        const campaign = await ctx.db.get(args.campaignId);
+        if (!campaign) {
+          throw new ConvexError("Campaign not found");
+        }
+
+        const app = await ctx.db.get(campaign.appId);
         if (!app) {
           throw new ConvexError("App not found");
         }
 
         await ctx.db.insert("creatorContracts", {
           creatorId: args.creatorId,
-          appId: args.appId,
+          appId: campaign.appId,
+          campaignId: args.campaignId,
           status: "pendingApproval",
           startDate: args.startDate,
           endDate: args.endDate,
@@ -571,6 +688,10 @@ export const approvePartnership = mutation({
 
     if (partnership.status !== "pendingApproval") {
       throw new ConvexError("Partnership is not pending approval");
+    }
+
+    if (partnership.endDate && partnership.endDate < Date.now()) {
+      throw new ConvexError("Partnership has already ended");
     }
 
     if (userId !== creator.userId) {
@@ -656,8 +777,18 @@ export const getPartnership = query({
       throw new ConvexError("Partnership not found");
     }
 
+    const campaign = await ctx.db.get(
+      partnership.campaignId as Id<"campaigns">,
+    );
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
     const creator = await ctx.db.get(partnership.creatorId);
     const app = await ctx.db.get(partnership.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
 
     if (!creator) {
       throw new ConvexError("Creator not found");
@@ -716,14 +847,22 @@ export const getPartnership = query({
       partnership.documents = documents;
     }
 
+    const appLogo: string = await ctx.runQuery(internal.helpers.getAppLogo, {
+      ...app,
+    });
+
     return {
       partnership,
+      campaign,
       creator: {
         creatorId: creator._id,
         ...creator,
         ...creatorInfo,
       },
-      app,
+      app: {
+        ...app,
+        logo: appLogo,
+      },
       founder,
     };
   },
@@ -747,26 +886,13 @@ export const addDocumentToPartnership = mutation({
       throw new ConvexError("Partnership not found");
     }
 
-    // Check if user is authorized (app founder)
-    const isAppFounder = await ctx.db
-      .query("appFounders")
-      .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", partnership.appId),
-      )
-      .first();
-
-    if (!isAppFounder) {
-      throw new ConvexError(
-        "You are not authorized to modify this partnership",
-      );
-    }
-
     // Add the document to the partnership
     const existingDocs = partnership.documents || [];
     const newDoc = {
       name: args.name,
       url: args.url,
       uploadedDate: Date.now(),
+      uploadedBy: userId,
     };
 
     await ctx.db.patch(args.partnershipId, {
@@ -843,16 +969,18 @@ export const removeDocumentFromPartnership = mutation({
       )
       .first();
 
-    if (!isAppFounder) {
-      throw new ConvexError(
-        "You are not authorized to modify this partnership",
-      );
-    }
     // Remove the document from the partnership
     const existingDocs = partnership.documents || [];
     const docToRemove = existingDocs.find(
       (doc) => doc.name === args.documentName,
     );
+
+    if (docToRemove?.uploadedBy !== userId && !isAppFounder) {
+      throw new ConvexError(
+        "You can only delete files that you have uploaded yourself",
+      );
+    }
+
     const updatedDocs = existingDocs.filter(
       (doc) => doc.name !== args.documentName,
     );
@@ -888,15 +1016,15 @@ export const getPartnershipHistoricalPerformance = query({
       throw new ConvexError("Contract not found");
     }
 
-    const isAppFounderOrAppCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
+    const isCampaignFounderOrCampaignCreator = await ctx.runQuery(
+      api.helpers.isCampaignFounderOrCampaignCreator,
       {
         accountType: args.accountType,
-        appId: contract.appId,
+        campaignId: contract.campaignId,
       },
     );
 
-    if (!isAppFounderOrAppCreator) {
+    if (!isCampaignFounderOrCampaignCreator) {
       throw new ConvexError("Unauthorized");
     }
 
@@ -910,10 +1038,28 @@ export const getPartnershipHistoricalPerformance = query({
       )
       .collect();
 
+    const unpublishedVideos = await ctx.db
+      .query("creatorVideoProjects")
+      .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+      .collect();
+
+    const unpublishedVideosWithVersions = await Promise.all(
+      unpublishedVideos.map(async (video) => {
+        const versions = await ctx.db
+          .query("creatorVideoVersion")
+          .withIndex("by_project", (q) => q.eq("projectId", video._id))
+          .collect();
+        return { ...video, versions };
+      }),
+    );
+
+    console.log(unpublishedVideosWithVersions);
+
     const videoRequirements = calculateVideoRequirements(contract, videos);
 
     return {
       videos,
+      unpublishedVideosWithVersions,
       contract,
       totalRequiredVideos: videoRequirements?.totalRequired ?? null,
       postsLeft: videoRequirements?.postsLeft ?? null,

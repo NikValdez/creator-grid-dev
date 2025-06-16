@@ -21,10 +21,10 @@ export const getPaginatedCreatorVideoProjects = query({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
+      api.helpers.isCampaignFounderOrCampaignCreator,
       {
         accountType: args.accountType,
-        appId: contract.appId,
+        campaignId: contract.campaignId,
       },
     );
 
@@ -58,6 +58,8 @@ export const getPaginatedCreatorVideoProjects = query({
 
       projectInfo.push({
         projectId: project._id,
+        contractId: project.contractId,
+        contractVideoId: project.contractVideoId,
         status: versions[versions.length - 1].status,
         title: project.title,
         versions: versionsWithUrls,
@@ -88,8 +90,8 @@ export const createCreatorVideoProject = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -133,8 +135,8 @@ export const deleteCreatorVideoProject = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
     if (!isAppFounderOrCreator) {
       throw new ConvexError("Unauthorized");
@@ -212,8 +214,8 @@ export const getProjectVersions = query({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -252,8 +254,8 @@ export const getVersionComments = query({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -353,8 +355,8 @@ export const addVersionComment = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -447,8 +449,8 @@ export const deleteVersionComment = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -506,8 +508,8 @@ export const editVersionComment = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -553,8 +555,8 @@ export const submitVersionForReview = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -682,8 +684,8 @@ export const uploadNewVersion = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {
@@ -716,6 +718,12 @@ export const uploadNewVersion = mutation({
       .query("creatorVideoVersion")
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
       .collect();
+
+    if (versions.some((v) => v.status === "approved")) {
+      throw new ConvexError(
+        "Video Project has already been approved, please create a new project",
+      );
+    }
 
     if (versions.length) {
       await ctx.db.insert("creatorVideoVersion", {
@@ -771,8 +779,8 @@ export const updateVersionStatus = mutation({
     }
 
     const isAppFounderOrCreator = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
-      { accountType: args.accountType, appId: contract.appId },
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
     );
 
     if (!isAppFounderOrCreator) {

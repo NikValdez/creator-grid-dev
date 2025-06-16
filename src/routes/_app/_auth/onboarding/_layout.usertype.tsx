@@ -7,6 +7,7 @@ import { Route as AppOnboardingRoute } from "@/routes/_app/_auth/onboarding/_lay
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import { Route as PartnershipsApplyRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
+import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { api } from "@cvx/_generated/api";
 import { useSignOut } from "@/utils/misc";
 
@@ -30,7 +31,11 @@ export default function OnboardingUserType() {
 
   useEffect(() => {
     if (user?.creator) {
-      navigate({ to: PartnershipsApplyRoute.fullPath });
+      if (user.creatorPartnerships.some((p) => p.status === "active")) {
+        navigate({ to: PartnershipsRoute.fullPath });
+      } else {
+        navigate({ to: PartnershipsApplyRoute.fullPath });
+      }
     }
   }, [user]);
 

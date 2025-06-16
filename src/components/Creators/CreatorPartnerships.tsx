@@ -1,9 +1,9 @@
-import { Doc, Id } from "@cvx/_generated/dataModel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate, getStatusColor } from "@/utils/format";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
+import { Doc } from "@cvx/_generated/dataModel";
 import { Loader2 } from "lucide-react";
 import { Route as PartnershipIdRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { api } from "@cvx/_generated/api";
@@ -12,35 +12,18 @@ import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
 
-interface BasePartnership {
-  _id: string;
-  _creationTime: number;
-  appId: Id<"apps">;
-  app: Doc<"apps"> | null;
-  type: string;
-}
+// Type definitions for partnership data
+type PartnershipContract = Doc<"creatorContracts"> & {
+  type: "contract";
+  campaign: Doc<"campaigns"> | null;
+};
 
-interface Contract extends BasePartnership {
-  startDate: number;
-  endDate: number;
-  status: "active" | "completed" | "terminated" | "pendingApproval";
-  currency: string;
-  requiredVideoCount?: number;
-  flatFeePerVideo?: number;
-  perViewPayment?: number;
-  minimumViewsRequiredPerVideo?: number;
-  maximumPaymentCapPerVideo?: number;
-}
+type PartnershipApplication = Doc<"creatorApplications"> & {
+  type: "application";
+  campaign: Doc<"campaigns"> | null;
+};
 
-interface Application extends BasePartnership {
-  status: "pending" | "approved" | "rejected";
-  message?: string;
-  links?: string[];
-  respondedAt?: number;
-  rejectionReason?: string;
-}
-
-type Partnership = Contract | Application;
+type Partnership = PartnershipContract | PartnershipApplication;
 
 export default function CreatorPartnerships() {
   const navigate = useNavigate();
@@ -78,7 +61,7 @@ export default function CreatorPartnerships() {
 
   const handlePartnershipClick = (partnership: Partnership) => {
     if (
-      "status" in partnership &&
+      partnership.type === "application" &&
       (partnership.status === "rejected" || partnership.status === "pending")
     ) {
       navigate({
@@ -106,14 +89,17 @@ export default function CreatorPartnerships() {
           <thead className="border-b border-border bg-secondary">
             <tr>
               <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                App Name
+                App Campaign
               </th>
               <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                {items?.[0] && "startDate" in items[0]
+                Campaign Type
+              </th>
+              <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                {items?.[0] && items[0].type === "contract"
                   ? "Start Date"
                   : "Application Date"}
               </th>
-              {items?.[0] && "endDate" in items[0] && (
+              {items?.[0] && items[0].type === "contract" && (
                 <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                   End Date
                 </th>
@@ -126,30 +112,49 @@ export default function CreatorPartnerships() {
           <tbody className="divide-y divide-border">
             {status === "LoadingFirstPage" ? (
               <tr>
-                <td colSpan={4} className="px-6 py-4 text-center">
+                <td colSpan={5} className="px-6 py-4 text-center">
                   <Loader2 className="animate-spin" />
                 </td>
               </tr>
             ) : items && items.length > 0 ? (
-              items.map((item) => (
+              items.map((item: Partnership) => (
                 <tr
                   key={item._id}
                   className="cursor-pointer hover:bg-secondary/50"
                   onClick={() => handlePartnershipClick(item)}
                 >
                   <td className="px-6 py-4 text-sm text-primary">
-                    {item.app?.name || "Unknown App"}
+                    {item.campaign?.name || "Unknown Campaign"}
+                  </td>
+                  <td className="px-6 py-4 text-sm text-primary">
+                    {item.campaign?.type ? (
+                      <span
+                        className={`px-2 py-1 text-xs font-medium rounded-full ${
+                          item.campaign.type === "CiR"
+                            ? "bg-blue-500/10 text-blue-500"
+                            : "bg-purple-500/10 text-purple-500"
+                        }`}
+                      >
+                        {item.campaign.type === "CiR"
+                          ? "Creator in Residence"
+                          : "Influencer"}
+                      </span>
+                    ) : (
+                      <span className="text-primary/60 text-xs">
+                        Unknown Type
+                      </span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-sm text-primary">
                     {formatDate(
                       new Date(
-                        "startDate" in item
+                        item.type === "contract"
                           ? item.startDate
                           : item._creationTime,
                       ).toISOString(),
                     )}
                   </td>
-                  {"endDate" in item && (
+                  {item.type === "contract" && (
                     <td className="px-6 py-4 text-sm text-primary">
                       {formatDate(new Date(item.endDate).toISOString())}
                     </td>
@@ -158,9 +163,8 @@ export default function CreatorPartnerships() {
                     <span
                       className={cn("font-medium", getStatusColor(item.status))}
                     >
-                      {"status" in item &&
-                      item.status === "pendingApproval" &&
-                      "startDate" in item
+                      {item.status === "pendingApproval" &&
+                      item.type === "contract"
                         ? "Pending Your Approval"
                         : item.status
                             .split("_")
@@ -176,7 +180,7 @@ export default function CreatorPartnerships() {
             ) : (
               <tr>
                 <td
-                  colSpan={4}
+                  colSpan={5}
                   className="px-6 py-4 text-center text-primary/60"
                 >
                   No items found
@@ -218,7 +222,9 @@ export default function CreatorPartnerships() {
               Apply for Partnership
             </Button>
           </div>
-          {renderTable(contracts, contractsStatus, () => loadMoreContracts(10))}
+          {renderTable(contracts as Partnership[], contractsStatus, () =>
+            loadMoreContracts(10),
+          )}
         </div>
       </div>
     );
@@ -235,7 +241,7 @@ export default function CreatorPartnerships() {
               Apply for Partnership
             </Button>
           </div>
-          {renderTable(applications, applicationsStatus, () =>
+          {renderTable(applications as Partnership[], applicationsStatus, () =>
             loadMoreApplications(10),
           )}
         </div>
@@ -262,14 +268,16 @@ export default function CreatorPartnerships() {
           </TabsList>
 
           <TabsContent value="contracts" className="mt-0">
-            {renderTable(contracts, contractsStatus, () =>
+            {renderTable(contracts as Partnership[], contractsStatus, () =>
               loadMoreContracts(10),
             )}
           </TabsContent>
 
           <TabsContent value="applications" className="mt-0">
-            {renderTable(applications, applicationsStatus, () =>
-              loadMoreApplications(10),
+            {renderTable(
+              applications as Partnership[],
+              applicationsStatus,
+              () => loadMoreApplications(10),
             )}
           </TabsContent>
         </Tabs>

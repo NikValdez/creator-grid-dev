@@ -8,15 +8,15 @@ export const getChatMessages = query({
   args: {
     accountType: v.union(v.literal("creator"), v.literal("founder")),
     creatorId: v.id("creators"),
-    appId: v.id("apps"),
+    campaignId: v.id("campaigns"),
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
     const isAuthorized = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
+      api.helpers.isCampaignFounderOrCampaignCreator,
       {
         accountType: args.accountType,
-        appId: args.appId,
+        campaignId: args.campaignId,
       },
     );
 
@@ -26,8 +26,8 @@ export const getChatMessages = query({
 
     const messages = await ctx.db
       .query("chatMessages")
-      .withIndex("by_creator_and_app", (q) =>
-        q.eq("creatorId", args.creatorId).eq("appId", args.appId),
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaignId).eq("creatorId", args.creatorId),
       )
       .paginate(args.paginationOpts);
 
@@ -39,15 +39,15 @@ export const sendMessage = mutation({
   args: {
     accountType: v.union(v.literal("creator"), v.literal("founder")),
     creatorId: v.id("creators"),
-    appId: v.id("apps"),
+    campaignId: v.id("campaigns"),
     message: v.string(),
   },
   handler: async (ctx, args) => {
     const founderOrCreatorId = await ctx.runQuery(
-      api.helpers.isAppFounderOrAppCreator,
+      api.helpers.isCampaignFounderOrCampaignCreator,
       {
         accountType: args.accountType,
-        appId: args.appId,
+        campaignId: args.campaignId,
       },
     );
 
@@ -55,7 +55,11 @@ export const sendMessage = mutation({
       throw new ConvexError("Unauthorized");
     }
 
-    const app = await ctx.db.get(args.appId);
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+    const app = await ctx.db.get(campaign.appId);
     if (!app) {
       throw new ConvexError("App not found");
     }
@@ -71,22 +75,23 @@ export const sendMessage = mutation({
     // Get the last message sent in this chat
     const lastMessage = await ctx.db
       .query("chatMessages")
-      .withIndex("by_creator_and_app", (q) =>
-        q.eq("creatorId", args.creatorId).eq("appId", args.appId),
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaignId).eq("creatorId", args.creatorId),
       )
       .order("desc")
       .first();
 
     await ctx.db.insert("chatMessages", {
       creatorId: args.creatorId,
-      appId: args.appId,
+      campaignId: args.campaignId,
+      appId: campaign.appId,
       senderId: founderOrCreatorId,
       message: args.message,
     });
 
     const founders = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .withIndex("by_app", (q) => q.eq("appId", campaign.appId))
       .collect();
 
     if (args.accountType === "creator") {
@@ -96,14 +101,15 @@ export const sendMessage = mutation({
           message: `You have a new chat message from ${creatorInfo.name}`,
           redirectTo: `${process.env.SITE_URL}/creators/${args.creatorId}`,
           isRead: false,
-          appId: args.appId,
+          campaignId: args.campaignId,
+          appId: campaign.appId,
         });
       }
     } else {
       const partnershipContract = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_creator_and_app", (q) =>
-          q.eq("creatorId", args.creatorId).eq("appId", args.appId),
+        .withIndex("by_campaign_and_creator", (q) =>
+          q.eq("campaignId", args.campaignId).eq("creatorId", args.creatorId),
         )
         .order("desc")
         .first();

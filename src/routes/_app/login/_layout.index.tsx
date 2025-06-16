@@ -47,7 +47,7 @@ function Login() {
     if (!isLoading && isAuthenticated && !creatorId && !appId) {
       if (user.creator) {
         setCreatorId(user.creator._id);
-        if (!user.creatorPartnerships.length) {
+        if (!user.creatorPartnerships.some((p) => p.status === "active")) {
           navigate({ to: PartnershipsRoute.fullPath });
         } else {
           navigate({ to: DashboardRoute.fullPath });

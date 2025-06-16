@@ -242,10 +242,11 @@ function CreatorInvitePage() {
 
             <form
               className="mb-4 flex w-full flex-col items-start gap-1"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                verificationForm.handleSubmit();
+                await verificationForm.handleSubmit();
+                window.location.reload();
               }}
             >
               <div className="flex w-full flex-col gap-1.5">
@@ -584,6 +585,11 @@ function CreatorInvitePage() {
             Contract Terms
           </h2>
           <div className="space-y-3 rounded-lg border border-border bg-secondary/50 p-6">
+            <div className="flex justify-between">
+              <span className="font-medium">Campaign:</span>
+              <span>{invite.campaignName}</span>
+            </div>
+
             <div className="flex justify-between">
               <span className="font-medium">Contract Period:</span>
               <span>

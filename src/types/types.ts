@@ -29,6 +29,8 @@ export interface VideoVersion {
 
 export interface VideoProject {
   projectId: Id<"creatorVideoProjects">;
+  contractId: Id<"creatorContracts">;
+  contractVideoId?: Id<"contractVideos">;
   status: "draft" | "review" | "approved" | "needs_revision";
   title: string;
   versions: VideoVersion[];

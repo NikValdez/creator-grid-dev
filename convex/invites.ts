@@ -310,7 +310,7 @@ export const removeTeamMember = mutation({
 
 export const inviteCreator = mutation({
   args: {
-    appId: v.id("apps"),
+    campaignId: v.id("campaigns"),
     emails: v.array(v.string()),
     startDate: v.number(),
     endDate: v.number(),
@@ -361,7 +361,16 @@ export const inviteCreator = mutation({
       throw new ConvexError("Invitor not found");
     }
 
-    const app = await ctx.db.get(args.appId);
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    if (campaign.status === "ended") {
+      throw new ConvexError("Campaign has ended");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
     if (!app) {
       throw new ConvexError("App not found");
     }
@@ -370,7 +379,7 @@ export const inviteCreator = mutation({
     const userIsAppAdmin = await ctx.db
       .query("appFounders")
       .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId),
+        q.eq("userId", userId).eq("appId", app._id),
       )
       .first();
 
@@ -383,14 +392,14 @@ export const inviteCreator = mutation({
         // Check if there's already a pending invite for this email and app
         const existingInvite = await ctx.db
           .query("creatorInvites")
-          .withIndex("by_invitee_email_and_app", (q) =>
-            q.eq("inviteeEmail", email).eq("appId", args.appId),
+          .withIndex("by_invitee_email_and_campaign", (q) =>
+            q.eq("inviteeEmail", email).eq("campaignId", args.campaignId),
           )
           .first();
 
         if (existingInvite && existingInvite.status === "pending") {
           throw new ConvexError(
-            `Creator ${email} already has a pending invite for this app`,
+            `Creator ${email} already has a pending invite for this campaign`,
           );
         }
 
@@ -410,15 +419,19 @@ export const inviteCreator = mutation({
             // Check for existing contract
             const existingContract = await ctx.db
               .query("creatorContracts")
-              .withIndex("by_creator_and_app", (q) =>
-                q.eq("creatorId", creator._id).eq("appId", args.appId),
+              .withIndex("by_campaign_and_creator", (q) =>
+                q
+                  .eq("campaignId", args.campaignId)
+                  .eq("creatorId", creator._id),
               )
               .first();
 
             const existingApplication = await ctx.db
               .query("creatorApplications")
-              .withIndex("by_creator_and_app", (q) =>
-                q.eq("creatorId", creator._id).eq("appId", args.appId),
+              .withIndex("by_campaign_and_creator", (q) =>
+                q
+                  .eq("campaignId", args.campaignId)
+                  .eq("creatorId", creator._id),
               )
               .first();
 
@@ -427,7 +440,7 @@ export const inviteCreator = mutation({
               existingApplication.status === "pending"
             ) {
               throw new ConvexError(
-                `Creator ${email} already has an application for this app, please review it.`,
+                `Creator ${email} already has an application for this campaign, please review it.`,
               );
             }
 
@@ -437,7 +450,7 @@ export const inviteCreator = mutation({
                 existingContract.status === "pendingApproval")
             ) {
               throw new ConvexError(
-                `Creator ${email} already has an active partnership for this app`,
+                `Creator ${email} already has an active partnership for this campaign`,
               );
             }
           }
@@ -446,7 +459,8 @@ export const inviteCreator = mutation({
         const inviteId = await ctx.db.insert("creatorInvites", {
           invitorId: userId,
           inviteeEmail: email,
-          appId: args.appId,
+          campaignId: args.campaignId,
+          appId: app._id,
           status: "pending",
           startDate: args.startDate,
           endDate: args.endDate,
@@ -540,10 +554,22 @@ export const acceptOrRejectCreatorInvite = mutation({
         }
       }
 
+      const campaign = await ctx.db.get(
+        creatorInvite.campaignId as Id<"campaigns">,
+      );
+      if (!campaign) {
+        throw new ConvexError("Campaign not found");
+      }
+
+      if (campaign.status === "ended") {
+        throw new ConvexError("Campaign has ended");
+      }
+
       // Create the creator contract
       await ctx.db.insert("creatorContracts", {
         creatorId: creator._id,
-        appId: creatorInvite.appId,
+        campaignId: creatorInvite.campaignId,
+        appId: campaign.appId,
         status: "active", // Automatically active since founder pre-approved
         startDate: creatorInvite.startDate,
         endDate: creatorInvite.endDate,
@@ -554,11 +580,11 @@ export const acceptOrRejectCreatorInvite = mutation({
       });
 
       // Notify app founders
-      const app = await ctx.db.get(creatorInvite.appId);
+      const app = await ctx.db.get(campaign.appId);
       if (app) {
         const founders = await ctx.db
           .query("appFounders")
-          .withIndex("by_app", (q) => q.eq("appId", creatorInvite.appId))
+          .withIndex("by_app", (q) => q.eq("appId", campaign.appId))
           .collect();
 
         const founderEmails: string[] = [];
@@ -597,11 +623,18 @@ export const acceptOrRejectCreatorInvite = mutation({
         respondedAt: Date.now(),
       });
 
-      const app = await ctx.db.get(creatorInvite.appId);
+      const campaign = await ctx.db.get(
+        creatorInvite.campaignId as Id<"campaigns">,
+      );
+      if (!campaign) {
+        throw new ConvexError("Campaign not found");
+      }
+
+      const app = await ctx.db.get(campaign.appId);
       if (app) {
         const founders = await ctx.db
           .query("appFounders")
-          .withIndex("by_app", (q) => q.eq("appId", creatorInvite.appId))
+          .withIndex("by_app", (q) => q.eq("appId", campaign.appId))
           .collect();
 
         const founderEmails: string[] = [];
@@ -668,7 +701,18 @@ export const getCreatorInvites = query({
       .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
       .collect();
 
-    return invites;
+    // For each invite, fetch the campaign name and attach it
+    const invitesWithCampaignName = await Promise.all(
+      invites.map(async (invite) => {
+        const campaign = await ctx.db.get(invite.campaignId as Id<"campaigns">);
+        return {
+          ...invite,
+          campaignName: campaign?.name,
+        };
+      }),
+    );
+
+    return invitesWithCampaignName;
   },
 });
 
@@ -696,12 +740,14 @@ export const getCreatorInvitesForUser = query({
       invites.map(async (invite) => {
         const app = await ctx.db.get(invite.appId);
         const invitor = await ctx.db.get(invite.invitorId);
+        const campaign = await ctx.db.get(invite.campaignId as Id<"campaigns">);
         return {
           ...invite,
           appName: app?.name,
           appDescription: app?.description,
           invitorName: invitor?.name,
           invitorEmail: invitor?.email,
+          campaignName: campaign?.name,
         };
       }),
     );

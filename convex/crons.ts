@@ -1,5 +1,6 @@
 // add cronjob that runs every hour to update video stats
 
+import { Id } from "./_generated/dataModel";
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
@@ -105,6 +106,74 @@ export const autoTrackVideos = internalMutation({
   },
 });
 
+export const updateCreatorContracts = internalMutation({
+  args: {
+    cursor: v.union(v.string(), v.null()),
+    numItems: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const { page, continueCursor, isDone } = await ctx.db
+      .query("creatorContracts")
+      .order("desc")
+      .paginate(args);
+
+    if (page.length === 0) {
+      console.log("No more creator contracts to process");
+      return { processed: 0 };
+    }
+
+    let processedCount = 0;
+    for (const contract of page) {
+      if (contract.status === "active" && contract.endDate) {
+        const endDate = new Date(contract.endDate);
+        const oneDayAfterEnd = new Date(
+          endDate.getTime() + 24 * 60 * 60 * 1000,
+        );
+
+        if (new Date() > oneDayAfterEnd) {
+          await ctx.db.patch(contract._id, {
+            status: "completed",
+          });
+
+          const campaign = await ctx.db.get(
+            contract.campaignId as Id<"campaigns">,
+          );
+
+          if (campaign?.endDate) {
+            const campaignEndDate = new Date(campaign.endDate);
+            const oneDayAfterCampaignEnd = new Date(
+              campaignEndDate.getTime() + 24 * 60 * 60 * 1000,
+            );
+
+            if (
+              campaign?.status !== "ended" &&
+              new Date() > oneDayAfterCampaignEnd
+            ) {
+              await ctx.db.patch(campaign._id, {
+                status: "ended",
+              });
+            }
+          }
+
+          processedCount++;
+        }
+      }
+    }
+
+    //Schedule next batch recursively if not done
+    if (!isDone) {
+      await ctx.scheduler.runAfter(0, internal.crons.updateCreatorContracts, {
+        cursor: continueCursor,
+        numItems: args.numItems,
+      });
+    }
+
+    console.log(`Processed ${processedCount} contracts`);
+
+    return { processed: processedCount };
+  },
+});
+
 export const refreshCreatorAuthTokens = internalMutation({
   args: {
     cursor: v.union(v.string(), v.null()),
@@ -188,6 +257,13 @@ crons.cron(
   "refresh creator auth tokens",
   "0 0 */2 * *", // Run at midnight every 2 days
   internal.crons.refreshCreatorAuthTokens,
+  { cursor: null, numItems: 100 },
+);
+
+crons.cron(
+  "update creator contracts",
+  "0 0 * * *", // Run at midnight every day
+  internal.crons.updateCreatorContracts,
   { cursor: null, numItems: 100 },
 );
 

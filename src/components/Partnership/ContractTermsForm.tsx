@@ -149,12 +149,14 @@ interface ContractTermsFormProps {
   contractData: ContractTermsData;
   onContractDataChange: (data: ContractTermsData) => void;
   showDateFields?: boolean; // Some forms might want to hide dates
+  maxEndDate?: number; // Maximum allowed end date (e.g., campaign end date)
 }
 
 export function ContractTermsForm({
   contractData,
   onContractDataChange,
   showDateFields = true,
+  maxEndDate,
 }: ContractTermsFormProps) {
   // Ensure requiredVideos exists with default values
   const safeRequiredVideos = contractData.requiredVideos || {
@@ -407,10 +409,21 @@ export function ContractTermsForm({
               id="endDate"
               type="date"
               value={new Date(contractData.endDate).toISOString().split("T")[0]}
+              max={
+                maxEndDate
+                  ? new Date(maxEndDate).toISOString().split("T")[0]
+                  : undefined
+              }
               onChange={(e) =>
                 handleBasicChange("endDate", new Date(e.target.value).getTime())
               }
             />
+            {maxEndDate && contractData.endDate > maxEndDate && (
+              <p className="text-xs text-red-500 mt-1">
+                End date cannot be after campaign end date (
+                {new Date(maxEndDate).toLocaleDateString()})
+              </p>
+            )}
           </div>
           <div>
             <Label htmlFor="currency">Currency</Label>

@@ -22,6 +22,7 @@ interface PartnershipTermsDialogProps {
   title?: string;
   description?: string;
   submitButtonText?: string;
+  maxEndDate?: number; // Maximum allowed end date (e.g., campaign end date)
 }
 
 export function PartnershipTermsDialog({
@@ -34,6 +35,7 @@ export function PartnershipTermsDialog({
   title = "Set Contract Terms",
   description = "Set the terms for the partnership contract. The creator will need to approve these terms.",
   submitButtonText = "Send Proposal",
+  maxEndDate,
 }: PartnershipTermsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -47,6 +49,7 @@ export function PartnershipTermsDialog({
             contractData={contractDetails}
             onContractDataChange={onContractDetailsChange}
             showDateFields={true}
+            maxEndDate={maxEndDate}
           />
         </div>
         <DialogFooter>

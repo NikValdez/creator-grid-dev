@@ -20,21 +20,21 @@ interface CreatorChatProps {
     profileImage: string | undefined;
     phone: string | undefined;
   };
-  appId: Id<"apps">;
+  campaignId: Id<"campaigns">;
   className?: string;
   onClose?: () => void;
 }
 
 export function CreatorChat({
   creator,
-  appId,
+  campaignId,
   className,
   onClose,
 }: CreatorChatProps) {
   const { creatorId } = useAccount();
 
-  const app = useQuery(api.apps.getApp, {
-    appId: appId,
+  const campaign = useQuery(api.campaigns.getCampaign, {
+    campaignId: campaignId,
   });
 
   const { results: messages } = usePaginatedQuery(
@@ -42,7 +42,7 @@ export function CreatorChat({
     {
       accountType: creatorId ? "creator" : "founder",
       creatorId: creator.id,
-      appId: appId,
+      campaignId: campaignId,
     },
     {
       initialNumItems: 10,
@@ -61,7 +61,7 @@ export function CreatorChat({
 
     await sendMessage({
       message: newMessage,
-      appId: appId,
+      campaignId: campaignId,
       creatorId: creator.id,
       accountType: creatorId ? "creator" : "founder",
     });
@@ -75,7 +75,7 @@ export function CreatorChat({
     >
       <div className="flex items-center justify-between border-b p-3">
         <h2 className="text-sm font-medium">
-          Chat with {creatorId ? app?.name : creator.name}
+          Chat with {creatorId ? campaign?.app.name : creator.name}
         </h2>
         {onClose && (
           <Button

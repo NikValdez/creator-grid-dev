@@ -8,8 +8,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { Link, Plus } from "lucide-react";
-import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
+import { FileVideo, Link, Loader2, Plus, Target, Upload } from "lucide-react";
+import {
+  Link as RouterLink,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import {
   Select,
   SelectContent,
@@ -17,70 +21,123 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
 import { Route as DiscoverPartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
+import { Route as PartnershipsRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import StatCard from "@/components/Generic/StatCard";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
-import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
 import { useAction } from "convex/react";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
+import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 const NewPostDialog = ({
-  creatorApps,
-  creatorContracts,
+  campaign,
+  contract,
   refetchDashboardData,
 }: {
-  creatorApps: Partial<Doc<"apps">>[] | undefined;
-  creatorContracts:
-    | Array<{
-        contract: {
-          _id: Id<"creatorContracts">;
-          appId: Id<"apps">;
-        };
-        app: {
-          _id: Id<"apps">;
-          name: string;
-        };
-      }>
-    | undefined;
+  campaign: Partial<Doc<"campaigns">> | undefined;
+  contract: Partial<Doc<"creatorContracts">> | undefined;
   refetchDashboardData: () => void;
 }) => {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [url, setUrl] = useState("");
-  const [selectedApp, setSelectedApp] = useState("");
+  const [newProjectTitle, setNewProjectTitle] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadMode, setUploadMode] = useState<"url" | "video">("url");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const createPost = useAction(api.videos.addPartnershipVideo);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Video upload functionality
+  const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+  const { mutateAsync: createProject } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creator_internal_videos.createCreatorVideoProject,
+    ),
+  });
+
+  const { startUpload } = useUploadFiles(generateUploadUrl, {
+    onUploadComplete: async (uploaded) => {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      try {
+        const uploadResponse = uploaded[0].response as {
+          storageId: Id<"_storage">;
+        };
+
+        const projectId = await createProject({
+          contractId: contract?._id as Id<"creatorContracts">,
+          accountType: "creator",
+          videoStorageId: uploadResponse.storageId,
+          title: newProjectTitle,
+        });
+
+        toast({
+          title: "Video project created",
+          description: "Your video has been uploaded and is ready for review",
+        });
+
+        // Navigate to the partnership videos tab
+        navigate({
+          to: PartnershipsRoute.fullPath,
+          params: { partnershipId: contract?._id as string },
+          search: { tab: "videos", projectId: projectId },
+        });
+
+        // Reset form
+        setNewProjectTitle("");
+        setUploadMode("url");
+        refetchDashboardData();
+      } catch (error) {
+        console.error("Error creating video project:", error);
+        toast({
+          title: "Error creating video project",
+          description: "There was an error creating your video project",
+          variant: "destructive",
+        });
+      } finally {
+        setIsUploading(false);
+      }
+    },
+    onUploadError: () => {
+      toast({
+        title: "Error uploading video",
+        description: "There was an error uploading your video",
+        variant: "destructive",
+      });
+      setIsUploading(false);
+    },
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedApp || !url) return;
-
-    const contract = creatorContracts?.find(
-      (contract) => contract.app._id === selectedApp,
-    );
-
-    if (!contract) {
-      console.error("No contract found for selected app");
-      return;
-    }
+    if (!url) return;
 
     try {
+      setIsLoading(true);
       await createPost({
         url,
-        contractId: contract.contract._id as Id<"creatorContracts">,
+        contractId: contract?._id as Id<"creatorContracts">,
       });
 
       // Reset form
       setUrl("");
-      setSelectedApp("");
+      setUploadMode("url");
       refetchDashboardData();
     } catch (error) {
       console.error("Failed to create post:", error);
@@ -92,10 +149,39 @@ const NewPostDialog = ({
             : "An error occurred, please make sure you own this content and check if you've linked the social media account to your profile",
         variant: "destructive",
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  if (creatorApps?.length === 0) {
+  const handleVideoUpload = (files: File[]) => {
+    if (!newProjectTitle.trim()) {
+      toast({
+        title: "Missing title",
+        description: "Please provide a title for your video project",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (files.length === 0) {
+      toast({
+        title: "No video selected",
+        description: "Please select a video file to upload",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    startUpload(files);
+  };
+
+  // Check if campaign is active
+  const isCampaignActive = campaign?.status === "active";
+  const isInfluencerCampaign = campaign?.type === "influencer";
+
+  if (!contract || !campaign || !isCampaignActive) {
     return (
       <button
         className={cn(
@@ -103,7 +189,11 @@ const NewPostDialog = ({
           "flex items-center gap-2 cursor-not-allowed opacity-50",
         )}
         disabled
-        title="You need to have at least one app to create a post"
+        title={
+          !contract || !campaign
+            ? "You need to be working on an active campaign to create a post"
+            : "Campaign has ended - cannot add new posts"
+        }
       >
         <Plus className="h-4 w-4" />
         Add New Post
@@ -128,87 +218,487 @@ const NewPostDialog = ({
         <DialogHeader>
           <DialogTitle>Add New Post</DialogTitle>
           <DialogDescription>
-            Add details about your new content post.
+            {isInfluencerCampaign
+              ? "Add a published post URL or upload a video for approval before posting."
+              : "Add details about your new content post."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="url" className="text-sm font-medium text-primary">
-              Post URL
-            </label>
-            <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
-              <Link className="h-4 w-4 text-muted-foreground" />
+
+        {/* Mode Toggle for Influencer Campaigns */}
+        {isInfluencerCampaign && (
+          <div className="flex rounded-lg border border-input p-1">
+            <button
+              type="button"
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                uploadMode === "url"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => setUploadMode("url")}
+            >
+              <Link className="h-4 w-4 mr-2 inline" />
+              Published Post
+            </button>
+            <button
+              type="button"
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                uploadMode === "video"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => setUploadMode("video")}
+            >
+              <Upload className="h-4 w-4 mr-2 inline" />
+              Upload for Approval
+            </button>
+          </div>
+        )}
+
+        {uploadMode === "url" ? (
+          <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <label htmlFor="url" className="text-sm font-medium text-primary">
+                Post URL
+              </label>
+              <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
+                <Link className="h-4 w-4 text-muted-foreground" />
+                <input
+                  id="url"
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  required
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="mt-4">
+              <Button
+                type="submit"
+                disabled={!url || isLoading}
+                className="flex items-center gap-2"
+              >
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                Add Post
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <div className="mt-4 flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-primary">
+                Project Title
+              </label>
               <input
-                id="url"
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://..."
-                className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                required
+                type="text"
+                value={newProjectTitle}
+                onChange={(e) => setNewProjectTitle(e.target.value)}
+                className="w-full px-3 py-2 border border-input rounded-lg bg-background"
+                placeholder="e.g., App Feature Showcase"
               />
             </div>
-          </div>
 
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium text-primary">App</label>
-            <Select value={selectedApp} onValueChange={setSelectedApp}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select an app" />
-              </SelectTrigger>
-              <SelectContent>
-                {creatorApps?.map((app) => (
-                  <SelectItem
-                    key={app._id}
-                    value={app._id as Id<"apps">}
-                    className="hover:bg-primary/10"
-                  >
-                    {app.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-primary">
+                Upload Video
+              </label>
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-input p-6 bg-background">
+                <Upload className="mb-2 h-8 w-8 text-muted-foreground" />
+                <p className="mb-1 text-sm font-medium">Upload your video</p>
+                <p className="mb-4 text-xs text-muted-foreground">
+                  {!newProjectTitle.trim()
+                    ? "Enter a project title to continue"
+                    : "Select a video file to upload for review"}
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length > 0) {
+                      handleVideoUpload(files);
+                    }
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading || !newProjectTitle.trim()}
+                >
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="mr-2 h-4 w-4" />
+                      Select Video
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
           </div>
-
-          <DialogFooter className="mt-4">
-            <button
-              type="submit"
-              disabled={!selectedApp || !url}
-              className={cn(
-                buttonVariants({ variant: "default" }),
-                (!selectedApp || !url) && "opacity-50 cursor-not-allowed",
-              )}
-            >
-              Add Post
-            </button>
-          </DialogFooter>
-        </form>
+        )}
       </DialogContent>
     </Dialog>
   );
 };
 
+const TopPerformersCard = ({ videos }: { videos: Doc<"contractVideos">[] }) => {
+  const calculateMedianAndTopPerformers = (videos: Doc<"contractVideos">[]) => {
+    if (!videos || videos.length === 0) {
+      return {
+        median: 0,
+        topPerformers: [],
+      };
+    }
+
+    // Get all view counts and sort them
+    const viewCounts = videos
+      .map((video) => video.views ?? 0)
+      .filter((views) => views > 0)
+      .sort((a, b) => a - b);
+
+    if (viewCounts.length === 0) {
+      return {
+        median: 0,
+        topPerformers: [],
+      };
+    }
+
+    // Calculate median
+    const median =
+      viewCounts.length % 2 === 0
+        ? (viewCounts[Math.floor(viewCounts.length / 2) - 1] +
+            viewCounts[Math.floor(viewCounts.length / 2)]) /
+          2
+        : viewCounts[Math.floor(viewCounts.length / 2)];
+
+    // Find videos with highest multiples of median
+    const videosWithMultiples = videos
+      .filter((video) => (video.views ?? 0) > 0)
+      .map((video) => ({
+        ...video,
+        multiple: median > 0 ? (video.views ?? 0) / median : 0,
+      }))
+      .sort((a, b) => b.multiple - a.multiple)
+      .slice(0, 5); // Get top 5
+
+    return {
+      median,
+      topPerformers: videosWithMultiples,
+    };
+  };
+
+  const { topPerformers } = calculateMedianAndTopPerformers(videos);
+
+  return (
+    <div className="rounded-lg border border-border bg-card p-6">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-sm font-medium text-primary/60">
+          Top Performers vs Median
+        </h3>
+        <Target className="h-5 w-5 text-primary/60" />
+      </div>
+      <div className="space-y-2">
+        {topPerformers.length > 0 ? (
+          <div className="space-y-2">
+            {topPerformers.map((video) => (
+              <div
+                key={video._id}
+                className="flex items-center justify-between text-sm"
+              >
+                <a
+                  href={video.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline truncate flex-1 mr-2"
+                  title={video.title}
+                >
+                  {truncateText(video.title ?? "No title")}
+                </a>
+                <span className="font-semibold text-primary">
+                  {video.multiple.toFixed(1)}x
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-lg text-primary">No videos</p>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// Simple component for CiR campaigns - just shows published videos
+const SimpleTotalVideosCard = ({
+  publishedCount,
+  logo,
+}: {
+  publishedCount: number;
+  logo?: string;
+}) => {
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-primary/60">Total Videos</h3>
+        {logo ? (
+          <img src={logo} alt="App logo" className="h-6 w-6 rounded-full" />
+        ) : (
+          <FileVideo className="h-5 w-5 text-primary/60" />
+        )}
+      </div>
+      <div className="mt-2">
+        <p className="text-3xl font-semibold text-primary">{publishedCount}</p>
+        <p className="text-sm text-primary/60">published</p>
+      </div>
+    </Card>
+  );
+};
+
+// Custom component for the total videos stat with breakdown (for influencer campaigns)
+const TotalVideosCard = ({
+  publishedCount,
+  videoStatusCounts,
+  logo,
+  onUnpublishedClick,
+}: {
+  publishedCount: number;
+  videoStatusCounts: {
+    draft: number;
+    review: number;
+    approved: number;
+    needs_revision: number;
+  };
+  logo?: string;
+  onUnpublishedClick: () => void;
+}) => {
+  const totalUnpublished = Object.values(videoStatusCounts).reduce(
+    (sum, count) => sum + count,
+    0,
+  );
+  const totalVideos = publishedCount + totalUnpublished;
+
+  const formatStatusLabel = (status: string) => {
+    switch (status) {
+      case "draft":
+        return "Drafts";
+      case "review":
+        return "In Review";
+      case "approved":
+        return "Approved";
+      case "needs_revision":
+        return "To Revise";
+      default:
+        return status;
+    }
+  };
+
+  // Calculate main categories
+  const draftCount = videoStatusCounts.draft;
+  const pendingCount =
+    videoStatusCounts.review +
+    videoStatusCounts.approved +
+    videoStatusCounts.needs_revision;
+
+  // Calculate percentages for the 3-category stacked bar
+  const getMainStatusData = () => {
+    if (totalVideos === 0) return [];
+
+    const statuses = [
+      {
+        key: "published",
+        count: publishedCount,
+        label: "Published",
+        color: "bg-blue-500",
+      },
+      {
+        key: "draft",
+        count: draftCount,
+        label: "In Draft",
+        color: "bg-slate-400",
+      },
+      {
+        key: "pending",
+        count: pendingCount,
+        label: "Pending",
+        color: "bg-amber-500",
+      },
+    ];
+
+    return statuses
+      .filter((status) => status.count > 0)
+      .map((status) => ({
+        ...status,
+        percentage: (status.count / totalVideos) * 100,
+      }));
+  };
+
+  const mainStatusData = getMainStatusData();
+
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-primary/60">
+          Videos:{" "}
+          <span className="font-semibold text-primary">{totalVideos}</span>{" "}
+          total in project
+        </h3>
+        {logo ? (
+          <img src={logo} alt="App logo" className="h-6 w-6 rounded-full" />
+        ) : (
+          <FileVideo className="h-5 w-5 text-primary/60" />
+        )}
+      </div>
+
+      {/* Main Status Categories */}
+      <div className="mt-4 space-y-3">
+        {/* Main categories display */}
+        <div className="grid grid-cols-3 gap-4 text-center">
+          <div>
+            <div className="text-2xl font-semibold text-blue-600">
+              {publishedCount}
+            </div>
+            <div className="text-xs text-primary/60">Published</div>
+          </div>
+          <div>
+            <div className="text-2xl font-semibold text-slate-600">
+              {draftCount}
+            </div>
+            <div className="text-xs text-primary/60">In Draft</div>
+          </div>
+          <div>
+            <div className="text-2xl font-semibold text-amber-600">
+              {pendingCount}
+            </div>
+            <div className="text-xs text-primary/60">Pending</div>
+          </div>
+        </div>
+
+        {/* Horizontal Stacked Bar for main categories */}
+        {totalVideos > 0 && (
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+            {mainStatusData.map((status) => (
+              <div
+                key={status.key}
+                className={`${status.color} transition-all duration-300`}
+                style={{ width: `${status.percentage}%` }}
+                title={`${status.label}: ${status.count} (${status.percentage.toFixed(1)}%)`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Detailed clickable badges */}
+        {totalUnpublished > 0 && (
+          <div className="flex flex-wrap gap-2 pt-2">
+            {Object.entries(videoStatusCounts)
+              .filter(([_, count]) => count > 0)
+              .map(([status, count]) => {
+                const getButtonColor = (status: string) => {
+                  switch (status) {
+                    case "draft":
+                      return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                    case "review":
+                      return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800";
+                    case "approved":
+                      return "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800";
+                    case "needs_revision":
+                      return "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800";
+                    default:
+                      return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700";
+                  }
+                };
+
+                return (
+                  <button
+                    key={status}
+                    onClick={onUnpublishedClick}
+                    className={`
+                      inline-flex items-center justify-between px-3 py-2
+                      rounded-lg border text-xs font-medium
+                      transition-all duration-200 ease-in-out
+                      hover:scale-105 hover:shadow-sm
+                      ${getButtonColor(status)}
+                    `}
+                  >
+                    <span className="truncate">
+                      {formatStatusLabel(status)}
+                    </span>
+                    <span className="ml-2 font-semibold">{count}</span>
+                  </button>
+                );
+              })}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+};
+
 export default function CreatorDashboard() {
-  const { data: creatorApps } = useQuery(
-    convexQuery(api.dashboard.getCreatorApps, {}),
+  const { data: creatorCampaigns } = useQuery(
+    convexQuery(api.dashboard.getCreatorCampaigns, {}),
   );
 
-  // Add state to track selected app
-  const [selectedAppId, setSelectedAppId] = useState<string>("");
+  const navigate = useNavigate();
+  const search = useSearch({ from: "/_app/_auth/dashboard/_layout" });
 
-  // Set default selected app when creatorApps loads
-  const effectiveSelectedApp = selectedAppId || creatorApps?.[0]?._id || "";
-  const selectedApp = creatorApps?.find(
-    (app) => app._id === effectiveSelectedApp,
+  // Get campaign ID from URL search params
+  const selectedCampaignId = search.campaignId;
+
+  // Sort campaigns by status (active first, ended last)
+  const sortedCreatorCampaigns = creatorCampaigns?.sort((a, b) => {
+    if (a.campaign.status === "active" && b.campaign.status !== "active")
+      return -1;
+    if (a.campaign.status !== "active" && b.campaign.status === "active")
+      return 1;
+    return 0;
+  });
+
+  // Set default selected campaign when creatorCampaigns loads
+  const effectiveSelectedCampaign =
+    selectedCampaignId || sortedCreatorCampaigns?.[0]?.campaign._id || "";
+  const selectedCampaign = sortedCreatorCampaigns?.find(
+    (creatorCampaign) =>
+      creatorCampaign?.campaign._id === effectiveSelectedCampaign,
   );
 
   const { data: dashboardData, refetch: refetchDashboardData } = useQuery(
     convexQuery(api.dashboard.getCreatorDashboard, {
-      contractId: selectedApp?.contract._id,
+      contractId: selectedCampaign?.contract._id,
     }),
   );
 
-  const navigate = useNavigate();
+  // Function to handle campaign selection and update URL
+  const handleCampaignChange = (campaignId: string) => {
+    navigate({
+      search: (prev: Record<string, unknown>) => ({ ...prev, campaignId }),
+    });
+  };
+
+  // Handler for unpublished videos click - navigate to videos overview or show message
+  const handleUnpublishedVideosClick = () => {
+    navigate({
+      to: "/partnerships/$partnershipId",
+      params: { partnershipId: selectedCampaign?.contract._id },
+      search: (prev: Record<string, unknown>) => ({
+        ...prev,
+        tab: "videos",
+      }),
+    });
+  };
 
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
@@ -217,89 +707,69 @@ export default function CreatorDashboard() {
         {/* <ContentGoalsCard dashboardData={dashboardData} /> */}
 
         {/* Stats Section */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <StatCard
-            title="Earnings"
+            title="Total Earnings"
             value={formatCurrency(
               (dashboardData?.earningsFlatFee ?? 0) +
                 (dashboardData?.earningsPerVideoBonus ?? 0) +
                 (dashboardData?.earningsCPM ?? 0),
             )}
             subtitle=""
-            logo={selectedApp?.logo}
+            logo={selectedCampaign?.app.logo}
           />
-          {dashboardData?.postsLeft !== null &&
-          dashboardData?.postsLeft !== undefined ? (
-            <div className="rounded-lg border border-border bg-card p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-medium text-primary/60">
-                  Content Progress
-                </h3>
-                {selectedApp?.logo && (
-                  <img
-                    src={selectedApp.logo}
-                    alt={selectedApp.name}
-                    className="h-6 w-6 rounded-full"
-                  />
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-2xl font-bold text-primary">
-                    {dashboardData?.videos.length ?? 0} of{" "}
-                    {dashboardData?.totalRequiredVideos ?? 0}
-                  </span>
-                  <span className="text-sm text-primary/60">
-                    {dashboardData?.totalRequiredVideos
-                      ? Math.round(
-                          ((dashboardData?.videos.length ?? 0) /
-                            dashboardData.totalRequiredVideos) *
-                            100,
-                        )
-                      : 0}
-                    %
-                  </span>
-                </div>
-
-                <div className="w-full bg-secondary rounded-full h-2">
-                  <div
-                    className="bg-primary h-2 rounded-full transition-all duration-300"
-                    style={{
-                      width: `${
-                        dashboardData?.totalRequiredVideos
-                          ? Math.min(
-                              100,
-                              ((dashboardData?.videos.length ?? 0) /
-                                dashboardData.totalRequiredVideos) *
-                                100,
-                            )
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-sm text-primary/60">
-                  <span>Posts completed</span>
-                  <span>{dashboardData?.postsLeft ?? 0} posts left</span>
-                </div>
-              </div>
-            </div>
+          {dashboardData?.campaign?.type === "CiR" ? (
+            <SimpleTotalVideosCard
+              publishedCount={dashboardData?.videos.length ?? 0}
+              logo={selectedCampaign?.app.logo}
+            />
           ) : (
-            <StatCard
-              title="Total Posts"
-              value={dashboardData?.videos.length.toString() ?? "0"}
-              subtitle=""
-              logo={selectedApp?.logo}
+            <TotalVideosCard
+              publishedCount={dashboardData?.videos.length ?? 0}
+              videoStatusCounts={
+                dashboardData?.videoStatusCounts ?? {
+                  draft: 0,
+                  review: 0,
+                  approved: 0,
+                  needs_revision: 0,
+                }
+              }
+              logo={selectedCampaign?.app.logo}
+              onUnpublishedClick={handleUnpublishedVideosClick}
             />
           )}
-          <StatCard
-            title="Days Left Until Contract Ends"
-            value={dashboardData?.daysLeftUntilContractEnds?.toString() ?? "0"}
-            subtitle=""
-            logo={selectedApp?.logo}
-          />
+          <div className="rounded-lg border border-border bg-card p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-primary/60">
+                View Analytics
+              </h3>
+              {selectedCampaign?.app.logo && (
+                <img
+                  src={selectedCampaign.app.logo}
+                  alt={selectedCampaign.app.name}
+                  className="h-6 w-6 rounded-full"
+                />
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-primary/60">Total Views</span>
+                <span className="text-xl font-bold text-primary">
+                  {formatNumber(dashboardData?.totalViews ?? 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-primary/60">
+                  Median Views Per Video
+                </span>
+                <span className="text-xl font-bold text-primary">
+                  {formatNumber(Math.round(dashboardData?.medianViews ?? 0))}
+                </span>
+              </div>
+            </div>
+          </div>
+          <TopPerformersCard videos={dashboardData?.videos ?? []} />
         </div>
 
         {/* Table Section */}
@@ -310,25 +780,41 @@ export default function CreatorDashboard() {
                 Content Overview
               </h2>
             </div>
-            {creatorApps && creatorApps.length > 0 && (
+            {creatorCampaigns && creatorCampaigns.length > 0 && (
               <div className="flex items-center justify-center">
                 <Select
-                  value={effectiveSelectedApp}
-                  onValueChange={setSelectedAppId}
+                  value={effectiveSelectedCampaign}
+                  onValueChange={handleCampaignChange}
                 >
-                  <SelectTrigger className="w-[300px]">
+                  <SelectTrigger className="w-[400px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {creatorApps.map((app) => (
-                      <SelectItem key={app._id} value={app._id}>
-                        <div className="flex items-center gap-2">
+                    {sortedCreatorCampaigns?.map((campaign) => (
+                      <SelectItem
+                        key={campaign.campaign._id}
+                        value={campaign.campaign._id}
+                      >
+                        <div className="flex items-center gap-2 w-full">
                           <img
-                            src={app.logo}
-                            alt={app.name}
+                            src={campaign.app.logo}
+                            alt={campaign.app.name}
                             className="h-6 w-6 rounded-full"
                           />
-                          <span>{app.name}</span>
+                          <span className="flex-1">
+                            {campaign.campaign.name}
+                          </span>
+                          <Badge
+                            className={`ml-2 text-xs ${
+                              campaign.campaign.status === "active"
+                                ? "bg-green-500 text-green-900"
+                                : "bg-red-500 text-red-900"
+                            }`}
+                          >
+                            {campaign.campaign.status === "active"
+                              ? "Active"
+                              : "Ended"}
+                          </Badge>
                         </div>
                       </SelectItem>
                     ))}
@@ -336,25 +822,37 @@ export default function CreatorDashboard() {
                 </Select>
               </div>
             )}
-            <NewPostDialog
-              creatorApps={creatorApps}
-              creatorContracts={creatorApps?.map((app) => ({
-                contract: app.contract,
-                app: app,
-              }))}
-              refetchDashboardData={refetchDashboardData}
-            />
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  navigate({
+                    to: "/partnerships/$partnershipId",
+                    params: { partnershipId: selectedCampaign?.contract._id },
+                  })
+                }
+                disabled={!selectedCampaign?.contract._id}
+                className="flex items-center gap-2"
+              >
+                View Partnership
+              </Button>
+              <NewPostDialog
+                campaign={selectedCampaign?.campaign}
+                contract={selectedCampaign?.contract}
+                refetchDashboardData={refetchDashboardData}
+              />
+            </div>
           </div>
 
           <div className="overflow-x-auto">
             {dashboardData?.videos.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <p className="mb-4 text-lg text-primary/60">
-                  {creatorApps?.length === 0
+                  {creatorCampaigns?.length === 0
                     ? `No existing app partnerships.`
-                    : "No posts yet, start tracking your content"}
+                    : "No published posts yet"}
                 </p>
-                {creatorApps?.length === 0 && (
+                {creatorCampaigns?.length === 0 && (
                   <Button
                     variant="secondary"
                     onClick={() =>
@@ -429,8 +927,9 @@ export default function CreatorDashboard() {
                             className="hover:underline"
                           >
                             {
-                              creatorApps?.find((app) => app._id === post.appId)
-                                ?.name
+                              creatorCampaigns?.find(
+                                (campaign) => campaign.app._id === post.appId,
+                              )?.app.name
                             }
                           </RouterLink>
                         </td>

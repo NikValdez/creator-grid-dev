@@ -6,7 +6,7 @@ import { cn } from "@/utils/misc";
 
 export default function FloatingChat({
   creator,
-  appId,
+  campaignId,
   isChatOpen,
   setIsChatOpen,
 }: {
@@ -18,7 +18,7 @@ export default function FloatingChat({
     profileImage: string | undefined;
     phone: string | undefined;
   };
-  appId: Id<"apps">;
+  campaignId: Id<"campaigns">;
   isChatOpen: boolean;
   setIsChatOpen: (isOpen: boolean) => void;
 }) {
@@ -35,7 +35,7 @@ export default function FloatingChat({
       >
         <CreatorChat
           creator={creator}
-          appId={appId}
+          campaignId={campaignId}
           className="w-96 h-[400px] rounded-lg border shadow-lg bg-background"
           onClose={() => setIsChatOpen(false)}
         />

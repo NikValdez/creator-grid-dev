@@ -21,7 +21,6 @@ export const createApp = mutation({
     // Create the app
     const appId = await ctx.db.insert("apps", {
       ...args,
-      status: "inactive",
     });
 
     // Create the app founder relationship
@@ -44,12 +43,6 @@ export const updateApp = mutation({
     iosAppStoreLink: v.optional(v.string()),
     androidAppStoreLink: v.optional(v.string()),
     testflight: v.optional(v.string()),
-    brief: v.optional(v.string()),
-    budgetCpmMin: v.optional(v.number()),
-    budgetCpmMax: v.optional(v.number()),
-    budgetFlatFeeMin: v.optional(v.number()),
-    budgetFlatFeeMax: v.optional(v.number()),
-    status: v.optional(v.union(v.literal("active"), v.literal("inactive"))),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -79,12 +72,6 @@ export const updateApp = mutation({
       androidAppStoreLink:
         args.androidAppStoreLink ?? existingApp?.androidAppStoreLink,
       testflight: args.testflight ?? existingApp?.testflight,
-      creatorBrief: args.brief ?? existingApp?.creatorBrief,
-      budgetCpmMin: args.budgetCpmMin ?? existingApp?.budgetCpmMin,
-      budgetCpmMax: args.budgetCpmMax ?? existingApp?.budgetCpmMax,
-      budgetFlatFeeMin: args.budgetFlatFeeMin ?? existingApp?.budgetFlatFeeMin,
-      budgetFlatFeeMax: args.budgetFlatFeeMax ?? existingApp?.budgetFlatFeeMax,
-      status: args.status ?? existingApp?.status,
       logo: args.logo ?? existingApp?.logo,
     });
   },

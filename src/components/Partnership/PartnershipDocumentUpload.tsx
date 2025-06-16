@@ -37,6 +37,7 @@ export function PartnershipDocumentUpload({
   const [documentName, setDocumentName] = useState("");
   const [documentUrl, setDocumentUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -72,9 +73,11 @@ export function PartnershipDocumentUpload({
         });
       } finally {
         setIsSubmitting(false);
+        setIsUploading(false);
       }
     },
     onUploadError: () => {
+      setIsUploading(false);
       toast({
         title: "Error uploading document",
         description: "There was an error uploading the document",
@@ -147,27 +150,42 @@ export function PartnershipDocumentUpload({
             <TabsContent value="upload" className="mt-0">
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-6">
-                  <Upload className="mb-2 h-8 w-8 text-primary/60" />
-                  <p className="mb-1 text-sm font-medium">Upload a file</p>
-                  <p className="mb-4 text-xs text-primary/60">
-                    Drag and drop or click to select
-                  </p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const files = Array.from(e.target.files || []);
-                      if (files.length === 0) return;
-                      startUpload(files);
-                    }}
-                  />
-                  <Button
-                    variant="outline"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Select File
-                  </Button>
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="mb-2 h-8 w-8 animate-spin text-primary/60" />
+                      <p className="mb-1 text-sm font-medium">
+                        Uploading file...
+                      </p>
+                      <p className="mb-4 text-xs text-primary/60">
+                        Please wait while we process your file
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="mb-2 h-8 w-8 text-primary/60" />
+                      <p className="mb-1 text-sm font-medium">Upload a file</p>
+                      <p className="mb-4 text-xs text-primary/60">
+                        Drag and drop or click to select
+                      </p>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files || []);
+                          if (files.length === 0) return;
+                          setIsUploading(true);
+                          startUpload(files);
+                        }}
+                      />
+                      <Button
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        Select File
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             </TabsContent>

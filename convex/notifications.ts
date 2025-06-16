@@ -16,11 +16,21 @@ export const getPaginatedNotifications = query({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
-      throw new ConvexError("Not authenticated");
+      console.error("Not authenticated");
+      return {
+        page: [],
+        isDone: true,
+        continueCursor: "",
+      };
     }
 
     if (!args.creatorId && !args.appId) {
-      throw new ConvexError("Either creatorId or appId must be provided");
+      console.error("Either creatorId or appId must be provided");
+      return {
+        page: [],
+        isDone: true,
+        continueCursor: "",
+      };
     }
 
     let notifications: PaginationResult<Doc<"notifications">> = {

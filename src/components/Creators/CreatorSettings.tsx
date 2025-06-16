@@ -69,8 +69,8 @@ function VideoTrackingModal({
   handle,
   onStartTracking,
 }: VideoTrackingModalProps) {
-  const { data: creatorApps } = useQuery(
-    convexQuery(api.dashboard.getCreatorApps, {}),
+  const { data: creatorCampaigns } = useQuery(
+    convexQuery(api.dashboard.getCreatorCampaigns, {}),
   );
 
   const handleSelectContract = (contractId: Id<"creatorContracts">) => {
@@ -80,7 +80,7 @@ function VideoTrackingModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[80vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Start Automatic Video Tracking</DialogTitle>
           <DialogDescription>
@@ -91,47 +91,56 @@ function VideoTrackingModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          {creatorApps && creatorApps.length > 0 ? (
-            creatorApps.map((app) => (
-              <div
-                key={app._id}
-                className="border border-border rounded-lg p-4"
-              >
-                <div className="flex items-center gap-3 mb-2">
-                  <img
-                    src={app.logo}
-                    alt={app.name}
-                    className="h-8 w-8 rounded-full"
-                  />
-                  <div>
-                    <h3 className="font-medium text-primary">{app.name}</h3>
-                    <p className="text-sm text-primary/60">
-                      Contract ends{" "}
-                      {new Date(app.contract.endDate).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  onClick={() => handleSelectContract(app.contract._id)}
-                  className="w-full"
-                  size="sm"
+        <div className="space-y-3 overflow-y-auto flex-1 min-h-0 scrollbar-hide">
+          {creatorCampaigns &&
+          creatorCampaigns.filter(
+            (campaign) => campaign.campaign.type === "CiR",
+          ).length > 0 ? (
+            creatorCampaigns
+              .filter((campaign) => campaign.campaign.type === "CiR")
+              .map((campaign) => (
+                <div
+                  key={campaign.contract._id}
+                  className="border border-border rounded-lg p-4"
                 >
-                  Track videos for this partnership
-                </Button>
-              </div>
-            ))
+                  <div className="flex items-center gap-3 mb-2">
+                    <img
+                      src={campaign.app.logo}
+                      alt={campaign.app.name}
+                      className="h-8 w-8 rounded-full"
+                    />
+                    <div>
+                      <h3 className="font-medium text-primary">
+                        {campaign.campaign.name}
+                      </h3>
+                      <p className="text-sm text-primary/60">
+                        Contract ends{" "}
+                        {new Date(
+                          campaign.contract.endDate,
+                        ).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    onClick={() => handleSelectContract(campaign.contract._id)}
+                    className="w-full"
+                    size="sm"
+                  >
+                    Track videos for this campaign
+                  </Button>
+                </div>
+              ))
           ) : (
             <div className="text-center py-6">
               <p className="text-primary/60">
-                No active partnerships found. You need an active partnership to
-                track videos.
+                No active Creator in Residence (CiR) campaigns found. Video
+                tracking is only available for CiR partnerships.
               </p>
             </div>
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex-shrink-0">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
@@ -263,8 +272,8 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
       userId: user._id,
     }),
   );
-  const { data: creatorApps } = useQuery(
-    convexQuery(api.dashboard.getCreatorApps, {}),
+  const { data: creatorCampaigns } = useQuery(
+    convexQuery(api.dashboard.getCreatorCampaigns, {}),
   );
   const { mutateAsync: updateUserImage } = useMutation({
     mutationFn: useConvexMutation(api.app.updateUserImage),
@@ -320,8 +329,10 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
 
   // Helper function to get app name from contract ID
   const getAppNameFromContractId = (contractId: Id<"creatorContracts">) => {
-    const app = creatorApps?.find((app) => app.contract._id === contractId);
-    return app?.name || "Unknown App";
+    const campaign = creatorCampaigns?.find(
+      (campaign) => campaign.contract._id === contractId,
+    );
+    return campaign?.campaign.name || "Unknown Campaign";
   };
 
   // Update local state immediately but debounce the API call
@@ -475,10 +486,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             className="group relative flex cursor-pointer overflow-hidden rounded-full transition active:scale-95"
           >
             <img
-              src={
-                user.avatarUrl ??
-                `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
-              }
+              src={user.avatarUrl}
               className="h-20 w-20 rounded-full object-cover"
               alt={user.name ?? user.email}
             />

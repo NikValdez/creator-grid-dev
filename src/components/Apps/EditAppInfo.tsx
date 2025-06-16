@@ -104,13 +104,7 @@ export default function EditAppInfo({
 
       await updateApp({
         appId,
-        brief: value.brief,
         testflight: value.testflight,
-        budgetCpmMin: Number(value.budgetCpmMin),
-        budgetCpmMax: Number(value.budgetCpmMax),
-        budgetFlatFeeMin: Number(value.budgetFlatFeeMin),
-        budgetFlatFeeMax: Number(value.budgetFlatFeeMax),
-        status: "active",
       });
 
       if (editingApp) {

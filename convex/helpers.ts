@@ -1,21 +1,22 @@
 import { ConvexError, v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
+import { appFields, userFields } from "./schema";
+import { internalQuery, query } from "./_generated/server";
 
 import { VideoStats } from "./socials";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { query } from "./_generated/server";
 
 // We ask for the accountType because we want to show the
 // appropriate data on the frontend. If we don't get the accountType,
 // we may allow the user to see something only his founder account should see and vice versa.
 // Even though the user should have access to both, we want to show the appropriate data.
-export const isAppFounderOrAppCreator = query({
+export const isCampaignFounderOrCampaignCreator = query({
   args: {
     accountType: v.union(v.literal("creator"), v.literal("founder")),
-    appId: v.optional(v.id("apps")),
+    campaignId: v.optional(v.id("campaigns")),
   },
   handler: async (ctx, args) => {
-    if (!args.appId) {
+    if (!args.campaignId) {
       return false;
     }
 
@@ -23,6 +24,16 @@ export const isAppFounderOrAppCreator = query({
 
     if (!userId) {
       throw new ConvexError("Unauthorized");
+    }
+
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
     }
 
     if (args.accountType === "creator") {
@@ -35,24 +46,52 @@ export const isAppFounderOrAppCreator = query({
         throw new ConvexError("Creator not found");
       }
 
-      const isAppCreator = await ctx.db
+      const isCampaignCreator = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_creator_and_app", (q) =>
-          q.eq("creatorId", creator._id).eq("appId", args.appId as Id<"apps">),
+        .withIndex("by_campaign_and_creator", (q) =>
+          q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
         )
         .first();
 
-      return isAppCreator ? isAppCreator.creatorId : false;
+      return isCampaignCreator ? isCampaignCreator.creatorId : false;
     } else {
-      const isAppFounder = await ctx.db
+      const isCampaignFounder = await ctx.db
         .query("appFounders")
         .withIndex("by_user_and_app", (q) =>
-          q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+          q.eq("userId", userId).eq("appId", app._id),
         )
         .first();
 
-      return isAppFounder ? isAppFounder.userId : false;
+      return isCampaignFounder ? isCampaignFounder.userId : false;
     }
+  },
+});
+
+export const getAppLogo = internalQuery({
+  args: { ...appFields, _id: v.id("apps"), _creationTime: v.number() },
+  handler: async (ctx, args) => {
+    const logo = args.logo
+      ? args.logo.includes("https://")
+        ? args.logo
+        : ((await ctx.storage.getUrl(args.logo as Id<"_storage">)) ??
+          `https://api.dicebear.com/9.x/shapes/svg?seed=${args.logo}`)
+      : `https://api.dicebear.com/9.x/shapes/svg?seed=${args.logo}`;
+
+    return logo;
+  },
+});
+
+export const getUserAvatar = internalQuery({
+  args: { ...userFields, _id: v.id("users"), _creationTime: v.number() },
+  handler: async (ctx, args) => {
+    const avatar = args.image
+      ? args.image.includes("https://")
+        ? args.image
+        : ((await ctx.storage.getUrl(args.image as Id<"_storage">)) ??
+          `https://api.dicebear.com/9.x/lorelei/svg?seed=${args._id}`)
+      : `https://api.dicebear.com/9.x/lorelei/svg?seed=${args._id}`;
+
+    return avatar;
   },
 });
 

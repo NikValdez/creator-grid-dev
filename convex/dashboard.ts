@@ -1,11 +1,12 @@
 import { ConvexError, v } from "convex/values";
+import { Doc, Id } from "./_generated/dataModel";
 import {
   calculateEarningsForContract,
   calculateVideoRequirements,
 } from "./helpers";
 
-import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
 import { query } from "./_generated/server";
 
 export const getCreatorDashboard = query({
@@ -21,6 +22,15 @@ export const getCreatorDashboard = query({
         earningsCPM: 0,
         totalRequiredVideos: null,
         postsLeft: null,
+        totalViews: 0,
+        medianViews: 0,
+        videoStatusCounts: {
+          draft: 0,
+          review: 0,
+          approved: 0,
+          needs_revision: 0,
+        },
+        campaign: null,
       };
     }
 
@@ -53,17 +63,68 @@ export const getCreatorDashboard = query({
 
     const videos = await ctx.db
       .query("contractVideos")
-      .withIndex("by_app_and_creator", (q) =>
-        q
-          .eq("appId", contract.appId as Id<"apps">)
-          .eq("creatorId", creator._id),
-      )
+      .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
       .collect();
 
     const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
       calculateEarningsForContract(contract, videos);
 
     const videoRequirements = calculateVideoRequirements(contract, videos);
+
+    // Calculate total views
+    const totalViews = videos.reduce(
+      (sum, video) => sum + (video.views || 0),
+      0,
+    );
+
+    // Calculate median views per video
+    const viewCounts = videos
+      .map((video) => video.views || 0)
+      .sort((a, b) => a - b);
+    let medianViews = 0;
+    if (viewCounts.length > 0) {
+      const mid = Math.floor(viewCounts.length / 2);
+      medianViews =
+        viewCounts.length % 2 === 0
+          ? (viewCounts[mid - 1] + viewCounts[mid]) / 2
+          : viewCounts[mid];
+    }
+
+    // Get video project status counts for influencer campaigns
+    const videoStatusCounts = {
+      draft: 0,
+      review: 0,
+      approved: 0,
+      needs_revision: 0,
+    };
+
+    const videoProjects = await ctx.db
+      .query("creatorVideoProjects")
+      .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+      .collect();
+
+    for (const project of videoProjects) {
+      const latestVersion = await ctx.db
+        .query("creatorVideoVersion")
+        .withIndex("by_project", (q) => q.eq("projectId", project._id))
+        .order("desc")
+        .first();
+
+      const status = latestVersion?.status || "draft";
+
+      if (status === "draft") {
+        videoStatusCounts.draft++;
+      } else if (status === "review") {
+        videoStatusCounts.review++;
+      } else if (status === "approved") {
+        videoStatusCounts.approved++;
+      } else if (status === "needs_revision") {
+        videoStatusCounts.needs_revision++;
+      }
+    }
+
+    // Get campaign info
+    const campaign = await ctx.db.get(contract.campaignId as Id<"campaigns">);
 
     return {
       videos,
@@ -72,10 +133,10 @@ export const getCreatorDashboard = query({
       earningsCPM,
       totalRequiredVideos: videoRequirements?.totalRequired ?? null,
       postsLeft: videoRequirements?.postsLeft ?? null,
-      daysLeftUntilContractEnds: Math.max(
-        0,
-        Math.floor((contract.endDate - Date.now()) / (1000 * 60 * 60 * 24)),
-      ),
+      totalViews,
+      medianViews,
+      videoStatusCounts,
+      campaign,
     };
   },
 });
@@ -83,6 +144,7 @@ export const getCreatorDashboard = query({
 export const getAppFoundersDashboard = query({
   args: {
     appId: v.id("apps"),
+    campaignId: v.id("campaigns"),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -102,15 +164,20 @@ export const getAppFoundersDashboard = query({
       throw new ConvexError("Unauthorized");
     }
 
-    const publishedVideos = await ctx.db
-      .query("contractVideos")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
-      .collect();
-
     const appCreatorContracts = await ctx.db
       .query("creatorContracts")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
       .collect();
+
+    const publishedVideos: Doc<"contractVideos">[] = [];
+
+    for (const contract of appCreatorContracts) {
+      const contractVideos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+        .collect();
+      publishedVideos.push(...contractVideos);
+    }
 
     const videoStatusCountsByContractStatus: Record<
       string,
@@ -212,11 +279,14 @@ export const getAppFoundersDashboard = query({
       ),
     );
 
+    const campaign = await ctx.db.get(args.campaignId);
+
     return {
       publishedVideos,
       videoStatusCountsByContractStatus,
       unpaidCreatorContractsToPay,
       allCreators,
+      campaign,
     };
   },
 });
@@ -330,7 +400,7 @@ export const getAppFoundersVideoDashboard = query({
   },
 });
 
-export const getCreatorApps = query({
+export const getCreatorCampaigns = query({
   args: {},
   handler: async (ctx, _) => {
     const user = await getAuthUserId(ctx);
@@ -355,40 +425,30 @@ export const getCreatorApps = query({
       )
       .collect();
 
-    const appsWithContracts = await Promise.all(
+    const contractsWithCampaignsAndApp = await Promise.all(
       creatorContracts.map(async (contract) => {
-        const app = await ctx.db.get(contract.appId);
+        const campaign = await ctx.db.get(
+          contract.campaignId as Id<"campaigns">,
+        );
+        if (!campaign) return null;
+        const app = await ctx.db.get(contract.appId as Id<"apps">);
         if (!app) return null;
+        const logo: string = await ctx.runQuery(internal.helpers.getAppLogo, {
+          ...app,
+        });
         return {
-          appInfo: app,
-          contract: contract,
+          contract,
+          campaign,
+          app: {
+            ...app,
+            logo,
+          },
         };
       }),
     );
 
-    const formattedApps = await Promise.all(
-      appsWithContracts
-        .filter((app): app is NonNullable<typeof app> => app !== null)
-        .map(async (appWithContract) => ({
-          _id: appWithContract.appInfo._id,
-          name: appWithContract.appInfo.name,
-          description: appWithContract.appInfo.description,
-          website: appWithContract.appInfo.website,
-          logo:
-            appWithContract.appInfo.logo?.includes("https") ||
-            !appWithContract.appInfo.logo
-              ? appWithContract.appInfo.logo
-              : ((await ctx.storage.getUrl(
-                  appWithContract.appInfo.logo as Id<"_storage">,
-                )) ??
-                `https://api.dicebear.com/9.x/shapes/svg?seed=${appWithContract.appInfo._id}`),
-          iosAppStoreLink: appWithContract.appInfo.iosAppStoreLink,
-          androidAppStoreLink: appWithContract.appInfo.androidAppStoreLink,
-          status: appWithContract.appInfo.status,
-          contract: appWithContract.contract,
-        })),
+    return contractsWithCampaignsAndApp.filter(
+      (contract): contract is NonNullable<typeof contract> => contract !== null,
     );
-
-    return formattedApps;
   },
 });

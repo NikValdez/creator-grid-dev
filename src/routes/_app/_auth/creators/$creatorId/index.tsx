@@ -24,7 +24,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import CreatorSocialCard from "@/components/Creators/CreatorSocialCard";
-import FloatingChat from "@/components/Chat/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
@@ -72,10 +71,11 @@ function CreatorProfile() {
   });
   const [showRejectionDialog, setShowRejectionDialog] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
-  const [selectedApplicationId, setSelectedApplicationId] = useState<
-    string | null
-  >(null);
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [selectedApplicationId, setSelectedApplicationId] =
+    useState<Id<"creatorApplications"> | null>(null);
+  const [selectedCampaignId, setSelectedCampaignId] =
+    useState<Id<"campaigns"> | null>(null);
+  const [showCampaignSelector, setShowCampaignSelector] = useState(false);
 
   // Check if this specific creator has an active contract for this app
   const { data: creatorContractsAndApplications } = useQuery(
@@ -84,6 +84,19 @@ function CreatorProfile() {
       appId: appId as Id<"apps">,
     }),
   );
+
+  // Get selected campaign from the applications/partnerships data
+  const selectedCampaign = selectedCampaignId
+    ? creatorContractsAndApplications?.creatorApplications?.find(
+        (app) => app.campaignId === selectedCampaignId,
+      )?.campaign ||
+      creatorContractsAndApplications?.creatorPartnerships?.find(
+        (partnership) => partnership.campaignId === selectedCampaignId,
+      )?.campaign ||
+      creatorContractsAndApplications?.availableCampaigns?.find(
+        (campaign) => campaign._id === selectedCampaignId,
+      )
+    : null;
 
   const isAbleToInviteCreator = useMemo(() => {
     return (
@@ -126,13 +139,16 @@ function CreatorProfile() {
 
   const handleApplicationAction = async (
     action: "approve" | "reject",
-    applicationId: string,
+    applicationId: Id<"creatorApplications">,
+    campaignId: Id<"campaigns">,
   ) => {
     if (action === "approve") {
       setSelectedApplicationId(applicationId);
+      setSelectedCampaignId(campaignId);
       setShowContractForm(true);
     } else {
       setSelectedApplicationId(applicationId);
+      setSelectedCampaignId(campaignId);
       setShowRejectionDialog(true);
     }
   };
@@ -173,6 +189,7 @@ function CreatorProfile() {
     try {
       await createPartnership({
         creatorId: creatorId as Id<"creators">,
+        campaignId: selectedCampaignId as Id<"campaigns">,
         appId: appId as Id<"apps">,
         creatorApplicationId:
           (selectedApplicationId as Id<"creatorApplications">) ?? undefined,
@@ -294,7 +311,7 @@ function CreatorProfile() {
           <div className="flex justify-center">
             <Button
               size="lg"
-              onClick={() => setShowContractForm(true)}
+              onClick={() => setShowCampaignSelector(true)}
               className="w-full max-w-md"
             >
               Invite Creator
@@ -316,6 +333,9 @@ function CreatorProfile() {
                 <table className="w-full">
                   <thead className="border-b border-border bg-secondary">
                     <tr>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        Campaign
+                      </th>
                       <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                         Start Date
                       </th>
@@ -342,6 +362,9 @@ function CreatorProfile() {
                                 params={{ partnershipId: partnership._id }}
                                 className="contents"
                               >
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {partnership.campaignName}
+                                </td>
                                 <td className="px-6 py-4 text-sm text-primary">
                                   {partnership.startDate
                                     ? formatDate(
@@ -401,7 +424,7 @@ function CreatorProfile() {
                     <div className="border-b border-border p-6">
                       <div className="flex justify-between items-center">
                         <h2 className="text-xl font-medium text-primary">
-                          Application
+                          Application for {application.campaignName}
                         </h2>
                         <span
                           className={cn(
@@ -463,6 +486,7 @@ function CreatorProfile() {
                               handleApplicationAction(
                                 "approve",
                                 application._id,
+                                application.campaignId as Id<"campaigns">,
                               )
                             }
                             disabled={showContractForm}
@@ -471,7 +495,11 @@ function CreatorProfile() {
                           </Button>
                           <Button
                             onClick={() =>
-                              handleApplicationAction("reject", application._id)
+                              handleApplicationAction(
+                                "reject",
+                                application._id,
+                                application.campaignId as Id<"campaigns">,
+                              )
                             }
                             variant="destructive"
                             disabled={showContractForm}
@@ -511,7 +539,7 @@ function CreatorProfile() {
                     <div className="border-b border-border p-6">
                       <div className="flex justify-between items-center">
                         <h2 className="text-xl font-medium text-primary">
-                          Application
+                          Application for {application.campaignName}
                         </h2>
                         <span
                           className={cn(
@@ -573,6 +601,7 @@ function CreatorProfile() {
                               handleApplicationAction(
                                 "approve",
                                 application._id,
+                                application.campaignId as Id<"campaigns">,
                               )
                             }
                             disabled={showContractForm}
@@ -581,7 +610,11 @@ function CreatorProfile() {
                           </Button>
                           <Button
                             onClick={() =>
-                              handleApplicationAction("reject", application._id)
+                              handleApplicationAction(
+                                "reject",
+                                application._id,
+                                application.campaignId as Id<"campaigns">,
+                              )
                             }
                             variant="destructive"
                             disabled={showContractForm}
@@ -620,6 +653,9 @@ function CreatorProfile() {
                   <thead className="border-b border-border bg-secondary">
                     <tr>
                       <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        Campaign
+                      </th>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                         Start Date
                       </th>
                       <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
@@ -645,6 +681,9 @@ function CreatorProfile() {
                                 params={{ partnershipId: partnership._id }}
                                 className="contents"
                               >
+                                <td className="px-6 py-4 text-sm text-primary">
+                                  {partnership.campaignName}
+                                </td>
                                 <td className="px-6 py-4 text-sm text-primary">
                                   {partnership.startDate
                                     ? formatDate(
@@ -695,6 +734,64 @@ function CreatorProfile() {
           </>
         )}
 
+        {/* Campaign Selector Dialog for Direct Invites */}
+        <Dialog
+          open={showCampaignSelector}
+          onOpenChange={setShowCampaignSelector}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Select Campaign</DialogTitle>
+              <DialogDescription>
+                Choose which campaign to invite this creator to.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+              <div className="space-y-2">
+                {creatorContractsAndApplications?.availableCampaigns?.map(
+                  (campaign) => (
+                    <Button
+                      key={campaign._id}
+                      variant="outline"
+                      className="w-full justify-start text-left"
+                      onClick={() => {
+                        setSelectedCampaignId(campaign._id);
+                        setShowCampaignSelector(false);
+                        setShowContractForm(true);
+                      }}
+                    >
+                      <div>
+                        <div className="font-medium">{campaign.name}</div>
+                        {campaign.endDate && (
+                          <div className="text-xs text-muted-foreground">
+                            Ends:{" "}
+                            {new Date(campaign.endDate).toLocaleDateString()}
+                          </div>
+                        )}
+                      </div>
+                    </Button>
+                  ),
+                )}
+                {(!creatorContractsAndApplications?.availableCampaigns ||
+                  creatorContractsAndApplications.availableCampaigns.length ===
+                    0) && (
+                  <p className="text-center text-muted-foreground py-4">
+                    No active campaigns found
+                  </p>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setShowCampaignSelector(false)}
+              >
+                Cancel
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Contract Form Dialog */}
         <PartnershipTermsDialog
           open={showContractForm}
@@ -703,17 +800,8 @@ function CreatorProfile() {
           onContractDetailsChange={setContractDetails}
           onSubmit={handleContractSubmit}
           isSubmitting={isCreatingPartnership}
+          maxEndDate={selectedCampaign?.endDate}
         />
-
-        {/* Chat Widget */}
-        {appId && (
-          <FloatingChat
-            creator={creator}
-            appId={appId}
-            isChatOpen={isChatOpen}
-            setIsChatOpen={setIsChatOpen}
-          />
-        )}
 
         {/* Rejection Dialog */}
         <Dialog

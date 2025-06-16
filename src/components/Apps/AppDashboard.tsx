@@ -76,7 +76,7 @@ const MedianPerformanceCard = ({ videos }: { videos: Video[] }) => {
         multiple: median > 0 ? (video.views ?? 0) / median : 0,
       }))
       .sort((a, b) => b.multiple - a.multiple)
-      .slice(0, 4); // Get top 4
+      .slice(0, 5); // Get top 5
 
     return {
       median,
@@ -84,7 +84,7 @@ const MedianPerformanceCard = ({ videos }: { videos: Video[] }) => {
     };
   };
 
-  const { median, topPerformers } = calculateMedianAndTopPerformers(videos);
+  const { topPerformers } = calculateMedianAndTopPerformers(videos);
 
   return (
     <Card className="p-6">
@@ -121,14 +121,31 @@ const MedianPerformanceCard = ({ videos }: { videos: Video[] }) => {
           <p className="text-3xl font-semibold text-primary">No videos</p>
         )}
       </div>
-      <div className="text-sm text-primary/60">
-        Median: {formatNumber(median)} views
+    </Card>
+  );
+};
+
+// Simple component for CiR campaigns - just shows published videos
+const SimpleTotalVideosCard = ({
+  publishedCount,
+}: {
+  publishedCount: number;
+}) => {
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-primary/60">Total Videos</h3>
+        <FileVideo className="h-5 w-5 text-primary/60" />
+      </div>
+      <div className="mt-2">
+        <p className="text-3xl font-semibold text-primary">{publishedCount}</p>
+        <p className="text-sm text-primary/60">published</p>
       </div>
     </Card>
   );
 };
 
-// Custom component for the total videos stat with breakdown
+// Custom component for the total videos stat with breakdown (for influencer campaigns)
 const TotalVideosCard = ({
   publishedCount,
   videoStatusCounts,
@@ -154,70 +171,147 @@ const TotalVideosCard = ({
       case "draft":
         return "Drafts";
       case "review":
-        return "In Review";
+        return "To Review";
       case "approved":
         return "Approved";
       case "needs_revision":
-        return "Need Revision";
+        return "Needs Revision";
       default:
         return status;
     }
   };
 
+  // Calculate main categories
+  const draftCount = videoStatusCounts.draft;
+  const pendingCount =
+    videoStatusCounts.review +
+    videoStatusCounts.approved +
+    videoStatusCounts.needs_revision;
+
+  // Calculate percentages for the 3-category stacked bar
+  const getMainStatusData = () => {
+    if (totalVideos === 0) return [];
+
+    const statuses = [
+      {
+        key: "published",
+        count: publishedCount,
+        label: "Published",
+        color: "bg-blue-500",
+      },
+      {
+        key: "draft",
+        count: draftCount,
+        label: "In Draft",
+        color: "bg-slate-400",
+      },
+      {
+        key: "pending",
+        count: pendingCount,
+        label: "Pending",
+        color: "bg-amber-500",
+      },
+    ];
+
+    return statuses
+      .filter((status) => status.count > 0)
+      .map((status) => ({
+        ...status,
+        percentage: (status.count / totalVideos) * 100,
+      }));
+  };
+
+  const mainStatusData = getMainStatusData();
+
   return (
     <Card className="p-6">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-primary/60">Total Videos</h3>
+        <h3 className="text-sm font-medium text-primary/60">
+          Videos:{" "}
+          <span className="font-semibold text-primary">{totalVideos}</span>{" "}
+          total in project
+        </h3>
         <FileVideo className="h-5 w-5 text-primary/60" />
       </div>
-      <div className="mt-2">
-        <p className="text-3xl font-semibold text-primary">{totalVideos}</p>
-      </div>
-      <div className="mt-4 space-y-1">
-        <div className="text-sm text-primary/80">
-          {publishedCount} published
-        </div>
-        {totalUnpublished > 0 && (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              {Object.entries(videoStatusCounts)
-                .filter(([_, count]) => count > 0)
-                .map(([status, count]) => {
-                  const getStatusColor = (status: string) => {
-                    switch (status) {
-                      case "draft":
-                        return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
-                      case "review":
-                        return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800";
-                      case "approved":
-                        return "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800";
-                      case "needs_revision":
-                        return "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800";
-                      default:
-                        return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700";
-                    }
-                  };
 
-                  return (
-                    <button
-                      key={status}
-                      onClick={onUnpublishedClick}
-                      className={`
-                        inline-flex items-center justify-between px-3 py-2
-                        rounded-lg border text-xs font-medium
-                        transition-all duration-200 ease-in-out
-                        hover:scale-105 hover:shadow-sm
-                        ${getStatusColor(status)}
-                      `}
-                    >
-                      <span className="truncate">
-                        {formatStatusLabel(status)}
-                      </span>
-                      <span className="ml-2 font-semibold">{count}</span>
-                    </button>
-                  );
-                })}
+      {/* Main Status Categories */}
+      <div className="mt-4 space-y-3">
+        {/* Main categories display */}
+        <div className="grid grid-cols-3 gap-4 text-center">
+          <div>
+            <div className="text-2xl font-semibold text-blue-600">
+              {publishedCount}
             </div>
+            <div className="text-xs text-primary/60">Published</div>
+          </div>
+          <div>
+            <div className="text-2xl font-semibold text-slate-600">
+              {draftCount}
+            </div>
+            <div className="text-xs text-primary/60">In Draft</div>
+          </div>
+          <div>
+            <div className="text-2xl font-semibold text-amber-600">
+              {pendingCount}
+            </div>
+            <div className="text-xs text-primary/60">Pending</div>
+          </div>
+        </div>
+
+        {/* Horizontal Stacked Bar for main categories */}
+        {totalVideos > 0 && (
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+            {mainStatusData.map((status) => (
+              <div
+                key={status.key}
+                className={`${status.color} transition-all duration-300`}
+                style={{ width: `${status.percentage}%` }}
+                title={`${status.label}: ${status.count} (${status.percentage.toFixed(1)}%)`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Detailed clickable badges */}
+        {totalUnpublished > 0 && (
+          <div className="flex flex-wrap gap-2 pt-2">
+            {Object.entries(videoStatusCounts)
+              .filter(([_, count]) => count > 0)
+              .map(([status, count]) => {
+                const getButtonColor = (status: string) => {
+                  switch (status) {
+                    case "draft":
+                      return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                    case "review":
+                      return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800";
+                    case "approved":
+                      return "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800";
+                    case "needs_revision":
+                      return "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800";
+                    default:
+                      return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700";
+                  }
+                };
+
+                return (
+                  <button
+                    key={status}
+                    onClick={onUnpublishedClick}
+                    className={`
+                      inline-flex items-center justify-between px-3 py-2
+                      rounded-lg border text-xs font-medium
+                      transition-all duration-200 ease-in-out
+                      hover:scale-105 hover:shadow-sm
+                      ${getButtonColor(status)}
+                    `}
+                  >
+                    <span className="truncate">
+                      {formatStatusLabel(status)}
+                    </span>
+                    <span className="ml-2 font-semibold">{count}</span>
+                  </button>
+                );
+              })}
           </div>
         )}
       </div>
@@ -228,7 +322,11 @@ const TotalVideosCard = ({
 // Define the contract status type
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 
-export default function AppDashboard() {
+export default function AppDashboard({
+  campaignId,
+}: {
+  campaignId: Id<"campaigns">;
+}) {
   const navigate = useNavigate();
   const { appId } = useAccount();
   const { toast } = useToast();
@@ -245,6 +343,7 @@ export default function AppDashboard() {
   const { data: dashboardData } = useQuery(
     convexQuery(api.dashboard.getAppFoundersDashboard, {
       appId: appId as Id<"apps">,
+      campaignId,
     }),
   );
 
@@ -401,29 +500,68 @@ export default function AppDashboard() {
         {/* Stats Section */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <StatCard
-            title="Total to Pay Out"
+            title="Total Cost"
             value={formatCurrency(
               dashboardData?.unpaidCreatorContractsToPay ?? 0,
             )}
             subtitle="Pending creator payments"
             icon={<DollarSign className="h-5 w-5 text-primary/60" />}
           />
-          <TotalVideosCard
-            publishedCount={filteredVideos.length}
-            videoStatusCounts={filteredVideoStatusCounts}
-            onUnpublishedClick={handleUnpublishedVideosClick}
-          />
-          <StatCard
-            title="Total Views"
-            value={formatNumber(
-              filteredVideos.reduce(
-                (sum: number, video: Video) => sum + (video.views ?? 0),
-                0,
-              ),
-            )}
-            subtitle="Across all posts"
-            icon={<Eye className="h-5 w-5 text-primary/60" />}
-          />
+          {dashboardData?.campaign?.type === "CiR" ? (
+            <SimpleTotalVideosCard publishedCount={filteredVideos.length} />
+          ) : (
+            <TotalVideosCard
+              publishedCount={filteredVideos.length}
+              videoStatusCounts={filteredVideoStatusCounts}
+              onUnpublishedClick={handleUnpublishedVideosClick}
+            />
+          )}
+          <div className="rounded-lg border border-border bg-card p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-primary/60">
+                View Analytics
+              </h3>
+              <Eye className="h-5 w-5 text-primary/60" />
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-primary/60">Total Views</span>
+                <span className="text-xl font-bold text-primary">
+                  {formatNumber(
+                    filteredVideos.reduce(
+                      (sum: number, video: Video) => sum + (video.views ?? 0),
+                      0,
+                    ),
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-primary/60">
+                  Median Views Per Video
+                </span>
+                <span className="text-xl font-bold text-primary">
+                  {(() => {
+                    const viewCounts = filteredVideos
+                      .map((video) => video.views ?? 0)
+                      .filter((views) => views > 0)
+                      .sort((a, b) => a - b);
+
+                    if (viewCounts.length === 0) return formatNumber(0);
+
+                    const median =
+                      viewCounts.length % 2 === 0
+                        ? (viewCounts[Math.floor(viewCounts.length / 2) - 1] +
+                            viewCounts[Math.floor(viewCounts.length / 2)]) /
+                          2
+                        : viewCounts[Math.floor(viewCounts.length / 2)];
+
+                    return formatNumber(Math.round(median));
+                  })()}
+                </span>
+              </div>
+            </div>
+          </div>
           <MedianPerformanceCard videos={filteredVideos} />
         </div>
 

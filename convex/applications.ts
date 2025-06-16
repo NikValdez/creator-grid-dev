@@ -7,7 +7,7 @@ import { internal } from "./_generated/api";
 
 export const submitApplication = mutation({
   args: {
-    appId: v.id("apps"),
+    campaign: v.id("campaigns"),
     links: v.array(v.string()),
     additionalInfo: v.optional(v.string()),
   },
@@ -24,7 +24,13 @@ export const submitApplication = mutation({
       throw new ConvexError("User not found");
     }
 
-    const app = await ctx.db.get(args.appId);
+    const campaign = await ctx.db.get(args.campaign);
+
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
 
     if (!app) {
       throw new ConvexError("App not found");
@@ -41,8 +47,8 @@ export const submitApplication = mutation({
 
     const existingApplication = await ctx.db
       .query("creatorApplications")
-      .withIndex("by_creator_and_app", (q) =>
-        q.eq("creatorId", creator._id).eq("appId", args.appId),
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaign).eq("creatorId", creator._id),
       )
       .first();
 
@@ -52,8 +58,8 @@ export const submitApplication = mutation({
 
     const existingContract = await ctx.db
       .query("creatorContracts")
-      .withIndex("by_creator_and_app", (q) =>
-        q.eq("creatorId", creator._id).eq("appId", args.appId),
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaign).eq("creatorId", creator._id),
       )
       .order("desc")
       .first();
@@ -70,7 +76,7 @@ export const submitApplication = mutation({
 
     const appFounders = await ctx.db
       .query("appFounders")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .withIndex("by_app", (q) => q.eq("appId", app._id))
       .collect();
 
     if (appFounders.some((founder) => founder.userId === userId)) {
@@ -91,7 +97,8 @@ export const submitApplication = mutation({
     }
     const application = await ctx.db.insert("creatorApplications", {
       creatorId: creator._id,
-      appId: args.appId,
+      campaignId: args.campaign,
+      appId: campaign.appId,
       status: "pending",
       message: args.additionalInfo || "",
       links: args.links,
@@ -101,11 +108,12 @@ export const submitApplication = mutation({
       0,
       internal.email.templates.founderEmail.sendNewApplicationEmail,
       {
+        campaignName: campaign.name,
+        campaignId: campaign._id,
         creatorName: userInfo.name as string,
         message: args.additionalInfo || "",
         links: args.links,
         creatorStats: [],
-        appName: app.name,
         founderEmails,
       },
     );
@@ -191,12 +199,12 @@ export const rejectApplication = mutation({
   },
 });
 
-export const getApplicationForApp = query({
+export const getApplicationForCampaign = query({
   args: {
-    appId: v.optional(v.id("apps")),
+    campaignId: v.optional(v.id("campaigns")),
   },
   handler: async (ctx, args) => {
-    if (!args.appId) {
+    if (!args.campaignId) {
       return null;
     }
 
@@ -217,8 +225,10 @@ export const getApplicationForApp = query({
 
     const application = await ctx.db
       .query("creatorApplications")
-      .withIndex("by_creator_and_app", (q) =>
-        q.eq("creatorId", creator._id).eq("appId", args.appId as Id<"apps">),
+      .withIndex("by_campaign_and_creator", (q) =>
+        q
+          .eq("campaignId", args.campaignId as Id<"campaigns">)
+          .eq("creatorId", creator._id),
       )
       .first();
 
@@ -226,31 +236,63 @@ export const getApplicationForApp = query({
   },
 });
 
-export const getPublicAppInfo = query({
+export const getApplicationAndContractForCampaign = query({
   args: {
-    appId: v.id("apps"),
+    campaignId: v.optional(v.id("campaigns")),
   },
   handler: async (ctx, args) => {
-    const app = await ctx.db.get(args.appId);
-
-    if (!app) {
-      throw new ConvexError("App not found");
+    if (!args.campaignId) {
+      return { applications: [], contract: null, canReapply: true };
     }
 
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      return { applications: [], contract: null, canReapply: true };
+    }
+
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    if (!creator) {
+      return { applications: [], contract: null, canReapply: true };
+    }
+
+    // Get ALL applications for this campaign and creator, ordered by most recent first
+    const applications = await ctx.db
+      .query("creatorApplications")
+      .withIndex("by_campaign_and_creator", (q) =>
+        q
+          .eq("campaignId", args.campaignId as Id<"campaigns">)
+          .eq("creatorId", creator._id),
+      )
+      .order("desc")
+      .collect();
+
+    const existingContract = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
+      )
+      .order("desc")
+      .first();
+
+    // Determine if user can reapply based on contract status AND application status
+    const hasPendingApplication = applications.some(
+      (app) => app.status === "pending",
+    );
+    const canReapply =
+      !hasPendingApplication &&
+      (!existingContract ||
+        (existingContract.status !== "active" &&
+          existingContract.status !== "pendingApproval"));
+
     return {
-      _id: app._id,
-      name: app.name,
-      description: app.description,
-      logo: app.logo,
-      iosAppStoreLink: app.iosAppStoreLink,
-      androidAppStoreLink: app.androidAppStoreLink,
-      status: app.status,
-      creatorBrief: app.creatorBrief,
-      budgetCpmMin: app.budgetCpmMin,
-      budgetCpmMax: app.budgetCpmMax,
-      budgetFlatFeeMin: app.budgetFlatFeeMin,
-      budgetFlatFeeMax: app.budgetFlatFeeMax,
-      testflight: app.testflight,
+      applications,
+      contract: existingContract,
+      canReapply,
     };
   },
 });

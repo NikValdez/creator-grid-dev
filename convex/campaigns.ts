@@ -1,0 +1,288 @@
+import { ConvexError, v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
+import { paginationOptsValidator } from "convex/server";
+
+export const getCampaign = query({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    let isCampaignFounderOrCampaignCreator = false;
+
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", user).eq("appId", app._id),
+      )
+      .first();
+
+    if (appFounder) {
+      isCampaignFounderOrCampaignCreator = true;
+    }
+
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", user))
+      .first();
+
+    if (creator) {
+      const campaignCreator = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_campaign_and_creator", (q) =>
+          q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
+        )
+        .first();
+
+      if (campaignCreator) {
+        isCampaignFounderOrCampaignCreator = true;
+      }
+    }
+
+    if (!isCampaignFounderOrCampaignCreator) {
+      throw new ConvexError("Not campaign founder or campaign creator");
+    }
+
+    return {
+      ...campaign,
+      app,
+    };
+  },
+});
+
+export const getCampaigns = query({
+  args: {
+    appId: v.id("apps"),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const app = await ctx.db.get(args.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const campaigns = await ctx.db
+      .query("campaigns")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .order("desc")
+      .paginate(args.paginationOpts);
+
+    const campaignsWithCreatorContracts = await Promise.all(
+      campaigns.page.map(async (campaign) => {
+        const creatorContracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_campaign", (q) => q.eq("campaignId", campaign._id))
+          .collect();
+        return {
+          ...campaign,
+          creatorContracts,
+        };
+      }),
+    );
+
+    return {
+      ...campaigns,
+      page: campaignsWithCreatorContracts,
+    };
+  },
+});
+
+export const createUpdateCampaign = mutation({
+  args: {
+    campaignId: v.optional(v.id("campaigns")),
+    appId: v.id("apps"),
+    name: v.string(),
+    type: v.union(v.literal("CiR"), v.literal("influencer")),
+    isPublic: v.boolean(),
+    startDate: v.optional(v.string()),
+    endDate: v.optional(v.number()),
+    creatorBrief: v.optional(v.string()),
+    budgetCpmMin: v.optional(v.number()),
+    budgetCpmMax: v.optional(v.number()),
+    budgetFlatFeeMin: v.optional(v.number()),
+    budgetFlatFeeMax: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const app = await ctx.db.get(args.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("You are not the app founder");
+    }
+
+    if (args.campaignId) {
+      console.log("Editing existing campaign");
+      const campaign = await ctx.db.get(args.campaignId);
+      if (!campaign) {
+        throw new ConvexError("Campaign not found");
+      }
+
+      if (args.endDate && args.endDate < Date.now()) {
+        throw new ConvexError("End date cannot be in the past");
+      }
+
+      const creatorContracts = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+        .collect();
+
+      let latestContractEndDate = 0; // this is the latest contract end date
+
+      for (const contract of creatorContracts) {
+        if (contract.endDate && contract.endDate > latestContractEndDate) {
+          latestContractEndDate = contract.endDate;
+        }
+      }
+
+      if (args.endDate && args.endDate < latestContractEndDate) {
+        throw new ConvexError(
+          `End date cannot be before the latest contract end date of ${new Date(latestContractEndDate).toLocaleDateString()}`,
+        );
+      }
+
+      await ctx.db.patch(args.campaignId, {
+        name: args.name ?? campaign.name,
+        isPublic: args.isPublic ?? campaign.isPublic,
+        endDate: args.endDate ?? campaign.endDate,
+        creatorBrief: args.creatorBrief ?? campaign.creatorBrief,
+        budgetCpmMin: args.budgetCpmMin ?? campaign.budgetCpmMin,
+        budgetCpmMax: args.budgetCpmMax ?? campaign.budgetCpmMax,
+        budgetFlatFeeMin: args.budgetFlatFeeMin ?? campaign.budgetFlatFeeMin,
+        budgetFlatFeeMax: args.budgetFlatFeeMax ?? campaign.budgetFlatFeeMax,
+      });
+
+      return campaign;
+    } else {
+      const campaign = await ctx.db.insert("campaigns", {
+        appId: args.appId,
+        name: args.name,
+        type: args.type,
+        isPublic: args.isPublic,
+        status: "active",
+        endDate: args.endDate,
+        creatorBrief: args.creatorBrief,
+        budgetCpmMin: args.budgetCpmMin,
+        budgetCpmMax: args.budgetCpmMax,
+        budgetFlatFeeMin: args.budgetFlatFeeMin,
+        budgetFlatFeeMax: args.budgetFlatFeeMax,
+      });
+
+      return campaign;
+    }
+  },
+});
+
+export const endCampaign = mutation({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const creatorContracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+      .collect();
+
+    let campaignHasActiveContracts = false;
+
+    for (const contract of creatorContracts) {
+      if (contract.status === "active") {
+        campaignHasActiveContracts = true;
+      }
+    }
+
+    if (campaignHasActiveContracts) {
+      throw new ConvexError(
+        "Cannot end campaign while active contracts exist. All contracts must end before the campaign can be ended.",
+      );
+    }
+
+    return await ctx.db.patch(args.campaignId, {
+      status: "ended",
+    });
+  },
+});
+
+export const getPublicCampaignInfo = query({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+    const logo: string = await ctx.runQuery(internal.helpers.getAppLogo, {
+      ...app,
+    });
+
+    return {
+      ...campaign,
+      app: {
+        ...app,
+        logo,
+      },
+    };
+  },
+});

@@ -317,12 +317,6 @@ const ProjectBrowser = ({
               </>
             )}
           </p>
-          {creatorId && (
-            <Button onClick={() => setSelectedStatuses(allStatuses)}>
-              <Filter className="h-4 w-4 mr-2" />
-              Show All Projects
-            </Button>
-          )}
         </Card>
       )}
     </div>
@@ -459,6 +453,13 @@ export const PartnershipFeedbackVideos = ({
     return (
       <VideoFeedbackDetail
         project={selectedProject}
+        allLinkedVideos={
+          projects
+            ? projects
+                .map((p) => p.contractVideoId)
+                .filter((id): id is Id<"contractVideos"> => id !== undefined)
+            : []
+        }
         onBack={handleBackToProjects}
         refetch={refetch}
         initialVersionId={initialVersionId}

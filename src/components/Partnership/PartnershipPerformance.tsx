@@ -1,12 +1,29 @@
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConvexError } from "convex/values";
 import { Id } from "@cvx/_generated/dataModel";
+import { Link } from "lucide-react";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
+import { Route as VideoProjectRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
 import { formatCurrency } from "@/utils/format";
 import { formatDate } from "@/utils/format";
 import { useAccount } from "@/state/useAccount";
+import { useConvexMutation } from "@convex-dev/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
+import { useToast } from "@/components/ui/use-toast";
 
 interface PartnershipPerformanceProps {
   contractId: Id<"creatorContracts">;
@@ -16,6 +33,39 @@ export function PartnershipPerformance({
   contractId,
 }: PartnershipPerformanceProps) {
   const { creatorId } = useAccount();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const { mutateAsync: linkVideoToPublished } = useMutation({
+    mutationFn: useConvexMutation(api.videos.linkVideoProjectToContractVideo),
+  });
+
+  const handleLinkToPublishedVideo = async (
+    projectId: Id<"creatorVideoProjects">,
+    contractVideoId: Id<"contractVideos">,
+  ) => {
+    try {
+      await linkVideoToPublished({
+        projectId,
+        contractVideoId,
+      });
+
+      toast({
+        title: "Video linked successfully",
+        description: "The project has been linked to the published video",
+      });
+    } catch (error) {
+      console.error("Error linking video:", error);
+      toast({
+        title: "Error linking video",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "There was an error linking the video",
+        variant: "destructive",
+      });
+    }
+  };
 
   const partnershipData = useQuery(
     api.partnerships.getPartnershipHistoricalPerformance,
@@ -53,6 +103,15 @@ export function PartnershipPerformance({
       new Date(a.postDate || a._creationTime).getTime(),
   );
 
+  // Filter out unpublished videos that already have a contractVideoId
+  const unpublishedVideos =
+    partnershipData.unpublishedVideosWithVersions.filter(
+      (video) => !video.contractVideoId,
+    );
+
+  // Get total number of videos (published + unpublished without contractVideoId)
+  const totalVideos = partnershipData.videos.length + unpublishedVideos.length;
+
   return (
     <div className="grid gap-6">
       {/* Earnings Breakdown */}
@@ -72,13 +131,13 @@ export function PartnershipPerformance({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-lg font-bold text-primary">
-                      {partnershipData.videos.length} of{" "}
+                      {totalVideos} of{" "}
                       {partnershipData?.totalRequiredVideos ?? 0}
                     </span>
                     <span className="text-xs text-primary/60">
                       {partnershipData?.totalRequiredVideos
                         ? Math.round(
-                            (partnershipData.videos.length /
+                            (totalVideos /
                               partnershipData.totalRequiredVideos) *
                               100,
                           )
@@ -95,7 +154,7 @@ export function PartnershipPerformance({
                           partnershipData?.totalRequiredVideos
                             ? Math.min(
                                 100,
-                                (partnershipData.videos.length /
+                                (totalVideos /
                                   partnershipData.totalRequiredVideos) *
                                   100,
                               )
@@ -108,13 +167,21 @@ export function PartnershipPerformance({
                   <div className="text-xs text-primary/60">
                     {partnershipData?.postsLeft ?? 0} posts left
                   </div>
+                  <div className="text-xs text-primary/60">
+                    {partnershipData.videos.length} published ·{" "}
+                    {unpublishedVideos.length} in progress
+                  </div>
                 </div>
               </div>
             ) : (
               <div className="rounded-lg bg-secondary p-4">
                 <p className="text-sm text-primary/60">Total Videos</p>
                 <p className="text-2xl font-medium text-primary">
-                  {partnershipData.videos.length}
+                  {totalVideos}
+                </p>
+                <p className="text-xs text-primary/60 mt-1">
+                  {partnershipData.videos.length} published ·{" "}
+                  {unpublishedVideos.length} in progress
                 </p>
               </div>
             )}
@@ -184,15 +251,15 @@ export function PartnershipPerformance({
         </div>
       </Card>
 
-      {/* Videos Table */}
+      {/* Published Videos Table */}
       <Card>
         <div className="p-6">
-          <h2 className="text-lg font-medium text-primary">All Videos</h2>
+          <h2 className="text-lg font-medium text-primary">Published Videos</h2>
 
           {sortedVideos.length === 0 ? (
             <div className="mt-4 text-center py-8">
               <p className="text-primary/60">
-                No videos found for this contract
+                No published videos found for this contract
               </p>
             </div>
           ) : (
@@ -258,6 +325,168 @@ export function PartnershipPerformance({
                         {video.postDate
                           ? formatDate(new Date(video.postDate).toISOString())
                           : ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Unpublished Videos Table */}
+      <Card>
+        <div className="p-6">
+          <h2 className="text-lg font-medium text-primary">
+            Unpublished Videos
+          </h2>
+
+          {unpublishedVideos.length === 0 ? (
+            <div className="mt-4 text-center py-8">
+              <p className="text-primary/60">
+                No unpublished videos found for this contract
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full">
+                <thead className="border-b border-border bg-secondary">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-primary/60">
+                      Title
+                    </th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                      Status
+                    </th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                      Versions
+                    </th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {unpublishedVideos.map((video) => (
+                    <tr
+                      key={video._id}
+                      className="hover:bg-secondary/50 cursor-pointer"
+                      onClick={(e) => {
+                        // Prevent navigation when clicking the dropdown
+                        if (
+                          (e.target as HTMLElement).closest(
+                            ".dropdown-container",
+                          )
+                        ) {
+                          e.stopPropagation();
+                          return;
+                        }
+                        navigate({
+                          to: VideoProjectRoute.fullPath,
+                          params: {
+                            partnershipId: contractId,
+                          },
+                          search: {
+                            tab: "videos",
+                            projectId: video._id,
+                            versionId:
+                              video.versions[video.versions.length - 1]?._id,
+                          },
+                        });
+                      }}
+                    >
+                      <td className="px-4 py-4">
+                        <span className="text-sm text-primary">
+                          {video.title || "Untitled Video"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-right text-sm text-primary">
+                        {video.versions[video.versions.length - 1]?.status ||
+                          "Draft"}
+                      </td>
+                      <td className="px-4 py-4 text-right text-sm text-primary">
+                        {video.versions?.length || 0}
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        <div
+                          className="dropdown-container"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-[110px]"
+                                disabled={
+                                  video.versions[video.versions.length - 1]
+                                    ?.status !== "approved"
+                                }
+                              >
+                                <Link className="h-4 w-4 mr-2" />
+                                Link Video
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="w-[300px]"
+                            >
+                              <DropdownMenuLabel>
+                                Link to Published Video
+                              </DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+                              {partnershipData.videos.length > 0 ? (
+                                partnershipData.videos
+                                  .filter(
+                                    (publishedVideo) =>
+                                      // Check if the video isn't already linked to any unpublished video project
+                                      !partnershipData.unpublishedVideosWithVersions.some(
+                                        (unpublishedVideo) =>
+                                          unpublishedVideo.contractVideoId ===
+                                          publishedVideo._id,
+                                      ),
+                                  )
+                                  .map((publishedVideo) => (
+                                    <DropdownMenuItem
+                                      key={publishedVideo._id}
+                                      onClick={() =>
+                                        handleLinkToPublishedVideo(
+                                          video._id,
+                                          publishedVideo._id,
+                                        )
+                                      }
+                                    >
+                                      <div className="flex items-center w-full">
+                                        <div className="mr-2">
+                                          <PlatformIcon
+                                            platform={
+                                              publishedVideo.platform ?? ""
+                                            }
+                                          />
+                                        </div>
+                                        <div className="flex-1">
+                                          <div className="font-medium truncate">
+                                            {publishedVideo.title ||
+                                              "Untitled Video"}
+                                          </div>
+                                          <div className="text-xs text-primary/60">
+                                            {publishedVideo.views?.toLocaleString() ||
+                                              0}{" "}
+                                            views
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </DropdownMenuItem>
+                                  ))
+                              ) : (
+                                <DropdownMenuItem disabled>
+                                  No published videos available
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </td>
                     </tr>
                   ))}

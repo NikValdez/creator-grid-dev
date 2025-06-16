@@ -10,24 +10,24 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
-export const Route = createFileRoute("/_app/applications/")({
-  component: PublicApplicationView,
+export const Route = createFileRoute("/_app/campaigns/")({
+  component: PublicCampaignView,
   validateSearch: (search: Record<string, unknown>) => {
-    const appId = search.appId as string;
+    const campaignId = search.campaignId as string;
     return {
-      appId: appId as Id<"apps">,
+      campaignId: campaignId as Id<"campaigns">,
     };
   },
 });
 
-function PublicApplicationView() {
+function PublicCampaignView() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const { appId } = search;
+  const { campaignId } = search;
 
-  const { data: app, isLoading } = useQuery(
-    convexQuery(api.applications.getPublicAppInfo, {
-      appId,
+  const { data: campaign, isLoading } = useQuery(
+    convexQuery(api.campaigns.getPublicCampaignInfo, {
+      campaignId,
     }),
   );
 
@@ -39,13 +39,15 @@ function PublicApplicationView() {
     );
   }
 
-  if (!app) {
+  if (!campaign) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-primary">App not found</h1>
+          <h1 className="text-2xl font-bold text-primary">
+            Campaign not found
+          </h1>
           <p className="mt-2 text-primary/60">
-            The app you're looking for doesn't exist or has been removed.
+            The campaign you're looking for doesn't exist or has been removed.
           </p>
         </div>
       </div>
@@ -59,22 +61,25 @@ function PublicApplicationView() {
           <h2 className="text-2xl font-bold text-primary">
             Partnership Opportunity
           </h2>
-          <p className="text-base text-primary/60">Partner with {app.name}</p>
+          <p className="text-base text-primary/60">
+            Partner with {campaign.app.name}
+          </p>
         </div>
 
         <Card className="p-6">
           <div className="flex items-center gap-3">
             <img
               className="h-8 w-8 rounded-full object-cover"
-              alt={app.name}
-              src={
-                app.logo ??
-                `https://api.dicebear.com/9.x/shapes/svg?seed=${app._id}`
-              }
+              alt={campaign.app.name}
+              src={campaign.app.logo}
             />
             <div>
-              <h3 className="text-xl font-semibold text-primary">{app.name}</h3>
-              <p className="text-sm text-primary/60">{app.description}</p>
+              <h3 className="text-xl font-semibold text-primary">
+                {campaign.app.name}
+              </h3>
+              <p className="text-sm text-primary/60">
+                {campaign.app.description}
+              </p>
             </div>
           </div>
 
@@ -83,25 +88,28 @@ function PublicApplicationView() {
               <h4 className="font-medium text-primary">
                 What We're Looking For
               </h4>
-              <p className="mt-2 text-sm text-primary/60">{app.creatorBrief}</p>
+              <p className="mt-2 text-sm text-primary/60">
+                {campaign.creatorBrief}
+              </p>
             </div>
 
-            {(app.budgetCpmMin ||
-              app.budgetCpmMax ||
-              app.budgetFlatFeeMin ||
-              app.budgetFlatFeeMax) && (
+            {(campaign.budgetCpmMin ||
+              campaign.budgetCpmMax ||
+              campaign.budgetFlatFeeMin ||
+              campaign.budgetFlatFeeMax) && (
               <div>
                 <h4 className="font-medium text-primary">Budget</h4>
                 <div className="mt-2 space-y-2">
-                  {(app.budgetCpmMin || app.budgetCpmMax) && (
+                  {(campaign.budgetCpmMin || campaign.budgetCpmMax) && (
                     <p className="text-sm text-primary/60">
-                      CPM: ${app.budgetCpmMin ?? 0} - ${app.budgetCpmMax}
+                      CPM: ${campaign.budgetCpmMin ?? 0} - $
+                      {campaign.budgetCpmMax}
                     </p>
                   )}
-                  {(app.budgetFlatFeeMin || app.budgetFlatFeeMax) && (
+                  {(campaign.budgetFlatFeeMin || campaign.budgetFlatFeeMax) && (
                     <p className="text-sm text-primary/60">
-                      Flat Fee: ${app.budgetFlatFeeMin ?? 0} - $
-                      {app.budgetFlatFeeMax}
+                      Flat Fee: ${campaign.budgetFlatFeeMin ?? 0} - $
+                      {campaign.budgetFlatFeeMax}
                     </p>
                   )}
                 </div>
@@ -111,9 +119,9 @@ function PublicApplicationView() {
             <div>
               <h4 className="font-medium text-primary">Try the App</h4>
               <div className="mt-2 flex flex-wrap gap-3">
-                {app.iosAppStoreLink && (
+                {campaign.app.iosAppStoreLink && (
                   <a
-                    href={app.iosAppStoreLink}
+                    href={campaign.app.iosAppStoreLink}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
@@ -122,9 +130,9 @@ function PublicApplicationView() {
                     App Store
                   </a>
                 )}
-                {app.androidAppStoreLink && (
+                {campaign.app.androidAppStoreLink && (
                   <a
-                    href={app.androidAppStoreLink}
+                    href={campaign.app.androidAppStoreLink}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
@@ -133,9 +141,9 @@ function PublicApplicationView() {
                     Play Store
                   </a>
                 )}
-                {app.testflight && (
+                {campaign.app.testflight && (
                   <a
-                    href={app.testflight}
+                    href={campaign.app.testflight}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
@@ -154,7 +162,7 @@ function PublicApplicationView() {
           onClick={() =>
             navigate({
               to: ApplyForPartnershipRoute.fullPath,
-              search: { selectedAppId: app._id },
+              search: { selectedCampaignId: campaign._id },
             })
           }
         >

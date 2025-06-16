@@ -87,7 +87,10 @@ export default function CreatorInvitesSettings() {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex flex-col">
-                      <span className="text-sm font-medium text-primary">
+                      <span className="text-xs text-primary/60">
+                        {invite.campaignName}
+                      </span>
+                      <span className="text-sm font-medium text-primary mt-2">
                         {invite.inviteeEmail}
                       </span>
                       <span className="text-xs text-primary/60">

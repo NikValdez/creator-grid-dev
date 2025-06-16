@@ -204,20 +204,38 @@ export const getCreatorByCreatorId = query({
 export const getPaginatedCreators = query({
   args: {
     paginationOpts: paginationOptsValidator,
-    appId: v.optional(v.id("apps")),
+    campaignId: v.optional(v.id("campaigns")),
     searchQuery: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    if (!args.campaignId) {
+      return {
+        page: [],
+        isDone: true,
+        continueCursor: "",
+      };
+    }
+
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
       throw new ConvexError("Unauthorized");
     }
 
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId as Id<"apps">);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
     const isAppFounder = await ctx.db
       .query("appFounders")
       .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId as Id<"apps">),
+        q.eq("userId", userId).eq("appId", app._id),
       )
       .first();
 
@@ -266,33 +284,39 @@ export const getPaginatedCreators = query({
     const creatorsWithSocials = await Promise.all(
       creatorsPaginationResult.page.map(async (creator) => {
         const userInfo = await ctx.db.get(creator.userId as Id<"users">);
+        if (!userInfo) {
+          throw new ConvexError("User not found");
+        }
         const socials = await ctx.db
           .query("creatorAuthTokens")
           .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
           .first();
         const latestPartnership = await ctx.db
           .query("creatorContracts")
-          .withIndex("by_creator_and_app", (q) =>
-            q
-              .eq("creatorId", creator._id)
-              .eq("appId", args.appId as Id<"apps">),
+          .withIndex("by_campaign_and_creator", (q) =>
+            q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
           )
           .order("desc")
           .first();
         const latestApplication = await ctx.db
           .query("creatorApplications")
-          .withIndex("by_creator_and_app", (q) =>
-            q
-              .eq("creatorId", creator._id)
-              .eq("appId", args.appId as Id<"apps">),
+          .withIndex("by_campaign_and_creator", (q) =>
+            q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
           )
           .order("desc")
           .first();
 
+        const profileImage: string = await ctx.runQuery(
+          internal.helpers.getUserAvatar,
+          {
+            ...userInfo,
+          },
+        );
+
         return {
           ...creator,
           name: userInfo?.name,
-          profileImage: userInfo?.image,
+          profileImage,
           bio: creator.bio,
           hasActivePartnership: latestPartnership?.status === "active",
           hasPendingApplication: latestApplication?.status === "pending",

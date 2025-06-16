@@ -20,7 +20,7 @@ export function Header() {
 
   const headerTitle = isDashboardRoute
     ? appId
-      ? "App Dashboard"
+      ? ""
       : "Creator Dashboard"
     : isPartnershipRoute
       ? appId
@@ -30,7 +30,7 @@ export function Header() {
 
   const headerDescription = isDashboardRoute
     ? appId
-      ? "Track app performance and manage creators."
+      ? ""
       : "Manage your content and track earnings."
     : isPartnershipRoute
       ? appId
@@ -38,7 +38,7 @@ export function Header() {
         : "Find & manage your next app partnership."
       : routeContext?.headerDescription;
 
-  return (
+  return headerTitle && headerDescription ? (
     <header className="z-10 flex w-full flex-col border-b border-border bg-card px-6">
       <div className="mx-auto flex w-full max-w-screen-xl items-center justify-between py-12">
         <div className="flex flex-col items-start gap-2">
@@ -51,5 +51,5 @@ export function Header() {
         </div>
       </div>
     </header>
-  );
+  ) : null;
 }

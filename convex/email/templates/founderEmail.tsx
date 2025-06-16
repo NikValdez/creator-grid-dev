@@ -26,7 +26,9 @@ type FounderInfoOptions = {
   founderName?: string;
 };
 
-type ApplicationNotificationOptions = FounderInfoOptions & {
+type ApplicationNotificationOptions = {
+  campaignName: string;
+  campaignId: Id<"campaigns">;
   creatorName: string | undefined;
   message?: string;
   links?: string[];
@@ -133,7 +135,8 @@ type VideoSubmissionForReviewOptions = FounderInfoOptions & {
  * New Application Template
  */
 export function NewApplicationEmail({
-  appName,
+  campaignName,
+  campaignId,
   creatorName,
   message,
   links,
@@ -142,7 +145,7 @@ export function NewApplicationEmail({
   return (
     <Html>
       <Head />
-      <Preview>New Creator Application for {appName}</Preview>
+      <Preview>New Creator Application for {campaignName}</Preview>
       <Body
         style={{
           backgroundColor: "#ffffff",
@@ -160,7 +163,7 @@ export function NewApplicationEmail({
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             {creatorName ?? "A new creator"} has applied to create content for{" "}
-            {appName}.
+            {campaignName}.
           </Text>
 
           {creatorStats && creatorStats.length > 0 && (
@@ -236,7 +239,7 @@ export function NewApplicationEmail({
           )}
 
           <Button
-            href={`${SITE_URL}/dashboard/applications`}
+            href={`${SITE_URL}/dashboard/partnerships?campaignId=${campaignId}`}
             style={{
               backgroundColor: "#000000",
               borderRadius: "5px",
@@ -955,7 +958,8 @@ export function renderVideoSubmissionForReviewEmail(
  */
 export const sendNewApplicationEmail = internalAction({
   args: {
-    appName: v.string(),
+    campaignName: v.string(),
+    campaignId: v.id("campaigns"),
     founderName: v.optional(v.string()),
     creatorName: v.string(),
     message: v.optional(v.string()),
@@ -978,7 +982,7 @@ export const sendNewApplicationEmail = internalAction({
     for (const email of founderEmails) {
       await sendEmail({
         to: email,
-        subject: `New Creator Application for ${args.appName}`,
+        subject: `New Creator Application for ${args.campaignName}`,
         html,
       });
       await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second

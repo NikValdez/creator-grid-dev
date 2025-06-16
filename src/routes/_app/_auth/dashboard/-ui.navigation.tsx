@@ -133,20 +133,13 @@ export function Navigation({ user }: { user: User }) {
     <img
       className="h-8 w-8 rounded-full object-cover"
       alt={user.appsList.find((app) => app._id === appId)?.name}
-      src={
-        user.appsList.find((app) => app._id === appId)?.logo
-          ? user.appsList.find((app) => app._id === appId)?.logo
-          : `https://api.dicebear.com/9.x/shapes/svg?seed=${appId}`
-      }
+      src={user.appsList.find((app) => app._id === appId)?.logo}
     />
   ) : (
     <img
       className="h-8 w-8 rounded-full object-cover"
       alt={user.name ?? user.email}
-      src={
-        user.avatarUrl ??
-        `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
-      }
+      src={user.avatarUrl}
     />
   );
 
@@ -160,7 +153,8 @@ export function Navigation({ user }: { user: User }) {
         <div className="flex h-10 items-center gap-2">
           <Link
             to={
-              creatorId && !user.creatorPartnerships.length
+              creatorId &&
+              !user.creatorPartnerships.some((p) => p.status === "active")
                 ? PartnershipsRoute.fullPath
                 : DashboardRoute.fullPath
             }
@@ -209,10 +203,7 @@ export function Navigation({ user }: { user: User }) {
                     <img
                       className="h-6 w-6 rounded-full object-cover"
                       alt={user.name ?? user.email}
-                      src={
-                        user.avatarUrl ??
-                        `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
-                      }
+                      src={user.avatarUrl}
                     />
                     <p className="text-sm font-medium text-primary/80">
                       {user.name || ""}
@@ -240,11 +231,7 @@ export function Navigation({ user }: { user: User }) {
                     <img
                       className="h-6 w-6 rounded-full object-cover"
                       alt={app.name}
-                      src={
-                        app.logo
-                          ? app.logo
-                          : `https://api.dicebear.com/9.x/shapes/svg?seed=${app._id}`
-                      }
+                      src={app.logo}
                     />
                     <p className="text-sm font-medium text-primary/80">
                       {app.name}
@@ -392,10 +379,7 @@ export function Navigation({ user }: { user: User }) {
                 <img
                   className="min-h-8 min-w-8 rounded-full object-cover"
                   alt={user.name ?? user.email}
-                  src={
-                    user.avatarUrl ??
-                    `https://api.dicebear.com/9.x/lorelei/svg?seed=${user._id}`
-                  }
+                  src={user.avatarUrl}
                 />
                 {showNotificationDot && (
                   <div className="absolute -right-[-8px] -top-[1px]">
@@ -473,7 +457,8 @@ export function Navigation({ user }: { user: User }) {
         </div>
       </div>
 
-      {!user.creatorPartnerships.length && creatorId ? null : (
+      {!user.creatorPartnerships.some((p) => p.status === "active") &&
+      creatorId ? null : (
         <div className="mx-auto flex w-full max-w-screen-xl items-center gap-3">
           <div
             className={cn(
@@ -502,7 +487,7 @@ export function Navigation({ user }: { user: User }) {
                 `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
               )}
             >
-              {creatorId ? "Partners" : "Creators"}
+              {creatorId ? "Opportunities" : "Creators"}
             </Link>
           </div>
           {creatorId && (

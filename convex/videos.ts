@@ -686,3 +686,58 @@ export const getVideosForApp = query({
     return videos;
   },
 });
+
+export const getCreatorPublishedVideosByContract = query({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const videos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
+      .collect();
+
+    return videos;
+  },
+});
+
+export const linkVideoProjectToContractVideo = mutation({
+  args: {
+    projectId: v.id("creatorVideoProjects"),
+    contractVideoId: v.id("contractVideos"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+
+    if (!user) {
+      throw new ConvexError("User not found");
+    }
+
+    const project = await ctx.db.get(args.projectId);
+
+    if (!project) {
+      throw new ConvexError("Project not found");
+    }
+
+    const contract = await ctx.db.get(project.contractId);
+
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", user).eq("appId", contract.appId),
+      )
+      .first();
+
+    if (!isAppFounder) {
+      throw new ConvexError("You are not an app founder");
+    }
+
+    await ctx.db.patch(args.projectId, {
+      contractVideoId: args.contractVideoId,
+    });
+  },
+});

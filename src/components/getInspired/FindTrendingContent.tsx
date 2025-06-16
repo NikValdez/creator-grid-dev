@@ -869,11 +869,6 @@ export default function FindTrendingContent() {
                       src={convertToJpeg(creator.profile_picture)}
                       alt={creator.nickname}
                       className="h-16 w-16 rounded-full object-cover bg-muted"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.onerror = null;
-                        target.src = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(creator.nickname)}`;
-                      }}
                     />
                     <div className="flex-1 min-w-0">
                       <h3 className="font-semibold truncate">
