@@ -158,7 +158,7 @@ const TotalVideosCard = ({
     approved: number;
     needs_revision: number;
   };
-  onUnpublishedClick: (status: string) => void;
+  onUnpublishedClick: (status?: string) => void;
 }) => {
   const totalUnpublished = Object.values(videoStatusCounts).reduce(
     (sum, count) => sum + count,

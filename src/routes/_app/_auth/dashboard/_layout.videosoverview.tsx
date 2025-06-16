@@ -58,7 +58,9 @@ type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 function VideosOverview() {
   const { appId } = useAccount();
   const navigate = useNavigate();
-  const { status } = useSearch({ from: Route.fullPath });
+  const search = useSearch({
+    from: "/_app/_auth/dashboard/_layout/videosoverview",
+  });
 
   // State for video status filter
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
@@ -105,11 +107,11 @@ function VideosOverview() {
       allContractStatuses.length > 0 &&
       !hasInitialized
     ) {
-      // If status is provided in URL, use it as the initial filter
-      if (status && allStatuses.includes(status as VideoStatus)) {
-        setSelectedStatuses([status]);
+      // If we have a status in the URL, use that
+      if (search.status && allStatuses.includes(search.status as VideoStatus)) {
+        setSelectedStatuses([search.status]);
       } else {
-        // Otherwise use default unpublished statuses that exist in the data
+        // Otherwise use default unpublished statuses
         const defaultUnpublishedStatuses = [
           "draft",
           "review",
@@ -130,7 +132,12 @@ function VideosOverview() {
 
       setHasInitialized(true);
     }
-  }, [allStatuses.length, allContractStatuses.length, hasInitialized, status]);
+  }, [
+    allStatuses.length,
+    allContractStatuses.length,
+    hasInitialized,
+    search.status,
+  ]);
 
   // Calculate total counts for videos from selected contract statuses (for stat cards)
   const allVideos = videoDashboardData?.videoProjectsDetails || [];
@@ -215,17 +222,6 @@ function VideosOverview() {
         return status;
     }
   };
-
-  // Update URL when filters change
-  useEffect(() => {
-    if (hasInitialized) {
-      navigate({
-        search:
-          selectedStatuses.length === 1 ? { status: selectedStatuses[0] } : {},
-        replace: true,
-      });
-    }
-  }, [selectedStatuses, hasInitialized, navigate]);
 
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
