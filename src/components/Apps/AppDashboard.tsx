@@ -352,8 +352,8 @@ export default function AppDashboard({
   // Get all unique contract statuses
   const allStatuses: ContractStatus[] = Array.from(
     new Set(
-      dashboardData?.allCreators
-        .map((creator) => creator.contract?.status)
+      dashboardData?.appCreatorContracts
+        ?.map((contract) => contract.status)
         .filter((status): status is ContractStatus => status !== undefined) ||
         [],
     ),
@@ -367,25 +367,32 @@ export default function AppDashboard({
     }
   }, [allStatuses.length, hasInitialized]);
 
-  // Filter creators and videos based on selected contract statuses
-  const filteredCreatorsAndContracts =
-    dashboardData?.appCreatorContracts
-      .filter((contract) => selectedStatuses.includes(contract.status))
-      .map((contract) => {
-        const creator = dashboardData?.allCreators.find(
-          (c) => c._id === contract.creatorId,
-        );
-        if (!creator) return null;
-        return {
-          ...creator,
-          contract,
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null) || [];
+  // Filter contracts based on selected statuses
+  const filteredContracts =
+    dashboardData?.appCreatorContracts?.filter((contract) =>
+      selectedStatuses.includes(contract.status),
+    ) || [];
+
+  // Combine filtered contracts with creator info
+  const filteredCreatorsAndContracts = filteredContracts
+    .map((contract) => {
+      const creator = dashboardData?.creators?.find(
+        (c) => c._id === contract.creatorId,
+      );
+      if (!creator) return null;
+      return {
+        ...creator,
+        contract,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
   const filteredCreatorIds = new Set(
     filteredCreatorsAndContracts.map((creator) => creator._id),
   );
+
+  // Update the creators count display
+  const totalUniqueCreators = dashboardData?.creators?.length || 0;
 
   const filteredVideos =
     dashboardData?.publishedVideos.filter((video) =>
@@ -639,8 +646,8 @@ export default function AppDashboard({
                   <DropdownMenuSeparator />
 
                   <div className="px-2 py-1 text-xs text-muted-foreground">
-                    Showing {filteredCreatorsAndContracts.length} of{" "}
-                    {dashboardData?.allCreators.length || 0} creators
+                    Showing {filteredCreatorsAndContracts.length} contracts from{" "}
+                    {totalUniqueCreators} creators
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>

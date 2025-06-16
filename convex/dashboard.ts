@@ -244,33 +244,27 @@ export const getAppFoundersDashboard = query({
         earningsFlatFee + earningsPerVideoBonus + earningsCPM;
     }
 
-    const allCreators = await Promise.all(
-      appCreatorContracts
-        .map((contract) => contract.creatorId)
-        .map(async (creatorId) => {
-          const creator = await ctx.db.get(creatorId);
-          if (!creator) return null;
-          const creatorProfile = await ctx.db.get(creator.userId);
-          if (!creatorProfile) return null;
+    // Get unique creator IDs
+    const uniqueCreatorIds = new Set(
+      appCreatorContracts.map((c) => c.creatorId),
+    );
 
-          // Get all contracts for this creator
-          const creatorContracts = appCreatorContracts.filter(
-            (c) => c.creatorId === creatorId,
-          );
-
-          // Return an entry for each contract
-          return creatorContracts.map((contract) => ({
-            ...creator,
-            name: creatorProfile.name,
-            contract,
-          }));
-        }),
-    ).then((creatorsArrays) =>
-      creatorsArrays
-        .filter(
-          (creator): creator is NonNullable<typeof creator> => creator !== null,
-        )
-        .flat(),
+    // Get clean creator info without contracts
+    const creators = await Promise.all(
+      Array.from(uniqueCreatorIds).map(async (creatorId) => {
+        const creator = await ctx.db.get(creatorId);
+        if (!creator) return null;
+        const creatorProfile = await ctx.db.get(creator.userId);
+        if (!creatorProfile) return null;
+        return {
+          ...creator,
+          name: creatorProfile.name,
+        };
+      }),
+    ).then((creators) =>
+      creators.filter(
+        (creator): creator is NonNullable<typeof creator> => creator !== null,
+      ),
     );
 
     const campaign = await ctx.db.get(args.campaignId);
@@ -279,9 +273,9 @@ export const getAppFoundersDashboard = query({
       publishedVideos,
       videoStatusCountsByContractStatus,
       unpaidCreatorContractsToPay,
-      allCreators,
+      creators, // Clean list of creators without contracts
+      appCreatorContracts, // All contracts
       campaign,
-      appCreatorContracts,
     };
   },
 });
