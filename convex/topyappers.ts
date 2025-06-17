@@ -97,7 +97,7 @@ export const getVideos = action({
     page: v.optional(v.number()),
     perPage: v.optional(v.number()),
   },
-  handler: async (ctx, args): Promise<TopYappersResponse> => {
+  handler: async (_, args): Promise<TopYappersResponse> => {
     // Get the API key from environment variables
     const apiKey = process.env.TOPYAPPERS_API_KEY;
     if (!apiKey) {
