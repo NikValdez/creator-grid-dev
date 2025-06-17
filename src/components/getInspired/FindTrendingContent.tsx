@@ -6,6 +6,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -287,6 +293,16 @@ export default function FindTrendingContent() {
       return (num / 1000).toFixed(1) + "K";
     }
     return num.toString();
+  };
+
+  const formatRatio = (views: number, followers: number) => {
+    if (followers === 0) return "∞";
+    const ratio = views / followers;
+    if (ratio >= 1) {
+      return ratio.toFixed(1) + "x";
+    } else {
+      return ratio.toFixed(2) + "x";
+    }
   };
 
   const handleClearFilters = () => {
@@ -715,7 +731,7 @@ export default function FindTrendingContent() {
               const videoCard = (
                 <div
                   key={video.id}
-                  className="rounded-xl border border-border bg-card overflow-hidden animate-in fade-in-0 slide-in-from-bottom-4"
+                  className="rounded-xl border border-border bg-card animate-in fade-in-0 slide-in-from-bottom-4"
                   style={{
                     animationDelay: `${index * 100}ms`,
                     animationDuration: "500ms",
@@ -803,36 +819,111 @@ export default function FindTrendingContent() {
                           <p className="text-sm line-clamp-2 mb-3">
                             {video.description}
                           </p>
-                          <div className="flex flex-wrap items-center gap-3">
-                            <Badge
-                              variant="default"
-                              className="text-base font-semibold"
-                            >
-                              <span className="mr-1">👁️</span>
-                              {formatNumber(video.views)}
-                            </Badge>
-                            <Badge
-                              variant="destructive"
-                              className="text-base font-semibold"
-                            >
-                              <span className="mr-1">❤️</span>
-                              {formatNumber(video.likes)}
-                            </Badge>
-                            <Badge
-                              variant="secondary"
-                              className="text-base font-semibold bg-green-600 hover:bg-green-700 text-white"
-                            >
-                              <span className="mr-1">💬</span>
-                              {formatNumber(video.comments)}
-                            </Badge>
-                            <Badge
-                              variant="secondary"
-                              className="text-base font-semibold bg-blue-600 hover:bg-blue-700 text-white"
-                            >
-                              <span className="mr-1">🔄</span>
-                              {formatNumber(video.shares)}
-                            </Badge>
-                          </div>
+                          <TooltipProvider>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <div>
+                                    <Badge
+                                      variant="default"
+                                      className="text-base font-semibold cursor-help"
+                                    >
+                                      <span className="mr-1">👁️</span>
+                                      {formatNumber(video.views)}
+                                    </Badge>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  <p>
+                                    Total number of views this video has
+                                    received
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <div>
+                                    <Badge
+                                      variant="destructive"
+                                      className="text-base font-semibold cursor-help"
+                                    >
+                                      <span className="mr-1">❤️</span>
+                                      {formatNumber(video.likes)}
+                                    </Badge>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  <p>
+                                    Number of likes/hearts this video received
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <div>
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-base font-semibold bg-green-600 hover:bg-green-700 text-white cursor-help"
+                                    >
+                                      <span className="mr-1">💬</span>
+                                      {formatNumber(video.comments)}
+                                    </Badge>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  <p>Total number of comments on this video</p>
+                                </TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <div>
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-base font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-help"
+                                    >
+                                      <span className="mr-1">🔄</span>
+                                      {formatNumber(video.shares)}
+                                    </Badge>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  <p>
+                                    Number of times this video was
+                                    shared/reposted
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <div>
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-base font-semibold bg-purple-600 hover:bg-purple-700 text-white cursor-help"
+                                    >
+                                      <span className="mr-1">📊</span>
+                                      {formatRatio(
+                                        video.views,
+                                        video.userFollowers,
+                                      )}
+                                    </Badge>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                  <p>
+                                    View-to-follower ratio: How many times more
+                                    views than followers
+                                    <br />
+                                    Higher ratios indicate viral or highly
+                                    engaging content
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </div>
+                          </TooltipProvider>
                           <div className="mt-2 text-xs text-muted-foreground">
                             Posted{" "}
                             {new Date(video.createdAt).toLocaleDateString()}
