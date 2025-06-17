@@ -47,7 +47,8 @@ export const getCurrentUser = query({
       creatorPartnerships = await ctx.db
         .query("creatorContracts")
         .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
-        .take(1);
+        .order("desc")
+        .take(10);
     }
 
     const appFounderList = await ctx.db

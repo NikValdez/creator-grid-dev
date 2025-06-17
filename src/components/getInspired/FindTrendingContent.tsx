@@ -1,4 +1,4 @@
-import { Info, Loader2, Plus, Search, X } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -6,487 +6,245 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CountryDropdown } from "@/components/Ideas/CountryDropdown";
 import { Input } from "@/components/ui/input";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
-import { Slider } from "@/components/ui/slider";
 import { api } from "@cvx/_generated/api";
 import { useAction } from "convex/react";
 import { useToast } from "@/components/ui/use-toast";
 
-interface FilterState {
-  minViews: string;
-  maxViews?: string;
-  followersCount: string;
-  maxFollowers?: string;
-  datePosted: string;
-  keywords: string;
-  keywordEntries: Array<{ keyword: string; operator?: "AND" | "OR" }>;
-  countries: string[];
-}
-
-interface TikTokContent {
-  duration: number;
-  video_url: string;
-  create_time: number;
-  is_sponsored: boolean;
+interface Video {
   id: string;
-  engagement_rate: number;
-  is_tiktok_shop: boolean;
+  userHandle: string;
+  userFollowers: number;
   views: number;
   likes: number;
-  desc: string;
+  comments: number;
+  shares: number;
+  hashtags: string[];
+  description: string;
+  url: string;
+  thumbnailUrl: string;
+  createdAt: string;
+  platform: "tiktok" | "instagram" | "youtube";
 }
 
-interface TikTokCreator {
-  video_count: number;
-  total_likes: number;
-  follower_count: number;
-  instagram_id: string;
-  nickname: string;
-  bio: string;
-  username: string;
-  youtube_channel_id: string;
-  instagram_exist: boolean;
-  youtube_exist: boolean;
-  email: string;
-  profile_picture: string;
-  country: string;
-  average_engagement_rate: number;
-  average_views: number;
-  last_posted_at: number;
-  contents?: TikTokContent[];
+interface PaginationResponse {
+  page: number;
+  perPage: number;
+  total: number;
+  totalPages: number;
 }
 
-interface SearchResults {
-  creators: TikTokCreator[];
-  pagination: {
-    currentPage: number;
-    hasMore: boolean;
-    totalResults: number;
-  };
+interface TopYappersResponse {
+  data: Video[];
+  pagination: PaginationResponse;
 }
 
-interface SearchParams {
-  page?: number;
-  minViews: string;
-  maxViews?: string;
-  followersCount: string;
-  maxFollowers?: string;
-  datePosted: string;
-  keywords: string;
-  keywordGroups: string[][];
-  countries: string[];
-}
-
-// Development mode toggle
-const USE_MOCK_DATA = false;
-
-const MOCK_DATA: SearchResults = {
-  creators: [
-    {
-      video_count: 1114,
-      total_likes: 384144033,
-      follower_count: 3752594,
-      instagram_id: "samrosauvage",
-      nickname: "s a m r o",
-      bio: '🎶\n📧 hello@gobam.berlin 📧\npre-save our single "vivid dreams"\n⬇️⬇️⬇️',
-      username: "samrosauvage",
-      youtube_channel_id: "",
-      instagram_exist: true,
-      youtube_exist: false,
-      email: "hello@gobam.berlin",
-      profile_picture:
-        "https://p16-common-va.tiktokcdn-us.com/tos-maliva-avt-0068/7970ea29f608fc77f1f9cc034afad336~tplv-tiktokx-cropcenter-q:1080:1080:q70.heic",
-      country: "DE",
-      average_engagement_rate: 10,
-      average_views: 2993339,
-      last_posted_at: 1746476181,
-      contents: [
-        {
-          duration: 31,
-          video_url:
-            "https://api16-normal-c-useast1a.tiktokv.com/aweme/v1/play/?video_id=v24044gl0000cuigvinog65ikgj87d7g",
-          create_time: 1738870781,
-          is_sponsored: false,
-          id: "7468393126256725270",
-          engagement_rate: 11.26,
-          is_tiktok_shop: false,
-          views: 4948655,
-          likes: 557116,
-          desc: "cooking with chiawaaaa ",
-        },
-      ],
-    },
-    {
-      video_count: 363,
-      total_likes: 35633468,
-      follower_count: 2720262,
-      instagram_id: "",
-      nickname: "Renan Carneiro",
-      bio: "📧eusourenancarneiro@gmail.com\n\nMY NEW INSTAGRAM ⤵️",
-      username: "eusourenancarneiro",
-      youtube_channel_id: "",
-      instagram_exist: false,
-      youtube_exist: false,
-      email: "eusourenancarneiro@gmail.com",
-      profile_picture:
-        "https://p16-common-va.tiktokcdn-us.com/tos-maliva-avt-0068/a23e791fa1ab55feca204497aeca87d6~tplv-tiktokx-cropcenter-q:1080:1080:q70.heic",
-      country: "BR",
-      average_engagement_rate: 1,
-      average_views: 1089711,
-      last_posted_at: 1746467476,
-      contents: [
-        {
-          duration: 61,
-          video_url:
-            "https://api16-normal-useast5.tiktokv.us/aweme/v1/play/?video_id=v09044g40000cv9lhu7og65vkaddke0g",
-          create_time: 1741904226,
-          is_sponsored: false,
-          id: "7481421647182974214",
-          engagement_rate: 0.98,
-          is_tiktok_shop: false,
-          views: 5044819,
-          likes: 49685,
-          desc: "How to save cooking gas ",
-        },
-      ],
-    },
-    {
-      video_count: 902,
-      total_likes: 404443167,
-      follower_count: 15228091,
-      instagram_id: "albert_cancook",
-      nickname: "albert_cancook",
-      bio: "📍LA, 🇺🇸\n\niamalbertcancook@gmail.com",
-      username: "albert_cancook",
-      youtube_channel_id: "UC0NkSnlCOhoODbykzZwpiDw",
-      instagram_exist: true,
-      youtube_exist: true,
-      email: "albert@juggernautmp.com",
-      profile_picture:
-        "https://p16.tiktokcdn-us.com/tos-useast5-avt-0068-tx/7314221127629275179~tplv-tiktokx-cropcenter-q:1080:1080:q70.heic",
-      country: "US",
-      average_engagement_rate: 5,
-      average_views: 1548124,
-      last_posted_at: 1747842636,
-      contents: [
-        {
-          duration: 56,
-          video_url:
-            "https://api16-normal-useast5.tiktokv.us/aweme/v1/play/?video_id=v09044g40000cv9lhu7og65vkaddke0g",
-          create_time: 1741904226,
-          is_sponsored: false,
-          id: "7481421647182974214",
-          engagement_rate: 6.5,
-          is_tiktok_shop: false,
-          views: 2548124,
-          likes: 165628,
-          desc: "Easy cooking hack you need to try! 🔥",
-        },
-      ],
-    },
-  ],
-  pagination: {
-    currentPage: 1,
-    hasMore: true,
-    totalResults: 84,
-  },
+// Move getDefaultValues outside component to make it stable
+const getDefaultValues = (type: string): { label: string; value: number }[] => {
+  switch (type) {
+    case "views":
+      return [
+        { label: "1K", value: 1000 },
+        { label: "10K", value: 10000 },
+        { label: "100K", value: 100000 },
+        { label: "1M", value: 1000000 },
+        { label: "10M", value: 10000000 },
+      ];
+    case "followers":
+      return [
+        { label: "1K", value: 1000 },
+        { label: "10K", value: 10000 },
+        { label: "100K", value: 100000 },
+        { label: "1M", value: 1000000 },
+        { label: "10M", value: 10000000 },
+      ];
+    case "likes":
+      return [
+        { label: "100", value: 100 },
+        { label: "1K", value: 1000 },
+        { label: "10K", value: 10000 },
+        { label: "100K", value: 100000 },
+        { label: "1M", value: 1000000 },
+      ];
+    case "comments":
+      return [
+        { label: "10", value: 10 },
+        { label: "100", value: 100 },
+        { label: "1K", value: 1000 },
+        { label: "10K", value: 10000 },
+        { label: "100K", value: 100000 },
+      ];
+    case "shares":
+      return [
+        { label: "10", value: 10 },
+        { label: "100", value: 100 },
+        { label: "1K", value: 1000 },
+        { label: "10K", value: 10000 },
+        { label: "100K", value: 100000 },
+      ];
+    default:
+      return [];
+  }
 };
 
-// Add this helper function near the top of the file, before the Route component
-function convertToJpeg(url: string): string {
-  // Convert HEIC URLs to JPEG format
-  return url.replace(/\.heic($|\?)/, ".jpeg$1");
-}
-
-// Progressive Video Loading Component
-interface ProgressiveVideoProps
-  extends React.VideoHTMLAttributes<HTMLVideoElement> {
-  src: string;
-  index: number;
-  className?: string;
-}
-
-function ProgressiveVideo({
-  src,
-  index,
-  className,
-  ...props
-}: ProgressiveVideoProps) {
-  const [shouldLoad, setShouldLoad] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    // Delay video loading based on index (top videos load first)
-    const timer = setTimeout(() => {
-      setShouldLoad(true);
-    }, index * 200); // 200ms delay between each video
-
-    return () => clearTimeout(timer);
-  }, [index]);
-
-  const handleLoadStart = () => {
-    setIsLoading(true);
-  };
-
-  const handleCanPlay = () => {
-    setIsLoading(false);
-  };
-
-  if (!shouldLoad) {
-    return (
-      <div className={`${className} flex items-center justify-center bg-muted`}>
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative">
-      {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-muted z-10">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      )}
-      <video
-        src={src}
-        className={className}
-        onLoadStart={handleLoadStart}
-        onCanPlay={handleCanPlay}
-        {...props}
-      />
-    </div>
-  );
-}
-
-interface CacheEntry {
-  results: SearchResults;
-  filters: FilterState;
-}
-
-interface ViewRange {
-  value: number;
-  label: string;
-}
-
-interface FollowerRange {
-  value: number;
-  label: string;
-}
-
 export default function FindTrendingContent() {
-  const viewRanges: ViewRange[] = [
-    { value: 0, label: "0" },
-    { value: 1000, label: "1K" },
-    { value: 5000, label: "5K" },
-    { value: 10000, label: "10K" },
-    { value: 50000, label: "50K" },
-    { value: 100000, label: "100K" },
-    { value: 500000, label: "500K" },
-    { value: 1000000, label: "1M" },
-    { value: 5000000, label: "5M" },
-    { value: 10000000, label: "10M" },
-    { value: 50000000, label: "50M" },
-    { value: 100000000, label: "100M" },
-    { value: 500000000, label: "500M" },
-  ];
-
-  const followerRanges: FollowerRange[] = [
-    { value: 0, label: "0" },
-    { value: 1000, label: "1K" },
-    { value: 10000, label: "10K" },
-    { value: 50000, label: "50K" },
-    { value: 100000, label: "100K" },
-    { value: 500000, label: "500K" },
-    { value: 1000000, label: "1M" },
-    { value: 5000000, label: "5M" },
-    { value: 10000000, label: "10M" },
-    { value: 50000000, label: "50M" },
-    { value: 100000000, label: "100M" },
-  ];
-
-  const [filters, setFilters] = useState<FilterState>({
-    minViews: "any",
-    maxViews: "any",
-    followersCount: "any",
-    maxFollowers: "any",
-    datePosted: "any",
-    keywords: "",
-    keywordEntries: [{ keyword: "" }],
-    countries: [],
-  });
+  // Separate state for each filter to prevent unnecessary re-renders
+  const [minViews, setMinViews] = useState<number | null>(null);
+  const [maxViews, setMaxViews] = useState<number | null>(null);
+  const [followersCount, setFollowersCount] = useState<number | null>(null);
+  const [maxFollowers, setMaxFollowers] = useState<number | null>(null);
+  const [likesMin, setLikesMin] = useState<number | null>(null);
+  const [likesMax, setLikesMax] = useState<number | null>(null);
+  const [commentsMin, setCommentsMin] = useState<number | null>(null);
+  const [commentsMax, setCommentsMax] = useState<number | null>(null);
+  const [sharesMin, setSharesMin] = useState<number | null>(null);
+  const [sharesMax, setSharesMax] = useState<number | null>(null);
+  const [hashtags, setHashtags] = useState<string>("");
+  const [textSearch, setTextSearch] = useState<string>("");
+  const [sortBy, setSortBy] = useState<
+    "user_followers" | "views" | "shares" | "likes" | null
+  >(null);
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const { toast } = useToast();
-
-  const [results, setResults] = useState<SearchResults | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  // Cache to store results by page number and filters
-  const [cachedResults, setCachedResults] = useState<
-    Record<number, CacheEntry>
-  >({});
+  const [pageInput, setPageInput] = useState("1");
+  const [isLoading, setIsLoading] = useState(false);
+  const [results, setResults] = useState<TopYappersResponse | null>(null);
 
-  const executeSearch = useAction(api.discover_content.searchVideos);
+  const executeSearch = useAction(api.topyappers.getVideos);
 
-  // Helper function to convert keywordEntries to API format
-  const convertToKeywordGroups = (
-    entries: Array<{ keyword: string; operator?: "AND" | "OR" }>,
-  ): string[][] => {
-    if (
-      entries.length === 0 ||
-      entries.every((entry) => !entry.keyword.trim())
-    ) {
-      return [];
-    }
-
-    const groups: string[][] = [];
-    let currentGroup: string[] = [];
-
-    entries.forEach((entry, index) => {
-      if (entry.keyword.trim()) {
-        currentGroup.push(entry.keyword.trim().toLowerCase());
-
-        // If this is the last entry or the next operator is OR, close the current group
-        if (index === entries.length - 1 || entries[index].operator === "OR") {
-          if (currentGroup.length > 0) {
-            groups.push([...currentGroup]);
-            currentGroup = [];
-          }
-        }
+  const getVideoId = (url: string, platform: Video["platform"]) => {
+    switch (platform) {
+      case "tiktok": {
+        const tiktokMatch = url.match(/video\/(\d+)/);
+        return tiktokMatch ? tiktokMatch[1] : null;
       }
-    });
-
-    return groups;
-  };
-
-  // Helper functions for keyword management
-  const addKeywordEntry = () => {
-    const newEntries = [...filters.keywordEntries];
-    const lastEntry = newEntries[newEntries.length - 1];
-
-    // Add operator to the last entry if it doesn't have one
-    if (lastEntry && lastEntry.keyword.trim() && !lastEntry.operator) {
-      lastEntry.operator = "AND";
-    }
-
-    // Add new empty keyword entry
-    newEntries.push({ keyword: "" });
-
-    handleFilterChange({
-      ...filters,
-      keywordEntries: newEntries,
-    });
-  };
-
-  const updateKeywordEntry = (
-    index: number,
-    field: "keyword" | "operator",
-    value: string,
-  ) => {
-    const newEntries = [...filters.keywordEntries];
-    if (field === "keyword") {
-      newEntries[index].keyword = value;
-    } else {
-      newEntries[index].operator = value as "AND" | "OR";
-    }
-
-    handleFilterChange({
-      ...filters,
-      keywordEntries: newEntries,
-    });
-  };
-
-  const removeKeywordEntry = (index: number) => {
-    if (filters.keywordEntries.length > 1) {
-      const newEntries = filters.keywordEntries.filter((_, i) => i !== index);
-      // Remove operator from the last entry if it exists
-      if (newEntries.length > 0) {
-        newEntries[newEntries.length - 1].operator = undefined;
+      case "instagram": {
+        const instagramMatch = url.match(/\/p\/([^/]+)/);
+        return instagramMatch ? instagramMatch[1] : null;
       }
-
-      handleFilterChange({
-        ...filters,
-        keywordEntries: newEntries,
-      });
+      case "youtube": {
+        const youtubeMatch = url.match(/[?&]v=([^&]+)/);
+        return youtubeMatch ? youtubeMatch[1] : null;
+      }
+      default:
+        return null;
     }
   };
 
   const handleSearch = async (page: number = 1) => {
     setIsLoading(true);
     try {
-      if (USE_MOCK_DATA) {
-        // Simulate API delay
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        setResults(MOCK_DATA);
-        setCachedResults({ 1: { results: MOCK_DATA, filters } });
-        setCurrentPage(1);
-      } else {
-        const cachedEntry = cachedResults[page];
-        if (
-          cachedEntry &&
-          JSON.stringify(cachedEntry.filters) === JSON.stringify(filters)
-        ) {
-          setResults(cachedEntry.results);
-          setCurrentPage(page);
-          setIsLoading(false);
-          return;
-        }
+      // Clean hashtags by removing # symbols and extra spaces
+      const cleanedHashtags = hashtags
+        ? hashtags
+            .split(",")
+            .map((tag: string) => tag.trim().replace(/^#/, ""))
+            .filter((tag: string) => tag.length > 0)
+            .join(",")
+        : undefined;
 
-        const searchParams: SearchParams = {
-          minViews: filters.minViews === "any" ? "0" : filters.minViews,
-          maxViews: filters.maxViews === "any" ? undefined : filters.maxViews,
-          followersCount:
-            filters.followersCount === "any" ? "0" : filters.followersCount,
-          maxFollowers:
-            filters.maxFollowers === "any" ? undefined : filters.maxFollowers,
-          datePosted: filters.datePosted,
-          keywords: "",
-          keywordGroups: convertToKeywordGroups(filters.keywordEntries),
-          countries: filters.countries,
-          page,
-        };
+      const response = await executeSearch({
+        page,
+        viewsMin: minViews ?? undefined,
+        viewsMax: maxViews ?? undefined,
+        userFollowersMin: followersCount ?? undefined,
+        userFollowersMax: maxFollowers ?? undefined,
+        likesMin: likesMin ?? undefined,
+        likesMax: likesMax ?? undefined,
+        commentsMin: commentsMin ?? undefined,
+        commentsMax: commentsMax ?? undefined,
+        sharesMin: sharesMin ?? undefined,
+        sharesMax: sharesMax ?? undefined,
+        hashtags: cleanedHashtags,
+        textSearch: textSearch || undefined,
+        sortBy: sortBy ?? undefined,
+        sortOrder: sortOrder,
+      });
 
-        const response = await executeSearch(searchParams);
-
-        setResults(response);
-        setCachedResults((prev) => ({
-          ...prev,
-          [page]: { results: response, filters: { ...filters } },
-        }));
-        setCurrentPage(page);
+      if (!response) {
+        throw new Error("No response received from the API");
       }
+
+      setResults(response);
+      setCurrentPage(page);
+      setPageInput(page.toString());
     } catch (error) {
       console.error("Search failed:", error);
       toast({
         title: "Search failed",
         description:
-          "Something went wrong with the search, please try again later",
+          error instanceof Error
+            ? error.message
+            : "Something went wrong with the search, please try again later",
         variant: "destructive",
       });
+      // Reset results to null when there's an error
+      setResults(null);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Clear cache when filters change
-  const handleFilterChange = (newFilters: FilterState) => {
-    setFilters(newFilters);
-    setCachedResults({}); // Clear the cache when filters change
-    setCurrentPage(1); // Reset to first page
+  const handleResetPagination = () => {
+    setCurrentPage(1);
+    setPageInput("1");
   };
 
+  // Create memoized onChange functions to prevent unnecessary re-renders
+  const handleViewsChange = useCallback(
+    (min: number | null, max: number | null) => {
+      setMinViews(min);
+      setMaxViews(max);
+      handleResetPagination();
+    },
+    [],
+  );
+
+  const handleFollowersChange = useCallback(
+    (min: number | null, max: number | null) => {
+      setFollowersCount(min);
+      setMaxFollowers(max);
+      handleResetPagination();
+    },
+    [],
+  );
+
+  const handleLikesChange = useCallback(
+    (min: number | null, max: number | null) => {
+      setLikesMin(min);
+      setLikesMax(max);
+      handleResetPagination();
+    },
+    [],
+  );
+
+  const handleCommentsChange = useCallback(
+    (min: number | null, max: number | null) => {
+      setCommentsMin(min);
+      setCommentsMax(max);
+      handleResetPagination();
+    },
+    [],
+  );
+
+  const handleSharesChange = useCallback(
+    (min: number | null, max: number | null) => {
+      setSharesMin(min);
+      setSharesMax(max);
+      handleResetPagination();
+    },
+    [],
+  );
+
   const handleNextPage = () => {
-    if (results?.pagination.hasMore) {
+    if (results && currentPage < results.pagination.totalPages) {
       handleSearch(currentPage + 1);
     }
   };
@@ -494,6 +252,30 @@ export default function FindTrendingContent() {
   const handlePreviousPage = () => {
     if (currentPage > 1) {
       handleSearch(currentPage - 1);
+    }
+  };
+
+  const handleJumpToPage = () => {
+    const page = parseInt(pageInput);
+    if (
+      results &&
+      page >= 1 &&
+      page <= results.pagination.totalPages &&
+      page !== currentPage
+    ) {
+      handleSearch(page);
+    }
+  };
+
+  const handlePageInputChange = (value: string) => {
+    // Allow only numbers
+    const cleanValue = value.replace(/[^0-9]/g, "");
+    setPageInput(cleanValue);
+  };
+
+  const handlePageInputKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleJumpToPage();
     }
   };
 
@@ -507,337 +289,413 @@ export default function FindTrendingContent() {
     return num.toString();
   };
 
-  // Add this helper function near the other helper functions
-  function formatPostingDate(timestamp: number): string {
-    const date = new Date(timestamp * 1000); // Convert from seconds to milliseconds
-    const now = new Date();
-    const diffInMs = now.getTime() - date.getTime();
-    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
-
-    if (diffInDays === 0) {
-      return "Today";
-    } else if (diffInDays === 1) {
-      return "Yesterday";
-    } else if (diffInDays < 7) {
-      return `${diffInDays} days ago`;
-    } else if (diffInDays < 30) {
-      const weeks = Math.floor(diffInDays / 7);
-      return `${weeks} week${weeks > 1 ? "s" : ""} ago`;
-    } else if (diffInDays < 365) {
-      const months = Math.floor(diffInDays / 30);
-      return `${months} month${months > 1 ? "s" : ""} ago`;
-    } else {
-      const years = Math.floor(diffInDays / 365);
-      return `${years} year${years > 1 ? "s" : ""} ago`;
-    }
-  }
-
-  // Add this function after the other helper functions
   const handleClearFilters = () => {
-    handleFilterChange({
-      minViews: "any",
-      maxViews: "any",
-      followersCount: "any",
-      maxFollowers: "any",
-      datePosted: "any",
-      keywords: "",
-      keywordEntries: [{ keyword: "" }],
-      countries: [],
-    });
+    setMinViews(null);
+    setMaxViews(null);
+    setFollowersCount(null);
+    setMaxFollowers(null);
+    setLikesMin(null);
+    setLikesMax(null);
+    setCommentsMin(null);
+    setCommentsMax(null);
+    setSharesMin(null);
+    setSharesMax(null);
+    setHashtags("");
+    setTextSearch("");
+    setSortBy(null);
+    setSortOrder("desc");
+    handleResetPagination();
   };
+
+  const MinMaxInputs = memo(
+    ({
+      label,
+      min,
+      max,
+      onChange,
+      metricType,
+    }: {
+      label: string;
+      min: number | null;
+      max: number | null;
+      onChange: (min: number | null, max: number | null) => void;
+      metricType: "views" | "followers" | "likes" | "comments" | "shares";
+    }) => {
+      const [localMin, setLocalMin] = useState<string>(min?.toString() ?? "");
+      const [localMax, setLocalMax] = useState<string>(max?.toString() ?? "");
+      const [customMin, setCustomMin] = useState(() => {
+        const defaultVals = getDefaultValues(metricType);
+        return min !== null && !defaultVals.some((val) => val.value === min);
+      });
+      const [customMax, setCustomMax] = useState(() => {
+        const defaultVals = getDefaultValues(metricType);
+        return max !== null && !defaultVals.some((val) => val.value === max);
+      });
+      const [isFocused, setIsFocused] = useState(false);
+
+      const defaultValues = useMemo(
+        () => getDefaultValues(metricType),
+        [metricType],
+      );
+
+      // Only update local state when props change and user is not actively editing
+      useEffect(() => {
+        if (!isFocused) {
+          setLocalMin(min?.toString() ?? "");
+          setLocalMax(max?.toString() ?? "");
+
+          const minMatchesDefault =
+            min !== null && defaultValues.some((val) => val.value === min);
+          const maxMatchesDefault =
+            max !== null && defaultValues.some((val) => val.value === max);
+
+          setCustomMin(min !== null && !minMatchesDefault);
+          setCustomMax(max !== null && !maxMatchesDefault);
+        }
+      }, [min, max, defaultValues, isFocused]);
+
+      const handleMinChange = (value: string) => {
+        // Allow only numbers and commas during typing
+        const cleanValue = value.replace(/[^0-9,]/g, "");
+        setLocalMin(cleanValue);
+      };
+
+      const handleMaxChange = (value: string) => {
+        // Allow only numbers and commas during typing
+        const cleanValue = value.replace(/[^0-9,]/g, "");
+        setLocalMax(cleanValue);
+      };
+
+      const handleMinBlur = () => {
+        setIsFocused(false);
+        const cleanValue = localMin.replace(/,/g, "");
+        const numValue = cleanValue === "" ? null : Number(cleanValue);
+        if (numValue !== null && !isNaN(numValue)) {
+          setLocalMin(numValue.toLocaleString());
+        }
+        onChange(numValue, max);
+      };
+
+      const handleMaxBlur = () => {
+        setIsFocused(false);
+        const cleanValue = localMax.replace(/,/g, "");
+        const numValue = cleanValue === "" ? null : Number(cleanValue);
+        if (numValue !== null && !isNaN(numValue)) {
+          setLocalMax(numValue.toLocaleString());
+        }
+        onChange(min, numValue);
+      };
+
+      const handleMinFocus = () => {
+        setIsFocused(true);
+        // Remove commas when focusing for easier editing
+        const numValue = localMin.replace(/,/g, "");
+        setLocalMin(numValue);
+      };
+
+      const handleMaxFocus = () => {
+        setIsFocused(true);
+        // Remove commas when focusing for easier editing
+        const numValue = localMax.replace(/,/g, "");
+        setLocalMax(numValue);
+      };
+
+      const handleMinDropdownChange = (value: string) => {
+        if (value === "none") {
+          onChange(null, max);
+          setLocalMin("");
+        } else {
+          const numValue = Number(value);
+          onChange(numValue, max);
+          setLocalMin(numValue.toLocaleString());
+        }
+      };
+
+      const handleMaxDropdownChange = (value: string) => {
+        if (value === "none") {
+          onChange(min, null);
+          setLocalMax("");
+        } else {
+          const numValue = Number(value);
+          onChange(min, numValue);
+          setLocalMax(numValue.toLocaleString());
+        }
+      };
+
+      const handleCustomMinToggle = (checked: boolean) => {
+        setCustomMin(checked);
+        if (!checked) {
+          // Reset to dropdown, clear current value
+          onChange(null, max);
+          setLocalMin("");
+        }
+      };
+
+      const handleCustomMaxToggle = (checked: boolean) => {
+        setCustomMax(checked);
+        if (!checked) {
+          // Reset to dropdown, clear current value
+          onChange(min, null);
+          setLocalMax("");
+        }
+      };
+
+      return (
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-primary">{label}</label>
+          <div className="flex items-end gap-2">
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-muted-foreground">
+                  Custom value
+                </label>
+                <input
+                  type="checkbox"
+                  checked={customMin}
+                  onChange={(e) => handleCustomMinToggle(e.target.checked)}
+                  className="h-3 w-3"
+                />
+              </div>
+              {customMin ? (
+                <Input
+                  type="number"
+                  placeholder="Min"
+                  value={localMin}
+                  onChange={(e) => handleMinChange(e.target.value)}
+                  onBlur={handleMinBlur}
+                  onFocus={handleMinFocus}
+                  className="w-full"
+                  min={0}
+                />
+              ) : (
+                <Select
+                  value={min?.toString() ?? "none"}
+                  onValueChange={handleMinDropdownChange}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Min" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No min value</SelectItem>
+                    {defaultValues.map((option) => (
+                      <SelectItem
+                        key={option.value}
+                        value={option.value.toString()}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <div className="flex items-center justify-center h-10">
+              <span className="text-muted-foreground">to</span>
+            </div>
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-muted-foreground">
+                  Custom value
+                </label>
+                <input
+                  type="checkbox"
+                  checked={customMax}
+                  onChange={(e) => handleCustomMaxToggle(e.target.checked)}
+                  className="h-3 w-3"
+                />
+              </div>
+              {customMax ? (
+                <Input
+                  type="number"
+                  placeholder="Max"
+                  value={localMax}
+                  onChange={(e) => handleMaxChange(e.target.value)}
+                  onBlur={handleMaxBlur}
+                  onFocus={handleMaxFocus}
+                  className="w-full"
+                  min={0}
+                />
+              ) : (
+                <Select
+                  value={max?.toString() ?? "none"}
+                  onValueChange={handleMaxDropdownChange}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Max" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No max value</SelectItem>
+                    {defaultValues.map((option) => (
+                      <SelectItem
+                        key={option.value}
+                        value={option.value.toString()}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    },
+  );
 
   return (
     <div className="space-y-8">
       <div className="rounded-xl border border-border bg-card p-8">
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="space-y-4">
-            <label className="text-sm font-medium text-primary">
-              Views Range:{" "}
-              {filters.minViews === "any" && filters.maxViews === "any"
-                ? "Any"
-                : `${filters.minViews} - ${filters.maxViews}`}
-            </label>
-            <Slider
-              defaultValue={[0, viewRanges.length - 1]}
-              min={0}
-              max={viewRanges.length - 1}
-              step={1}
-              value={[
-                filters.minViews === "any"
-                  ? 0
-                  : Math.max(
-                      0,
-                      viewRanges.findIndex(
-                        (r) =>
-                          r.label.toLowerCase() ===
-                          filters.minViews.toLowerCase(),
-                      ),
-                    ),
-                filters.maxViews === "any"
-                  ? viewRanges.length - 1
-                  : Math.max(
-                      0,
-                      viewRanges.findIndex(
-                        (r) =>
-                          r.label.toLowerCase() ===
-                          filters.maxViews?.toLowerCase(),
-                      ),
-                    ),
-              ]}
-              onValueChange={(values) => {
-                const [minIndex, maxIndex] = values;
-                const minRange = viewRanges[minIndex];
-                const maxRange = viewRanges[maxIndex];
+          <MinMaxInputs
+            label="Views Range"
+            min={minViews}
+            max={maxViews}
+            metricType="views"
+            onChange={handleViewsChange}
+          />
 
-                handleFilterChange({
-                  ...filters,
-                  minViews:
-                    minIndex === 0 ? "any" : minRange.label.toLowerCase(),
-                  maxViews:
-                    maxIndex === viewRanges.length - 1
-                      ? "any"
-                      : maxRange.label.toLowerCase(),
-                });
-              }}
-              className="w-full"
-            />
-            <div className="flex justify-between text-xs text-muted-foreground">
-              {[0, 2, 4, 6, 8, 10, 12].map((index) => (
-                <span key={index}>
-                  {index === 0 ? "Any" : viewRanges[index].label}
-                </span>
-              ))}
-            </div>
-          </div>
+          <MinMaxInputs
+            label="Followers Range"
+            min={followersCount}
+            max={maxFollowers}
+            metricType="followers"
+            onChange={handleFollowersChange}
+          />
 
-          <div className="space-y-4">
-            <label className="text-sm font-medium text-primary">
-              Creator Size:{" "}
-              {filters.followersCount === "any" &&
-              filters.maxFollowers === "any"
-                ? "Any"
-                : `${filters.followersCount} - ${filters.maxFollowers}`}
-            </label>
-            <Slider
-              defaultValue={[0, followerRanges.length - 1]}
-              min={0}
-              max={followerRanges.length - 1}
-              step={1}
-              value={[
-                filters.followersCount === "any"
-                  ? 0
-                  : Math.max(
-                      0,
-                      followerRanges.findIndex(
-                        (r) =>
-                          r.label.toLowerCase() ===
-                          filters.followersCount.toLowerCase(),
-                      ),
-                    ),
-                filters.maxFollowers === "any"
-                  ? followerRanges.length - 1
-                  : Math.max(
-                      0,
-                      followerRanges.findIndex(
-                        (r) =>
-                          r.label.toLowerCase() ===
-                          filters.maxFollowers?.toLowerCase(),
-                      ),
-                    ),
-              ]}
-              onValueChange={(values) => {
-                const [minIndex, maxIndex] = values;
-                const minRange = followerRanges[minIndex];
-                const maxRange = followerRanges[maxIndex];
+          <MinMaxInputs
+            label="Likes Range"
+            min={likesMin}
+            max={likesMax}
+            metricType="likes"
+            onChange={handleLikesChange}
+          />
 
-                handleFilterChange({
-                  ...filters,
-                  followersCount:
-                    minIndex === 0 ? "any" : minRange.label.toLowerCase(),
-                  maxFollowers:
-                    maxIndex === followerRanges.length - 1
-                      ? "any"
-                      : maxRange.label.toLowerCase(),
-                });
-              }}
-              className="w-full"
-            />
-            <div className="flex justify-between text-xs text-muted-foreground">
-              {[0, 2, 4, 6, 8, 10].map((index) => (
-                <span key={index}>
-                  {index === 0 ? "Any" : followerRanges[index].label}
-                </span>
-              ))}
-            </div>
-          </div>
+          <MinMaxInputs
+            label="Comments Range"
+            min={commentsMin}
+            max={commentsMax}
+            metricType="comments"
+            onChange={handleCommentsChange}
+          />
+
+          <MinMaxInputs
+            label="Shares Range"
+            min={sharesMin}
+            max={sharesMax}
+            metricType="shares"
+            onChange={handleSharesChange}
+          />
 
           <div className="space-y-2">
             <label className="text-sm font-medium text-primary">
-              Date Posted
+              Sort Options
             </label>
-            <Select
-              value={filters.datePosted}
-              onValueChange={(value) =>
-                handleFilterChange({ ...filters, datePosted: value })
-              }
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select time period" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="any">Any</SelectItem>
-                <SelectItem value="3days">Within 3 days</SelectItem>
-                <SelectItem value="7days">Within 7 days</SelectItem>
-                <SelectItem value="30days">Within 30 days</SelectItem>
-                <SelectItem value="3months">Within 3 months</SelectItem>
-                <SelectItem value="6months">Within 6 months</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+            <div className="grid grid-cols-2 gap-4 h-full">
+              <div className="flex flex-col space-y-2">
+                <label className="text-xs text-muted-foreground">Sort By</label>
+                <Select
+                  value={sortBy ?? "none"}
+                  onValueChange={(value) => {
+                    setSortBy(
+                      value === "none"
+                        ? null
+                        : (value as
+                            | "user_followers"
+                            | "views"
+                            | "shares"
+                            | "likes"),
+                    );
+                    handleResetPagination();
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select field" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="user_followers">Followers</SelectItem>
+                    <SelectItem value="views">Views</SelectItem>
+                    <SelectItem value="shares">Shares</SelectItem>
+                    <SelectItem value="likes">Likes</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-1">
-              <label className="text-sm font-medium text-primary">
-                Countries
-              </label>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="max-w-xs">
-                      This refers to the creator's account region. The account
-                      region is initially set based on the time and place of
-                      registration (i.e., the location of the creator's phone).
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <div className="flex flex-col space-y-2">
+                <label className="text-xs text-muted-foreground">Order</label>
+                <Select
+                  value={sortOrder}
+                  onValueChange={(value) => {
+                    setSortOrder(value as "asc" | "desc");
+                    handleResetPagination();
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="desc">Descending</SelectItem>
+                    <SelectItem value="asc">Ascending</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <CountryDropdown
-              selected={filters.countries}
-              onChange={(selected) =>
-                handleFilterChange({ ...filters, countries: selected })
-              }
-            />
           </div>
         </div>
 
-        <div className="mt-8 space-y-4">
-          <label className="text-sm font-medium text-primary">Keywords</label>
-
-          <div className="space-y-3">
-            {filters.keywordEntries.map((entry, index) => (
-              <div key={index} className="flex items-center gap-2">
-                {/* Keyword input */}
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Enter keyword"
-                    value={entry.keyword}
-                    onChange={(e) =>
-                      updateKeywordEntry(index, "keyword", e.target.value)
-                    }
-                    className="pl-9"
-                  />
-                </div>
-
-                {/* AND/OR dropdown (only show if not the last entry) */}
-                {index < filters.keywordEntries.length - 1 && (
-                  <Select
-                    value={entry.operator || "AND"}
-                    onValueChange={(value) =>
-                      updateKeywordEntry(index, "operator", value)
-                    }
-                  >
-                    <SelectTrigger className="w-20">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="AND">AND</SelectItem>
-                      <SelectItem value="OR">OR</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-
-                {/* Add/Remove buttons */}
-                <div className="flex gap-1">
-                  {index === filters.keywordEntries.length - 1 ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={addKeywordEntry}
-                      disabled={!entry.keyword.trim()}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => removeKeywordEntry(index)}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
+        <div className="mt-6 space-y-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-primary">
+              Text Search
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search for keywords in caption or transcript..."
+                value={textSearch}
+                onChange={(e) => {
+                  setTextSearch(e.target.value);
+                  handleResetPagination();
+                }}
+                className="pl-9"
+              />
+            </div>
           </div>
 
-          {/* Preview of search logic */}
-          {filters.keywordEntries.some((entry) => entry.keyword.trim()) && (
-            <div className="p-3 bg-muted rounded-lg">
-              <span className="text-sm text-muted-foreground">
-                Search for:{" "}
-              </span>
-              <span className="text-sm">
-                {filters.keywordEntries
-                  .filter((entry) => entry.keyword.trim())
-                  .map((entry, index, filteredEntries) => (
-                    <span key={index}>
-                      "{entry.keyword.trim()}"
-                      {index < filteredEntries.length - 1 && (
-                        <span className="mx-2 font-medium">
-                          {entry.operator || "AND"}
-                        </span>
-                      )}
-                    </span>
-                  ))}
-              </span>
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-primary">Hashtags</label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Enter hashtags (comma-separated)"
+                value={hashtags}
+                onChange={(e) => {
+                  setHashtags(e.target.value);
+                  handleResetPagination();
+                }}
+                className="pl-9"
+              />
             </div>
-          )}
-
-          <p className="text-xs text-muted-foreground">
-            Use AND to find videos containing all keywords, OR to find videos
-            containing any of the keywords.
-          </p>
+          </div>
         </div>
 
         <div className="mt-8 flex justify-end space-x-4">
-          <Button variant="outline" onClick={() => handleClearFilters()}>
+          <Button variant="outline" onClick={handleClearFilters}>
             Clear All
           </Button>
           <Button
             variant="default"
             onClick={() => handleSearch()}
-            disabled={
-              !filters.keywordEntries.some((entry) => entry.keyword.trim()) ||
-              isLoading
-            }
+            disabled={isLoading}
           >
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Searching...
               </>
-            ) : filters.keywordEntries.some((entry) => entry.keyword.trim()) ? (
-              "Find Videos"
             ) : (
-              "Add Keywords"
+              "Search Videos"
             )}
           </Button>
         </div>
@@ -848,128 +706,160 @@ export default function FindTrendingContent() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-semibold">
-              Found {results.pagination.totalResults} videos
+              Found {results.pagination.total} videos
             </h2>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            {results.creators.map((creator, index) => (
-              <div
-                key={creator.username}
-                className="rounded-xl border border-border bg-card overflow-hidden animate-in fade-in-0 slide-in-from-bottom-4"
-                style={{
-                  animationDelay: `${index * 100}ms`,
-                  animationDuration: "500ms",
-                  animationFillMode: "both",
-                }}
-              >
-                <div className="p-6">
-                  <div className="flex items-start gap-4">
-                    <img
-                      src={convertToJpeg(creator.profile_picture)}
-                      alt={creator.nickname}
-                      className="h-16 w-16 rounded-full object-cover bg-muted"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold truncate">
-                        {creator.nickname}
-                      </h3>
-                      <p className="text-sm text-muted-foreground truncate">
-                        @{creator.username}
-                      </p>
-                      <div className="mt-2 flex items-center gap-4 text-sm">
-                        <span>
-                          {formatNumber(creator.follower_count)} followers
-                        </span>
-                        <span>
-                          {creator.average_engagement_rate}% engagement
-                        </span>
+            {results.data.map((video: Video, index: number) => {
+              const videoCard = (
+                <div
+                  key={video.id}
+                  className="rounded-xl border border-border bg-card overflow-hidden animate-in fade-in-0 slide-in-from-bottom-4"
+                  style={{
+                    animationDelay: `${index * 100}ms`,
+                    animationDuration: "500ms",
+                    animationFillMode: "both",
+                  }}
+                >
+                  <div className="p-6">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold truncate">
+                          @{video.userHandle}
+                        </h3>
+                        <div className="mt-2 flex flex-wrap items-center gap-3">
+                          <Badge
+                            variant="secondary"
+                            className="text-sm font-medium"
+                          >
+                            <span className="text-muted-foreground mr-1">
+                              👥
+                            </span>
+                            {formatNumber(video.userFollowers)} followers
+                          </Badge>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {creator.bio && (
-                    <p className="mt-4 text-sm text-muted-foreground line-clamp-2">
-                      {creator.bio}
-                    </p>
-                  )}
-
-                  {creator.contents && creator.contents[0] && (
                     <div className="mt-4 space-y-2">
                       <div className="rounded-lg bg-black overflow-hidden">
-                        <div className="aspect-[9/16] w-full max-w-[300px] mx-auto relative">
-                          <ProgressiveVideo
-                            src={creator.contents[0].video_url}
-                            index={index}
-                            className="w-full h-full object-contain"
-                            preload="auto"
-                            controls
-                            playsInline
-                          />
+                        <div className="aspect-[9/16] w-full max-w-[325px] mx-auto relative">
+                          {getVideoId(video.url, video.platform) && (
+                            <>
+                              {video.platform === "tiktok" && (
+                                <iframe
+                                  src={`https://www.tiktok.com/embed/v2/${getVideoId(video.url, video.platform)}`}
+                                  style={{
+                                    width: "100%",
+                                    height: "100%",
+                                    position: "absolute",
+                                    left: "0px",
+                                    top: "0px",
+                                    border: "none",
+                                    overflow: "hidden",
+                                  }}
+                                  scrolling="no"
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                ></iframe>
+                              )}
+                              {video.platform === "instagram" && (
+                                <iframe
+                                  src={`https://www.instagram.com/p/${getVideoId(video.url, video.platform)}/embed/`}
+                                  style={{
+                                    width: "100%",
+                                    height: "100%",
+                                    position: "absolute",
+                                    left: "0px",
+                                    top: "0px",
+                                    border: "none",
+                                    overflow: "hidden",
+                                  }}
+                                  scrolling="no"
+                                  allowFullScreen
+                                ></iframe>
+                              )}
+                              {video.platform === "youtube" && (
+                                <iframe
+                                  src={`https://www.youtube.com/embed/${getVideoId(video.url, video.platform)}`}
+                                  style={{
+                                    width: "100%",
+                                    height: "100%",
+                                    position: "absolute",
+                                    left: "0px",
+                                    top: "0px",
+                                    border: "none",
+                                    overflow: "hidden",
+                                  }}
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                ></iframe>
+                              )}
+                            </>
+                          )}
                         </div>
                         <div className="p-4 bg-card">
-                          <p className="text-sm line-clamp-2">
-                            {creator.contents[0].desc}
+                          <p className="text-sm line-clamp-2 mb-3">
+                            {video.description}
                           </p>
-                          <div className="mt-2 flex items-center gap-4 text-sm">
-                            <span>
-                              {formatNumber(creator.contents[0].views)} views
-                            </span>
-                            <span>
-                              {formatNumber(creator.contents[0].likes)} likes
-                            </span>
-                            <span>
-                              {creator.contents[0].engagement_rate}% engagement
-                            </span>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <Badge
+                              variant="default"
+                              className="text-base font-semibold"
+                            >
+                              <span className="mr-1">👁️</span>
+                              {formatNumber(video.views)}
+                            </Badge>
+                            <Badge
+                              variant="destructive"
+                              className="text-base font-semibold"
+                            >
+                              <span className="mr-1">❤️</span>
+                              {formatNumber(video.likes)}
+                            </Badge>
+                            <Badge
+                              variant="secondary"
+                              className="text-base font-semibold bg-green-600 hover:bg-green-700 text-white"
+                            >
+                              <span className="mr-1">💬</span>
+                              {formatNumber(video.comments)}
+                            </Badge>
+                            <Badge
+                              variant="secondary"
+                              className="text-base font-semibold bg-blue-600 hover:bg-blue-700 text-white"
+                            >
+                              <span className="mr-1">🔄</span>
+                              {formatNumber(video.shares)}
+                            </Badge>
                           </div>
                           <div className="mt-2 text-xs text-muted-foreground">
                             Posted{" "}
-                            {formatPostingDate(creator.contents[0].create_time)}
+                            {new Date(video.createdAt).toLocaleDateString()}
                           </div>
                         </div>
                       </div>
                     </div>
-                  )}
 
-                  <div className="mt-4 flex items-center gap-2">
-                    {(() => {
-                      const content = creator.contents?.[0];
-                      return content?.id ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            window.open(
-                              `https://www.tiktok.com/@${creator.username}/video/${content.id}`,
-                              "_blank",
-                            )
-                          }
-                        >
-                          <PlatformIcon platform="tiktok" />
-                          <span className="ml-2">View on TikTok</span>
-                        </Button>
-                      ) : null;
-                    })()}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        window.open(
-                          `https://tiktok.com/@${creator.username}`,
-                          "_blank",
-                        )
-                      }
-                    >
-                      View Profile
-                    </Button>
+                    <div className="mt-4 flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.open(video.url, "_blank")}
+                      >
+                        <PlatformIcon platform={video.platform} />
+                        <span className="ml-2">View Video</span>
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+              return videoCard;
+            })}
           </div>
 
-          {results.pagination.hasMore && (
-            <div className="flex justify-center mt-8 gap-4">
+          {results.pagination.totalPages > 1 && (
+            <div className="flex justify-center items-center mt-8 gap-4">
               <Button
                 variant="outline"
                 onClick={handlePreviousPage}
@@ -977,13 +867,41 @@ export default function FindTrendingContent() {
               >
                 Previous
               </Button>
-              <span className="flex items-center px-4 text-sm text-muted-foreground">
-                Page {currentPage}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Page</span>
+                <Input
+                  type="text"
+                  value={pageInput}
+                  onChange={(e) => handlePageInputChange(e.target.value)}
+                  onKeyPress={handlePageInputKeyPress}
+                  className="w-16 h-8 text-center"
+                  min={1}
+                  max={results.pagination.totalPages}
+                />
+                <span className="text-sm text-muted-foreground">
+                  of {results.pagination.totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleJumpToPage}
+                  disabled={
+                    isLoading ||
+                    !pageInput ||
+                    parseInt(pageInput) < 1 ||
+                    parseInt(pageInput) > results.pagination.totalPages ||
+                    parseInt(pageInput) === currentPage
+                  }
+                >
+                  Go
+                </Button>
+              </div>
               <Button
                 variant="outline"
                 onClick={handleNextPage}
-                disabled={!results.pagination.hasMore || isLoading}
+                disabled={
+                  currentPage >= results.pagination.totalPages || isLoading
+                }
               >
                 Next
               </Button>
@@ -999,8 +917,8 @@ export default function FindTrendingContent() {
               </div>
               <p className="text-lg text-primary">Searching for videos...</p>
               <p className="text-muted-foreground">
-                We're analyzing thousands of TikTok videos to find the best
-                matches for your criteria
+                We're analyzing videos to find the best matches for your
+                criteria
               </p>
             </>
           ) : (

@@ -24,7 +24,6 @@ import type * as creator_internal_videos from "../creator_internal_videos.js";
 import type * as creators from "../creators.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
-import type * as discover_content from "../discover_content.js";
 import type * as email_index from "../email/index.js";
 import type * as email_templates_creatorEmail from "../email/templates/creatorEmail.js";
 import type * as email_templates_founderEmail from "../email/templates/founderEmail.js";
@@ -42,6 +41,7 @@ import type * as otp_VerificationCodeEmail from "../otp/VerificationCodeEmail.js
 import type * as partnerships from "../partnerships.js";
 import type * as socials from "../socials.js";
 import type * as stripe from "../stripe.js";
+import type * as topyappers from "../topyappers.js";
 import type * as videos from "../videos.js";
 
 /**
@@ -64,7 +64,6 @@ declare const fullApi: ApiFromModules<{
   creators: typeof creators;
   crons: typeof crons;
   dashboard: typeof dashboard;
-  discover_content: typeof discover_content;
   "email/index": typeof email_index;
   "email/templates/creatorEmail": typeof email_templates_creatorEmail;
   "email/templates/founderEmail": typeof email_templates_founderEmail;
@@ -82,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   partnerships: typeof partnerships;
   socials: typeof socials;
   stripe: typeof stripe;
+  topyappers: typeof topyappers;
   videos: typeof videos;
 }>;
 export declare const api: FilterApi<
