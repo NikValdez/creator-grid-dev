@@ -175,6 +175,7 @@ export const getAppFoundersDashboard = query({
       const contractVideos = await ctx.db
         .query("contractVideos")
         .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+        .order("desc")
         .collect();
       publishedVideos.push(...contractVideos);
     }
@@ -274,6 +275,16 @@ export const getAppFoundersDashboard = query({
     );
 
     const campaign = await ctx.db.get(args.campaignId);
+
+    console.log("Published videos", publishedVideos);
+    console.log(
+      "Video status counts by contract status",
+      videoStatusCountsByContractStatus,
+    );
+    console.log("Unpaid creator contracts to pay", unpaidCreatorContractsToPay);
+    console.log("All creators", allCreators);
+    console.log("Campaign", campaign);
+    console.log("App creator contracts", appCreatorContracts);
 
     return {
       publishedVideos,

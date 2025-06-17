@@ -383,14 +383,20 @@ export default function AppDashboard({
       })
       .filter((item): item is NonNullable<typeof item> => item !== null) || [];
 
+  console.log("Filtered creators and contracts", filteredCreatorsAndContracts);
+
   const filteredCreatorIds = new Set(
     filteredCreatorsAndContracts.map((creator) => creator._id),
   );
+
+  console.log("Filtered creator ids", filteredCreatorIds);
 
   const filteredVideos =
     dashboardData?.publishedVideos.filter((video) =>
       filteredCreatorIds.has(video.creatorId),
     ) || [];
+
+  console.log("Filtered videos", filteredVideos);
 
   // Calculate filtered video status counts based on selected contract statuses
   const filteredVideoStatusCounts = {
