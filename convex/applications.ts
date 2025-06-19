@@ -201,7 +201,7 @@ export const rejectApplication = mutation({
 
 export const getApplicationForCampaign = query({
   args: {
-    campaignId: v.id("campaigns"),
+    campaignId: v.optional(v.id("campaigns")),
   },
   handler: async (ctx, args) => {
     if (!args.campaignId) {
