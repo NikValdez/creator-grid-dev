@@ -37,6 +37,7 @@ import { Route as AppAuthOnboardingLayoutCreatoronboardingImport } from './route
 import { Route as AppAuthOnboardingLayoutApponboardingImport } from './routes/_app/_auth/onboarding/_layout.app_onboarding'
 import { Route as AppAuthDashboardLayoutVideosoverviewImport } from './routes/_app/_auth/dashboard/_layout.videosoverview'
 import { Route as AppAuthDashboardLayoutSettingsImport } from './routes/_app/_auth/dashboard/_layout.settings'
+import { Route as AppAuthDashboardLayoutPayoutsImport } from './routes/_app/_auth/dashboard/_layout.payouts'
 import { Route as AppAuthDashboardLayoutGetInspiredImport } from './routes/_app/_auth/dashboard/_layout.getInspired'
 import { Route as AppAuthDashboardLayoutCheckoutImport } from './routes/_app/_auth/dashboard/_layout.checkout'
 import { Route as AppAuthCreatorsCreatorIdLayoutImport } from './routes/_app/_auth/creators/$creatorId/_layout'
@@ -222,6 +223,12 @@ const AppAuthDashboardLayoutVideosoverviewRoute =
 const AppAuthDashboardLayoutSettingsRoute =
   AppAuthDashboardLayoutSettingsImport.update({
     path: '/settings',
+    getParentRoute: () => AppAuthDashboardLayoutRoute,
+  } as any)
+
+const AppAuthDashboardLayoutPayoutsRoute =
+  AppAuthDashboardLayoutPayoutsImport.update({
+    path: '/payouts',
     getParentRoute: () => AppAuthDashboardLayoutRoute,
   } as any)
 
@@ -443,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthDashboardLayoutGetInspiredImport
       parentRoute: typeof AppAuthDashboardLayoutImport
     }
+    '/_app/_auth/dashboard/_layout/payouts': {
+      id: '/_app/_auth/dashboard/_layout/payouts'
+      path: '/payouts'
+      fullPath: '/dashboard/payouts'
+      preLoaderRoute: typeof AppAuthDashboardLayoutPayoutsImport
+      parentRoute: typeof AppAuthDashboardLayoutImport
+    }
     '/_app/_auth/dashboard/_layout/settings': {
       id: '/_app/_auth/dashboard/_layout/settings'
       path: '/settings'
@@ -582,6 +596,7 @@ export const routeTree = rootRoute.addChildren({
         AppAuthDashboardLayoutRoute: AppAuthDashboardLayoutRoute.addChildren({
           AppAuthDashboardLayoutCheckoutRoute,
           AppAuthDashboardLayoutGetInspiredRoute,
+          AppAuthDashboardLayoutPayoutsRoute,
           AppAuthDashboardLayoutSettingsRoute:
             AppAuthDashboardLayoutSettingsRoute.addChildren({
               AppAuthDashboardLayoutSettingsBillingRoute,
@@ -719,6 +734,7 @@ export const routeTree = rootRoute.addChildren({
       "children": [
         "/_app/_auth/dashboard/_layout/checkout",
         "/_app/_auth/dashboard/_layout/getInspired",
+        "/_app/_auth/dashboard/_layout/payouts",
         "/_app/_auth/dashboard/_layout/settings",
         "/_app/_auth/dashboard/_layout/videosoverview",
         "/_app/_auth/dashboard/_layout/",
@@ -773,6 +789,10 @@ export const routeTree = rootRoute.addChildren({
     },
     "/_app/_auth/dashboard/_layout/getInspired": {
       "filePath": "_app/_auth/dashboard/_layout.getInspired.tsx",
+      "parent": "/_app/_auth/dashboard/_layout"
+    },
+    "/_app/_auth/dashboard/_layout/payouts": {
+      "filePath": "_app/_auth/dashboard/_layout.payouts.tsx",
       "parent": "/_app/_auth/dashboard/_layout"
     },
     "/_app/_auth/dashboard/_layout/settings": {

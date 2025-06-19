@@ -201,7 +201,7 @@ export const rejectApplication = mutation({
 
 export const getApplicationForCampaign = query({
   args: {
-    campaignId: v.optional(v.id("campaigns")),
+    campaignId: v.id("campaigns"),
   },
   handler: async (ctx, args) => {
     if (!args.campaignId) {
@@ -274,7 +274,9 @@ export const getApplicationAndContractForCampaign = query({
     const existingContract = await ctx.db
       .query("creatorContracts")
       .withIndex("by_campaign_and_creator", (q) =>
-        q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
+        q
+          .eq("campaignId", args.campaignId as Id<"campaigns">)
+          .eq("creatorId", creator._id),
       )
       .order("desc")
       .first();

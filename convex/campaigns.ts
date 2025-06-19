@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
+import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { paginationOptsValidator } from "convex/server";
@@ -170,7 +171,9 @@ export const createUpdateCampaign = mutation({
 
       const creatorContracts = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+        .withIndex("by_campaign", (q) =>
+          q.eq("campaignId", args.campaignId as Id<"campaigns">),
+        )
         .collect();
 
       let latestContractEndDate = 0; // this is the latest contract end date

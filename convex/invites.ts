@@ -554,9 +554,7 @@ export const acceptOrRejectCreatorInvite = mutation({
         }
       }
 
-      const campaign = await ctx.db.get(
-        creatorInvite.campaignId as Id<"campaigns">,
-      );
+      const campaign = await ctx.db.get(creatorInvite.campaignId);
       if (!campaign) {
         throw new ConvexError("Campaign not found");
       }

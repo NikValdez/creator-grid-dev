@@ -131,9 +131,132 @@ export const updateCreatorContracts = internalMutation({
         );
 
         if (new Date() > oneDayAfterEnd) {
+          // Only send emails if we're actually changing the status from active to completed
+          // This prevents sending duplicate emails if the cron runs multiple times
+          console.log(`Contract ${contract._id} is being marked as completed`);
+
           await ctx.db.patch(contract._id, {
             status: "completed",
           });
+
+          // Send email notifications for contract completion
+          const creator = await ctx.db.get(contract.creatorId);
+          const app = await ctx.db.get(contract.appId);
+
+          if (creator && app?.name) {
+            // Get the user information from the creator
+            const creatorUser = await ctx.db.get(creator.userId);
+
+            if (creatorUser?.email) {
+              // Extract cutoff period from contract
+              let cutoffPeriod: number | undefined;
+              if (contract.cpmRate?.cutoffPeriod) {
+                cutoffPeriod = contract.cpmRate.cutoffPeriod;
+              }
+
+              console.log(
+                `Processing contract completion for ${creatorUser.email} - Contract ID: ${contract._id}, Cutoff Period: ${cutoffPeriod || "None"}`,
+              );
+
+              // Send email to creator
+              await ctx.scheduler.runAfter(
+                0,
+                internal.email.templates.creatorEmail
+                  .sendContractCompletionEmail,
+                {
+                  email: creatorUser.email,
+                  appName: app.name,
+                  cutoffPeriod,
+                },
+              );
+
+              // Schedule invoice reminder email after cutoff period (if exists)
+              if (cutoffPeriod && cutoffPeriod > 0) {
+                // Calculate the exact date when invoice reminder should be sent
+                // This is: contract.endDate + cutoffPeriod days
+                const invoiceReminderDate = new Date(
+                  contract.endDate + cutoffPeriod * 24 * 60 * 60 * 1000,
+                );
+                const currentTime = new Date();
+
+                // Calculate delay from now to the target reminder date
+                const delayMs =
+                  invoiceReminderDate.getTime() - currentTime.getTime();
+
+                // Only schedule if the reminder date is in the future
+                if (delayMs > 0) {
+                  // Cap the delay at 30 days to prevent extremely long delays
+                  const maxDelayMs = 30 * 24 * 60 * 60 * 1000; // 30 days
+                  const finalDelayMs = Math.min(delayMs, maxDelayMs);
+
+                  await ctx.scheduler.runAfter(
+                    finalDelayMs,
+                    internal.crons.sendScheduledInvoiceReminder,
+                    {
+                      creatorEmail: creatorUser.email,
+                      appName: app.name,
+                    },
+                  );
+
+                  console.log(
+                    `Scheduled invoice reminder for ${creatorUser.email} to be sent on ${invoiceReminderDate.toISOString()} (delay: ${Math.round(finalDelayMs / (24 * 60 * 60 * 1000))} days)`,
+                  );
+                } else {
+                  if (
+                    contract.paymentDate ||
+                    contract.paidAmount ||
+                    contract.creatorInvoice
+                  ) {
+                    console.log(
+                      `Contract ${contract._id} already has payment info - skipping invoice reminder`,
+                    );
+                    continue;
+                  }
+                  // If the reminder date has already passed, send immediately
+                  await ctx.scheduler.runAfter(
+                    0,
+                    internal.crons.sendScheduledInvoiceReminder,
+                    {
+                      creatorEmail: creatorUser.email,
+                      appName: app.name,
+                    },
+                  );
+
+                  console.log(
+                    `Invoice reminder date has passed, sending immediately for ${creatorUser.email}`,
+                  );
+                }
+              }
+
+              // Get founder emails and send notification to founders
+              const appFounders = await ctx.db
+                .query("appFounders")
+                .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+                .collect();
+
+              const founderEmails: string[] = [];
+              for (const appFounder of appFounders) {
+                const founder = await ctx.db.get(appFounder.userId);
+                if (founder?.email) {
+                  founderEmails.push(founder.email);
+                }
+              }
+
+              if (founderEmails.length > 0) {
+                await ctx.scheduler.runAfter(
+                  0,
+                  internal.email.templates.founderEmail
+                    .sendFounderContractCompletionEmail,
+                  {
+                    appName: app.name,
+                    creatorName: creatorUser.name || creatorUser.email,
+                    cutoffPeriod,
+                    founderEmails,
+                  },
+                );
+              }
+            }
+          }
 
           const campaign = await ctx.db.get(
             contract.campaignId as Id<"campaigns">,
@@ -234,6 +357,23 @@ export const refreshCreatorAuthTokens = internalMutation({
     console.log(`Processed ${processedCount} users`);
 
     return { processed: processedCount };
+  },
+});
+
+export const sendScheduledInvoiceReminder = internalMutation({
+  args: {
+    creatorEmail: v.string(),
+    appName: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await ctx.scheduler.runAfter(
+      0,
+      internal.email.templates.creatorEmail.sendInvoiceReminderEmail,
+      {
+        email: args.creatorEmail,
+        appName: args.appName,
+      },
+    );
   },
 });
 

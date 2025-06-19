@@ -130,7 +130,9 @@ export const getPaginatedCreatorPartnershipsAndApplicationsForApp = query({
     if (!args.type || args.type === "contracts") {
       const contracts = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+        .withIndex("by_campaign", (q) =>
+          q.eq("campaignId", args.campaignId as Id<"campaigns">),
+        )
         .order("desc")
         .paginate(args.paginationOpts);
 
@@ -851,8 +853,28 @@ export const getPartnership = query({
       ...app,
     });
 
+    const paymentReceipt = partnership.paymentReceipt
+      ? partnership.paymentReceipt.includes("https://")
+        ? partnership.paymentReceipt
+        : ((await ctx.storage.getUrl(
+            partnership.paymentReceipt as Id<"_storage">,
+          )) ?? undefined)
+      : undefined;
+
+    const creatorInvoice = partnership.creatorInvoice
+      ? partnership.creatorInvoice.includes("https://")
+        ? partnership.creatorInvoice
+        : ((await ctx.storage.getUrl(
+            partnership.creatorInvoice as Id<"_storage">,
+          )) ?? undefined)
+      : undefined;
+
     return {
-      partnership,
+      partnership: {
+        ...partnership,
+        paymentReceipt,
+        creatorInvoice,
+      },
       campaign,
       creator: {
         creatorId: creator._id,

@@ -35,6 +35,7 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Logo } from "@/components/ui/logo";
 import { PLANS } from "@cvx/schema";
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
+import { Route as PayoutsRoute } from "@/routes/_app/_auth/dashboard/_layout.payouts";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { User } from "~/types";
@@ -51,6 +52,7 @@ export function Navigation({ user }: { user: User }) {
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
   const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
+  const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsContentRef = useRef<HTMLDivElement>(null);
 
@@ -490,6 +492,23 @@ export function Navigation({ user }: { user: User }) {
               {creatorId ? "Opportunities" : "Creators"}
             </Link>
           </div>
+          {appId && (
+            <div
+              className={cn(
+                `flex h-12 items-center border-b-2`,
+                isPayoutsPath ? "border-primary" : "border-transparent",
+              )}
+            >
+              <Link
+                to={PayoutsRoute.fullPath}
+                className={cn(
+                  `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                )}
+              >
+                Payouts
+              </Link>
+            </div>
+          )}
           {creatorId && (
             <div
               className={cn(

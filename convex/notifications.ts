@@ -101,3 +101,28 @@ export const sendNotification = internalMutation({
     });
   },
 });
+
+export const sendInvoiceUploadNotification = internalMutation({
+  args: {
+    founderUserIds: v.array(v.id("users")),
+    creatorName: v.string(),
+    campaignName: v.string(),
+    contractId: v.id("creatorContracts"),
+    appId: v.id("apps"),
+    campaignId: v.id("campaigns"),
+    creatorId: v.id("creators"),
+  },
+  handler: async (ctx, args) => {
+    for (const founderId of args.founderUserIds) {
+      await ctx.db.insert("notifications", {
+        userId: founderId,
+        message: `${args.creatorName} has uploaded their invoice for the ${args.campaignName} partnership and is ready for payment.`,
+        isRead: false,
+        redirectTo: `/partnerships/${args.contractId}`,
+        appId: args.appId,
+        campaignId: args.campaignId,
+        creatorId: args.creatorId,
+      });
+    }
+  },
+});

@@ -1,0 +1,328 @@
+import { ConvexError, v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+
+import { Id } from "./_generated/dataModel";
+import { calculateEarningsForContract } from "./helpers";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { internal } from "./_generated/api";
+
+export const getEndedContracts = query({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", user).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new Error("App founder not found");
+    }
+    const contracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .filter((q) =>
+        q.or(
+          q.eq(q.field("status"), "completed"),
+          q.eq(q.field("status"), "terminated"),
+        ),
+      )
+      .order("desc")
+      .collect();
+
+    // Create maps to store already fetched data
+    const campaignMap = new Map();
+    const creatorMap = new Map();
+    const userMap = new Map();
+
+    const contractsWithMoreData = await Promise.all(
+      contracts.map(async (contract) => {
+        const videos = await ctx.db
+          .query("contractVideos")
+          .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+          .collect();
+        const earnings = calculateEarningsForContract(contract, videos);
+        let campaign;
+        if (campaignMap.has(contract.campaignId)) {
+          campaign = campaignMap.get(contract.campaignId);
+        } else {
+          campaign = await ctx.db.get(contract.campaignId);
+          if (campaign) {
+            campaignMap.set(contract.campaignId, campaign);
+          }
+        }
+
+        const paymentReceipt = contract.paymentReceipt
+          ? contract.paymentReceipt.includes("https://")
+            ? contract.paymentReceipt
+            : ((await ctx.storage.getUrl(
+                contract.paymentReceipt as Id<"_storage">,
+              )) ?? undefined)
+          : undefined;
+
+        const creatorInvoice = contract.creatorInvoice
+          ? contract.creatorInvoice.includes("https://")
+            ? contract.creatorInvoice
+            : ((await ctx.storage.getUrl(
+                contract.creatorInvoice as Id<"_storage">,
+              )) ?? undefined)
+          : undefined;
+
+        let creator;
+        let userInfo;
+        if (creatorMap.has(contract.creatorId)) {
+          creator = creatorMap.get(contract.creatorId);
+          userInfo = userMap.get(creator.userId);
+        } else {
+          creator = await ctx.db.get(contract.creatorId);
+          if (creator) {
+            creatorMap.set(contract.creatorId, creator);
+            userInfo = await ctx.db.get(creator.userId);
+            if (userInfo) {
+              userMap.set(creator.userId, userInfo);
+            }
+          }
+        }
+
+        if (campaign) {
+          return {
+            ...contract,
+            creatorInvoice,
+            paymentReceipt,
+            campaign,
+            creator: {
+              ...creator,
+              name: userInfo?.name,
+            },
+            earnings,
+          };
+        }
+        return null;
+      }),
+    );
+
+    return contractsWithMoreData.filter(Boolean);
+  },
+});
+
+export const uploadCreatorInvoice = mutation({
+  args: {
+    contractId: v.id("creatorContracts"),
+    invoice: v.union(v.string(), v.id("_storage")),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    // Check if user is the creator of this contract
+    const creator = await ctx.db.get(contract.creatorId);
+    if (!creator || creator.userId !== userId) {
+      throw new ConvexError(
+        "You are not authorized to upload invoice for this contract",
+      );
+    }
+
+    // Check if contract is completed or terminated
+    if (contract.status !== "completed" && contract.status !== "terminated") {
+      throw new ConvexError(
+        "Contract must be completed or terminated to upload invoice",
+      );
+    }
+
+    // Check if invoice is already uploaded
+    if (contract.creatorInvoice) {
+      throw new ConvexError(
+        "Invoice has already been uploaded for this contract",
+      );
+    }
+
+    // Calculate earnings to check if payment is needed
+    const videos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
+      .collect();
+
+    const earnings = calculateEarningsForContract(contract, videos);
+    const totalEarnings =
+      earnings.earningsFlatFee +
+      earnings.earningsPerVideoBonus +
+      earnings.earningsCPM;
+
+    if (totalEarnings <= 0) {
+      throw new ConvexError(
+        "No payment is due for this contract - invoice upload not required",
+      );
+    }
+
+    // Update contract with invoice
+    await ctx.db.patch(args.contractId, {
+      creatorInvoice: args.invoice,
+    });
+
+    // Get app founders to notify them
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+      .collect();
+
+    const campaign = await ctx.db.get(contract.campaignId);
+    const user = await ctx.db.get(userId);
+
+    // Create notifications for app founders
+    const founderUserIds = appFounders.map((founder) => founder.userId);
+    await ctx.runMutation(
+      internal.notifications.sendInvoiceUploadNotification,
+      {
+        founderUserIds,
+        creatorName: user?.name || "A creator",
+        campaignName: campaign?.name || "campaign",
+        contractId: args.contractId,
+        appId: contract.appId,
+        campaignId: contract.campaignId,
+        creatorId: contract.creatorId,
+      },
+    );
+
+    // Send email notification to app founders
+    const founderEmails: string[] = [];
+    for (const founder of appFounders) {
+      const founderInfo = await ctx.db.get(founder.userId);
+      if (founderInfo?.email) {
+        founderEmails.push(founderInfo.email);
+      }
+    }
+
+    if (founderEmails.length > 0) {
+      const app = await ctx.db.get(contract.appId);
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.founderEmail.sendFounderInvoiceUploadEmail,
+        {
+          appName: app?.name || "Your App",
+          creatorName: user?.name || "A creator",
+          campaignName: campaign?.name || "campaign",
+          contractId: args.contractId,
+          founderEmails,
+        },
+      );
+    }
+
+    return { success: true };
+  },
+});
+
+export const payCreatorContract = mutation({
+  args: {
+    contractId: v.id("creatorContracts"),
+    paymentDate: v.number(),
+    paidAmount: v.number(),
+    paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    if (contract.status !== "completed" && contract.status !== "terminated") {
+      throw new ConvexError("Contract is not completed or terminated");
+    }
+
+    if (contract.paymentDate) {
+      throw new ConvexError("Contract has already been paid");
+    }
+
+    // Check if creator has uploaded invoice
+    if (!contract.creatorInvoice) {
+      throw new ConvexError(
+        "Creator must upload their invoice before payment can be processed",
+      );
+    }
+
+    if (contract.cpmRate?.cutoffPeriod) {
+      const contractEndDate = new Date(contract.endDate);
+      const cutoffDate = new Date(
+        contractEndDate.getTime() +
+          contract.cpmRate.cutoffPeriod * 24 * 60 * 60 * 1000,
+      );
+      if (args.paymentDate < cutoffDate.getTime()) {
+        throw new ConvexError(
+          `Payment date is before the cutoff period. You need to wait ${contract.cpmRate.cutoffPeriod} days after the contract ends to pay the creator.`,
+        );
+      }
+    }
+
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", contract.appId),
+      )
+      .first();
+
+    if (!isAppFounder) {
+      throw new ConvexError("You are not authorized to pay this contract");
+    }
+
+    await ctx.db.patch(args.contractId, {
+      paidAmount: args.paidAmount,
+      paymentDate: args.paymentDate,
+      paymentReceipt: args.paymentReceipt,
+    });
+
+    // Create notification for creator
+    const creator = await ctx.db.get(contract.creatorId);
+    const campaign = await ctx.db.get(contract.campaignId);
+
+    if (creator) {
+      await ctx.db.insert("notifications", {
+        userId: creator.userId,
+        message: `Payment has been processed for your ${campaign?.name || "campaign"} partnership. Check your partnership details for the receipt.`,
+        isRead: false,
+        redirectTo: `/partnerships/${args.contractId}`,
+        appId: contract.appId,
+        campaignId: contract.campaignId,
+        creatorId: contract.creatorId,
+      });
+
+      // Send payment confirmation email to creator
+      const creatorUser = await ctx.db.get(creator.userId);
+      const app = await ctx.db.get(contract.appId);
+
+      if (creatorUser?.email) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.templates.creatorEmail.sendPaymentConfirmationEmail,
+          {
+            email: creatorUser.email,
+            appName: app?.name || "Your App",
+            campaignName: campaign?.name || "campaign",
+            paidAmount: args.paidAmount,
+            currency: contract.currency,
+            contractId: args.contractId,
+          },
+        );
+      }
+    }
+  },
+});
