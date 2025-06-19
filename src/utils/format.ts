@@ -99,3 +99,37 @@ export const getStatusDisplayText = (status: string) => {
       return status.charAt(0).toUpperCase() + status.slice(1);
   }
 };
+
+// Currency helper functions
+export const getCurrencySymbol = (currency: "usd" | "eur" | "gbp"): string => {
+  switch (currency) {
+    case "usd":
+      return "$";
+    case "eur":
+      return "€";
+    case "gbp":
+      return "£";
+    default:
+      return "$";
+  }
+};
+
+export const parseCurrencyInput = (input: string): number => {
+  if (!input || input.trim() === "") return 0;
+
+  // Remove currency symbols and spaces
+  let cleaned = input.replace(/[$€£\s]/g, "");
+
+  // Handle different decimal separators
+  // If there's a comma followed by exactly 2 digits at the end, treat it as decimal separator
+  if (/,\d{2}$/.test(cleaned)) {
+    // EU format: 1.234,56 -> 1234.56
+    cleaned = cleaned.replace(/\./g, "").replace(",", ".");
+  } else {
+    // US/UK format: 1,234.56 -> 1234.56
+    cleaned = cleaned.replace(/,/g, "");
+  }
+
+  const parsed = parseFloat(cleaned);
+  return isNaN(parsed) ? 0 : parsed;
+};

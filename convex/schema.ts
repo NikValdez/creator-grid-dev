@@ -191,7 +191,7 @@ const schema = defineSchema({
 
   // Table for creator contracts
   creatorContracts: defineTable({
-    campaignId: v.optional(v.id("campaigns")),
+    campaignId: v.id("campaigns"),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
     // Contract status
@@ -266,6 +266,7 @@ const schema = defineSchema({
     ),
 
     // Payment tracking
+    creatorInvoice: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
     paidAmount: v.optional(v.number()),
     paymentDate: v.optional(v.number()),
     paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
@@ -405,7 +406,7 @@ const schema = defineSchema({
   creatorInvites: defineTable({
     invitorId: v.id("users"), // app founder who sent the invite
     inviteeEmail: v.string(), // creator's email
-    campaignId: v.optional(v.id("campaigns")),
+    campaignId: v.id("campaigns"),
     appId: v.id("apps"),
     status: v.union(
       v.literal("pending"),

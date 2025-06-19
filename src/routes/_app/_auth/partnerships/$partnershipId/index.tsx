@@ -2,11 +2,15 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar as CalendarIcon,
+  CheckCircle,
+  Clock,
+  DollarSign,
   FileText,
   Link as LinkIcon,
   Loader2,
   Mail,
   Phone,
+  Receipt,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -37,6 +41,8 @@ import { ConvexError } from "convex/values";
 import { ERRORS } from "~/errors";
 import FloatingChat from "@/components/Chat/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { PartnershipDocumentUpload } from "@/components/Partnership/PartnershipDocumentUpload";
 import { PartnershipFeedbackVideos } from "@/components/Partnership/VideoFeedback/PartnershipFeedbackVideos";
 import { PartnershipPerformance } from "@/components/Partnership/PartnershipPerformance";
@@ -44,10 +50,12 @@ import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layou
 import { PayoutCalculator } from "@/components/Partnership/PayoutCalculator";
 import StatusBadge from "@/components/Generic/StatusBadge";
 import { api } from "@cvx/_generated/api";
+import { calculateEarningsForContract } from "@cvx/helpers";
 import { cn } from "@/utils/misc";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
 import { useToast } from "@/components/ui/use-toast";
+import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 export const Route = createFileRoute(
   "/_app/_auth/partnerships/$partnershipId/",
@@ -94,6 +102,11 @@ function PartnershipDetails() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showExtendContractDialog, setShowExtendContractDialog] =
     useState(false);
+  const [showInvoiceUploadDialog, setShowInvoiceUploadDialog] = useState(false);
+  const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
+  const [invoiceUrl, setInvoiceUrl] = useState("");
+  const [invoiceMode, setInvoiceMode] = useState<"file" | "url">("file");
+  const [isUploadingInvoice, setIsUploadingInvoice] = useState(false);
   const [newEndDate, setNewEndDate] = useState<Date | undefined>(undefined);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
@@ -177,6 +190,13 @@ function PartnershipDetails() {
     }),
   );
 
+  // Fetch contract videos for earnings calculation
+  const { data: contractVideos } = useQuery(
+    convexQuery(api.videos.getCreatorPublishedVideosByContract, {
+      contractId: partnershipId as Id<"creatorContracts">,
+    }),
+  );
+
   const { mutateAsync: removeDocument } = useMutation({
     mutationFn: useConvexMutation(
       api.partnerships.removeDocumentFromPartnership,
@@ -203,6 +223,60 @@ function PartnershipDetails() {
     convexQuery(api.contractRevisions.getContractRevisions, {
       contractId: partnershipId as Id<"creatorContracts">,
     }),
+  );
+
+  const { mutateAsync: uploadCreatorInvoice } = useMutation({
+    mutationFn: useConvexMutation(api.payouts.uploadCreatorInvoice),
+  });
+
+  // File upload functionality for invoice
+  const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+  const { startUpload: startInvoiceUpload } = useUploadFiles(
+    generateUploadUrl,
+    {
+      onUploadComplete: async (uploaded) => {
+        try {
+          const uploadResponse = uploaded[0].response as {
+            storageId: Id<"_storage">;
+          };
+
+          await uploadCreatorInvoice({
+            contractId: partnershipId as Id<"creatorContracts">,
+            invoice: uploadResponse.storageId,
+          });
+
+          toast({
+            title: "Invoice uploaded successfully",
+            description:
+              "The app founder will be notified and can now process your payment.",
+          });
+
+          setShowInvoiceUploadDialog(false);
+          setInvoiceFile(null);
+          setInvoiceUrl("");
+        } catch (error) {
+          console.error("Error uploading invoice:", error);
+          toast({
+            title: "Error uploading invoice",
+            description:
+              error instanceof ConvexError
+                ? error.data
+                : "There was an error uploading your invoice",
+            variant: "destructive",
+          });
+        } finally {
+          setIsUploadingInvoice(false);
+        }
+      },
+      onUploadError: () => {
+        toast({
+          title: "Error uploading invoice",
+          description: "There was an error uploading your invoice",
+          variant: "destructive",
+        });
+        setIsUploadingInvoice(false);
+      },
+    },
   );
 
   const contract = useMemo(() => {
@@ -311,6 +385,63 @@ function PartnershipDetails() {
       });
     }
   }, [partnership]);
+
+  // Calculate earnings if contract is completed or terminated
+  const paymentInfo = useMemo(() => {
+    if (!partnership || !contractVideos) return null;
+
+    const status = partnership.partnership.status;
+    if (status !== "completed" && status !== "terminated") return null;
+
+    const totalEarnings = calculateEarningsForContract(
+      partnership.partnership,
+      contractVideos,
+    );
+
+    const totalAmount =
+      totalEarnings.earningsFlatFee +
+      totalEarnings.earningsPerVideoBonus +
+      totalEarnings.earningsCPM;
+
+    // Calculate if we're within the CPM cutoff period
+    let isWithinCutoffPeriod = false;
+    let cutoffDate: Date | undefined;
+    let daysUntilCutoff: number | undefined;
+    let cutoffPeriod: number | undefined;
+
+    if (partnership.partnership.cpmRate?.cutoffPeriod) {
+      cutoffPeriod = partnership.partnership.cpmRate.cutoffPeriod;
+      const contractEndDate = new Date(partnership.partnership.endDate);
+      cutoffDate = new Date(
+        contractEndDate.getTime() + cutoffPeriod * 24 * 60 * 60 * 1000,
+      );
+
+      const now = new Date();
+      isWithinCutoffPeriod = now < cutoffDate;
+
+      if (isWithinCutoffPeriod) {
+        daysUntilCutoff = Math.ceil(
+          (cutoffDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+        );
+      }
+    }
+
+    return {
+      totalEarnings: totalAmount,
+      breakdown: totalEarnings,
+      paidAmount: partnership.partnership.paidAmount,
+      paymentDate: partnership.partnership.paymentDate,
+      paymentReceipt: partnership.partnership.paymentReceipt,
+      isPaid:
+        partnership.partnership.paidAmount &&
+        partnership.partnership.paymentDate,
+      amountOwed: totalAmount - (partnership.partnership.paidAmount || 0),
+      isWithinCutoffPeriod,
+      cutoffDate,
+      daysUntilCutoff,
+      cutoffPeriod,
+    };
+  }, [partnership, contractVideos]);
 
   // Handle URL navigation for videos
   const handleVideoNavigation = (projectId?: string, versionId?: string) => {
@@ -440,6 +571,70 @@ function PartnershipDetails() {
     return formatDate(new Date(timestamp).toISOString());
   };
 
+  const handleInvoiceUpload = async () => {
+    if (invoiceMode === "file" && !invoiceFile) {
+      toast({
+        title: "No file selected",
+        description: "Please select an invoice file to upload",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (invoiceMode === "url" && !invoiceUrl.trim()) {
+      toast({
+        title: "Missing invoice URL",
+        description: "Please provide an invoice URL",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploadingInvoice(true);
+
+    try {
+      if (invoiceMode === "file" && invoiceFile) {
+        // Handle file upload through useUploadFiles
+        startInvoiceUpload([invoiceFile]);
+      } else if (invoiceMode === "url") {
+        // Handle URL submission directly
+        await uploadCreatorInvoice({
+          contractId: partnershipId as Id<"creatorContracts">,
+          invoice: invoiceUrl,
+        });
+
+        toast({
+          title: "Invoice uploaded successfully",
+          description:
+            "The app founder will be notified and can now process your payment.",
+        });
+
+        setShowInvoiceUploadDialog(false);
+        setInvoiceFile(null);
+        setInvoiceUrl("");
+        setIsUploadingInvoice(false);
+      }
+    } catch (error) {
+      console.error("Error uploading invoice:", error);
+      toast({
+        title: "Error uploading invoice",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "There was an error uploading your invoice",
+        variant: "destructive",
+      });
+      setIsUploadingInvoice(false);
+    }
+  };
+
+  const closeInvoiceModal = () => {
+    setShowInvoiceUploadDialog(false);
+    setInvoiceFile(null);
+    setInvoiceUrl("");
+    setInvoiceMode("file");
+  };
+
   if (isLoadingPartnership) {
     return (
       <div className="flex h-[50vh] items-center justify-center">
@@ -565,6 +760,19 @@ function PartnershipDetails() {
                         contractDetails.cpmRate?.maxPayout ||
                           contract.contractTerms.maximumPaymentCapPerVideo,
                       )}
+                    </p>
+                  </div>
+                )}
+
+                {/* CPM Cutoff Period */}
+                {contractDetails.cpmRate?.cutoffPeriod && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      CPM Payment Cutoff Period
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {contractDetails.cpmRate.cutoffPeriod} days after contract
+                      ends
                     </p>
                   </div>
                 )}
@@ -796,6 +1004,19 @@ function PartnershipDetails() {
                   </div>
                 )}
 
+                {/* CPM Cutoff Period */}
+                {contractDetails.cpmRate?.cutoffPeriod && (
+                  <div>
+                    <p className="text-sm text-primary/60">
+                      CPM Payment Cutoff Period
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      {contractDetails.cpmRate.cutoffPeriod} days after contract
+                      ends
+                    </p>
+                  </div>
+                )}
+
                 {/* Required Videos */}
                 <div>
                   <p className="text-sm text-primary/60">Required Videos</p>
@@ -948,6 +1169,19 @@ function PartnershipDetails() {
                     contractDetails.cpmRate?.maxPayout ||
                       contract.contractTerms.maximumPaymentCapPerVideo,
                   )}
+                </p>
+              </div>
+            )}
+
+            {/* CPM Cutoff Period */}
+            {contractDetails.cpmRate?.cutoffPeriod && (
+              <div>
+                <p className="text-sm text-primary/60">
+                  CPM Payment Cutoff Period
+                </p>
+                <p className="text-sm font-medium text-primary">
+                  {contractDetails.cpmRate.cutoffPeriod} days after contract
+                  ends
                 </p>
               </div>
             )}
@@ -1177,6 +1411,7 @@ function PartnershipDetails() {
                             Extend Contract
                           </Button>
                         )}
+
                       {contract.status === "active" && appId && (
                         <Button
                           variant="destructive"
@@ -1297,36 +1532,307 @@ function PartnershipDetails() {
                   </Card>
                 )}
 
-                {creatorId && (
+                {/* Payment Details Card for completed/terminated partnerships */}
+                {(contract.status === "completed" ||
+                  contract.status === "terminated") && (
                   <Card>
                     <div className="p-6">
-                      <h2 className="text-lg font-medium text-primary">
-                        Contact
-                      </h2>
-                      <div className="mt-4 grid grid-cols-1 gap-4">
-                        <div className="rounded-lg bg-secondary p-4">
-                          <p className="text-sm text-primary/60">Name</p>
-                          <p className="text-sm font-medium text-primary">
-                            {contract.founderContact.name}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-secondary p-4">
-                          <p className="text-sm text-primary/60">Email</p>
-                          <p className="flex items-center gap-2 text-sm font-medium text-primary">
-                            <Mail className="h-4 w-4" />
-                            {contract.founderContact.email}
-                          </p>
-                        </div>
-                        {contract.founderContact.phone && (
-                          <div className="rounded-lg bg-secondary p-4">
-                            <p className="text-sm text-primary/60">Phone</p>
-                            <p className="flex items-center gap-2 text-sm font-medium text-primary">
-                              <Phone className="h-4 w-4" />
-                              {contract.founderContact.phone}
-                            </p>
-                          </div>
-                        )}
+                      <div className="flex items-center gap-3 mb-4">
+                        <DollarSign className="h-5 w-5 text-primary/60" />
+                        <h2 className="text-lg font-medium text-primary">
+                          Payment Details
+                        </h2>
                       </div>
+
+                      {partnership?.partnership.paidAmount &&
+                      partnership?.partnership.paymentDate ? (
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-2 text-green-600">
+                            <CheckCircle className="h-4 w-4" />
+                            <span className="text-sm font-medium">
+                              Payment Completed
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-4">
+                            {paymentInfo && (
+                              <div className="rounded-lg bg-secondary p-4">
+                                <p className="text-sm text-primary/60">
+                                  Total Earnings
+                                </p>
+                                <p className="text-lg font-medium text-primary">
+                                  {formatCurrency(paymentInfo.totalEarnings)}
+                                </p>
+                              </div>
+                            )}
+
+                            <div className="rounded-lg bg-secondary p-4">
+                              <p className="text-sm text-primary/60">
+                                Amount Paid
+                              </p>
+                              <p className="text-lg font-medium text-primary">
+                                {formatCurrency(
+                                  partnership.partnership.paidAmount || 0,
+                                )}
+                              </p>
+                            </div>
+
+                            <div className="rounded-lg bg-secondary p-4">
+                              <p className="text-sm text-primary/60">
+                                Payment Date
+                              </p>
+                              <p className="text-sm font-medium text-primary">
+                                {partnership.partnership.paymentDate
+                                  ? formatDate(
+                                      new Date(
+                                        partnership.partnership.paymentDate,
+                                      ).toISOString(),
+                                    )
+                                  : "Not available"}
+                              </p>
+                            </div>
+
+                            {partnership.partnership.paymentReceipt && (
+                              <div className="rounded-lg bg-secondary p-4">
+                                <p className="text-sm text-primary/60">
+                                  Payment Receipt
+                                </p>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="mt-2"
+                                  asChild
+                                >
+                                  <Link
+                                    to={
+                                      typeof partnership.partnership
+                                        .paymentReceipt === "string"
+                                        ? partnership.partnership.paymentReceipt
+                                        : `/api/storage/${partnership.partnership.paymentReceipt}`
+                                    }
+                                    target="_blank"
+                                  >
+                                    <FileText className="h-4 w-4 mr-2" />
+                                    View Receipt
+                                  </Link>
+                                </Button>
+                              </div>
+                            )}
+
+                            {/* Show creator invoice if uploaded */}
+                            {partnership?.partnership.creatorInvoice && (
+                              <div className="rounded-lg bg-secondary p-4">
+                                <p className="text-sm text-primary/60">
+                                  Creator Invoice
+                                </p>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="mt-2"
+                                  asChild
+                                >
+                                  <Link
+                                    to={
+                                      typeof partnership.partnership
+                                        .creatorInvoice === "string"
+                                        ? partnership.partnership.creatorInvoice
+                                        : `/api/storage/${partnership.partnership.creatorInvoice}`
+                                    }
+                                    target="_blank"
+                                  >
+                                    <Receipt className="h-4 w-4 mr-2" />
+                                    View Invoice
+                                  </Link>
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {paymentInfo?.isWithinCutoffPeriod ? (
+                            <div className="flex items-center gap-2 text-blue-600">
+                              <Clock className="h-4 w-4" />
+                              <span className="text-sm font-medium">
+                                Waiting for Cutoff Period
+                              </span>
+                            </div>
+                          ) : !partnership?.partnership.creatorInvoice ? (
+                            <div className="flex items-center gap-2 text-blue-600">
+                              <Receipt className="h-4 w-4" />
+                              <span className="text-sm font-medium">
+                                {creatorId
+                                  ? "Upload your invoice to request payment"
+                                  : "Waiting for creator invoice"}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 text-orange-600">
+                              <Clock className="h-4 w-4" />
+                              <span className="text-sm font-medium">
+                                Payment Pending
+                              </span>
+                            </div>
+                          )}
+
+                          {paymentInfo && paymentInfo.totalEarnings > 0 && (
+                            <div className="rounded-lg bg-secondary p-4">
+                              <p className="text-sm text-primary/60">
+                                Total Earnings
+                              </p>
+                              <p className="text-lg font-medium text-primary">
+                                {formatCurrency(paymentInfo.totalEarnings)}
+                              </p>
+                              {paymentInfo.amountOwed > 0 && (
+                                <p className="text-xs text-primary/60 mt-1">
+                                  Amount owed:{" "}
+                                  {formatCurrency(paymentInfo.amountOwed)}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Show creator invoice if uploaded */}
+                          {partnership?.partnership.creatorInvoice && (
+                            <div className="rounded-lg bg-secondary p-4">
+                              <p className="text-sm text-primary/60">
+                                Creator Invoice
+                              </p>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-2"
+                                asChild
+                              >
+                                <Link
+                                  to={
+                                    typeof partnership.partnership
+                                      .creatorInvoice === "string"
+                                      ? partnership.partnership.creatorInvoice
+                                      : `/api/storage/${partnership.partnership.creatorInvoice}`
+                                  }
+                                  target="_blank"
+                                >
+                                  <Receipt className="h-4 w-4 mr-2" />
+                                  View Invoice
+                                </Link>
+                              </Button>
+                            </div>
+                          )}
+
+                          <div className="rounded-lg bg-secondary p-4">
+                            <p className="text-sm text-primary/60 mb-2">
+                              Payment Status
+                            </p>
+                            {paymentInfo?.isWithinCutoffPeriod ? (
+                              <p className="text-sm text-primary">
+                                {creatorId
+                                  ? "Payment is on hold during the CPM cutoff period. We need to wait "
+                                  : "Payment is on hold during the CPM cutoff period. You need to wait "}
+                                {paymentInfo.daysUntilCutoff} more day
+                                {paymentInfo.daysUntilCutoff !== 1
+                                  ? "s"
+                                  : ""}{" "}
+                                after the contract ended to finalize CPM
+                                earnings before processing payment.
+                              </p>
+                            ) : !partnership?.partnership.creatorInvoice ? (
+                              creatorId ? (
+                                <div className="space-y-3">
+                                  <p className="text-sm text-primary">
+                                    Please upload your invoice with payment
+                                    details to request payment. Once uploaded,
+                                    the company will be notified and can process
+                                    your payment.
+                                  </p>
+                                  <Button
+                                    onClick={() =>
+                                      setShowInvoiceUploadDialog(true)
+                                    }
+                                    className="w-full"
+                                  >
+                                    <Receipt className="h-4 w-4 mr-2" />
+                                    Upload Invoice
+                                  </Button>
+                                </div>
+                              ) : (
+                                <p className="text-sm text-primary">
+                                  Waiting for the creator to upload their
+                                  invoice with payment details before payment
+                                  can be processed.
+                                </p>
+                              )
+                            ) : creatorId ? (
+                              <p className="text-sm text-primary">
+                                Your invoice has been uploaded and payment is
+                                being processed. You will be notified once the
+                                payment is completed and the receipt will be
+                                uploaded here.
+                              </p>
+                            ) : (
+                              <div className="space-y-3">
+                                <p className="text-sm text-primary">
+                                  The creator has uploaded their invoice and is
+                                  ready to be paid. You can now process the
+                                  payment through the payouts page.
+                                </p>
+                                <Button
+                                  onClick={() =>
+                                    navigate({ to: "/dashboard/payouts" })
+                                  }
+                                  className="w-full"
+                                >
+                                  Go to Payouts to Process Payment
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950">
+                            {paymentInfo?.isWithinCutoffPeriod ? (
+                              <p className="text-sm text-blue-800 dark:text-blue-200">
+                                <strong>Why the wait?</strong> The contract
+                                includes a {paymentInfo.cutoffPeriod}-day cutoff
+                                period to ensure all CPM earnings are accurately
+                                calculated from videos posted near the contract
+                                end date.
+                                {paymentInfo.cutoffDate && (
+                                  <>
+                                    {" "}
+                                    Payment will be processed after{" "}
+                                    {formatDate(
+                                      paymentInfo.cutoffDate.toISOString(),
+                                    )}
+                                    .
+                                  </>
+                                )}
+                              </p>
+                            ) : !partnership?.partnership.creatorInvoice ? (
+                              <p className="text-sm text-blue-800 dark:text-blue-200">
+                                <strong>Invoice Required:</strong>{" "}
+                                {creatorId
+                                  ? "You need to upload your invoice with payment details (bank account, PayPal, etc.) before payment can be processed."
+                                  : "The creator needs to upload their invoice with payment details before you can process payment."}
+                              </p>
+                            ) : creatorId ? (
+                              <p className="text-sm text-blue-800 dark:text-blue-200">
+                                <strong>Next steps:</strong> The company will
+                                review your content performance and process the
+                                payment according to the contract terms. You'll
+                                receive a notification once payment is sent.
+                              </p>
+                            ) : (
+                              <p className="text-sm text-blue-800 dark:text-blue-200">
+                                <strong>Next steps:</strong> Review the
+                                creator's performance and process payment
+                                through the payouts page. The creator will be
+                                notified once payment is completed and can view
+                                the receipt here.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </Card>
                 )}
@@ -1459,6 +1965,40 @@ function PartnershipDetails() {
                               )}
                           </div>
                         ))}
+                      </div>
+                    </div>
+                  </Card>
+                )}
+
+                {creatorId && (
+                  <Card>
+                    <div className="p-6">
+                      <h2 className="text-lg font-medium text-primary">
+                        Contact
+                      </h2>
+                      <div className="mt-4 grid grid-cols-1 gap-4">
+                        <div className="rounded-lg bg-secondary p-4">
+                          <p className="text-sm text-primary/60">Name</p>
+                          <p className="text-sm font-medium text-primary">
+                            {contract.founderContact.name}
+                          </p>
+                        </div>
+                        <div className="rounded-lg bg-secondary p-4">
+                          <p className="text-sm text-primary/60">Email</p>
+                          <p className="flex items-center gap-2 text-sm font-medium text-primary">
+                            <Mail className="h-4 w-4" />
+                            {contract.founderContact.email}
+                          </p>
+                        </div>
+                        {contract.founderContact.phone && (
+                          <div className="rounded-lg bg-secondary p-4">
+                            <p className="text-sm text-primary/60">Phone</p>
+                            <p className="flex items-center gap-2 text-sm font-medium text-primary">
+                              <Phone className="h-4 w-4" />
+                              {contract.founderContact.phone}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </Card>
@@ -1631,6 +2171,130 @@ function PartnershipDetails() {
                 </>
               ) : (
                 "Request Extension"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add the Invoice Upload Dialog */}
+      <Dialog open={showInvoiceUploadDialog} onOpenChange={closeInvoiceModal}>
+        <DialogContent className="sm:max-w-md max-h-[80vh] flex flex-col">
+          <DialogHeader className="flex-shrink-0">
+            <DialogTitle>Upload Invoice</DialogTitle>
+            <DialogDescription>
+              Upload your invoice with payment details so the company can
+              process your payment.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 overflow-y-auto flex-1 px-1 scrollbar-hide">
+            <div className="bg-muted/50 p-4 rounded-lg space-y-2">
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">
+                  Total Earnings:
+                </span>
+                <span className="text-sm font-medium">
+                  {paymentInfo && formatCurrency(paymentInfo.totalEarnings)}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Please include your payment details (bank account, PayPal email,
+                etc.) in your invoice.
+              </p>
+            </div>
+
+            {/* Invoice Mode Toggle */}
+            <div className="space-y-2">
+              <Label>Invoice</Label>
+              <div className="flex rounded-lg border border-input p-1">
+                <button
+                  type="button"
+                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                    invoiceMode === "file"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                  onClick={() => setInvoiceMode("file")}
+                >
+                  <Upload className="h-4 w-4 mr-2 inline" />
+                  Upload File
+                </button>
+                <button
+                  type="button"
+                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                    invoiceMode === "url"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                  onClick={() => setInvoiceMode("url")}
+                >
+                  <LinkIcon className="h-4 w-4 mr-2 inline" />
+                  Invoice URL
+                </button>
+              </div>
+            </div>
+
+            {invoiceMode === "file" ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) =>
+                      setInvoiceFile(e.target.files?.[0] || null)
+                    }
+                    className="flex-1"
+                  />
+                  {invoiceFile && (
+                    <div className="flex items-center gap-1 text-sm text-green-600">
+                      <Upload className="h-4 w-4" />
+                      {invoiceFile.name}
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Upload an image or PDF of your invoice with payment details
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
+                  <LinkIcon className="h-4 w-4 text-muted-foreground" />
+                  <input
+                    type="url"
+                    value={invoiceUrl}
+                    onChange={(e) => setInvoiceUrl(e.target.value)}
+                    placeholder="https://example.com/invoice.pdf"
+                    className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Provide a URL to your invoice
+                </p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex gap-2 flex-shrink-0 mt-4">
+            <Button variant="outline" onClick={closeInvoiceModal}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleInvoiceUpload}
+              disabled={
+                isUploadingInvoice ||
+                (invoiceMode === "file" && !invoiceFile) ||
+                (invoiceMode === "url" && !invoiceUrl.trim())
+              }
+            >
+              {isUploadingInvoice ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  {invoiceMode === "file" ? "Uploading..." : "Uploading..."}
+                </>
+              ) : (
+                "Upload Invoice"
               )}
             </Button>
           </DialogFooter>

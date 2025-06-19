@@ -39,6 +39,7 @@ import type * as notifications from "../notifications.js";
 import type * as otp_ResendOTP from "../otp/ResendOTP.js";
 import type * as otp_VerificationCodeEmail from "../otp/VerificationCodeEmail.js";
 import type * as partnerships from "../partnerships.js";
+import type * as payouts from "../payouts.js";
 import type * as socials from "../socials.js";
 import type * as stripe from "../stripe.js";
 import type * as topyappers from "../topyappers.js";
@@ -79,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   "otp/ResendOTP": typeof otp_ResendOTP;
   "otp/VerificationCodeEmail": typeof otp_VerificationCodeEmail;
   partnerships: typeof partnerships;
+  payouts: typeof payouts;
   socials: typeof socials;
   stripe: typeof stripe;
   topyappers: typeof topyappers;

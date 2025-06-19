@@ -516,14 +516,19 @@ export default function AppDashboard({
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
         {/* Stats Section */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-          <StatCard
-            title="Total Cost"
-            value={formatCurrency(
-              dashboardData?.unpaidCreatorContractsToPay ?? 0,
-            )}
-            subtitle="Pending creator payments"
-            icon={<DollarSign className="h-5 w-5 text-primary/60" />}
-          />
+          <div
+            onClick={() => navigate({ to: "/dashboard/payouts" })}
+            className="cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-md"
+          >
+            <StatCard
+              title="Total Cost"
+              value={formatCurrency(
+                dashboardData?.unpaidCreatorContractsToPay ?? 0,
+              )}
+              subtitle="Pending creator payments"
+              icon={<DollarSign className="h-5 w-5 text-primary/60" />}
+            />
+          </div>
           {dashboardData?.campaign?.type === "CiR" ? (
             <SimpleTotalVideosCard publishedCount={filteredVideos.length} />
           ) : (

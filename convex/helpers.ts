@@ -49,7 +49,9 @@ export const isCampaignFounderOrCampaignCreator = query({
       const isCampaignCreator = await ctx.db
         .query("creatorContracts")
         .withIndex("by_campaign_and_creator", (q) =>
-          q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
+          q
+            .eq("campaignId", args.campaignId as Id<"campaigns">)
+            .eq("creatorId", creator._id),
         )
         .first();
 
@@ -199,8 +201,8 @@ export function calculateEarningsForContract(
         : 0;
 
   return {
-    earningsFlatFee,
-    earningsPerVideoBonus,
-    earningsCPM,
+    earningsFlatFee, // Base pay (like 50 bucks a month)
+    earningsPerVideoBonus, // Bonus per video posted irrespective of views
+    earningsCPM, // CPM earnings
   };
 }

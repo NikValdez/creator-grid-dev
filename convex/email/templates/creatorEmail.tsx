@@ -61,6 +61,13 @@ type PartnershipTerminationOptions = CreatorEmailOptions & {
   terminationReason?: string;
 };
 
+type PaymentConfirmationOptions = CreatorEmailOptions & {
+  campaignName: string;
+  paidAmount: number;
+  currency: "usd" | "eur" | "gbp";
+  contractId: Id<"creatorContracts">;
+};
+
 /**
  * Application Templates
  */
@@ -570,6 +577,311 @@ export function PartnershipTerminationEmail({
 }
 
 /**
+ * Contract Completion Template
+ */
+export function ContractCompletionEmail({
+  appName,
+  cutoffPeriod,
+}: CreatorEmailOptions & { cutoffPeriod?: number }) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Your contract with {appName} has ended</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Your partnership contract with {appName} has officially ended. Thank
+            you for your collaboration and the amazing content you've created!
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+              📋 Next Steps for Payment:
+            </Text>
+            {cutoffPeriod ? (
+              <Text style={{ margin: "5px 0" }}>
+                • Your final earnings will be calculated after a {cutoffPeriod}
+                -day cutoff period to account for any videos posted near the end
+                of your contract
+              </Text>
+            ) : null}
+            <Text style={{ margin: "5px 0" }}>
+              {cutoffPeriod
+                ? "• Once the cutoff period ends, please upload your invoice through the dashboard to receive payment"
+                : "• Please review your earnings and submit an invoice through the platform to receive payment"}
+            </Text>
+            {cutoffPeriod ? (
+              <Text style={{ margin: "5px 0" }}>
+                • You'll receive a notification when it's time to submit your
+                invoice
+              </Text>
+            ) : null}
+          </Section>
+
+          <Button
+            href={`${SITE_URL}/dashboard/partnerships`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Dashboard
+          </Button>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            We appreciate your partnership and look forward to future
+            opportunities to work together!
+          </Text>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Invoice Reminder Template
+ */
+export function InvoiceReminderEmail({ appName }: CreatorEmailOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Time to submit your invoice for {appName}</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            The cutoff period for your {appName} partnership has ended and your
+            final earnings have been calculated. It's now time to submit your
+            invoice to receive payment.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#e8f5e8",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+              💰 Ready for Payment!
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Your final earnings are now available in your dashboard
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Please upload your invoice to complete the payout process
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Once submitted, the team will process your payment promptly
+            </Text>
+          </Section>
+
+          <Button
+            href={`${SITE_URL}/dashboard/partnerships`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Submit Invoice
+          </Button>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Thank you for your patience during the cutoff period. We're excited
+            to complete this partnership!
+          </Text>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Payment Confirmation Template
+ */
+export function PaymentConfirmationEmail({
+  appName,
+  campaignName,
+  paidAmount,
+  currency,
+  contractId,
+}: PaymentConfirmationOptions) {
+  const currencySymbol =
+    currency === "usd" ? "$" : currency === "eur" ? "€" : "£";
+  const formattedAmount = `${currencySymbol}${paidAmount.toLocaleString()}`;
+
+  return (
+    <Html>
+      <Head />
+      <Preview>Payment Received - {campaignName} Partnership</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            🎉 Great news! Your payment has been successfully processed for the{" "}
+            {campaignName} partnership with {appName}.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f0f9ff",
+              borderRadius: "5px",
+              borderLeft: "4px solid #0ea5e9",
+            }}
+          >
+            <Text
+              style={{
+                fontWeight: "bold",
+                margin: "0 0 10px 0",
+                fontSize: "18px",
+              }}
+            >
+              💰 Payment Details:
+            </Text>
+            <Text style={{ margin: "5px 0", fontSize: "16px" }}>
+              <strong>Amount:</strong> {formattedAmount}
+            </Text>
+            <Text style={{ margin: "5px 0", fontSize: "16px" }}>
+              <strong>Campaign:</strong> {campaignName}
+            </Text>
+            <Text style={{ margin: "5px 0", fontSize: "16px" }}>
+              <strong>App:</strong> {appName}
+            </Text>
+          </Section>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            The payment receipt and contract details are available in your
+            partnership dashboard. This completes your partnership agreement
+            with {appName}.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Partnership Details
+          </Button>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Thank you for your outstanding content creation and professionalism
+            throughout this partnership. We truly appreciate your creativity and
+            dedication.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+              🚀 What's Next?
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Explore new partnership opportunities on our platform
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Keep an eye out for future collaborations with {appName}
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Continue building your creator profile for more opportunities
+            </Text>
+          </Section>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ fontSize: "14px", lineHeight: "24px" }}>
+            We look forward to working with you again! Keep creating amazing
+            content.
+          </Text>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
  * Renders
  */
 export function renderApplicationApprovedEmail(args: ApplicationEmailOptions) {
@@ -596,6 +908,22 @@ export function renderPartnershipTerminationEmail(
   args: PartnershipTerminationOptions,
 ) {
   return render(<PartnershipTerminationEmail {...args} />);
+}
+
+export function renderContractCompletionEmail(
+  args: CreatorEmailOptions & { cutoffPeriod?: number },
+) {
+  return render(<ContractCompletionEmail {...args} />);
+}
+
+export function renderInvoiceReminderEmail(args: CreatorEmailOptions) {
+  return render(<InvoiceReminderEmail {...args} />);
+}
+
+export function renderPaymentConfirmationEmail(
+  args: PaymentConfirmationOptions,
+) {
+  return render(<PaymentConfirmationEmail {...args} />);
 }
 
 /**
@@ -710,6 +1038,56 @@ export const sendPartnershipTerminationEmail = internalAction({
     await sendEmail({
       to: args.email,
       subject: `Partnership with ${args.appName} has been terminated`,
+      html,
+    });
+  },
+});
+
+export const sendContractCompletionEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    cutoffPeriod: v.optional(v.number()),
+  },
+  handler: async (_, args) => {
+    const html = renderContractCompletionEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `Your contract with ${args.appName} has ended`,
+      html,
+    });
+  },
+});
+
+export const sendInvoiceReminderEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+  },
+  handler: async (_, args) => {
+    const html = renderInvoiceReminderEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `Time to submit your invoice for ${args.appName}`,
+      html,
+    });
+  },
+});
+
+export const sendPaymentConfirmationEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    campaignName: v.string(),
+    paidAmount: v.number(),
+    currency: v.union(v.literal("usd"), v.literal("eur"), v.literal("gbp")),
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (_, args) => {
+    const html = renderPaymentConfirmationEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `Payment Received - ${args.campaignName} Partnership`,
       html,
     });
   },

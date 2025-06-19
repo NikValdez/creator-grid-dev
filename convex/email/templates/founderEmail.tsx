@@ -131,6 +131,17 @@ type VideoSubmissionForReviewOptions = FounderInfoOptions & {
   submissionMessage?: string;
 };
 
+type ContractCompletionOptions = FounderInfoOptions & {
+  creatorName: string;
+  cutoffPeriod?: number;
+};
+
+type InvoiceUploadOptions = FounderInfoOptions & {
+  creatorName: string;
+  campaignName: string;
+  contractId: Id<"creatorContracts">;
+};
+
 /**
  * New Application Template
  */
@@ -836,7 +847,7 @@ export function VideoSubmissionForReviewEmail({
     <Html>
       <Head />
       <Preview>
-        {creatorName} submitted "{projectTitle}" for review
+        Video Review Required: "{projectTitle}" from {creatorName}
       </Preview>
       <Body
         style={{
@@ -854,29 +865,17 @@ export function VideoSubmissionForReviewEmail({
           />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
-            {creatorName} has submitted "{projectTitle}" for review on {appName}
-            .
+            {creatorName} has submitted a new video for review for {appName}: "
+            {projectTitle}
+            ".
           </Text>
-
-          <Section
-            style={{
-              margin: "20px 0",
-              padding: "20px",
-              backgroundColor: "#f8f9fa",
-              borderRadius: "5px",
-            }}
-          >
-            <Text style={{ margin: "5px 0" }}>• Project: {projectTitle}</Text>
-            <Text style={{ margin: "5px 0" }}>• Creator: {creatorName}</Text>
-            <Text style={{ margin: "5px 0" }}>• Status: Awaiting Review</Text>
-          </Section>
 
           {submissionMessage && (
             <Section
               style={{
                 margin: "20px 0",
                 padding: "20px",
-                backgroundColor: "#e3f2fd",
+                backgroundColor: "#f8f9fa",
                 borderRadius: "5px",
               }}
             >
@@ -890,7 +889,8 @@ export function VideoSubmissionForReviewEmail({
           )}
 
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
-            Please review the video and provide feedback or approval.
+            Please review the video and provide feedback to help the creator
+            improve their content.
           </Text>
 
           <Button
@@ -907,6 +907,191 @@ export function VideoSubmissionForReviewEmail({
           >
             Review Video
           </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Contract Completion Template for Founders
+ */
+export function ContractCompletionEmail({
+  appName,
+  creatorName,
+  cutoffPeriod,
+}: ContractCompletionOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        Contract with {creatorName} has ended - {appName}
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            The partnership contract with {creatorName} for {appName} has
+            officially ended. The collaboration period has been completed.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+              📋 Next Steps:
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Review the full partnership performance and analytics in your
+              dashboard.
+            </Text>
+            {cutoffPeriod ? (
+              <Text style={{ margin: "5px 0" }}>
+                • Final earnings are being calculated over a {cutoffPeriod}-day
+                cutoff period to account for videos posted near the contract end
+              </Text>
+            ) : null}
+            <Text style={{ margin: "5px 0" }}>
+              • The creator will be notified to submit their invoice once{" "}
+              {cutoffPeriod ? "the cutoff period ends" : "as soon as possible"}
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • You'll receive an email notification when the creator submits
+              their invoice
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • You can then process the payment through the payouts page.
+            </Text>
+          </Section>
+
+          <Button
+            href={`${SITE_URL}/dashboard/partnerships`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Dashboard
+          </Button>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Thank you for using our platform for your creator partnerships.
+          </Text>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Invoice Upload Template for Founders
+ */
+export function InvoiceUploadEmail({
+  appName,
+  creatorName,
+  campaignName,
+  contractId,
+}: InvoiceUploadOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        {creatorName} has uploaded their invoice and is ready for payment
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Great news! {creatorName} has uploaded their invoice for the{" "}
+            {campaignName} partnership with {appName} and is ready to receive
+            payment.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ fontWeight: "bold", margin: "0 0 10px 0" }}>
+              💰 Payment Ready:
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Review the uploaded invoice and contract earnings
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Process payment according to your agreed terms
+            </Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Upload payment receipt to complete the partnership
+            </Text>
+          </Section>
+
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Process Payment
+          </Button>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Click the button above to review the invoice and process the
+            payment.
+          </Text>
 
           <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
           <Text style={{ color: "#8898aa", fontSize: "12px" }}>
@@ -951,6 +1136,14 @@ export function renderVideoSubmissionForReviewEmail(
   args: VideoSubmissionForReviewOptions,
 ) {
   return render(<VideoSubmissionForReviewEmail {...args} />);
+}
+
+export function renderContractCompletionEmail(args: ContractCompletionOptions) {
+  return render(<ContractCompletionEmail {...args} />);
+}
+
+export function renderInvoiceUploadEmail(args: InvoiceUploadOptions) {
+  return render(<InvoiceUploadEmail {...args} />);
 }
 
 /**
@@ -1192,6 +1385,51 @@ export const sendVideoSubmissionForReviewEmail = internalAction({
       await sendEmail({
         to: email,
         subject: `Video Review Required: "${args.projectTitle}" from ${args.creatorName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
+  },
+});
+
+export const sendFounderContractCompletionEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    cutoffPeriod: v.optional(v.number()),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (_, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderContractCompletionEmail(emailArgs);
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `Contract with ${args.creatorName} has ended - ${args.appName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
+  },
+});
+
+export const sendFounderInvoiceUploadEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    campaignName: v.string(),
+    contractId: v.id("creatorContracts"),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (_, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderInvoiceUploadEmail(emailArgs);
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `Invoice uploaded by ${args.creatorName} - Payment ready`,
         html,
       });
       await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
