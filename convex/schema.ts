@@ -280,6 +280,66 @@ const schema = defineSchema({
     .index("by_creator_and_status", ["creatorId", "status"])
     .index("by_creator_and_app_and_status", ["creatorId", "appId", "status"]),
 
+  contractFormalAgreements: defineTable({
+    contractId: v.id("creatorContracts"),
+    document: v.id("_storage"), // Original contract document, gets replaced with signed version when complete
+
+    // Store signature fields configuration for this specific contract
+    signatureFields: v.array(
+      v.object({
+        fieldId: v.string(), // unique identifier for this field
+        signerType: v.union(v.literal("founder"), v.literal("creator")),
+        fieldType: v.union(
+          v.literal("signature"),
+          v.literal("date"),
+          v.literal("text"),
+        ),
+        label: v.string(), // e.g., "Founder Signature", "Contract Date", "Creator Name"
+        position: v.object({
+          x: v.number(), // x coordinate (percentage)
+          y: v.number(), // y coordinate (percentage)
+          pageNumber: v.number(), // which page this field is on (1-indexed)
+        }),
+        size: v.object({
+          width: v.number(),
+          height: v.number(),
+        }),
+        required: v.boolean(),
+        placeholder: v.optional(v.string()),
+      }),
+    ),
+
+    status: v.union(
+      v.literal("pendingFounderSignature"), // Waiting for founder to sign
+      v.literal("pendingCreatorSignature"), // Waiting for creator to sign
+      v.literal("signed"), // All parties have signed
+      v.literal("cancelled"), // Process was cancelled
+    ),
+
+    createdBy: v.id("users"), // The founder who initiated the contract
+
+    // Track each signature field completion
+    signatureProgress: v.array(
+      v.object({
+        fieldId: v.string(), // matches template signatureFields.id
+        signerType: v.union(v.literal("founder"), v.literal("creator")),
+        signerUserId: v.optional(v.id("users")), // who actually signed this field
+        status: v.union(v.literal("pending"), v.literal("completed")),
+        signedAt: v.optional(v.number()),
+        value: v.optional(v.string()), // signature data (base64 for signatures, text for other fields)
+      }),
+    ),
+
+    // Current signer (whose turn it is to sign)
+    currentSignerType: v.optional(
+      v.union(v.literal("founder"), v.literal("creator")),
+    ),
+  })
+    .index("by_contract", ["contractId"])
+    .index("by_status", ["status"])
+    .index("by_created_by", ["createdBy"])
+    .index("by_current_signer", ["currentSignerType"]),
+
   // Table to track videos created under contracts
   contractVideos: defineTable({
     contractId: v.id("creatorContracts"),
