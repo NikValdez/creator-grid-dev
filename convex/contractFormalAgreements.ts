@@ -328,6 +328,17 @@ export const signDocument = mutation({
       currentSignerType: nextSignerType,
     });
 
+    // Send email notification when founder signs and it's now creator's turn
+    if (userType === "founder" && newStatus === "pendingCreatorSignature") {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.contractFormalAgreements.sendContractReadyForSigningEmail,
+        {
+          contractId: contract._id,
+        },
+      );
+    }
+
     // If all signatures are complete, generate the final signed PDF
     if (newStatus === "signed") {
       // Schedule the PDF generation as an internal action
@@ -541,6 +552,16 @@ export const generateSignedPDF = internalAction({
       },
     );
 
+    // Send contract fully signed emails to both parties
+    await ctx.scheduler.runAfter(
+      0,
+      internal.contractFormalAgreements.sendContractFullySignedEmails,
+      {
+        agreementId: args.agreementId,
+        signedDocumentStorageId: storageId,
+      },
+    );
+
     return { success: true, signedDocumentId: storageId };
   },
 });
@@ -565,5 +586,166 @@ export const updateSignedDocument = internalMutation({
     await ctx.db.patch(args.agreementId, {
       document: args.signedDocument, // Replace the original document with signed version
     });
+  },
+});
+
+// Helper query to get contract data for email sending (for internal use)
+export const getContractDataForEmail = internalQuery({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      return null;
+    }
+
+    const app = await ctx.db.get(contract.appId);
+    const creator = await ctx.db.get(contract.creatorId);
+
+    if (!app || !creator) {
+      return null;
+    }
+
+    const creatorUser = await ctx.db.get(creator.userId);
+
+    // Get app founders
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+      .collect();
+
+    const founderEmails = [];
+    for (const founder of appFounders) {
+      const founderUser = await ctx.db.get(founder.userId);
+      if (founderUser?.email) {
+        founderEmails.push(founderUser.email);
+      }
+    }
+
+    return {
+      contract,
+      app,
+      creatorUser,
+      founderEmails,
+    };
+  },
+});
+
+// Internal action to send contract fully signed emails to both parties
+export const sendContractFullySignedEmails = internalAction({
+  args: {
+    agreementId: v.id("contractFormalAgreements"),
+    signedDocumentStorageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    // Get the formal agreement
+    const agreement = await ctx.runQuery(
+      internal.contractFormalAgreements.getFormalContractAgreementById,
+      {
+        agreementId: args.agreementId,
+      },
+    );
+
+    if (!agreement) {
+      throw new ConvexError("Formal agreement not found");
+    }
+
+    // Get contract data for email
+    const contractData = await ctx.runQuery(
+      internal.contractFormalAgreements.getContractDataForEmail,
+      {
+        contractId: agreement.contractId,
+      },
+    );
+
+    if (!contractData || !contractData.creatorUser?.email) {
+      throw new ConvexError("Contract data or creator email not found");
+    }
+
+    const { app, creatorUser, founderEmails } = contractData;
+
+    // Get the signed document as base64 for attachment
+    const signedDocumentUrl = await ctx.storage.getUrl(
+      args.signedDocumentStorageId,
+    );
+    let signedDocumentBase64: string | undefined;
+
+    if (signedDocumentUrl) {
+      try {
+        const response = await fetch(signedDocumentUrl);
+        if (response.ok) {
+          const arrayBuffer = await response.arrayBuffer();
+          const uint8Array = new Uint8Array(arrayBuffer);
+          signedDocumentBase64 = btoa(
+            String.fromCharCode.apply(null, Array.from(uint8Array)),
+          );
+        }
+      } catch (error) {
+        console.error("Failed to fetch signed document for attachment:", error);
+      }
+    }
+
+    // Send email to creator
+    await ctx.runAction(
+      internal.email.templates.creatorEmail.sendContractFullySignedEmail,
+      {
+        email: creatorUser.email as string,
+        appName: app.name,
+        contractId: agreement.contractId,
+        creatorName: creatorUser.name ?? "Unnamed Creator",
+        signedDocumentBase64,
+      },
+    );
+
+    // Send emails to all app founders
+    for (const founderEmail of founderEmails) {
+      await ctx.runAction(
+        internal.email.templates.creatorEmail.sendContractFullySignedEmail,
+        {
+          email: founderEmail,
+          appName: app.name,
+          contractId: agreement.contractId,
+          creatorName: creatorUser.name ?? "Unnamed Creator",
+          signedDocumentBase64,
+        },
+      );
+    }
+
+    return { success: true };
+  },
+});
+
+// Internal action to send contract ready for signing email to creator
+export const sendContractReadyForSigningEmail = internalAction({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    // Get contract data for email
+    const contractData = await ctx.runQuery(
+      internal.contractFormalAgreements.getContractDataForEmail,
+      {
+        contractId: args.contractId,
+      },
+    );
+
+    if (!contractData || !contractData.creatorUser?.email) {
+      throw new ConvexError("Contract data or creator email not found");
+    }
+
+    const { app, creatorUser } = contractData;
+
+    // Send email to creator
+    await ctx.runAction(
+      internal.email.templates.creatorEmail.sendContractReadyForSigningEmail,
+      {
+        email: creatorUser.email as string,
+        appName: app.name,
+        contractId: args.contractId,
+      },
+    );
+
+    return { success: true };
   },
 });

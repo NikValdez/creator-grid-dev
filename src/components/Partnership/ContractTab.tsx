@@ -2,6 +2,10 @@ import "react-pdf/dist/esm/Page/AnnotationLayer.css";
 import "react-pdf/dist/esm/Page/TextLayer.css";
 
 import {
+  CONTRACT_TEMPLATES,
+  prefillUGCTemplate,
+} from "../../constants/contractTemplates";
+import {
   Card,
   CardContent,
   CardDescription,
@@ -48,125 +52,6 @@ if (typeof window !== "undefined") {
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js";
 }
 
-// Contract templates by country
-const CONTRACT_TEMPLATES = {
-  US: {
-    name: "US Creator Agreement",
-    description:
-      "Standard creator partnership agreement for US-based companies",
-    content: `CREATOR PARTNERSHIP AGREEMENT
-
-This Creator Partnership Agreement ("Agreement") is entered into on [Date] between [Company Name], a company organized under the laws of [State/Country] ("Company"), and [Creator Name] ("Creator").
-
-1. ENGAGEMENT
-Company hereby engages Creator to create and publish content ("Content") promoting Company's products or services according to the terms set forth herein.
-
-2. CONTENT REQUIREMENTS
-Creator agrees to create [Number] pieces of Content during the term of this Agreement. Content shall be original, high-quality, and consistent with Creator's usual style and Company's brand guidelines.
-
-3. COMPENSATION
-In consideration for Creator's services, Company agrees to pay Creator:
-- Flat fee: $[Amount] per piece of Content
-- Performance bonus: $[Amount] per [Metric] milestone achieved
-
-4. TERM
-This Agreement shall commence on [Start Date] and continue until [End Date], unless terminated earlier in accordance with the terms herein.
-
-5. INTELLECTUAL PROPERTY
-Creator retains ownership of all Content created under this Agreement. Company is granted a non-exclusive license to use, display, and promote such Content.
-
-6. COMPLIANCE
-Creator agrees to comply with all applicable laws and platform guidelines, including proper disclosure of the commercial relationship.
-
-7. TERMINATION
-Either party may terminate this Agreement with [Notice Period] written notice.
-
-By signing below, both parties agree to be bound by the terms of this Agreement.
-
-Company Representative: _____________________ Date: _________
-[Print Name and Title]
-
-Creator: _____________________ Date: _________
-[Print Name]`,
-  },
-  UK: {
-    name: "UK Creator Agreement",
-    description:
-      "Standard creator partnership agreement for UK-based companies",
-    content: `CREATOR PARTNERSHIP AGREEMENT
-
-This Creator Partnership Agreement ("Agreement") is made on [Date] between [Company Name], a company incorporated in England and Wales ("Company"), and [Creator Name] ("Creator").
-
-1. APPOINTMENT
-The Company hereby appoints the Creator to provide content creation services in accordance with the terms and conditions set out in this Agreement.
-
-2. SERVICES
-The Creator shall create and publish [Number] pieces of content during the term of this Agreement. All content must comply with ASA guidelines and applicable law.
-
-3. FEES
-The Company shall pay the Creator:
-- Fixed fee: £[Amount] per content piece
-- Performance incentive: £[Amount] per [Metric] achieved
-
-4. DURATION
-This Agreement commences on [Start Date] and continues until [End Date] subject to earlier termination in accordance with this Agreement.
-
-5. INTELLECTUAL PROPERTY RIGHTS
-All intellectual property rights in content created by the Creator shall remain with the Creator, subject to the licence granted to the Company herein.
-
-6. REGULATORY COMPLIANCE
-The Creator warrants compliance with all applicable advertising standards and consumer protection regulations.
-
-7. TERMINATION
-This Agreement may be terminated by either party giving [Notice Period] written notice.
-
-IN WITNESS WHEREOF the parties have executed this Agreement on the date first written above.
-
-SIGNED by the said [Company Name]: _____________________ Date: _________
-
-SIGNED by the said [Creator Name]: _____________________ Date: _________`,
-  },
-  EU: {
-    name: "EU Creator Agreement",
-    description:
-      "GDPR-compliant creator partnership agreement for EU companies",
-    content: `CREATOR PARTNERSHIP AGREEMENT
-
-This Creator Partnership Agreement ("Agreement") is concluded on [Date] between [Company Name], established under [Country] law ("Company"), and [Creator Name] ("Creator").
-
-1. OBJECT
-The Company engages the Creator to develop and publish promotional content in accordance with this Agreement.
-
-2. OBLIGATIONS
-The Creator undertakes to create [Number] content pieces during the agreement term, ensuring compliance with GDPR and applicable consumer protection laws.
-
-3. REMUNERATION
-The Company shall remunerate the Creator as follows:
-- Base fee: €[Amount] per content piece
-- Performance bonus: €[Amount] per [Metric] milestone
-
-4. TERM
-This Agreement enters into force on [Start Date] and remains valid until [End Date].
-
-5. DATA PROTECTION
-Both parties commit to compliance with GDPR and applicable data protection regulations in all content creation and promotion activities.
-
-6. INTELLECTUAL PROPERTY
-Content remains the Creator's intellectual property, with Company receiving usage rights as specified herein.
-
-7. TERMINATION
-Either party may terminate this Agreement with [Notice Period] written notice in compliance with applicable labour and consumer protection laws.
-
-The parties confirm their acceptance of this Agreement by signing below:
-
-For the Company: _____________________ Date: _________
-[Name and Position]
-
-Creator: _____________________ Date: _________
-[Name]`,
-  },
-};
-
 type SignatureField = {
   fieldId: string;
   signerType: "founder" | "creator";
@@ -202,6 +87,16 @@ export default function ContractTab({
   const { creatorId, appId } = useAccount();
   const isCreator = !!creatorId;
   const isFounder = !!appId;
+
+  // Get additional data for template prefilling
+  const app = useQuery(api.apps.getApp, { appId: contract.appId });
+  const creator = useQuery(api.creators.getCreatorByCreatorId, {
+    creatorId: contract.creatorId,
+  });
+  const campaign = useQuery(api.campaigns.getCampaign, {
+    campaignId: contract.campaignId,
+  });
+  const currentUser = useQuery(api.app.getCurrentUser, {});
 
   // Get document URL for existing agreement
   const documentUrl = useQuery(
@@ -262,7 +157,7 @@ export default function ContractTab({
     ),
   });
 
-  // Helper function to convert text content to PDF
+  // Helper function to convert text content to PDF with formatting support
   const convertTextToPDF = (text: string): Blob => {
     const doc = new jsPDF({
       orientation: "portrait",
@@ -270,29 +165,122 @@ export default function ContractTab({
       format: "a4",
     });
 
-    // Set font and size
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(12);
-
-    // Split text into lines and add to PDF
-    const lines = doc.splitTextToSize(text, 170); // 170mm width with margins
     let y = 20; // Start 20mm from top
     const lineHeight = 6; // 6mm line height
     const pageHeight = 297; // A4 page height in mm
     const bottomMargin = 20; // Bottom margin
+    const leftMargin = 20; // Left margin
+    const rightMargin = 20; // Right margin
+    const pageWidth = 210; // A4 page width in mm
+    const textWidth = pageWidth - leftMargin - rightMargin; // Available text width
 
-    for (let i = 0; i < lines.length; i++) {
-      // Check if we need a new page
-      if (y + lineHeight > pageHeight - bottomMargin) {
-        doc.addPage();
-        y = 20; // Reset to top of new page
+    // Split text into paragraphs
+    const paragraphs = text.split("\n");
+
+    for (const paragraph of paragraphs) {
+      if (paragraph.trim() === "") {
+        // Empty line - add some spacing
+        y += lineHeight * 0.5;
+        continue;
       }
 
-      doc.text(lines[i], 20, y); // 20mm left margin
+      // Parse the paragraph for formatting
+      const parts = parseFormattedText(paragraph);
+      let currentX = leftMargin;
+
+      for (const part of parts) {
+        const { text: partText, isBold } = part;
+
+        if (!partText.trim()) continue;
+
+        // Set font style
+        doc.setFont("helvetica", isBold ? "bold" : "normal");
+        doc.setFontSize(12);
+
+        // Split text to fit within the line width
+        const availableWidth = textWidth - (currentX - leftMargin);
+        const lines = doc.splitTextToSize(partText, availableWidth);
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+
+          // Check if we need a new page
+          if (y + lineHeight > pageHeight - bottomMargin) {
+            doc.addPage();
+            y = 20;
+            currentX = leftMargin;
+          }
+
+          // If this is not the first line of the part, start from left margin
+          if (i > 0) {
+            currentX = leftMargin;
+          }
+
+          doc.text(line, currentX, y);
+
+          // Calculate the width of the current line to position next part
+          const lineWidth = doc.getTextWidth(line);
+
+          // If this is the last line of this part, move X position
+          if (i === lines.length - 1) {
+            currentX += lineWidth;
+          }
+
+          // If this is not the last line, move to next line
+          if (i < lines.length - 1) {
+            y += lineHeight;
+          }
+        }
+      }
+
+      // Move to next line after the paragraph
       y += lineHeight;
     }
 
     return doc.output("blob");
+  };
+
+  // Helper function to parse formatted text with **bold** markers
+  const parseFormattedText = (
+    text: string,
+  ): Array<{ text: string; isBold: boolean }> => {
+    const parts: Array<{ text: string; isBold: boolean }> = [];
+    const regex = /(\*\*.*?\*\*)/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(text)) !== null) {
+      // Add text before the bold part
+      if (match.index > lastIndex) {
+        const beforeText = text.substring(lastIndex, match.index);
+        if (beforeText) {
+          parts.push({ text: beforeText, isBold: false });
+        }
+      }
+
+      // Add the bold text (removing the ** markers)
+      const boldText = match[0].replace(/^\*\*|\*\*$/g, "");
+      if (boldText) {
+        parts.push({ text: boldText, isBold: true });
+      }
+
+      lastIndex = regex.lastIndex;
+    }
+
+    // Add remaining text after the last bold part
+    if (lastIndex < text.length) {
+      const remainingText = text.substring(lastIndex);
+      if (remainingText) {
+        parts.push({ text: remainingText, isBold: false });
+      }
+    }
+
+    // If no bold parts were found, return the entire text as non-bold
+    if (parts.length === 0) {
+      parts.push({ text, isBold: false });
+    }
+
+    return parts;
   };
 
   // Convert template to PDF and create preview URL
@@ -379,7 +367,31 @@ export default function ContractTab({
     const template =
       CONTRACT_TEMPLATES[selectedCountry as keyof typeof CONTRACT_TEMPLATES];
     if (template) {
-      setTemplateContent(template.content);
+      let content = template.content;
+
+      // If it's the UGC template and we have the required data, prefill it
+      if (selectedCountry === "UK" && app && creator && currentUser) {
+        try {
+          content = prefillUGCTemplate({
+            campaign,
+            contract,
+            app,
+            creator: {
+              name: creator.name,
+              email: creator.email,
+            },
+            founder: {
+              name: currentUser.name,
+            },
+          });
+        } catch (error) {
+          console.error("Error prefilling template:", error);
+          // Fall back to the original template if prefilling fails
+          content = template.content;
+        }
+      }
+
+      setTemplateContent(content);
       setStep("template"); // Go to template editing step first
     }
   };
@@ -615,7 +627,22 @@ export default function ContractTab({
         {documentUrl && (
           <Card>
             <CardHeader>
-              <CardTitle>Contract Document</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>Contract Document</CardTitle>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (documentUrl) {
+                      window.open(documentUrl, "_blank");
+                    }
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <FileText className="h-4 w-4" />
+                  Download
+                </Button>
+              </div>
               {currentUserCanSign && fieldsToSign.length > 0 && (
                 <CardDescription>
                   You have {fieldsToSign.length} field
@@ -1177,9 +1204,7 @@ export default function ContractTab({
                   <SelectValue placeholder="Select your country/region" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="US">🇺🇸 United States</SelectItem>
                   <SelectItem value="UK">🇬🇧 United Kingdom</SelectItem>
-                  <SelectItem value="EU">🇪🇺 European Union</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1237,8 +1262,7 @@ export default function ContractTab({
           <CardHeader>
             <CardTitle>Contract Template</CardTitle>
             <CardDescription>
-              Edit the text below to customize your contract. Use placeholders
-              like [Company Name] for dynamic content.
+              Edit the text below to customize your contract.
             </CardDescription>
           </CardHeader>
           <CardContent>

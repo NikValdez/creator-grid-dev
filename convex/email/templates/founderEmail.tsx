@@ -142,6 +142,11 @@ type InvoiceUploadOptions = FounderInfoOptions & {
   contractId: Id<"creatorContracts">;
 };
 
+type ContractFullySignedFounderOptions = FounderInfoOptions & {
+  creatorName: string;
+  contractId: Id<"creatorContracts">;
+};
+
 /**
  * New Application Template
  */
@@ -1103,6 +1108,66 @@ export function InvoiceUploadEmail({
   );
 }
 
+export function ContractFullySignedFounderEmail({
+  appName,
+  creatorName,
+  contractId,
+}: ContractFullySignedFounderOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Contract with {creatorName} has been fully signed!</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Great news! Your formal contract with {creatorName} for {appName}{" "}
+            has been fully signed by all parties.
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            {creatorName} can now begin creating content under this partnership.
+            The signed contract document is available in your dashboard.
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            You can now track their progress and provide feedback through your
+            partnership dashboard.
+          </Text>
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "10px 0",
+            }}
+          >
+            View Contract
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
 /**
  * Renders
  */
@@ -1144,6 +1209,12 @@ export function renderContractCompletionEmail(args: ContractCompletionOptions) {
 
 export function renderInvoiceUploadEmail(args: InvoiceUploadOptions) {
   return render(<InvoiceUploadEmail {...args} />);
+}
+
+export function renderContractFullySignedFounderEmail(
+  args: ContractFullySignedFounderOptions,
+) {
+  return render(<ContractFullySignedFounderEmail {...args} />);
 }
 
 /**

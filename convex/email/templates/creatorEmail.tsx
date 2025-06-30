@@ -68,6 +68,15 @@ type PaymentConfirmationOptions = CreatorEmailOptions & {
   contractId: Id<"creatorContracts">;
 };
 
+type ContractSigningOptions = CreatorEmailOptions & {
+  contractId: Id<"creatorContracts">;
+};
+
+type ContractCompletedOptions = CreatorEmailOptions & {
+  contractId: Id<"creatorContracts">;
+  creatorName: string;
+};
+
 /**
  * Application Templates
  */
@@ -882,6 +891,125 @@ export function PaymentConfirmationEmail({
 }
 
 /**
+ * Contract Templates
+ */
+export function ContractReadyForSigningEmail({
+  appName,
+  contractId,
+}: ContractSigningOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Your contract with {appName} is ready for signing</Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Great news! Your formal contract with {appName} has been signed by{" "}
+            {appName} and is now ready for your signature.
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Please review and sign the contract to finalize your partnership.
+          </Text>
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "10px 0",
+            }}
+          >
+            Sign Contract
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export function ContractFullySignedEmail({
+  appName,
+  contractId,
+  creatorName,
+}: ContractCompletedOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        Contract Signed - {appName} x {creatorName}
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Congratulations! The formal contract between {appName} and{" "}
+            {creatorName} has been fully signed by all parties.
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            The signed contract document is available in your dashboard and has
+            also been attached to this email.
+          </Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Thank you for being part of this partnership — we're excited to see
+            what comes next!
+          </Text>
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "10px 0",
+            }}
+          >
+            View Contract
+          </Button>
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
  * Renders
  */
 export function renderApplicationApprovedEmail(args: ApplicationEmailOptions) {
@@ -924,6 +1052,16 @@ export function renderPaymentConfirmationEmail(
   args: PaymentConfirmationOptions,
 ) {
   return render(<PaymentConfirmationEmail {...args} />);
+}
+
+export function renderContractReadyForSigningEmail(
+  args: ContractSigningOptions,
+) {
+  return render(<ContractReadyForSigningEmail {...args} />);
+}
+
+export function renderContractFullySignedEmail(args: ContractCompletedOptions) {
+  return render(<ContractFullySignedEmail {...args} />);
 }
 
 /**
@@ -1090,5 +1228,50 @@ export const sendPaymentConfirmationEmail = internalAction({
       subject: `Payment Received - ${args.campaignName} Partnership`,
       html,
     });
+  },
+});
+
+export const sendContractReadyForSigningEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (_, args) => {
+    const html = renderContractReadyForSigningEmail(args);
+    await sendEmail({
+      to: args.email,
+      subject: `Your contract with ${args.appName} is ready for signing`,
+      html,
+    });
+  },
+});
+
+export const sendContractFullySignedEmail = internalAction({
+  args: {
+    email: v.string(),
+    appName: v.string(),
+    contractId: v.id("creatorContracts"),
+    creatorName: v.string(),
+    signedDocumentBase64: v.optional(v.string()),
+  },
+  handler: async (_, args) => {
+    const html = renderContractFullySignedEmail(args);
+    const emailOptions = {
+      to: args.email,
+      subject: `Contract Signed - ${args.appName} x ${args.creatorName}`,
+      html,
+      ...(args.signedDocumentBase64 && {
+        attachments: [
+          {
+            filename: `${args.appName}_${args.creatorName}_Contract.pdf`,
+            content: args.signedDocumentBase64,
+            contentType: "application/pdf",
+          },
+        ],
+      }),
+    };
+
+    await sendEmail(emailOptions);
   },
 });

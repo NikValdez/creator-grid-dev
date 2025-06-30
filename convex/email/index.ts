@@ -25,6 +25,11 @@ export type SendEmailOptions = {
   subject: string;
   html: string;
   text?: string;
+  attachments?: Array<{
+    filename: string;
+    content: string; // base64 encoded content
+    contentType: string;
+  }>;
 };
 
 export async function sendEmail(options: SendEmailOptions) {
