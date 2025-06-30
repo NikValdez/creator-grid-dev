@@ -19,6 +19,7 @@ import type * as apps from "../apps.js";
 import type * as auth from "../auth.js";
 import type * as campaigns from "../campaigns.js";
 import type * as chats from "../chats.js";
+import type * as contractFormalAgreements from "../contractFormalAgreements.js";
 import type * as contractRevisions from "../contractRevisions.js";
 import type * as creator_internal_videos from "../creator_internal_videos.js";
 import type * as creators from "../creators.js";
@@ -60,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   campaigns: typeof campaigns;
   chats: typeof chats;
+  contractFormalAgreements: typeof contractFormalAgreements;
   contractRevisions: typeof contractRevisions;
   creator_internal_videos: typeof creator_internal_videos;
   creators: typeof creators;
