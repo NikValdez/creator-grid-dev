@@ -14,7 +14,7 @@ if (typeof window !== "undefined") {
 
 type SignatureField = {
   fieldId: string;
-  signerType: "founder" | "creator";
+  signerType: "company" | "creator";
   fieldType: "signature" | "date" | "text";
   label: string;
   position: {
@@ -36,7 +36,7 @@ interface DocumentViewerProps {
   signatureFields: SignatureField[];
   onSignatureFieldsChange: (fields: SignatureField[]) => void;
   selectedFieldType: "signature" | "date" | "text";
-  selectedSignerType: "founder" | "creator";
+  selectedSignerType: "company" | "creator";
 }
 
 export const DocumentViewer = ({
@@ -292,7 +292,9 @@ export const DocumentViewer = ({
               <div className="flex items-center gap-1">
                 {getFieldIcon(field.fieldType)}
                 <span className="font-medium truncate text-gray-900 dark:text-gray-100">
-                  {field.label}
+                  {field.label.includes("founder")
+                    ? field.label.replace("founder", "company")
+                    : field.label}
                 </span>
               </div>
 

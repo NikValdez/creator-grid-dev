@@ -71,7 +71,7 @@ export const createFormalAgreement = mutation({
     signatureFields: v.array(
       v.object({
         fieldId: v.string(),
-        signerType: v.union(v.literal("founder"), v.literal("creator")),
+        signerType: v.union(v.literal("company"), v.literal("creator")),
         fieldType: v.union(
           v.literal("signature"),
           v.literal("date"),
@@ -141,7 +141,7 @@ export const createFormalAgreement = mutation({
     }));
 
     const needsFounderSignature = signatureProgress.some(
-      (field) => field.signerType === "founder",
+      (field) => field.signerType === "company",
     );
 
     // Create the formal agreement
@@ -150,11 +150,11 @@ export const createFormalAgreement = mutation({
       document: args.document,
       signatureFields: args.signatureFields,
       status: needsFounderSignature
-        ? "pendingFounderSignature"
+        ? "pendingCompanySignature"
         : "pendingCreatorSignature",
       createdBy: userId,
       signatureProgress,
-      currentSignerType: needsFounderSignature ? "founder" : "creator", // Start with founder signing
+      currentSignerType: needsFounderSignature ? "company" : "creator", // Start with founder signing
     });
 
     return agreementId;
@@ -208,7 +208,7 @@ export const signDocument = mutation({
       throw new ConvexError("Unauthorized: User is not part of this contract");
     }
 
-    const userType = isCreator ? "creator" : "founder";
+    const userType = isCreator ? "creator" : "company";
 
     // Check if it's this user's turn to sign
     if (formalAgreement.currentSignerType !== userType) {
@@ -219,7 +219,7 @@ export const signDocument = mutation({
 
     // Check if the contract is in a signable state
     if (
-      !["pendingFounderSignature", "pendingCreatorSignature"].includes(
+      !["pendingCompanySignature", "pendingCreatorSignature"].includes(
         formalAgreement.status,
       )
     ) {
@@ -290,10 +290,10 @@ export const signDocument = mutation({
     );
 
     let newStatus:
-      | "pendingFounderSignature"
+      | "pendingCompanySignature"
       | "pendingCreatorSignature"
       | "signed";
-    let nextSignerType: "founder" | "creator" | undefined;
+    let nextSignerType: "company" | "creator" | undefined;
 
     if (remainingSignatures.length === 0) {
       // All signatures complete
@@ -302,15 +302,15 @@ export const signDocument = mutation({
     } else {
       // Check what type of signatures are still needed
       const needsFounderSignature = remainingSignatures.some(
-        (progress) => progress.signerType === "founder",
+        (progress) => progress.signerType === "company",
       );
       const needsCreatorSignature = remainingSignatures.some(
         (progress) => progress.signerType === "creator",
       );
 
       if (needsFounderSignature) {
-        newStatus = "pendingFounderSignature";
-        nextSignerType = "founder";
+        newStatus = "pendingCompanySignature";
+        nextSignerType = "company";
       } else if (needsCreatorSignature) {
         newStatus = "pendingCreatorSignature";
         nextSignerType = "creator";
@@ -329,7 +329,7 @@ export const signDocument = mutation({
     });
 
     // Send email notification when founder signs and it's now creator's turn
-    if (userType === "founder" && newStatus === "pendingCreatorSignature") {
+    if (userType === "company" && newStatus === "pendingCreatorSignature") {
       await ctx.scheduler.runAfter(
         0,
         internal.contractFormalAgreements.sendContractReadyForSigningEmail,

@@ -27,7 +27,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Card } from "@/components/ui/card";
-import ContractTab from "@/components/Partnership/ContractTab";
+import ContractTab from "@/components/Partnership/FormalContract/ContractTab";
 import { ContractTermsData } from "@/components/Partnership/ContractTermsForm";
 import { ConvexError } from "convex/values";
 import { ERRORS } from "~/errors";

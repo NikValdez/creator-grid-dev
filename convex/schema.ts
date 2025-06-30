@@ -288,7 +288,7 @@ const schema = defineSchema({
     signatureFields: v.array(
       v.object({
         fieldId: v.string(), // unique identifier for this field
-        signerType: v.union(v.literal("founder"), v.literal("creator")),
+        signerType: v.union(v.literal("company"), v.literal("creator")),
         fieldType: v.union(
           v.literal("signature"),
           v.literal("date"),
@@ -310,7 +310,7 @@ const schema = defineSchema({
     ),
 
     status: v.union(
-      v.literal("pendingFounderSignature"), // Waiting for founder to sign
+      v.literal("pendingCompanySignature"), // Waiting for company to sign
       v.literal("pendingCreatorSignature"), // Waiting for creator to sign
       v.literal("signed"), // All parties have signed
       v.literal("cancelled"), // Process was cancelled
@@ -322,7 +322,7 @@ const schema = defineSchema({
     signatureProgress: v.array(
       v.object({
         fieldId: v.string(), // matches template signatureFields.id
-        signerType: v.union(v.literal("founder"), v.literal("creator")),
+        signerType: v.union(v.literal("company"), v.literal("creator")),
         signerUserId: v.optional(v.id("users")), // who actually signed this field
         status: v.union(v.literal("pending"), v.literal("completed")),
         signedAt: v.optional(v.number()),
@@ -332,7 +332,7 @@ const schema = defineSchema({
 
     // Current signer (whose turn it is to sign)
     currentSignerType: v.optional(
-      v.union(v.literal("founder"), v.literal("creator")),
+      v.union(v.literal("company"), v.literal("creator")),
     ),
   })
     .index("by_contract", ["contractId"])

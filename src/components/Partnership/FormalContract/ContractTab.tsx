@@ -4,7 +4,7 @@ import "react-pdf/dist/esm/Page/TextLayer.css";
 import {
   CONTRACT_TEMPLATES,
   prefillUGCTemplate,
-} from "../../constants/contractTemplates";
+} from "../../../constants/contractTemplates";
 import {
   Card,
   CardContent,
@@ -54,7 +54,7 @@ if (typeof window !== "undefined") {
 
 type SignatureField = {
   fieldId: string;
-  signerType: "founder" | "creator";
+  signerType: "company" | "creator";
   fieldType: "signature" | "date" | "text";
   label: string;
   position: {
@@ -131,8 +131,8 @@ export default function ContractTab({
     "signature" | "date" | "text"
   >("signature");
   const [selectedSignerType, setSelectedSignerType] = useState<
-    "founder" | "creator"
-  >("founder");
+    "company" | "creator"
+  >("company");
   const [isUploading, setIsUploading] = useState(false);
   const [isCreatingContract, setIsCreatingContract] = useState(false);
 
@@ -299,7 +299,7 @@ export default function ContractTab({
       const progress = existingAgreement.signatureProgress?.find(
         (p) => p.fieldId === field.fieldId,
       );
-      const userType = isCreator ? "creator" : "founder";
+      const userType = isCreator ? "creator" : "company";
       return field.signerType === userType && progress?.status === "pending";
     });
 
@@ -517,14 +517,14 @@ export default function ContractTab({
   // If formal agreement exists, show it instead of creation flow
   if (existingAgreement) {
     const currentUserCanSign =
-      (existingAgreement.status === "pendingFounderSignature" && isFounder) ||
+      (existingAgreement.status === "pendingCompanySignature" && isFounder) ||
       (existingAgreement.status === "pendingCreatorSignature" && isCreator);
 
     const getStatusDisplay = () => {
       switch (existingAgreement.status) {
-        case "pendingFounderSignature":
+        case "pendingCompanySignature":
           return {
-            text: "Waiting for Founder Signature",
+            text: "Waiting for Company Signature",
             color: "text-orange-600",
             bgColor: "bg-orange-50 dark:bg-orange-900/20",
           };
@@ -556,7 +556,7 @@ export default function ContractTab({
       const progress = existingAgreement.signatureProgress?.find(
         (p) => p.fieldId === field.fieldId,
       );
-      const userType = isCreator ? "creator" : "founder";
+      const userType = isCreator ? "creator" : "company";
       return field.signerType === userType && progress?.status === "pending";
     });
 
@@ -906,7 +906,7 @@ export default function ContractTab({
                                     className={`absolute border-2 pointer-events-none ${
                                       isCompleted
                                         ? "border-green-300 bg-green-100/80"
-                                        : field.signerType === "founder"
+                                        : field.signerType === "company"
                                           ? "border-blue-300 bg-blue-100/80"
                                           : "border-purple-300 bg-purple-100/80"
                                     }`}
@@ -926,7 +926,7 @@ export default function ContractTab({
                                       ) : (
                                         <span
                                           className={
-                                            field.signerType === "founder"
+                                            field.signerType === "company"
                                               ? "text-blue-700"
                                               : "text-purple-700"
                                           }
@@ -1079,8 +1079,8 @@ export default function ContractTab({
         {!currentUserCanSign && existingAgreement.status !== "signed" && (
           <div className="text-center p-4 bg-muted/30 rounded-lg">
             <p className="text-muted-foreground">
-              {existingAgreement.currentSignerType === "founder"
-                ? "Waiting for founder to sign the contract"
+              {existingAgreement.currentSignerType === "company"
+                ? "Waiting for company to sign the contract"
                 : existingAgreement.currentSignerType === "creator"
                   ? "Waiting for creator to sign the contract"
                   : "All signatures collected"}
@@ -1428,7 +1428,7 @@ export default function ContractTab({
               <Label className="text-sm font-medium">Signer:</Label>
               <Select
                 value={selectedSignerType}
-                onValueChange={(value: "founder" | "creator") =>
+                onValueChange={(value: "company" | "creator") =>
                   setSelectedSignerType(value)
                 }
               >
@@ -1436,10 +1436,10 @@ export default function ContractTab({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="founder">
+                  <SelectItem value="company">
                     <span className="flex items-center gap-2">
                       <div className="w-3 h-3 bg-blue-200 border border-blue-300 rounded"></div>
-                      Founder
+                      Company
                     </span>
                   </SelectItem>
                   <SelectItem value="creator">
