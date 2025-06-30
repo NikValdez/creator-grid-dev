@@ -24,7 +24,7 @@ The Company wishes to engage Talent to provide certain services with respect to 
 [BRAND NAME]
 
 **Project**
-Creation of UGC content for [BRAND NAME] to be posted on [BRAND NAME]-owned social media accounts.
+[PROJECT TYPE]
 
 **Term**
 The Term shall commence on the Effective Date and (subject to earlier termination in accordance with the terms of this Agreement) shall expire on when the last Deliverable is posted on the Media.
@@ -336,6 +336,12 @@ export function prefillUGCTemplate(data: ContractData): string {
     "[Company Registration Number]",
   );
   template = template.replace(
+    /\[PROJECT TYPE\]/g,
+    campaign?.type === "influencer"
+      ? `Creation of UGC Content for ${app.name} to be posted on ${creator.name}'s social media accounts.`
+      : `Creation of UGC Content for ${app.name} to be posted on ${app.name}-owned social media accounts.`,
+  );
+  template = template.replace(
     /\[COMPANY ADDRESS\]/g,
     "[Company Registered Address]",
   );
@@ -391,10 +397,9 @@ export function prefillUGCTemplate(data: ContractData): string {
   template = template.replace(/\[PAYMENT TERMS\]/g, paymentTerms);
 
   // Project details
-  let numberOfDeliverables = "6"; // default
-  let deliveryPeriod = "a two-week period"; // default
-  let deliverySchedule = "3 videos per week for 2 weeks"; // default
-  const revisionRounds = "two (2)"; // default
+  let numberOfDeliverables = "0"; // default
+  let deliveryPeriod = ""; // default
+  let deliverySchedule = ""; // default
 
   if (contract.requiredVideos) {
     const { count, duration } = contract.requiredVideos;
@@ -421,7 +426,6 @@ export function prefillUGCTemplate(data: ContractData): string {
   );
   template = template.replace(/\[DELIVERY PERIOD\]/g, deliveryPeriod);
   template = template.replace(/\[DELIVERY SCHEDULE\]/g, deliverySchedule);
-  template = template.replace(/\[REVISION ROUNDS\]/g, revisionRounds);
 
   // Legal defaults
   template = template.replace(/\[GOVERNING LAW\]/g, "England and Wales");
