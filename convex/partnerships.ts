@@ -6,6 +6,7 @@ import { ConvexError } from "convex/values";
 import { calculateVideoRequirements } from "./helpers";
 import { currencyValidator } from "./schema";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { isValidStorageId } from "./helpers";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 
@@ -838,9 +839,13 @@ export const getPartnership = query({
           if (document.url?.includes("https://")) {
             return { ...document, url: document.url };
           }
-          const url = await ctx.storage.getUrl(document.url as Id<"_storage">);
-          if (url) {
-            return { ...document, url: url };
+          if (isValidStorageId(document.url)) {
+            const url = await ctx.storage.getUrl(
+              document.url as Id<"_storage">,
+            );
+            if (url) {
+              return { ...document, url: url };
+            }
           }
           return document;
         }),
@@ -856,17 +861,21 @@ export const getPartnership = query({
     const paymentReceipt = partnership.paymentReceipt
       ? partnership.paymentReceipt.includes("https://")
         ? partnership.paymentReceipt
-        : ((await ctx.storage.getUrl(
-            partnership.paymentReceipt as Id<"_storage">,
-          )) ?? undefined)
+        : isValidStorageId(partnership.paymentReceipt)
+          ? ((await ctx.storage.getUrl(
+              partnership.paymentReceipt as Id<"_storage">,
+            )) ?? undefined)
+          : undefined
       : undefined;
 
     const creatorInvoice = partnership.creatorInvoice
       ? partnership.creatorInvoice.includes("https://")
         ? partnership.creatorInvoice
-        : ((await ctx.storage.getUrl(
-            partnership.creatorInvoice as Id<"_storage">,
-          )) ?? undefined)
+        : isValidStorageId(partnership.creatorInvoice)
+          ? ((await ctx.storage.getUrl(
+              partnership.creatorInvoice as Id<"_storage">,
+            )) ?? undefined)
+          : undefined
       : undefined;
 
     return {

@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
+import { calculateEarningsForContract, isValidStorageId } from "./helpers";
 import { mutation, query } from "./_generated/server";
 
 import { Id } from "./_generated/dataModel";
-import { calculateEarningsForContract } from "./helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
@@ -69,17 +69,21 @@ export const getEndedContracts = query({
         const paymentReceipt = contract.paymentReceipt
           ? contract.paymentReceipt.includes("https://")
             ? contract.paymentReceipt
-            : ((await ctx.storage.getUrl(
-                contract.paymentReceipt as Id<"_storage">,
-              )) ?? undefined)
+            : isValidStorageId(contract.paymentReceipt)
+              ? ((await ctx.storage.getUrl(
+                  contract.paymentReceipt as Id<"_storage">,
+                )) ?? undefined)
+              : undefined
           : undefined;
 
         const creatorInvoice = contract.creatorInvoice
           ? contract.creatorInvoice.includes("https://")
             ? contract.creatorInvoice
-            : ((await ctx.storage.getUrl(
-                contract.creatorInvoice as Id<"_storage">,
-              )) ?? undefined)
+            : isValidStorageId(contract.creatorInvoice)
+              ? ((await ctx.storage.getUrl(
+                  contract.creatorInvoice as Id<"_storage">,
+                )) ?? undefined)
+              : undefined
           : undefined;
 
         let creator;

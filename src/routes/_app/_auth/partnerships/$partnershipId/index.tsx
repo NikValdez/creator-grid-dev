@@ -100,6 +100,7 @@ function PartnershipDetails() {
   const [invoiceUrl, setInvoiceUrl] = useState("");
   const [invoiceMode, setInvoiceMode] = useState<"file" | "url">("file");
   const [isUploadingInvoice, setIsUploadingInvoice] = useState(false);
+  const [urlError, setUrlError] = useState("");
   const [newEndDate, setNewEndDate] = useState<Date | undefined>(undefined);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
@@ -564,6 +565,21 @@ function PartnershipDetails() {
     return formatDate(new Date(timestamp).toISOString());
   };
 
+  const validateInvoiceUrl = (url: string): boolean => {
+    if (!url.trim()) return false;
+    return url.toLowerCase().startsWith("https://");
+  };
+
+  const handleUrlChange = (url: string) => {
+    setInvoiceUrl(url);
+
+    if (url.trim() && !validateInvoiceUrl(url)) {
+      setUrlError("URL must start with https://");
+    } else {
+      setUrlError("");
+    }
+  };
+
   const handleInvoiceUpload = async () => {
     if (invoiceMode === "file" && !invoiceFile) {
       toast({
@@ -578,6 +594,15 @@ function PartnershipDetails() {
       toast({
         title: "Missing invoice URL",
         description: "Please provide an invoice URL",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (invoiceMode === "url" && !validateInvoiceUrl(invoiceUrl)) {
+      toast({
+        title: "Invalid URL",
+        description: "Invoice URL must start with https://",
         variant: "destructive",
       });
       return;
@@ -605,6 +630,7 @@ function PartnershipDetails() {
         setShowInvoiceUploadDialog(false);
         setInvoiceFile(null);
         setInvoiceUrl("");
+        setUrlError("");
         setIsUploadingInvoice(false);
       }
     } catch (error) {
@@ -625,6 +651,7 @@ function PartnershipDetails() {
     setShowInvoiceUploadDialog(false);
     setInvoiceFile(null);
     setInvoiceUrl("");
+    setUrlError("");
     setInvoiceMode("file");
   };
 
@@ -1603,7 +1630,10 @@ function PartnershipDetails() {
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
-                  onClick={() => setInvoiceMode("file")}
+                  onClick={() => {
+                    setInvoiceMode("file");
+                    setUrlError("");
+                  }}
                 >
                   <Upload className="h-4 w-4 mr-2 inline" />
                   Upload File
@@ -1615,7 +1645,10 @@ function PartnershipDetails() {
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
-                  onClick={() => setInvoiceMode("url")}
+                  onClick={() => {
+                    setInvoiceMode("url");
+                    setUrlError("");
+                  }}
                 >
                   <LinkIcon className="h-4 w-4 mr-2 inline" />
                   Invoice URL
@@ -1647,18 +1680,23 @@ function PartnershipDetails() {
               </div>
             ) : (
               <div className="space-y-2">
-                <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
+                <div
+                  className={`flex items-center gap-2 rounded-md border bg-background px-3 py-2 ${
+                    urlError ? "border-red-500" : "border-input"
+                  }`}
+                >
                   <LinkIcon className="h-4 w-4 text-muted-foreground" />
                   <input
                     type="url"
                     value={invoiceUrl}
-                    onChange={(e) => setInvoiceUrl(e.target.value)}
+                    onChange={(e) => handleUrlChange(e.target.value)}
                     placeholder="https://example.com/invoice.pdf"
                     className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                   />
                 </div>
+                {urlError && <p className="text-xs text-red-500">{urlError}</p>}
                 <p className="text-xs text-muted-foreground">
-                  Provide a URL to your invoice
+                  Provide a URL to your invoice (must start with https://)
                 </p>
               </div>
             )}
@@ -1673,7 +1711,7 @@ function PartnershipDetails() {
               disabled={
                 isUploadingInvoice ||
                 (invoiceMode === "file" && !invoiceFile) ||
-                (invoiceMode === "url" && !invoiceUrl.trim())
+                (invoiceMode === "url" && (!invoiceUrl.trim() || !!urlError))
               }
             >
               {isUploadingInvoice ? (

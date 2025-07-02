@@ -4,6 +4,7 @@ import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Id } from "@cvx/_generated/dataModel";
+import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -92,6 +93,55 @@ function PublicCampaignView() {
                 {campaign.creatorBrief}
               </p>
             </div>
+
+            {/* Allowed Platforms */}
+            {campaign.allowedChannels &&
+              campaign.allowedChannels.length > 0 && (
+                <div>
+                  <h4 className="font-medium text-primary">
+                    Allowed Platforms
+                  </h4>
+                  <div className="mt-2 flex gap-3">
+                    {campaign.allowedChannels.map((channel) => (
+                      <div
+                        key={channel}
+                        className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
+                      >
+                        <PlatformIcon platform={channel} />
+                        <span className="text-sm font-medium capitalize">
+                          {channel}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            {/* Predefined CPM */}
+            {campaign.predefinedCpm && (
+              <div>
+                <h4 className="font-medium text-primary">Payment Rate</h4>
+                <div className="mt-2 flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                  <span className="text-sm text-green-800 dark:text-green-300">
+                    ${campaign.predefinedCpm} CPM (per 1,000 views)
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Validation Requirements */}
+            {campaign.validationRequirements && (
+              <div>
+                <h4 className="font-medium text-primary">
+                  Content Requirements
+                </h4>
+                <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                    {campaign.validationRequirements}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {(campaign.budgetCpmMin ||
               campaign.budgetCpmMax ||

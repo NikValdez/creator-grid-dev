@@ -1,4 +1,4 @@
-import { ArrowLeft, Loader2, Plus, Settings } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, Send, Settings } from "lucide-react";
 import { Campaign, CampaignsListProps } from "./types";
 
 import AppDashboard from "../AppDashboard";
@@ -12,6 +12,7 @@ import { formatDate } from "@/utils/format";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
+import { useToast } from "@/components/ui/use-toast";
 
 export default function CampaignsList({
   appId,
@@ -21,6 +22,7 @@ export default function CampaignsList({
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
+  const { toast } = useToast();
 
   const {
     results: campaigns,
@@ -57,6 +59,15 @@ export default function CampaignsList({
     setShowEditDialog(true);
   };
 
+  const handleShareApplication = async () => {
+    const url = `${window.location.origin}/campaigns?campaignId=${selectedCampaignId}`;
+    await navigator.clipboard.writeText(url);
+    toast({
+      title: "Application Link Copied",
+      description: "The application link has been copied to your clipboard",
+    });
+  };
+
   // Show AppDashboard if a campaign is selected
   if (selectedCampaignId) {
     const selectedCampaign = campaigns?.find(
@@ -66,20 +77,26 @@ export default function CampaignsList({
     return (
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
-          <div className="flex items-center gap-4">
-            <Button
-              variant="outline"
-              onClick={handleBackToCampaigns}
-              className="flex items-center gap-2"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back to Campaigns
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold text-primary">
-                {selectedCampaign?.name || "Campaign"}
-              </h1>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="outline"
+                onClick={handleBackToCampaigns}
+                className="flex items-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back to Campaigns
+              </Button>
+              <div>
+                <h1 className="text-2xl font-bold text-primary">
+                  {selectedCampaign?.name || "Campaign"}
+                </h1>
+              </div>
             </div>
+            <Button variant="outline" onClick={handleShareApplication}>
+              <Send className="w-4 h-4 mr-2" />
+              Share Application Link
+            </Button>
           </div>
           <div className="flex-1">
             <AppDashboard campaignId={selectedCampaignId as Id<"campaigns">} />

@@ -6,6 +6,15 @@ import { internalQuery, query } from "./_generated/server";
 import { VideoStats } from "./socials";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
+// Helper function to validate if a string is a valid storage ID
+// Example valid storage ID: kg277q1d45bh7qytk5xc4cby6n7jf3xk
+export function isValidStorageId(id: string): boolean {
+  // Storage IDs are typically lowercase alphanumeric strings of specific length
+  // Based on example: kg277q1d45bh7qytk5xc4cby6n7jf3xk (34 characters, lowercase letters and numbers only)
+  const storageIdPattern = /^[a-z0-9]+$/;
+  return storageIdPattern.test(id) && id.length >= 30 && id.length <= 40;
+}
+
 // We ask for the accountType because we want to show the
 // appropriate data on the frontend. If we don't get the accountType,
 // we may allow the user to see something only his founder account should see and vice versa.
@@ -75,8 +84,10 @@ export const getAppLogo = internalQuery({
     const logo = args.logo
       ? args.logo.includes("https://")
         ? args.logo
-        : ((await ctx.storage.getUrl(args.logo as Id<"_storage">)) ??
-          `https://api.dicebear.com/9.x/shapes/svg?seed=${args.logo}`)
+        : isValidStorageId(args.logo)
+          ? ((await ctx.storage.getUrl(args.logo as Id<"_storage">)) ??
+            `https://api.dicebear.com/9.x/shapes/svg?seed=${args.logo}`)
+          : `https://api.dicebear.com/9.x/shapes/svg?seed=${args.logo}`
       : `https://api.dicebear.com/9.x/shapes/svg?seed=${args.logo}`;
 
     return logo;
@@ -89,8 +100,10 @@ export const getUserAvatar = internalQuery({
     const avatar = args.image
       ? args.image.includes("https://")
         ? args.image
-        : ((await ctx.storage.getUrl(args.image as Id<"_storage">)) ??
-          `https://api.dicebear.com/9.x/lorelei/svg?seed=${args._id}`)
+        : isValidStorageId(args.image)
+          ? ((await ctx.storage.getUrl(args.image as Id<"_storage">)) ??
+            `https://api.dicebear.com/9.x/lorelei/svg?seed=${args._id}`)
+          : `https://api.dicebear.com/9.x/lorelei/svg?seed=${args._id}`
       : `https://api.dicebear.com/9.x/lorelei/svg?seed=${args._id}`;
 
     return avatar;

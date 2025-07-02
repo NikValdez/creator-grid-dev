@@ -338,6 +338,24 @@ export const getCampaignByContractId = internalQuery({
     if (!contract) {
       throw new ConvexError("Contract not found");
     }
-    return await ctx.db.get(contract.campaignId);
+    const campaign = await ctx.db.get(contract.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+    const app = await ctx.db.get(contract.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+    const logo: string = await ctx.runQuery(internal.helpers.getAppLogo, {
+      ...app,
+    });
+
+    return {
+      ...campaign,
+      app: {
+        ...app,
+        logo,
+      },
+    };
   },
 });

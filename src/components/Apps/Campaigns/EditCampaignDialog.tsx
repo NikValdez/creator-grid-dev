@@ -272,6 +272,36 @@ export default function EditCampaignDialog({
               />
             </div>
 
+            {/* Post Validation Requirements - Only for challenge campaigns */}
+            {formData.type === "challenge" && (
+              <div className="space-y-2">
+                <Label
+                  htmlFor="validationRequirements"
+                  className="text-sm font-medium"
+                >
+                  Post Validation Requirements *
+                </Label>
+                <Textarea
+                  id="validationRequirements"
+                  value={formData.validationRequirements || ""}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      validationRequirements: e.target.value,
+                    })
+                  }
+                  placeholder="Describe the requirements creators must meet when posting their content (e.g., hashtags, mentions, captions, etc.)..."
+                  className="min-h-[100px] font-mono text-sm"
+                  rows={5}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  Specify what creators need to include in their posts to be
+                  eligible for rewards.
+                </p>
+              </div>
+            )}
+
             {/* Public/Private Toggle */}
             <div className="space-y-3">
               <Label className="text-sm font-medium">Campaign Visibility</Label>

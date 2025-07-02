@@ -102,10 +102,10 @@ export const ai_reviewVideo = internalAction({
         model: "gemini-2.0-flash",
         contents: createUserContent([
           createPartFromUri(myfile.uri, myfile.mimeType),
-          `This video has been submitted by a creator for a company's marketing campaign.
+          `This video has been submitted by a creator for ${campaign.app.name} marketing campaign. ${campaign.app.name} is an app which describes itself as ${campaign.app.description}
 The creator was given these instructions for what they must include in the video in order to get paid: ${campaign.validationRequirements}\n
 Based on these instructions, please review the video and determine if the creator has met the requirements.
-If they have, please return "APPROVED". If they have not, please return "REJECTED" and provide a reason why.`,
+If they have, please return "APPROVED". If they have not, please return "REJECTED" and provide a reason why AND what they need to do to fix it.`,
         ]),
       });
 
