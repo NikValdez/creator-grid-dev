@@ -132,12 +132,16 @@ export default function CreatorPartnerships() {
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
                           item.campaign.type === "CiR"
                             ? "bg-blue-500/10 text-blue-500"
-                            : "bg-purple-500/10 text-purple-500"
+                            : item.campaign.type === "challenge"
+                              ? "bg-green-500/10 text-green-500"
+                              : "bg-purple-500/10 text-purple-500"
                         }`}
                       >
                         {item.campaign.type === "CiR"
                           ? "Creator in Residence"
-                          : "Influencer"}
+                          : item.campaign.type === "challenge"
+                            ? "Challenge"
+                            : "Influencer"}
                       </span>
                     ) : (
                       <span className="text-primary/60 text-xs">

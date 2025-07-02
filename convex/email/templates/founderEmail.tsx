@@ -103,6 +103,10 @@ type CreatorInviteOptions = FounderInfoOptions & {
     };
     currency: "usd" | "eur" | "gbp";
   };
+  // Challenge campaign specific fields
+  isChallengeCampaign?: boolean;
+  challengeCpmReward?: number;
+  validationRequirements?: string;
 };
 
 type ChatNotificationOptions = {
@@ -144,6 +148,12 @@ type InvoiceUploadOptions = FounderInfoOptions & {
 
 type ContractFullySignedFounderOptions = FounderInfoOptions & {
   creatorName: string;
+  contractId: Id<"creatorContracts">;
+};
+
+type CreatorJoinedCampaignOptions = FounderInfoOptions & {
+  creatorName: string;
+  campaignName: string;
   contractId: Id<"creatorContracts">;
 };
 
@@ -505,6 +515,9 @@ export function CreatorInviteEmail({
   appDescription,
   inviteId,
   contractTerms,
+  isChallengeCampaign = false,
+  challengeCpmReward,
+  validationRequirements,
 }: CreatorInviteOptions) {
   const formatDate = (timestamp: number) =>
     new Date(timestamp).toLocaleDateString();
@@ -518,7 +531,11 @@ export function CreatorInviteEmail({
   return (
     <Html>
       <Head />
-      <Preview>Partnership Invitation from {appName}</Preview>
+      <Preview>
+        {isChallengeCampaign
+          ? `Challenge Campaign Invitation from ${appName}`
+          : `Partnership Invitation from ${appName}`}
+      </Preview>
       <Body
         style={{
           backgroundColor: "#ffffff",
@@ -538,7 +555,10 @@ export function CreatorInviteEmail({
           </Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             I'm {founderName} from {appName}, and I'd like to invite you to
-            partner with us as a content creator.
+            {isChallengeCampaign
+              ? " participate in our challenge campaign"
+              : " partner with us as a content creator"}
+            .
           </Text>
 
           {appDescription && (
@@ -547,95 +567,158 @@ export function CreatorInviteEmail({
             </Text>
           )}
 
-          <Text
-            style={{
-              fontSize: "16px",
-              lineHeight: "26px",
-              fontWeight: "bold",
-              marginTop: "20px",
-            }}
-          >
-            Partnership Terms:
-          </Text>
-          <Section
-            style={{
-              margin: "20px 0",
-              padding: "20px",
-              backgroundColor: "#f8f9fa",
-              borderRadius: "5px",
-            }}
-          >
-            <Text style={{ margin: "5px 0" }}>
-              • Contract Period: {formatDate(contractTerms.startDate)} -{" "}
-              {formatDate(contractTerms.endDate)}
-            </Text>
-            <Text style={{ margin: "5px 0" }}>
-              • Required Videos: {contractTerms.requiredVideos.count}{" "}
-              {Math.abs(
-                (contractTerms.endDate - contractTerms.startDate) /
-                  (1000 * 60 * 60 * 24) -
-                  contractTerms.requiredVideos.duration,
-              ) <= 1
-                ? "for the duration of the contract"
-                : `every ${contractTerms.requiredVideos.duration} days`}
-            </Text>
-            {contractTerms.flatFee?.perVideo && (
-              <Text style={{ margin: "5px 0" }}>
-                • Flat Fee per Video: {currencySymbol}
-                {contractTerms.flatFee.perVideo}
+          {isChallengeCampaign ? (
+            <>
+              <Text
+                style={{
+                  fontSize: "16px",
+                  lineHeight: "26px",
+                  fontWeight: "bold",
+                  marginTop: "20px",
+                }}
+              >
+                Challenge Campaign Details:
               </Text>
-            )}
-            {contractTerms.flatFee?.timePeriod && (
-              <Text style={{ margin: "5px 0" }}>
-                •{" "}
-                {Math.abs(
-                  (contractTerms.endDate - contractTerms.startDate) /
-                    (1000 * 60 * 60 * 24) -
-                    contractTerms.flatFee.timePeriod.days,
-                ) <= 1
-                  ? `One Time Payment: ${currencySymbol}${contractTerms.flatFee.timePeriod.amount}`
-                  : `Flat Fee per ${contractTerms.flatFee.timePeriod.days} days: ${currencySymbol}${contractTerms.flatFee.timePeriod.amount}`}
-              </Text>
-            )}
-            {contractTerms.cpmRate?.type === "totalViews" && (
-              <Text style={{ margin: "5px 0" }}>
-                • CPM Rate: {currencySymbol}
-                {contractTerms.cpmRate.rate} for total organic views across all
-                videos, kicking in after {contractTerms.cpmRate.threshold} views
-                {contractTerms.cpmRate.cutoffPeriod && (
-                  <span>
-                    {" "}
-                    (calculated {contractTerms.cpmRate.cutoffPeriod} days after
-                    contract ends)
-                  </span>
+              <Section
+                style={{
+                  margin: "20px 0",
+                  padding: "20px",
+                  backgroundColor: "#e8f5e8",
+                  borderRadius: "5px",
+                  border: "1px solid #4ade80",
+                }}
+              >
+                <Text style={{ margin: "5px 0", fontWeight: "bold" }}>
+                  🎯 Open Challenge Format
+                </Text>
+                <Text style={{ margin: "10px 0" }}>
+                  • <strong>CPM Reward:</strong> {currencySymbol}
+                  {challengeCpmReward?.toFixed(2) || "0.00"} per 1,000 views
+                </Text>
+                <Text style={{ margin: "10px 0" }}>
+                  • <strong>How it works:</strong> Post as much content as you
+                  want! Each post gets paid based on actual views received.
+                </Text>
+                <Text style={{ margin: "10px 0" }}>
+                  • <strong>Duration:</strong>{" "}
+                  {formatDate(contractTerms.startDate)} -{" "}
+                  {formatDate(contractTerms.endDate)}
+                </Text>
+                {validationRequirements && (
+                  <Text style={{ margin: "10px 0" }}>
+                    • <strong>Post Requirements:</strong>{" "}
+                    {validationRequirements}
+                  </Text>
                 )}
+                <Text style={{ margin: "10px 0" }}>
+                  • <strong>Payment:</strong> Automatic based on verified views
+                  - no minimum requirements!
+                </Text>
+              </Section>
+
+              <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+                This is a <strong>challenge campaign</strong> - you can start
+                posting immediately after accepting and earn money based on your
+                content's performance. No contracts, no complicated terms, just
+                create and get paid!
               </Text>
-            )}
-            {contractTerms.cpmRate?.type === "perVideo" && (
-              <Text style={{ margin: "5px 0" }}>
-                • CPM Rate: {currencySymbol}
-                {contractTerms.cpmRate.rate} for each video, kicking in after{" "}
-                {contractTerms.cpmRate.threshold} views
-                {contractTerms.cpmRate.cutoffPeriod && (
-                  <span>
-                    {" "}
-                    (calculated {contractTerms.cpmRate.cutoffPeriod} days after
-                    video is posted)
-                  </span>
+            </>
+          ) : (
+            <>
+              <Text
+                style={{
+                  fontSize: "16px",
+                  lineHeight: "26px",
+                  fontWeight: "bold",
+                  marginTop: "20px",
+                }}
+              >
+                Partnership Terms:
+              </Text>
+              <Section
+                style={{
+                  margin: "20px 0",
+                  padding: "20px",
+                  backgroundColor: "#f8f9fa",
+                  borderRadius: "5px",
+                }}
+              >
+                <Text style={{ margin: "5px 0" }}>
+                  • Contract Period: {formatDate(contractTerms.startDate)} -{" "}
+                  {formatDate(contractTerms.endDate)}
+                </Text>
+                {contractTerms.requiredVideos.count > 0 && (
+                  <Text style={{ margin: "5px 0" }}>
+                    • Required Videos: {contractTerms.requiredVideos.count}{" "}
+                    {Math.abs(
+                      (contractTerms.endDate - contractTerms.startDate) /
+                        (1000 * 60 * 60 * 24) -
+                        contractTerms.requiredVideos.duration,
+                    ) <= 1
+                      ? "for the duration of the contract"
+                      : `every ${contractTerms.requiredVideos.duration} days`}
+                  </Text>
                 )}
-              </Text>
-            )}
-            {contractTerms.cpmRate?.maxPayout && (
-              <Text style={{ margin: "5px 0" }}>
-                • Maximum Payout (
-                {contractTerms.cpmRate.type === "totalViews"
-                  ? "total views"
-                  : "per video"}
-                ): {currencySymbol}
-                {contractTerms.cpmRate.maxPayout}
-              </Text>
-            )}
-          </Section>
+                {contractTerms.flatFee?.perVideo && (
+                  <Text style={{ margin: "5px 0" }}>
+                    • Flat Fee per Video: {currencySymbol}
+                    {contractTerms.flatFee.perVideo}
+                  </Text>
+                )}
+                {contractTerms.flatFee?.timePeriod && (
+                  <Text style={{ margin: "5px 0" }}>
+                    •{" "}
+                    {Math.abs(
+                      (contractTerms.endDate - contractTerms.startDate) /
+                        (1000 * 60 * 60 * 24) -
+                        contractTerms.flatFee.timePeriod.days,
+                    ) <= 1
+                      ? `One Time Payment: ${currencySymbol}${contractTerms.flatFee.timePeriod.amount}`
+                      : `Flat Fee per ${contractTerms.flatFee.timePeriod.days} days: ${currencySymbol}${contractTerms.flatFee.timePeriod.amount}`}
+                  </Text>
+                )}
+                {contractTerms.cpmRate?.type === "totalViews" && (
+                  <Text style={{ margin: "5px 0" }}>
+                    • CPM Rate: {currencySymbol}
+                    {contractTerms.cpmRate.rate} for total organic views across
+                    all videos, kicking in after{" "}
+                    {contractTerms.cpmRate.threshold} views
+                    {contractTerms.cpmRate.cutoffPeriod && (
+                      <span>
+                        {" "}
+                        (calculated {contractTerms.cpmRate.cutoffPeriod} days
+                        after contract ends)
+                      </span>
+                    )}
+                  </Text>
+                )}
+                {contractTerms.cpmRate?.type === "perVideo" && (
+                  <Text style={{ margin: "5px 0" }}>
+                    • CPM Rate: {currencySymbol}
+                    {contractTerms.cpmRate.rate} for each video, kicking in
+                    after {contractTerms.cpmRate.threshold} views
+                    {contractTerms.cpmRate.cutoffPeriod && (
+                      <span>
+                        {" "}
+                        (calculated {contractTerms.cpmRate.cutoffPeriod} days
+                        after video is posted)
+                      </span>
+                    )}
+                  </Text>
+                )}
+                {contractTerms.cpmRate?.maxPayout && (
+                  <Text style={{ margin: "5px 0" }}>
+                    • Maximum Payout (
+                    {contractTerms.cpmRate.type === "totalViews"
+                      ? "total views"
+                      : "per video"}
+                    ): {currencySymbol}
+                    {contractTerms.cpmRate.maxPayout}
+                  </Text>
+                )}
+              </Section>
+            </>
+          )}
 
           {customMessage && (
             <Text
@@ -646,8 +729,9 @@ export function CreatorInviteEmail({
           )}
 
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
-            If you're interested in this partnership opportunity, please click
-            the button below to review and accept the terms.
+            {isChallengeCampaign
+              ? "Ready to start earning? Click below to join the challenge!"
+              : "If you're interested in this partnership opportunity, please click the button below to review and accept the terms."}
           </Text>
 
           <Button
@@ -657,7 +741,7 @@ export function CreatorInviteEmail({
                 : `${SITE_URL}/partnerships/review`
             }
             style={{
-              backgroundColor: "#000000",
+              backgroundColor: isChallengeCampaign ? "#16a34a" : "#000000",
               borderRadius: "5px",
               color: "#ffffff",
               display: "inline-block",
@@ -666,7 +750,9 @@ export function CreatorInviteEmail({
               margin: "20px 0",
             }}
           >
-            Review Partnership Terms
+            {isChallengeCampaign
+              ? "Join Challenge"
+              : "Review Partnership Terms"}
           </Button>
 
           <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
@@ -1169,6 +1255,72 @@ export function ContractFullySignedFounderEmail({
 }
 
 /**
+ * Creator Joined Campaign Template for Founders
+ */
+export function CreatorJoinedCampaignEmail({
+  appName,
+  creatorName,
+  campaignName,
+  contractId,
+}: CreatorJoinedCampaignOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        🎉 {creatorName} joined your {campaignName} campaign!
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img
+            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            width="40"
+            height="37"
+            alt=""
+          />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Great news! <strong>{creatorName}</strong> has joined your{" "}
+            <strong>{campaignName}</strong> campaign for {appName}.
+          </Text>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            You can now track their progress, provide feedback, and manage the
+            partnership through your dashboard.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#16a34a",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "12px 24px",
+              textDecoration: "none",
+              margin: "20px 0",
+              fontWeight: "bold",
+            }}
+          >
+            View Partnership
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
  * Renders
  */
 export function renderNewApplicationEmail(
@@ -1215,6 +1367,12 @@ export function renderContractFullySignedFounderEmail(
   args: ContractFullySignedFounderOptions,
 ) {
   return render(<ContractFullySignedFounderEmail {...args} />);
+}
+
+export function renderCreatorJoinedCampaignEmail(
+  args: CreatorJoinedCampaignOptions,
+) {
+  return render(<CreatorJoinedCampaignEmail {...args} />);
 }
 
 /**
@@ -1383,6 +1541,10 @@ export const sendCreatorInviteEmail = internalAction({
       ),
       currency: currencyValidator,
     }),
+    // Challenge campaign specific fields
+    isChallengeCampaign: v.optional(v.boolean()),
+    challengeCpmReward: v.optional(v.number()),
+    validationRequirements: v.optional(v.string()),
   },
   handler: async (_, args) => {
     const html = renderCreatorInviteEmail(args);
@@ -1501,6 +1663,29 @@ export const sendFounderInvoiceUploadEmail = internalAction({
       await sendEmail({
         to: email,
         subject: `Invoice uploaded by ${args.creatorName} - Payment ready`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
+  },
+});
+
+export const sendCreatorJoinedCampaignEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    campaignName: v.string(),
+    contractId: v.id("creatorContracts"),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (_, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderCreatorJoinedCampaignEmail(emailArgs);
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `🎉 ${args.creatorName} joined your ${args.campaignName} campaign!`,
         html,
       });
       await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second

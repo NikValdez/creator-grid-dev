@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Filter, Loader2, Mail, Send, Users } from "lucide-react";
+import { Filter, Loader2, Mail, Send } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEffect, useState } from "react";
 
@@ -535,13 +535,6 @@ export default function AppsPartnerships({
           {!hasNoApplicationsOrContracts && (
             <div className="flex items-center gap-3">
               <Button
-                variant="default"
-                onClick={() => setShowFindCreatorsDialog(true)}
-              >
-                <Users className="w-4 h-4 mr-2" />
-                Find Creators
-              </Button>
-              <Button
                 variant="secondary"
                 onClick={() => setShowInviteCreatorDialog(true)}
               >
@@ -691,18 +684,10 @@ export default function AppsPartnerships({
                   partnerships with them.
                 </p>
                 <p className="text-primary/60 mb-6">
-                  For now, you can search through our database of creators below
-                  and invite them to work with you, or use the buttons below to
-                  invite your own creators or share your application link.
+                  For now, you can invite your own existing creators or share
+                  the application link with your network.
                 </p>
                 <div className="flex items-center justify-center gap-4 flex-wrap">
-                  <Button
-                    variant="default"
-                    onClick={() => setShowFindCreatorsDialog(true)}
-                  >
-                    <Users className="w-4 h-4 mr-2" />
-                    Find Creators
-                  </Button>
                   <Button
                     variant="secondary"
                     onClick={() => setShowInviteCreatorDialog(true)}

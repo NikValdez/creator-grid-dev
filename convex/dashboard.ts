@@ -66,19 +66,27 @@ export const getCreatorDashboard = query({
       .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
       .collect();
 
+    // Filter out rejected videos for earnings calculations
+    const validVideosForEarnings = videos.filter(
+      (video) => video.status !== "rejected",
+    );
+
     const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
-      calculateEarningsForContract(contract, videos);
+      calculateEarningsForContract(contract, validVideosForEarnings);
 
-    const videoRequirements = calculateVideoRequirements(contract, videos);
+    const videoRequirements = calculateVideoRequirements(
+      contract,
+      validVideosForEarnings,
+    );
 
-    // Calculate total views
-    const totalViews = videos.reduce(
+    // Calculate total views (excluding rejected videos)
+    const totalViews = validVideosForEarnings.reduce(
       (sum, video) => sum + (video.views || 0),
       0,
     );
 
-    // Calculate median views per video
-    const viewCounts = videos
+    // Calculate median views per video (excluding rejected videos)
+    const viewCounts = validVideosForEarnings
       .map((video) => video.views || 0)
       .sort((a, b) => a - b);
     let medianViews = 0;
@@ -236,11 +244,14 @@ export const getAppFoundersDashboard = query({
 
     let unpaidCreatorContractsToPay = 0;
     for (const contract of unpaidCreatorContracts) {
+      // Filter out rejected videos when calculating earnings
+      const contractVideos = publishedVideos.filter(
+        (video) =>
+          video.contractId === contract._id && video.status !== "rejected",
+      );
+
       const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
-        calculateEarningsForContract(
-          contract,
-          publishedVideos.filter((video) => video.contractId === contract._id),
-        );
+        calculateEarningsForContract(contract, contractVideos);
       unpaidCreatorContractsToPay +=
         earningsFlatFee + earningsPerVideoBonus + earningsCPM;
     }

@@ -14,13 +14,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
-import { templateBrief } from "./constants";
+import { getTemplateBrief } from "./constants";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -35,9 +41,34 @@ export default function CreateCampaignDialog({
     name: "",
     type: "CiR",
     isPublic: true,
+    allowedChannels: ["tiktok", "youtube", "instagram"],
   });
   const [endDateInput, setEndDateInput] = useState("");
+  const [showCpmCalculator, setShowCpmCalculator] = useState(false);
   const { toast } = useToast();
+  const [cpmCalculator, setCpmCalculator] = useState({
+    lifetimeRevenue: "100",
+    cacLtvRatio: "0.33",
+    viewsToDownload: "0.25",
+    downloadToPaid: "8",
+  });
+
+  const calculateRecommendedCpm = () => {
+    const { lifetimeRevenue, cacLtvRatio, viewsToDownload, downloadToPaid } =
+      cpmCalculator;
+
+    const ltv = parseFloat(lifetimeRevenue) || 0;
+    const cacRatio = parseFloat(cacLtvRatio) || 0;
+    const viewsConversion = parseFloat(viewsToDownload) || 0;
+    const downloadConversion = parseFloat(downloadToPaid) || 0;
+
+    return (
+      1000 *
+      (viewsConversion / 100) *
+      (downloadConversion / 100) *
+      (ltv * cacRatio)
+    );
+  };
 
   const { mutateAsync: createCampaign, isPending } = useMutation({
     mutationFn: useConvexMutation(api.campaigns.createUpdateCampaign),
@@ -48,8 +79,16 @@ export default function CreateCampaignDialog({
       name: "",
       type: "CiR",
       isPublic: true,
+      allowedChannels: ["tiktok", "youtube", "instagram"],
     });
     setEndDateInput("");
+    setShowCpmCalculator(false);
+    setCpmCalculator({
+      lifetimeRevenue: "100",
+      cacLtvRatio: "0.33",
+      viewsToDownload: "0.25",
+      downloadToPaid: "8",
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,6 +101,28 @@ export default function CreateCampaignDialog({
         variant: "destructive",
       });
       return;
+    }
+
+    // Challenge campaign specific validations
+    if (formData.type === "challenge") {
+      if (!formData.predefinedCpm || formData.predefinedCpm <= 0) {
+        toast({
+          title: "Error",
+          description: "CPM reward is required for challenge campaigns.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!formData.validationRequirements?.trim()) {
+        toast({
+          title: "Error",
+          description:
+            "Post validation requirements are required for challenge campaigns.",
+          variant: "destructive",
+        });
+        return;
+      }
     }
 
     // Validate budget ranges if provided
@@ -99,12 +160,17 @@ export default function CreateCampaignDialog({
         name: formData.name.trim(),
         type: formData.type,
         isPublic: formData.isPublic,
+        applicationNotRequired: formData.applicationNotRequired,
+        allowedChannels: formData.allowedChannels,
+        validationRequirements:
+          formData.validationRequirements?.trim() || undefined,
         creatorBrief: formData.creatorBrief?.trim() || undefined,
         endDate: endDateInput ? new Date(endDateInput).getTime() : undefined,
         budgetCpmMin: formData.budgetCpmMin,
         budgetCpmMax: formData.budgetCpmMax,
         budgetFlatFeeMin: formData.budgetFlatFeeMin,
         budgetFlatFeeMax: formData.budgetFlatFeeMax,
+        predefinedCpm: formData.predefinedCpm,
       };
 
       await createCampaign(campaignData);
@@ -162,7 +228,7 @@ export default function CreateCampaignDialog({
             <Label className="text-sm font-medium">Campaign Type *</Label>
             <Select
               value={formData.type}
-              onValueChange={(value: "CiR" | "influencer") =>
+              onValueChange={(value: "CiR" | "influencer" | "challenge") =>
                 setFormData({ ...formData, type: value })
               }
             >
@@ -172,6 +238,7 @@ export default function CreateCampaignDialog({
               <SelectContent>
                 <SelectItem value="CiR">Creator in Residence (CiR)</SelectItem>
                 <SelectItem value="influencer">Influencer Campaign</SelectItem>
+                <SelectItem value="challenge">Challenge Campaign</SelectItem>
               </SelectContent>
             </Select>
             <div className="space-y-3 text-xs text-muted-foreground">
@@ -217,8 +284,231 @@ export default function CreateCampaignDialog({
                   </li>
                 </ul>
               </div>
+
+              <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
+                <p className="font-semibold text-green-800 dark:text-green-300 mb-2">
+                  Challenge Campaign:
+                </p>
+                <ul className="space-y-1 text-green-700 dark:text-green-400">
+                  <li>
+                    • Open competition format with pre-defined CPM rewards
+                  </li>
+                  <li>
+                    • <strong>AI-verified posts</strong> - automatic validation
+                    based on your requirements
+                  </li>
+                  <li>
+                    • Creators get paid based on actual views and performance
+                  </li>
+                  <li>
+                    • Perfect for viral marketing and user-generated content
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
+
+          {/* Challenge-specific fields */}
+          {formData.type === "challenge" && (
+            <>
+              {/* CPM Reward */}
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">
+                    CPM Reward (Cost Per 1,000 Views) *
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Set the CPM reward creators will earn for every 1,000 views
+                    on their content.
+                  </p>
+                </div>
+
+                <div className="flex gap-2">
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.predefinedCpm || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        predefinedCpm: e.target.value
+                          ? parseFloat(e.target.value)
+                          : undefined,
+                      })
+                    }
+                    placeholder="2.00"
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowCpmCalculator(!showCpmCalculator)}
+                    className="whitespace-nowrap"
+                  >
+                    Calculator
+                  </Button>
+                </div>
+
+                {showCpmCalculator && (
+                  <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-medium text-blue-800 dark:text-blue-300">
+                        CPM Calculator
+                      </h4>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                          </TooltipTrigger>
+                          <TooltipContent
+                            side="right"
+                            className="max-w-[400px]"
+                          >
+                            Formula: 1000 × (Views-to-download %) ×
+                            (Download-to-paid %) × (LTV × CAC:LTV ratio)
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div>
+                        <Label className="text-xs text-blue-700 dark:text-blue-400">
+                          Lifetime Revenue per User ($)
+                        </Label>
+                        <Input
+                          type="number"
+                          value={cpmCalculator.lifetimeRevenue}
+                          onChange={(e) =>
+                            setCpmCalculator({
+                              ...cpmCalculator,
+                              lifetimeRevenue: e.target.value,
+                            })
+                          }
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-blue-700 dark:text-blue-400">
+                          CAC:LTV Ratio
+                        </Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={cpmCalculator.cacLtvRatio}
+                          onChange={(e) =>
+                            setCpmCalculator({
+                              ...cpmCalculator,
+                              cacLtvRatio: e.target.value,
+                            })
+                          }
+                          className="mt-1"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-blue-700 dark:text-blue-400">
+                          Views-to-download conversion (%)
+                        </Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={cpmCalculator.viewsToDownload}
+                          onChange={(e) =>
+                            setCpmCalculator({
+                              ...cpmCalculator,
+                              viewsToDownload: e.target.value,
+                            })
+                          }
+                          className="mt-1"
+                          placeholder="0.25"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-blue-700 dark:text-blue-400">
+                          Download-to-paid conversion (%)
+                        </Label>
+                        <Input
+                          type="number"
+                          value={cpmCalculator.downloadToPaid}
+                          onChange={(e) =>
+                            setCpmCalculator({
+                              ...cpmCalculator,
+                              downloadToPaid: e.target.value,
+                            })
+                          }
+                          className="mt-1"
+                        />
+                      </div>
+                    </div>
+                    <div className="p-3 bg-white dark:bg-gray-800 rounded border">
+                      <p className="text-sm font-medium text-blue-800 dark:text-blue-300">
+                        Recommended CPM: $
+                        {isNaN(calculateRecommendedCpm())
+                          ? "0.00"
+                          : calculateRecommendedCpm().toFixed(2)}
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() =>
+                          setFormData({
+                            ...formData,
+                            predefinedCpm: parseFloat(
+                              calculateRecommendedCpm().toFixed(2),
+                            ),
+                          })
+                        }
+                        className="mt-2"
+                        disabled={isNaN(calculateRecommendedCpm())}
+                      >
+                        Use This CPM
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-blue-700 dark:text-blue-300">
+                    <p className="font-medium mb-1">Challenge CPM Example:</p>
+                    <p>
+                      A $2 CPM means creators earn $2 for every 1,000 views. If
+                      their video gets 50,000 views, they earn $100 ($2 × 50).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Validation Requirements */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="validationRequirements"
+                  className="text-sm font-medium"
+                >
+                  Post Validation Requirements *
+                </Label>
+                <Textarea
+                  id="validationRequirements"
+                  value={formData.validationRequirements || ""}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      validationRequirements: e.target.value,
+                    })
+                  }
+                  placeholder="e.g., At least one app screenshot with our company logo visible in it"
+                  className="min-h-[100px]"
+                  rows={4}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Specify what makes a post valid for your challenge. Our AI
+                  will automatically verify each post against these
+                  requirements. Creators can challenge the AI decision for
+                  manual review.
+                </p>
+              </div>
+            </>
+          )}
 
           {/* Creator Brief */}
           <div className="space-y-2">
@@ -231,7 +521,10 @@ export default function CreateCampaignDialog({
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  setFormData({ ...formData, creatorBrief: templateBrief })
+                  setFormData({
+                    ...formData,
+                    creatorBrief: getTemplateBrief(formData.type),
+                  })
                 }
                 className="text-xs"
               >
@@ -255,32 +548,95 @@ export default function CreateCampaignDialog({
             </p>
           </div>
 
-          {/* Public/Private Toggle */}
+          {/* Campaign Visibility */}
           <div className="space-y-3">
             <Label className="text-sm font-medium">Campaign Visibility</Label>
-            <Select
-              value={formData.isPublic ? "public" : "private"}
-              onValueChange={(value: string) =>
-                setFormData({ ...formData, isPublic: value === "public" })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select visibility" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="public">Public</SelectItem>
-                <SelectItem value="private">Private</SelectItem>
-              </SelectContent>
-            </Select>
+            {formData.type === "challenge" ? (
+              <Select
+                value={
+                  formData.isPublic
+                    ? formData.applicationNotRequired
+                      ? "public"
+                      : "application-only"
+                    : "private"
+                }
+                onValueChange={(value: string) => {
+                  if (value === "public") {
+                    setFormData({
+                      ...formData,
+                      isPublic: true,
+                      applicationNotRequired: true,
+                    });
+                  } else if (value === "application-only") {
+                    setFormData({
+                      ...formData,
+                      isPublic: true,
+                      applicationNotRequired: false,
+                    });
+                  } else {
+                    setFormData({
+                      ...formData,
+                      isPublic: false,
+                      applicationNotRequired: false,
+                    });
+                  }
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select visibility" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="public">Public (Open to All)</SelectItem>
+                  <SelectItem value="application-only">
+                    Application Only
+                  </SelectItem>
+                  <SelectItem value="private">Private</SelectItem>
+                </SelectContent>
+              </Select>
+            ) : (
+              <Select
+                value={formData.isPublic ? "public" : "private"}
+                onValueChange={(value: string) =>
+                  setFormData({ ...formData, isPublic: value === "public" })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select visibility" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="public">Public</SelectItem>
+                  <SelectItem value="private">Private</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
             <div className="space-y-1 text-xs text-muted-foreground">
-              <p>
-                <strong>Public:</strong> Can be discovered and applied to by all
-                creators
-              </p>
-              <p>
-                <strong>Private:</strong> Invitation-only and not visible to
-                creators
-              </p>
+              {formData.type === "challenge" ? (
+                <>
+                  <p>
+                    <strong>Public (Open to All):</strong> Anyone can
+                    participate immediately without approval
+                  </p>
+                  <p>
+                    <strong>Application Only:</strong> Visible to all, but
+                    creators must apply and be approved
+                  </p>
+                  <p>
+                    <strong>Private:</strong> Invitation-only and not visible to
+                    creators
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    <strong>Public:</strong> Can be discovered and applied to by
+                    all creators
+                  </p>
+                  <p>
+                    <strong>Private:</strong> Invitation-only and not visible to
+                    creators
+                  </p>
+                </>
+              )}
             </div>
           </div>
 
@@ -302,152 +658,201 @@ export default function CreateCampaignDialog({
             </p>
           </div>
 
-          {/* Budget Range */}
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">
-                Budget Range (Optional)
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                Set budget ranges to help creators understand your investment
-                level. You can specify CPM (per 1,000 views) and/or flat fee
-                ranges.
-              </p>
-            </div>
-
-            {/* CPM Budget */}
-            <div className="space-y-3">
-              <Label className="text-sm font-medium text-blue-700 dark:text-blue-300">
-                CPM Budget (Cost Per 1,000 Views)
-              </Label>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="budgetCpmMin" className="text-sm">
-                    Minimum CPM ($)
-                  </Label>
-                  <Input
-                    id="budgetCpmMin"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.budgetCpmMin || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        budgetCpmMin: e.target.value
-                          ? parseFloat(e.target.value)
-                          : undefined,
-                      })
+          {/* Allowed Channels */}
+          <div className="space-y-3">
+            <Label className="text-sm font-medium">Allowed Platforms</Label>
+            <p className="text-xs text-muted-foreground">
+              Select which platforms creators can use for this campaign.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  { key: "instagram", label: "Instagram" },
+                  { key: "tiktok", label: "TikTok" },
+                  { key: "youtube", label: "YouTube" },
+                ] as const
+              ).map((platform) => (
+                <label
+                  key={platform.key}
+                  className="flex items-center space-x-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={
+                      formData.allowedChannels?.includes(platform.key) ?? false
                     }
-                    placeholder="0.00"
+                    onChange={(e) => {
+                      const currentChannels = formData.allowedChannels || [];
+                      if (e.target.checked) {
+                        setFormData({
+                          ...formData,
+                          allowedChannels: [...currentChannels, platform.key],
+                        });
+                      } else {
+                        setFormData({
+                          ...formData,
+                          allowedChannels: currentChannels.filter(
+                            (channel) => channel !== platform.key,
+                          ),
+                        });
+                      }
+                    }}
+                    className="rounded border-gray-300"
                   />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="budgetCpmMax" className="text-sm">
-                    Maximum CPM ($)
-                  </Label>
-                  <Input
-                    id="budgetCpmMax"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={formData.budgetCpmMax || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        budgetCpmMax: e.target.value
-                          ? parseFloat(e.target.value)
-                          : undefined,
-                      })
-                    }
-                    placeholder="0.00"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
-                <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
-                <div className="text-xs text-blue-700 dark:text-blue-300">
-                  <p className="font-medium mb-1">CPM Example:</p>
-                  <p>
-                    A $2 CPM means you'll pay $2 for every 1,000 views. If their
-                    video gets 50,000 views, you'd pay $100 ($2 × 50).
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Flat Fee Budget */}
-            <div className="space-y-3">
-              <Label className="text-sm font-medium text-green-700 dark:text-green-300">
-                Flat Fee Budget (Per Video/Content)
-              </Label>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="budgetFlatFeeMin" className="text-sm">
-                    Minimum Flat Fee ($)
-                  </Label>
-                  <Input
-                    id="budgetFlatFeeMin"
-                    type="number"
-                    step="1"
-                    min="0"
-                    value={formData.budgetFlatFeeMin || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        budgetFlatFeeMin: e.target.value
-                          ? parseFloat(e.target.value)
-                          : undefined,
-                      })
-                    }
-                    placeholder="0"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="budgetFlatFeeMax" className="text-sm">
-                    Maximum Flat Fee ($)
-                  </Label>
-                  <Input
-                    id="budgetFlatFeeMax"
-                    type="number"
-                    step="1"
-                    min="0"
-                    value={formData.budgetFlatFeeMax || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        budgetFlatFeeMax: e.target.value
-                          ? parseFloat(e.target.value)
-                          : undefined,
-                      })
-                    }
-                    placeholder="0"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-start space-x-2 p-3 bg-green-50 dark:bg-green-950/20 rounded-lg">
-                <Info className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                <div className="text-xs text-green-700 dark:text-green-300">
-                  <p className="font-medium mb-1">Flat Fee Example:</p>
-                  <p>
-                    A $500 flat fee means you'll pay $500 per video regardless
-                    of views. Good for guaranteed compensation and budget
-                    certainty.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
-              <p className="text-xs text-amber-800 dark:text-amber-300">
-                <strong>Note:</strong> You can set both CPM and flat fee ranges,
-                or just one type. This helps creators understand your budget
-                flexibility and preferred payment structure.
-              </p>
+                  <span>{platform.label}</span>
+                </label>
+              ))}
             </div>
           </div>
+
+          {/* Budget Range - Only for non-challenge campaigns */}
+          {formData.type !== "challenge" && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Budget Range (Optional)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Set budget ranges to help creators understand your investment
+                  level. You can specify CPM (per 1,000 views) and/or flat fee
+                  ranges.
+                </p>
+              </div>
+
+              {/* CPM Budget */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                  CPM Budget (Cost Per 1,000 Views)
+                </Label>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="budgetCpmMin" className="text-sm">
+                      Minimum CPM ($)
+                    </Label>
+                    <Input
+                      id="budgetCpmMin"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.budgetCpmMin || ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          budgetCpmMin: e.target.value
+                            ? parseFloat(e.target.value)
+                            : undefined,
+                        })
+                      }
+                      placeholder="0.00"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="budgetCpmMax" className="text-sm">
+                      Maximum CPM ($)
+                    </Label>
+                    <Input
+                      id="budgetCpmMax"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.budgetCpmMax || ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          budgetCpmMax: e.target.value
+                            ? parseFloat(e.target.value)
+                            : undefined,
+                        })
+                      }
+                      placeholder="0.00"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-blue-700 dark:text-blue-300">
+                    <p className="font-medium mb-1">CPM Example:</p>
+                    <p>
+                      A $2 CPM means you'll pay $2 for every 1,000 views. If
+                      their video gets 50,000 views, you'd pay $100 ($2 × 50).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Flat Fee Budget */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-green-700 dark:text-green-300">
+                  Flat Fee Budget (Per Video/Content)
+                </Label>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="budgetFlatFeeMin" className="text-sm">
+                      Minimum Flat Fee ($)
+                    </Label>
+                    <Input
+                      id="budgetFlatFeeMin"
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={formData.budgetFlatFeeMin || ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          budgetFlatFeeMin: e.target.value
+                            ? parseFloat(e.target.value)
+                            : undefined,
+                        })
+                      }
+                      placeholder="0"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="budgetFlatFeeMax" className="text-sm">
+                      Maximum Flat Fee ($)
+                    </Label>
+                    <Input
+                      id="budgetFlatFeeMax"
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={formData.budgetFlatFeeMax || ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          budgetFlatFeeMax: e.target.value
+                            ? parseFloat(e.target.value)
+                            : undefined,
+                        })
+                      }
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-start space-x-2 p-3 bg-green-50 dark:bg-green-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-green-700 dark:text-green-300">
+                    <p className="font-medium mb-1">Flat Fee Example:</p>
+                    <p>
+                      A $500 flat fee means you'll pay $500 per video regardless
+                      of views. Good for guaranteed compensation and budget
+                      certainty.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  <strong>Note:</strong> You can set both CPM and flat fee
+                  ranges, or just one type. This helps creators understand your
+                  budget flexibility and preferred payment structure.
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-4">
             <Button

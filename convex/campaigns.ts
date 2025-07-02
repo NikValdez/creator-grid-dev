@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
 
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -126,8 +126,23 @@ export const createUpdateCampaign = mutation({
     campaignId: v.optional(v.id("campaigns")),
     appId: v.id("apps"),
     name: v.string(),
-    type: v.union(v.literal("CiR"), v.literal("influencer")),
+    type: v.union(
+      v.literal("CiR"),
+      v.literal("influencer"),
+      v.literal("challenge"),
+    ),
     isPublic: v.boolean(),
+    applicationNotRequired: v.optional(v.boolean()),
+    allowedChannels: v.optional(
+      v.array(
+        v.union(
+          v.literal("tiktok"),
+          v.literal("youtube"),
+          v.literal("instagram"),
+        ),
+      ),
+    ),
+    validationRequirements: v.optional(v.string()),
     startDate: v.optional(v.string()),
     endDate: v.optional(v.number()),
     creatorBrief: v.optional(v.string()),
@@ -135,6 +150,7 @@ export const createUpdateCampaign = mutation({
     budgetCpmMax: v.optional(v.number()),
     budgetFlatFeeMin: v.optional(v.number()),
     budgetFlatFeeMax: v.optional(v.number()),
+    predefinedCpm: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -193,12 +209,18 @@ export const createUpdateCampaign = mutation({
       await ctx.db.patch(args.campaignId, {
         name: args.name ?? campaign.name,
         isPublic: args.isPublic ?? campaign.isPublic,
+        applicationNotRequired:
+          args.applicationNotRequired ?? campaign.applicationNotRequired,
+        allowedChannels: args.allowedChannels ?? campaign.allowedChannels,
+        validationRequirements:
+          args.validationRequirements ?? campaign.validationRequirements,
         endDate: args.endDate ?? campaign.endDate,
         creatorBrief: args.creatorBrief ?? campaign.creatorBrief,
         budgetCpmMin: args.budgetCpmMin ?? campaign.budgetCpmMin,
         budgetCpmMax: args.budgetCpmMax ?? campaign.budgetCpmMax,
         budgetFlatFeeMin: args.budgetFlatFeeMin ?? campaign.budgetFlatFeeMin,
         budgetFlatFeeMax: args.budgetFlatFeeMax ?? campaign.budgetFlatFeeMax,
+        predefinedCpm: args.predefinedCpm ?? campaign.predefinedCpm,
       });
 
       return campaign;
@@ -208,6 +230,9 @@ export const createUpdateCampaign = mutation({
         name: args.name,
         type: args.type,
         isPublic: args.isPublic,
+        applicationNotRequired: args.applicationNotRequired,
+        allowedChannels: args.allowedChannels,
+        validationRequirements: args.validationRequirements,
         status: "active",
         endDate: args.endDate,
         creatorBrief: args.creatorBrief,
@@ -215,6 +240,7 @@ export const createUpdateCampaign = mutation({
         budgetCpmMax: args.budgetCpmMax,
         budgetFlatFeeMin: args.budgetFlatFeeMin,
         budgetFlatFeeMax: args.budgetFlatFeeMax,
+        predefinedCpm: args.predefinedCpm,
       });
 
       return campaign;
@@ -262,6 +288,7 @@ export const endCampaign = mutation({
   },
 });
 
+//TODO: should check if isPublic is true
 export const getPublicCampaignInfo = query({
   args: {
     campaignId: v.id("campaigns"),
@@ -270,6 +297,9 @@ export const getPublicCampaignInfo = query({
     const campaign = await ctx.db.get(args.campaignId);
     if (!campaign) {
       throw new ConvexError("Campaign not found");
+    }
+    if (!campaign.isPublic) {
+      throw new ConvexError("Campaign is not public");
     }
 
     const app = await ctx.db.get(campaign.appId);
@@ -287,5 +317,27 @@ export const getPublicCampaignInfo = query({
         logo,
       },
     };
+  },
+});
+
+export const getCampaignInternal = internalQuery({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.campaignId);
+  },
+});
+
+export const getCampaignByContractId = internalQuery({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+    return await ctx.db.get(contract.campaignId);
   },
 });

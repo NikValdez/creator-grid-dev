@@ -62,6 +62,17 @@ export const addPartnershipVideo = action({
       throw new ConvexError("Partnership not found");
     }
 
+    const campaign = await ctx.runQuery(
+      internal.campaigns.getCampaignInternal,
+      {
+        campaignId: partnership.campaignId,
+      },
+    );
+
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
     const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
       creatorId: partnership.creatorId,
     });
@@ -117,6 +128,7 @@ export const addPartnershipVideo = action({
       creatorId: creator.id,
       title: stats.title,
       postDate: stats.postDate,
+      status: campaign.type === "challenge" ? "ai_reviewing" : undefined,
       platform: stats.platform,
       views: stats.views,
       likes: stats.likes,
@@ -125,6 +137,13 @@ export const addPartnershipVideo = action({
       comments: stats.comments,
       earnings: earnings,
     });
+
+    if (campaign.type === "challenge") {
+      await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
+        url: args.url,
+        creatorId: creator.id,
+      });
+    }
   },
 });
 
@@ -211,6 +230,15 @@ export const createUpdateVideoStats = internalMutation({
     creatorId: v.id("creators"),
     contractId: v.optional(v.id("creatorContracts")),
     appId: v.optional(v.id("apps")),
+    status: v.optional(
+      v.union(
+        v.literal("ai_reviewing"),
+        v.literal("needs_manual_review"),
+        v.literal("approved"),
+        v.literal("rejected"),
+      ),
+    ),
+    rejectionReason: v.optional(v.string()),
     // Video details
     title: v.optional(v.string()),
     postDate: v.optional(v.number()),
@@ -240,6 +268,7 @@ export const createUpdateVideoStats = internalMutation({
         appId: args.appId,
         postDate: args.postDate,
         title: args.title,
+        status: args.status,
         platform: args.platform,
         views: args.views,
         likes: args.likes,
@@ -254,6 +283,8 @@ export const createUpdateVideoStats = internalMutation({
       await ctx.db.patch(video._id, {
         title: args.title ?? video.title,
         postDate: args.postDate ?? video.postDate,
+        status: args.status ?? video.status,
+        rejectionReason: args.rejectionReason ?? video.rejectionReason,
         platform: args.platform ?? video.platform,
         views: args.views ?? video.views,
         likes: args.likes ?? video.likes,
@@ -697,7 +728,8 @@ export const getCreatorPublishedVideosByContract = query({
       .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
       .collect();
 
-    return videos;
+    // Filter out rejected videos for earnings calculations
+    return videos.filter((video) => video.status !== "rejected");
   },
 });
 
@@ -739,5 +771,158 @@ export const linkVideoProjectToContractVideo = mutation({
     await ctx.db.patch(args.projectId, {
       contractVideoId: args.contractVideoId,
     });
+  },
+});
+
+export const contestVideoDecision = mutation({
+  args: {
+    videoId: v.id("contractVideos"),
+    contestReason: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const video = await ctx.db.get(args.videoId);
+    if (!video) {
+      throw new ConvexError("Video not found");
+    }
+
+    // Verify the user is the creator of this video
+    const creator = await ctx.db.get(video.creatorId);
+    if (!creator || creator.userId !== userId) {
+      throw new ConvexError(
+        "Unauthorized - only the video creator can contest this decision",
+      );
+    }
+
+    // Only allow contesting rejected videos that haven't been manually reviewed
+    if (video.status !== "rejected") {
+      throw new ConvexError("Only rejected videos can be contested");
+    }
+
+    if (video.manualReviewReason) {
+      throw new ConvexError(
+        "Videos that have been manually reviewed cannot be contested again",
+      );
+    }
+
+    // Update video status to needs_manual_review and store contest reason
+    await ctx.db.patch(args.videoId, {
+      status: "needs_manual_review",
+      contestReason: args.contestReason,
+      lastUpdated: Date.now(),
+    });
+
+    // Notify founders about the contest
+    const contract = await ctx.db.get(video.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const app = await ctx.db.get(contract.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const creatorUser = await ctx.db.get(creator.userId);
+    if (!creatorUser) {
+      throw new ConvexError("Creator user not found");
+    }
+
+    // Get all founder emails for this app
+    const founders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+      .collect();
+
+    for (const founder of founders) {
+      await ctx.db.insert("notifications", {
+        userId: founder.userId,
+        message: `${creatorUser.name} has contested a video rejection for ${app.name}`,
+        redirectTo: `${process.env.SITE_URL}/dashboard`,
+        isRead: false,
+        appId: contract.appId,
+      });
+    }
+
+    return { success: true };
+  },
+});
+
+export const manualReviewVideoDecision = mutation({
+  args: {
+    videoId: v.id("contractVideos"),
+    decision: v.union(v.literal("approved"), v.literal("rejected")),
+    reason: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const video = await ctx.db.get(args.videoId);
+    if (!video) {
+      throw new ConvexError("Video not found");
+    }
+
+    const contract = await ctx.db.get(video.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    // Verify the user is a founder of this app
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", contract.appId),
+      )
+      .first();
+
+    if (!isAppFounder) {
+      throw new ConvexError(
+        "Unauthorized - only app founders can make manual review decisions",
+      );
+    }
+
+    // Only allow manual review for videos that need manual review
+    if (video.status !== "needs_manual_review") {
+      throw new ConvexError("This video is not awaiting manual review");
+    }
+
+    // Update video status and manual review reason (preserve original AI rejection reason)
+    await ctx.db.patch(args.videoId, {
+      status: args.decision,
+      manualReviewReason: args.reason,
+    });
+
+    // Notify creator about the manual review decision
+    const creator = await ctx.db.get(video.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const app = await ctx.db.get(contract.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const founderUser = await ctx.db.get(userId);
+    if (!founderUser) {
+      throw new ConvexError("Founder user not found");
+    }
+
+    await ctx.db.insert("notifications", {
+      userId: creator.userId,
+      message: `Your contested video for ${app.name} has been ${args.decision} after manual review`,
+      redirectTo: `${process.env.SITE_URL}/partnerships/${contract._id}`,
+      isRead: false,
+      creatorId: creator._id,
+    });
+
+    return { success: true };
   },
 });

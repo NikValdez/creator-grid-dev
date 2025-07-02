@@ -599,25 +599,28 @@ function CreatorInvitePage() {
             </div>
 
             {/* Required Videos - New structure with fallback */}
-            <div className="flex justify-between">
-              <span className="font-medium">Required Videos:</span>
-              <span>
-                {invite.requiredVideos?.count || invite.requiredVideoCount || 0}
-                {invite.requiredVideos?.duration && (
-                  <span className="text-sm text-primary/60 ml-1">
-                    (
-                    {Math.abs(
-                      (invite.endDate - invite.startDate) /
-                        (1000 * 60 * 60 * 24) -
-                        invite.requiredVideos.duration,
-                    ) <= 1
-                      ? "for the duration of the contract"
-                      : `every ${invite.requiredVideos.duration} days`}
-                    )
-                  </span>
-                )}
-              </span>
-            </div>
+            {((invite.requiredVideos?.count || invite.requiredVideoCount) ??
+              0) > 0 && (
+              <div className="flex justify-between">
+                <span className="font-medium">Required Videos:</span>
+                <span>
+                  {invite.requiredVideos?.count || invite.requiredVideoCount}
+                  {invite.requiredVideos?.duration && (
+                    <span className="text-sm text-primary/60 ml-1">
+                      (
+                      {Math.abs(
+                        (invite.endDate - invite.startDate) /
+                          (1000 * 60 * 60 * 24) -
+                          invite.requiredVideos.duration,
+                      ) <= 1
+                        ? "for the duration of the contract"
+                        : `every ${invite.requiredVideos.duration} days`}
+                      )
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
 
             {/* Flat Fee Options - New structure with fallback */}
             {(invite.flatFee?.perVideo || invite.flatFeePerVideo) && (
@@ -697,7 +700,9 @@ function CreatorInvitePage() {
                 You must surpass this minimum cumulative view count across all
                 videos posted during the contract period to receive CPM payouts.
               </div>
-            ) : invite.cpmRate?.type === "perVideo" ? (
+            ) : (invite.cpmRate?.threshold ||
+                invite.minimumViewsRequiredPerVideo) &&
+              invite.cpmRate?.type === "perVideo" ? (
               <div className="text-sm text-primary/60 italic ml-4">
                 You must surpass this minimum view count per video to receive
                 CPM payouts.
@@ -731,7 +736,9 @@ function CreatorInvitePage() {
                 This is the maximum total amount you can earn during the entire
                 contract period.
               </div>
-            ) : invite.cpmRate?.type === "perVideo" ? (
+            ) : (invite.cpmRate?.maxPayout ||
+                invite.maximumPaymentCapPerVideo) &&
+              invite.cpmRate?.type === "perVideo" ? (
               <div className="text-sm text-primary/60 italic ml-4">
                 This is the maximum amount you can earn per video during the
                 entire contract period.

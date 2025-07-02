@@ -34,6 +34,9 @@ import { Route as DiscoverPartnershipsRoute } from "@/routes/_app/_auth/dashboar
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import StatCard from "@/components/Generic/StatCard";
+import StatusBadge from "@/components/Generic/StatusBadge";
+import { Textarea } from "@/components/ui/textarea";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
@@ -441,6 +444,113 @@ const TopPerformersCard = ({ videos }: { videos: Doc<"contractVideos">[] }) => {
   );
 };
 
+const ContestDialog = ({
+  video,
+  onContestSubmitted,
+}: {
+  video: Doc<"contractVideos">;
+  onContestSubmitted: () => void;
+}) => {
+  const { toast } = useToast();
+  const [isOpen, setIsOpen] = useState(false);
+  const [contestReason, setContestReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const contestMutation = useConvexMutation(api.videos.contestVideoDecision);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contestReason.trim()) {
+      toast({
+        title: "Contest reason required",
+        description: "Please provide a reason for contesting this decision",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await contestMutation({
+        videoId: video._id,
+        contestReason: contestReason.trim(),
+      });
+
+      toast({
+        title: "Contest submitted",
+        description: "Your contest has been submitted for manual review",
+      });
+
+      setIsOpen(false);
+      setContestReason("");
+      onContestSubmitted();
+    } catch (error) {
+      console.error("Error contesting decision:", error);
+      toast({
+        title: "Error submitting contest",
+        description:
+          error instanceof Error ? error.message : "An error occurred",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          Contest
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Contest Video Rejection</DialogTitle>
+          <DialogDescription>
+            Please explain why you believe this video should be approved. This
+            will be sent to the app founders for manual review.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label
+              htmlFor="contestReason"
+              className="text-sm font-medium text-primary"
+            >
+              Reason for Contest
+            </label>
+            <Textarea
+              id="contestReason"
+              value={contestReason}
+              onChange={(e) => setContestReason(e.target.value)}
+              placeholder="Explain why you believe this video meets the requirements..."
+              className="mt-1"
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsOpen(false)}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={!contestReason.trim() || isSubmitting}
+            >
+              {isSubmitting ? "Submitting..." : "Submit Contest"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 // Simple component for CiR campaigns - just shows published videos
 const SimpleTotalVideosCard = ({
   publishedCount,
@@ -718,7 +828,8 @@ export default function CreatorDashboard() {
             subtitle=""
             logo={selectedCampaign?.app.logo}
           />
-          {dashboardData?.campaign?.type === "CiR" ? (
+          {dashboardData?.campaign?.type === "CiR" ||
+          dashboardData?.campaign?.type === "challenge" ? (
             <SimpleTotalVideosCard
               publishedCount={dashboardData?.videos.length ?? 0}
               logo={selectedCampaign?.app.logo}
@@ -864,139 +975,149 @@ export default function CreatorDashboard() {
                 )}
               </div>
             ) : (
-              <table className="w-full">
-                <thead className="border-b border-border bg-secondary">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                      Title
-                    </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                      App
-                    </th>
-                    <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
-                      Platform
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Views
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Likes
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Bookmarks
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Shares
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Comments
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Earnings
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Date Posted
-                    </th>
-                    <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                      Last Updated
-                    </th>
-                    {/* <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                      UTM
-                    </th> */}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {dashboardData?.videos.map((post) => {
-                    return (
-                      <tr key={post._id} className="hover:bg-secondary/50">
-                        <td className="px-6 py-4">
-                          <a
-                            href={post.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-sm text-primary hover:underline"
-                            title={post.title}
-                          >
-                            {truncateText(post.title ?? "No title")}
-                          </a>
-                        </td>
-                        <td className="px-6 py-4">
-                          <RouterLink
-                            to="/partnerships/$partnershipId"
-                            params={{ partnershipId: post.contractId }}
-                            className="hover:underline"
-                          >
-                            {
-                              creatorCampaigns?.find(
-                                (campaign) => campaign.app._id === post.appId,
-                              )?.app.name
-                            }
-                          </RouterLink>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex justify-center">
-                            <PlatformIcon platform={post.platform ?? ""} />
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {formatNumber(post.views)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {formatNumber(post.likes)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {post.platform === "youtube" ||
-                          post.platform === "tiktok"
-                            ? "N/A"
-                            : formatNumber(post.bookmarks)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {post.platform === "youtube"
-                            ? "N/A"
-                            : formatNumber(post.shares)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {formatNumber(post.comments)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm font-medium text-primary">
-                          {formatCurrency(post.earnings || 0)}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {post.postDate
-                            ? format(new Date(post.postDate), "dd/MM/yy")
-                            : ""}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm text-primary">
-                          {post.lastUpdated
-                            ? format(new Date(post.lastUpdated), "dd/MM/yy")
-                            : "-"}
-                        </td>
-                        {/* <td className="px-6 py-4">
-                          {post.utm ? (
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm text-primary/60">
-                                {truncateText(post.utm)}
-                              </span>
-                              <button
-                                onClick={() =>
-                                  copyToClipboard(post.utm || "", post._id)
-                                }
-                                className="text-primary/60 hover:text-primary"
-                              >
-                                {copiedId === post._id ? (
-                                  <Check className="h-4 w-4" />
-                                ) : (
-                                  <Copy className="h-4 w-4" />
-                                )}
-                              </button>
+              <TooltipProvider>
+                <table className="w-full">
+                  <thead className="border-b border-border bg-secondary">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        Title
+                      </th>
+                      <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                        App
+                      </th>
+                      <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
+                        Platform
+                      </th>
+                      {dashboardData?.campaign?.type === "challenge" && (
+                        <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                          Status
+                        </th>
+                      )}
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Views
+                      </th>
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Likes
+                      </th>
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Bookmarks
+                      </th>
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Shares
+                      </th>
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Comments
+                      </th>
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Earnings
+                      </th>
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Date Posted
+                      </th>
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Last Updated
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {dashboardData?.videos.map((post) => {
+                      return (
+                        <tr key={post._id} className="hover:bg-secondary/50">
+                          <td className="px-6 py-4">
+                            <a
+                              href={post.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-primary hover:underline"
+                              title={post.title}
+                            >
+                              {truncateText(post.title ?? "No title")}
+                            </a>
+                          </td>
+                          <td className="px-6 py-4">
+                            <RouterLink
+                              to="/partnerships/$partnershipId"
+                              params={{ partnershipId: post.contractId }}
+                              className="hover:underline"
+                            >
+                              {
+                                creatorCampaigns?.find(
+                                  (campaign) => campaign.app._id === post.appId,
+                                )?.app.name
+                              }
+                            </RouterLink>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex justify-center">
+                              <PlatformIcon platform={post.platform ?? ""} />
                             </div>
-                          ) : null}
-                        </td> */}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          {dashboardData?.campaign?.type === "challenge" && (
+                            <td className="px-6 py-4">
+                              <div className="flex items-center justify-center gap-2">
+                                <StatusBadge
+                                  status={post.status || "pending"}
+                                  clickable={true}
+                                  video={post}
+                                  campaignType={dashboardData?.campaign?.type}
+                                />
+                                {post.status === "rejected" &&
+                                  !post.manualReviewReason && (
+                                    <ContestDialog
+                                      video={post}
+                                      onContestSubmitted={refetchDashboardData}
+                                    />
+                                  )}
+                              </div>
+                            </td>
+                          )}
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {formatNumber(post.views)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {formatNumber(post.likes)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {post.platform === "youtube" ||
+                            post.platform === "tiktok"
+                              ? "N/A"
+                              : formatNumber(post.bookmarks)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {post.platform === "youtube"
+                              ? "N/A"
+                              : formatNumber(post.shares)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {formatNumber(post.comments)}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm font-medium text-primary">
+                            <span
+                              className={
+                                post.status === "rejected"
+                                  ? "line-through opacity-60"
+                                  : ""
+                              }
+                            >
+                              {formatCurrency(post.earnings || 0)}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {post.postDate
+                              ? format(new Date(post.postDate), "dd/MM/yy")
+                              : ""}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {post.lastUpdated
+                              ? format(new Date(post.lastUpdated), "dd/MM/yy")
+                              : "-"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TooltipProvider>
             )}
           </div>
         </div>

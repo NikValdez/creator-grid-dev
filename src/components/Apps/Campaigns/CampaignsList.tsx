@@ -183,12 +183,16 @@ export default function CampaignsList({
                           className={`px-2 py-1 text-xs font-medium rounded-full ${
                             campaign.type === "CiR"
                               ? "bg-blue-500/10 text-blue-500"
-                              : "bg-purple-500/10 text-purple-500"
+                              : campaign.type === "influencer"
+                                ? "bg-purple-500/10 text-purple-500"
+                                : "bg-green-500/10 text-green-500"
                           }`}
                         >
                           {campaign.type === "CiR"
                             ? "Creator in Residence"
-                            : "Influencer"}
+                            : campaign.type === "influencer"
+                              ? "Influencer"
+                              : "Challenge"}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-sm">

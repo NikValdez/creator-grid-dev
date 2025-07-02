@@ -87,12 +87,31 @@ const schema = defineSchema({
     name: v.string(),
     appId: v.id("apps"),
     status: v.union(v.literal("active"), v.literal("ended")),
-    type: v.union(v.literal("CiR"), v.literal("influencer")), // CiR = Creator in Residence, Influencer = Influencer campaign
+    type: v.union(
+      v.literal("CiR"),
+      v.literal("influencer"),
+      v.literal("challenge"),
+    ), // CiR = Creator in Residence, Influencer = Influencer campaign, Challenge = Challenge campaign
+
     isPublic: v.boolean(), // if true, the campaign is public and can be seen by all creators & can be applied to by all creators
+
+    applicationNotRequired: v.optional(v.boolean()), // if true, creators will automatically get added to the campaign
+    allowedChannels: v.optional(
+      v.array(
+        v.union(
+          v.literal("tiktok"),
+          v.literal("youtube"),
+          v.literal("instagram"),
+        ),
+      ),
+    ),
+
+    validationRequirements: v.optional(v.string()), // for challenge campaigns, what counts as a valid post
 
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),
+    predefinedCpm: v.optional(v.number()), // for challenge campaigns, this is the cpm that will be used for all creators
     budgetFlatFeeMin: v.optional(v.number()),
     budgetFlatFeeMax: v.optional(v.number()),
     endDate: v.optional(v.number()),
@@ -345,6 +364,20 @@ const schema = defineSchema({
     contractId: v.id("creatorContracts"),
     creatorId: v.id("creators"),
     appId: v.id("apps"),
+
+    // this is mainly for challenge campaigns
+    status: v.optional(
+      v.union(
+        v.literal("ai_reviewing"),
+        v.literal("needs_manual_review"),
+        v.literal("approved"),
+        v.literal("rejected"),
+      ),
+    ),
+
+    rejectionReason: v.optional(v.string()),
+    contestReason: v.optional(v.string()), // reason provided by creator when contesting a rejection
+    manualReviewReason: v.optional(v.string()), // reason provided by founder during manual review
 
     // Video details
     url: v.string(),

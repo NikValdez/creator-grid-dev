@@ -7,14 +7,18 @@ export interface CampaignsListProps {
 
 export interface CreateCampaignData {
   name: string;
-  type: "CiR" | "influencer";
+  type: "CiR" | "influencer" | "challenge";
   isPublic: boolean;
+  applicationNotRequired?: boolean;
+  allowedChannels?: ("tiktok" | "youtube" | "instagram")[];
+  validationRequirements?: string;
   creatorBrief?: string;
   endDate?: number;
   budgetCpmMin?: number;
   budgetCpmMax?: number;
   budgetFlatFeeMin?: number;
   budgetFlatFeeMax?: number;
+  predefinedCpm?: number;
 }
 
 export interface EditCampaignData extends CreateCampaignData {
@@ -26,8 +30,18 @@ export interface Campaign {
   _creationTime: number;
   appId: Id<"apps">;
   name: string;
-  type: "CiR" | "influencer";
+  type: "CiR" | "influencer" | "challenge";
   isPublic: boolean;
+  applicationNotRequired?: boolean;
+  allowedChannels?: (
+    | "tiktok"
+    | "youtube"
+    | "youtube-shorts"
+    | "youtube-long-form"
+    | "instagram"
+    | "x"
+  )[];
+  validationRequirements?: string;
   status: "active" | "ended";
   endDate?: number;
   creatorBrief?: string;
@@ -35,6 +49,7 @@ export interface Campaign {
   budgetCpmMax?: number;
   budgetFlatFeeMin?: number;
   budgetFlatFeeMax?: number;
+  predefinedCpm?: number;
   creatorContracts: { _id: Id<"creatorContracts"> }[];
 }
 

@@ -50,7 +50,12 @@ export const getEndedContracts = query({
           .query("contractVideos")
           .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
           .collect();
-        const earnings = calculateEarningsForContract(contract, videos);
+
+        // Filter out rejected videos for earnings calculations
+        const validVideos = videos.filter(
+          (video) => video.status !== "rejected",
+        );
+        const earnings = calculateEarningsForContract(contract, validVideos);
         let campaign;
         if (campaignMap.has(contract.campaignId)) {
           campaign = campaignMap.get(contract.campaignId);
@@ -158,7 +163,9 @@ export const uploadCreatorInvoice = mutation({
       .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
       .collect();
 
-    const earnings = calculateEarningsForContract(contract, videos);
+    // Filter out rejected videos for earnings calculations
+    const validVideos = videos.filter((video) => video.status !== "rejected");
+    const earnings = calculateEarningsForContract(contract, validVideos);
     const totalEarnings =
       earnings.earningsFlatFee +
       earnings.earningsPerVideoBonus +

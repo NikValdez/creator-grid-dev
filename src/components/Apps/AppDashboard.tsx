@@ -1,3 +1,11 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import {
   DollarSign,
@@ -25,12 +33,15 @@ import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$crea
 import PlatformIcon from "../Generic/PlatformIcon";
 import StatCard from "../Generic/StatCard";
 import StatusBadge from "../Generic/StatusBadge";
+import { Textarea } from "@/components/ui/textarea";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
 import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
 import { useAccount } from "@/state/useAccount";
 import { useAction } from "convex/react";
+import { useConvexMutation } from "@convex-dev/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
@@ -319,6 +330,197 @@ const TotalVideosCard = ({
   );
 };
 
+const ManualReviewDialog = ({
+  video,
+  onReviewCompleted,
+}: {
+  video: Video;
+  onReviewCompleted: () => void;
+}) => {
+  const { toast } = useToast();
+  const [isOpen, setIsOpen] = useState(false);
+  const [decision, setDecision] = useState<"approved" | "rejected" | "">("");
+  const [reason, setReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const manualReviewMutation = useConvexMutation(
+    api.videos.manualReviewVideoDecision,
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!decision) {
+      toast({
+        title: "Decision required",
+        description: "Please select approve or reject",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (decision === "rejected" && !reason.trim()) {
+      toast({
+        title: "Rejection reason required",
+        description: "Please provide a reason for rejection",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await manualReviewMutation({
+        videoId: video._id,
+        decision: decision as "approved" | "rejected",
+        reason: reason.trim() || undefined,
+      });
+
+      toast({
+        title: `Video ${decision}`,
+        description: `The video has been ${decision}`,
+      });
+
+      setIsOpen(false);
+      setDecision("");
+      setReason("");
+      onReviewCompleted();
+    } catch (error) {
+      console.error("Error making manual review decision:", error);
+      toast({
+        title: "Error submitting decision",
+        description:
+          error instanceof Error ? error.message : "An error occurred",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          Review
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[80vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle>Manual Video Review</DialogTitle>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto space-y-4">
+          {/* Show contest reason and original rejection */}
+          {video.contestReason && (
+            <div className="bg-secondary border border-border rounded-lg p-4">
+              <h4 className="font-medium text-primary mb-2">
+                Creator's Contest Reason:
+              </h4>
+              <p className="text-sm text-primary/80">{video.contestReason}</p>
+            </div>
+          )}
+
+          {video.rejectionReason && (
+            <div className="bg-secondary border border-border rounded-lg p-4">
+              <h4 className="font-medium text-primary mb-2">
+                Original AI Rejection:
+              </h4>
+              <p className="text-sm text-primary/80">{video.rejectionReason}</p>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="text-sm font-medium text-primary">
+                Decision
+              </label>
+              <div className="flex gap-2 mt-2">
+                <Button
+                  type="button"
+                  variant={decision === "approved" ? "default" : "outline"}
+                  onClick={() => setDecision("approved")}
+                  className="flex-1"
+                >
+                  Approve
+                </Button>
+                <Button
+                  type="button"
+                  variant={decision === "rejected" ? "destructive" : "outline"}
+                  onClick={() => setDecision("rejected")}
+                  className="flex-1"
+                >
+                  Reject
+                </Button>
+              </div>
+            </div>
+
+            {decision === "rejected" && (
+              <div>
+                <label
+                  htmlFor="reason"
+                  className="text-sm font-medium text-primary"
+                >
+                  Rejection Reason
+                </label>
+                <Textarea
+                  id="reason"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Explain why this video doesn't meet the requirements..."
+                  className="mt-1"
+                  rows={4}
+                />
+              </div>
+            )}
+
+            {decision === "approved" && (
+              <div>
+                <label
+                  htmlFor="approvalNote"
+                  className="text-sm font-medium text-primary"
+                >
+                  Approval Note (Optional)
+                </label>
+                <Textarea
+                  id="approvalNote"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Add any additional comments..."
+                  className="mt-1"
+                  rows={3}
+                />
+              </div>
+            )}
+
+            <DialogFooter className="pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsOpen(false)}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  !decision ||
+                  (decision === "rejected" && !reason.trim()) ||
+                  isSubmitting
+                }
+              >
+                {isSubmitting
+                  ? "Submitting..."
+                  : `${decision === "approved" ? "Approve" : "Reject"} Video`}
+              </Button>
+            </DialogFooter>
+          </form>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 // Define the contract status type
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 
@@ -529,7 +731,8 @@ export default function AppDashboard({
               icon={<DollarSign className="h-5 w-5 text-primary/60" />}
             />
           </div>
-          {dashboardData?.campaign?.type === "CiR" ? (
+          {dashboardData?.campaign?.type === "CiR" ||
+          dashboardData?.campaign?.type === "challenge" ? (
             <SimpleTotalVideosCard publishedCount={filteredVideos.length} />
           ) : (
             <TotalVideosCard
@@ -687,6 +890,11 @@ export default function AppDashboard({
                         <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
                           Platform
                         </th>
+                        {dashboardData?.campaign?.type === "challenge" && (
+                          <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                            Status
+                          </th>
+                        )}
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                           Views
                         </th>
@@ -723,88 +931,126 @@ export default function AppDashboard({
                         );
                         const isDownloading = downloadingVideos.has(post._id);
                         return (
-                          <tr key={post._id} className="hover:bg-secondary/50">
-                            <td className="px-6 py-4">
-                              <a
-                                href={post.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-sm text-primary hover:underline"
-                              >
-                                {post.title}
-                              </a>
-                            </td>
-                            <td className="px-6 py-4">
-                              <button
-                                onClick={() =>
-                                  creator && handleCreatorClick(creator._id)
-                                }
-                                className="text-sm text-primary hover:underline"
-                              >
-                                {creator?.name ?? "Unnamed Creator"}
-                              </button>
-                            </td>
-                            <td className="px-6 py-4">
-                              <div className="flex justify-center">
-                                <PlatformIcon platform={post.platform ?? ""} />
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {formatNumber(post.views ?? 0)}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {formatNumber(post.likes ?? 0)}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {post.platform === "youtube" ||
-                              post.platform === "tiktok"
-                                ? "N/A"
-                                : formatNumber(post.bookmarks ?? 0)}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {post.platform === "youtube"
-                                ? "N/A"
-                                : formatNumber(post.shares ?? 0)}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {formatNumber(post.comments ?? 0)}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm font-medium text-primary">
-                              {formatCurrency(post.earnings ?? 0)}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {post.postDate
-                                ? format(new Date(post.postDate), "dd/MM/yy")
-                                : ""}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {post.lastUpdated
-                                ? format(new Date(post.lastUpdated), "dd/MM/yy")
-                                : "-"}
-                            </td>
-                            <td className="px-6 py-4">
-                              <div className="flex justify-center">
-                                <Button
-                                  onClick={() => handleVideoDownload(post)}
-                                  disabled={isDownloading}
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-8 w-8 p-0"
-                                  title={
-                                    isDownloading
-                                      ? "Processing download... This may take 10 seconds to 2 minutes"
-                                      : "Download video"
+                          <TooltipProvider key={post._id}>
+                            <tr className="hover:bg-secondary/50">
+                              <td className="px-6 py-4">
+                                <a
+                                  href={post.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sm text-primary hover:underline"
+                                >
+                                  {post.title}
+                                </a>
+                              </td>
+                              <td className="px-6 py-4">
+                                <button
+                                  onClick={() =>
+                                    creator && handleCreatorClick(creator._id)
+                                  }
+                                  className="text-sm text-primary hover:underline"
+                                >
+                                  {creator?.name ?? "Unnamed Creator"}
+                                </button>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="flex justify-center">
+                                  <PlatformIcon
+                                    platform={post.platform ?? ""}
+                                  />
+                                </div>
+                              </td>
+                              {dashboardData?.campaign?.type ===
+                                "challenge" && (
+                                <td className="px-6 py-4">
+                                  <div className="flex items-center justify-center gap-2">
+                                    <StatusBadge
+                                      status={post.status || "pending"}
+                                      clickable={true}
+                                      video={post}
+                                      campaignType={
+                                        dashboardData?.campaign?.type
+                                      }
+                                    />
+                                    {post.status === "needs_manual_review" && (
+                                      <ManualReviewDialog
+                                        video={post}
+                                        onReviewCompleted={() =>
+                                          window.location.reload()
+                                        }
+                                      />
+                                    )}
+                                  </div>
+                                </td>
+                              )}
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {formatNumber(post.views ?? 0)}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {formatNumber(post.likes ?? 0)}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {post.platform === "youtube" ||
+                                post.platform === "tiktok"
+                                  ? "N/A"
+                                  : formatNumber(post.bookmarks ?? 0)}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {post.platform === "youtube"
+                                  ? "N/A"
+                                  : formatNumber(post.shares ?? 0)}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {formatNumber(post.comments ?? 0)}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm font-medium text-primary">
+                                <span
+                                  className={
+                                    post.status === "rejected"
+                                      ? "line-through opacity-60"
+                                      : ""
                                   }
                                 >
-                                  {isDownloading ? (
-                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                                  ) : (
-                                    <Download className="h-4 w-4" />
-                                  )}
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
+                                  {formatCurrency(post.earnings ?? 0)}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {post.postDate
+                                  ? format(new Date(post.postDate), "dd/MM/yy")
+                                  : ""}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {post.lastUpdated
+                                  ? format(
+                                      new Date(post.lastUpdated),
+                                      "dd/MM/yy",
+                                    )
+                                  : "-"}
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="flex justify-center">
+                                  <Button
+                                    onClick={() => handleVideoDownload(post)}
+                                    disabled={isDownloading}
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 w-8 p-0"
+                                    title={
+                                      isDownloading
+                                        ? "Processing download... This may take 10 seconds to 2 minutes"
+                                        : "Download video"
+                                    }
+                                  >
+                                    {isDownloading ? (
+                                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                                    ) : (
+                                      <Download className="h-4 w-4" />
+                                    )}
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          </TooltipProvider>
                         );
                       })}
                     </tbody>
@@ -857,7 +1103,13 @@ export default function AppDashboard({
                         const creatorVideos = filteredVideos.filter(
                           (video: Video) => video.creatorId === creator._id,
                         );
-                        const totalViews = creatorVideos.reduce(
+
+                        // Filter out rejected videos for earnings calculations
+                        const validCreatorVideos = creatorVideos.filter(
+                          (video: Video) => video.status !== "rejected",
+                        );
+
+                        const totalViews = validCreatorVideos.reduce(
                           (sum: number, video: Video) =>
                             sum + (video.views ?? 0),
                           0,
@@ -868,7 +1120,7 @@ export default function AppDashboard({
                           earningsCPM,
                         } = calculateEarningsForContract(
                           creator.contract as Doc<"creatorContracts">,
-                          creatorVideos,
+                          validCreatorVideos,
                         );
 
                         return (
@@ -891,7 +1143,7 @@ export default function AppDashboard({
                               {formatNumber(totalViews)}
                             </td>
                             <td className="px-6 py-4 text-right text-sm text-primary">
-                              {creatorVideos.length}
+                              {validCreatorVideos.length}
                             </td>
                             <td className="px-6 py-4 text-right text-sm text-primary">
                               {formatCurrency(

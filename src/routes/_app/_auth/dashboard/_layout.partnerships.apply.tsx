@@ -76,7 +76,7 @@ function ApplyPartnership() {
     }
   }, [selectedCampaignId, campaignsAvailableForPartnerships]);
 
-  const getCampaignTypeInfo = (type: "CiR" | "influencer") => {
+  const getCampaignTypeInfo = (type: "CiR" | "influencer" | "challenge") => {
     if (type === "CiR") {
       return {
         label: "Creator-in-residence",
@@ -95,7 +95,7 @@ function ApplyPartnership() {
           </div>
         ),
       };
-    } else {
+    } else if (type === "influencer") {
       return {
         label: "Influencer partnership",
         description: (
@@ -108,6 +108,24 @@ function ApplyPartnership() {
               </li>
               <li>• Get feedback and guidance on your content</li>
               <li>• Great for structured campaigns with clear guidelines</li>
+            </ul>
+          </div>
+        ),
+      };
+    } else {
+      return {
+        label: "Challenge campaign",
+        description: (
+          <div className="space-y-2">
+            <p className="font-semibold">Challenge Campaign:</p>
+            <ul className="space-y-1 text-sm">
+              <li>• Open competition with pre-defined rewards</li>
+              <li>
+                • <strong>Earn based on performance</strong> - get paid per
+                1,000 views
+              </li>
+              <li>• AI verifies posts automatically against requirements</li>
+              <li>• Perfect for viral content and user-generated campaigns</li>
             </ul>
           </div>
         ),
@@ -198,7 +216,9 @@ function ApplyPartnership() {
                               className={`px-2 py-1 text-xs font-medium rounded-full ${
                                 campaign.type === "CiR"
                                   ? "bg-blue-500/10 text-blue-500"
-                                  : "bg-purple-500/10 text-purple-500"
+                                  : campaign.type === "influencer"
+                                    ? "bg-purple-500/10 text-purple-500"
+                                    : "bg-green-500/10 text-green-500"
                               }`}
                             >
                               {typeInfo.label}

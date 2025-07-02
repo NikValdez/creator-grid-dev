@@ -50,3 +50,57 @@ We're looking for creators to:
 - Current user testimonials: [If available]
 
 We're excited to see what you create!`;
+
+export const challengeTemplateBrief = `# Challenge Campaign Brief
+
+## Challenge Overview
+Create content that showcases our app in a creative and engaging way! This is an open challenge where creators earn based on their video performance.
+
+## Challenge Requirements
+To be eligible for payment, your content must:
+- Include at least one clear app screenshot with our logo visible
+- Show actual usage of our app in action
+- Be posted on approved platforms only
+- Include required hashtags and mentions
+
+## Content Ideas That Perform Well
+- App transformation videos (before/after)
+- Feature tutorials with your own twist
+- Day-in-the-life content featuring our app
+- Creative challenges using our app's features
+- User experience stories and testimonials
+
+## Payment Structure
+- You earn $[X] CPM (per 1,000 views) for eligible content
+- AI automatically verifies posts against requirements
+- Payments processed monthly based on verified views
+- You can challenge AI decisions for manual review
+
+## Posting Guidelines
+### Required Elements:
+- Tag our official accounts: [INSERT HANDLES]
+- Use hashtags: [INSERT HASHTAGS]
+- Include app screenshots or interface footage
+- Mention key benefit: [INSERT MAIN VALUE PROP]
+
+### Content Standards:
+- High production quality
+- Authentic and genuine tone
+- No misleading claims
+- Professional presentation
+- Clear audio and visuals
+
+## Success Tips
+1. Post during peak hours for your audience
+2. Engage with comments to boost performance
+3. Create content that encourages shares
+4. Focus on educational value while entertaining
+5. Show real results and experiences
+
+Ready to take on the challenge? Let's create something amazing together!`;
+
+export const getTemplateBrief = (
+  campaignType: "CiR" | "influencer" | "challenge",
+) => {
+  return campaignType === "challenge" ? challengeTemplateBrief : templateBrief;
+};

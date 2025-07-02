@@ -489,6 +489,16 @@ export const inviteCreator = mutation({
               cpmRate: args.cpmRate,
               currency: args.currency,
             },
+            // Add challenge campaign specific info
+            isChallengeCampaign: campaign.type === "challenge",
+            challengeCpmReward:
+              campaign.type === "challenge"
+                ? campaign.predefinedCpm
+                : undefined,
+            validationRequirements:
+              campaign.type === "challenge"
+                ? campaign.validationRequirements
+                : undefined,
           },
         );
       } catch (error) {

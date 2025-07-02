@@ -13,6 +13,8 @@ import { ConvexError } from "convex/values";
 import { Id } from "@cvx/_generated/dataModel";
 import { Link } from "lucide-react";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
+import StatusBadge from "@/components/Generic/StatusBadge";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { Route as VideoProjectRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
@@ -88,15 +90,20 @@ export function PartnershipPerformance({
   }
 
   // Calculate earnings breakdown using the helper function
+  // Filter out rejected videos only for earnings calculations
+  const validVideosForEarnings = partnershipData.videos.filter(
+    (video) => video.status !== "rejected",
+  );
+
   const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
     calculateEarningsForContract(
       partnershipData.contract,
-      partnershipData.videos,
+      validVideosForEarnings,
     );
 
   const totalEarnings = earningsFlatFee + earningsPerVideoBonus + earningsCPM;
 
-  // Sort videos by post date (newest first)
+  // Sort ALL videos by post date (newest first) - including rejected ones for UI display
   const sortedVideos = partnershipData.videos.sort(
     (a, b) =>
       new Date(b.postDate || b._creationTime).getTime() -
@@ -122,7 +129,11 @@ export function PartnershipPerformance({
           </h2>
           <div className="mt-4 grid grid-cols-3 gap-4">
             {partnershipData?.postsLeft !== null &&
-            partnershipData?.postsLeft !== undefined ? (
+            partnershipData?.postsLeft !== undefined &&
+            !isNaN(partnershipData?.postsLeft) &&
+            partnershipData?.totalRequiredVideos &&
+            !isNaN(partnershipData?.totalRequiredVideos) &&
+            partnershipData?.totalRequiredVideos > 0 ? (
               <div className="rounded-lg bg-secondary p-4">
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-sm text-primary/60">Content Progress</p>
@@ -131,17 +142,13 @@ export function PartnershipPerformance({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-lg font-bold text-primary">
-                      {totalVideos} of{" "}
-                      {partnershipData?.totalRequiredVideos ?? 0}
+                      {totalVideos} of {partnershipData.totalRequiredVideos}
                     </span>
                     <span className="text-xs text-primary/60">
-                      {partnershipData?.totalRequiredVideos
-                        ? Math.round(
-                            (totalVideos /
-                              partnershipData.totalRequiredVideos) *
-                              100,
-                          )
-                        : 0}
+                      {Math.round(
+                        (totalVideos / partnershipData.totalRequiredVideos) *
+                          100,
+                      )}
                       %
                     </span>
                   </div>
@@ -150,22 +157,17 @@ export function PartnershipPerformance({
                     <div
                       className="bg-primary h-1.5 rounded-full transition-all duration-300"
                       style={{
-                        width: `${
-                          partnershipData?.totalRequiredVideos
-                            ? Math.min(
-                                100,
-                                (totalVideos /
-                                  partnershipData.totalRequiredVideos) *
-                                  100,
-                              )
-                            : 0
-                        }%`,
+                        width: `${Math.min(
+                          100,
+                          (totalVideos / partnershipData.totalRequiredVideos) *
+                            100,
+                        )}%`,
                       }}
                     />
                   </div>
 
                   <div className="text-xs text-primary/60">
-                    {partnershipData?.postsLeft ?? 0} posts left
+                    {partnershipData.postsLeft} posts left
                   </div>
                   <div className="text-xs text-primary/60">
                     {partnershipData.videos.length} published ·{" "}
@@ -264,72 +266,99 @@ export function PartnershipPerformance({
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full">
-                <thead className="border-b border-border bg-secondary">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-primary/60">
-                      Title
-                    </th>
-                    <th className="w-16 px-4 py-3 text-center text-sm font-medium text-primary/60">
-                      Platform
-                    </th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
-                      Views
-                    </th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
-                      Likes
-                    </th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
-                      Comments
-                    </th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
-                      Earnings
-                    </th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
-                      Date Posted
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {sortedVideos.map((video) => (
-                    <tr key={video._id} className="hover:bg-secondary/50">
-                      <td className="px-4 py-4">
-                        <a
-                          href={video.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm text-primary hover:underline"
-                          title={video.title || "Untitled Video"}
-                        >
-                          {video.title || "Untitled Video"}
-                        </a>
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="flex justify-center">
-                          <PlatformIcon platform={video.platform ?? ""} />
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-right text-sm text-primary">
-                        {(video.views || 0).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-4 text-right text-sm text-primary">
-                        {(video.likes || 0).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-4 text-right text-sm text-primary">
-                        {(video.comments || 0).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-4 text-right text-sm font-medium text-primary">
-                        {formatCurrency(video.earnings || 0)}
-                      </td>
-                      <td className="px-4 py-4 text-right text-sm text-primary">
-                        {video.postDate
-                          ? formatDate(new Date(video.postDate).toISOString())
-                          : ""}
-                      </td>
+              <TooltipProvider>
+                <table className="w-full">
+                  <thead className="border-b border-border bg-secondary">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-primary/60">
+                        Title
+                      </th>
+                      <th className="w-16 px-4 py-3 text-center text-sm font-medium text-primary/60">
+                        Platform
+                      </th>
+                      {partnershipData.campaign?.type === "challenge" && (
+                        <th className="px-4 py-3 text-center text-sm font-medium text-primary/60">
+                          Status
+                        </th>
+                      )}
+                      <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                        Views
+                      </th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                        Likes
+                      </th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                        Comments
+                      </th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                        Earnings
+                      </th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                        Date Posted
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {sortedVideos.map((video) => (
+                      <tr key={video._id} className="hover:bg-secondary/50">
+                        <td className="px-4 py-4">
+                          <a
+                            href={video.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-primary hover:underline"
+                            title={video.title || "Untitled Video"}
+                          >
+                            {video.title || "Untitled Video"}
+                          </a>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="flex justify-center">
+                            <PlatformIcon platform={video.platform ?? ""} />
+                          </div>
+                        </td>
+                        {partnershipData.campaign?.type === "challenge" && (
+                          <td className="px-4 py-4">
+                            <div className="flex justify-center">
+                              <StatusBadge
+                                status={video.status || "pending"}
+                                clickable={true}
+                                video={video}
+                                campaignType={partnershipData.campaign?.type}
+                              />
+                            </div>
+                          </td>
+                        )}
+                        <td className="px-4 py-4 text-right text-sm text-primary">
+                          {(video.views || 0).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-4 text-right text-sm text-primary">
+                          {(video.likes || 0).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-4 text-right text-sm text-primary">
+                          {(video.comments || 0).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-4 text-right text-sm font-medium text-primary">
+                          <span
+                            className={
+                              video.status === "rejected"
+                                ? "line-through opacity-60"
+                                : ""
+                            }
+                          >
+                            {formatCurrency(video.earnings || 0)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 text-right text-sm text-primary">
+                          {video.postDate
+                            ? formatDate(new Date(video.postDate).toISOString())
+                            : ""}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TooltipProvider>
             </div>
           )}
         </div>

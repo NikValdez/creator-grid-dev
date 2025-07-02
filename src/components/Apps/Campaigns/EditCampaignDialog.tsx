@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
-import { templateBrief } from "./constants";
+import { getTemplateBrief } from "./constants";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -36,11 +36,19 @@ export default function EditCampaignDialog({
     name: campaign.name,
     type: campaign.type,
     isPublic: campaign.isPublic,
+    applicationNotRequired: campaign.applicationNotRequired,
+    allowedChannels: campaign.allowedChannels as (
+      | "tiktok"
+      | "youtube"
+      | "instagram"
+    )[],
+    validationRequirements: campaign.validationRequirements || "",
     creatorBrief: campaign.creatorBrief || "",
     budgetCpmMin: campaign.budgetCpmMin,
     budgetCpmMax: campaign.budgetCpmMax,
     budgetFlatFeeMin: campaign.budgetFlatFeeMin,
     budgetFlatFeeMax: campaign.budgetFlatFeeMax,
+    predefinedCpm: campaign.predefinedCpm,
   });
   const [endDateInput, setEndDateInput] = useState(
     campaign.endDate
@@ -48,6 +56,7 @@ export default function EditCampaignDialog({
       : "",
   );
   const [showEndCampaignDialog, setShowEndCampaignDialog] = useState(false);
+
   const { toast } = useToast();
 
   const { mutateAsync: updateCampaign, isPending: isUpdating } = useMutation({
@@ -68,6 +77,28 @@ export default function EditCampaignDialog({
         variant: "destructive",
       });
       return;
+    }
+
+    // Challenge campaign specific validations
+    if (formData.type === "challenge") {
+      if (!formData.predefinedCpm || formData.predefinedCpm <= 0) {
+        toast({
+          title: "Error",
+          description: "CPM reward is required for challenge campaigns.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!formData.validationRequirements?.trim()) {
+        toast({
+          title: "Error",
+          description:
+            "Post validation requirements are required for challenge campaigns.",
+          variant: "destructive",
+        });
+        return;
+      }
     }
 
     // Validate budget ranges if provided
@@ -106,12 +137,16 @@ export default function EditCampaignDialog({
         name: formData.name.trim(),
         type: formData.type,
         isPublic: formData.isPublic,
+        applicationNotRequired: formData.applicationNotRequired,
+        allowedChannels: formData.allowedChannels,
+        validationRequirements: formData.validationRequirements,
         creatorBrief: formData.creatorBrief?.trim() || undefined,
         endDate: endDateInput ? new Date(endDateInput).getTime() : undefined,
         budgetCpmMin: formData.budgetCpmMin,
         budgetCpmMax: formData.budgetCpmMax,
         budgetFlatFeeMin: formData.budgetFlatFeeMin,
         budgetFlatFeeMax: formData.budgetFlatFeeMax,
+        predefinedCpm: formData.predefinedCpm,
       };
 
       console.log(campaignData);
@@ -192,7 +227,9 @@ export default function EditCampaignDialog({
                 value={
                   campaign.type === "CiR"
                     ? "Creator in Residence (CiR)"
-                    : "Influencer Campaign"
+                    : campaign.type === "influencer"
+                      ? "Influencer Campaign"
+                      : "Challenge Campaign"
                 }
                 disabled
                 className="bg-muted"
@@ -213,7 +250,10 @@ export default function EditCampaignDialog({
                   variant="outline"
                   size="sm"
                   onClick={() =>
-                    setFormData({ ...formData, creatorBrief: templateBrief })
+                    setFormData({
+                      ...formData,
+                      creatorBrief: getTemplateBrief(formData.type),
+                    })
                   }
                   className="text-xs"
                 >
@@ -235,20 +275,93 @@ export default function EditCampaignDialog({
             {/* Public/Private Toggle */}
             <div className="space-y-3">
               <Label className="text-sm font-medium">Campaign Visibility</Label>
-              <Select
-                value={formData.isPublic ? "public" : "private"}
-                onValueChange={(value: string) =>
-                  setFormData({ ...formData, isPublic: value === "public" })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select visibility" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="public">Public</SelectItem>
-                  <SelectItem value="private">Private</SelectItem>
-                </SelectContent>
-              </Select>
+              {formData.type === "challenge" ? (
+                <Select
+                  value={
+                    formData.isPublic
+                      ? formData.applicationNotRequired
+                        ? "public"
+                        : "application-only"
+                      : "private"
+                  }
+                  onValueChange={(value: string) => {
+                    if (value === "public") {
+                      setFormData({
+                        ...formData,
+                        isPublic: true,
+                        applicationNotRequired: true,
+                      });
+                    } else if (value === "application-only") {
+                      setFormData({
+                        ...formData,
+                        isPublic: true,
+                        applicationNotRequired: false,
+                      });
+                    } else {
+                      setFormData({
+                        ...formData,
+                        isPublic: false,
+                        applicationNotRequired: false,
+                      });
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select visibility" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="public">Public (Open to All)</SelectItem>
+                    <SelectItem value="application-only">
+                      Application Only
+                    </SelectItem>
+                    <SelectItem value="private">Private</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Select
+                  value={formData.isPublic ? "public" : "private"}
+                  onValueChange={(value: string) =>
+                    setFormData({ ...formData, isPublic: value === "public" })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select visibility" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="public">Public</SelectItem>
+                    <SelectItem value="private">Private</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+              <div className="space-y-1 text-xs text-muted-foreground">
+                {formData.type === "challenge" ? (
+                  <>
+                    <p>
+                      <strong>Public (Open to All):</strong> Anyone can
+                      participate immediately without approval
+                    </p>
+                    <p>
+                      <strong>Application Only:</strong> Visible to all, but
+                      creators must apply and be approved
+                    </p>
+                    <p>
+                      <strong>Private:</strong> Invitation-only and not visible
+                      to creators
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      <strong>Public:</strong> Can be discovered and applied to
+                      by all creators
+                    </p>
+                    <p>
+                      <strong>Private:</strong> Invitation-only and not visible
+                      to creators
+                    </p>
+                  </>
+                )}
+              </div>
             </div>
 
             {/* End Date */}
@@ -265,116 +378,167 @@ export default function EditCampaignDialog({
               />
             </div>
 
-            {/* Budget Range */}
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">
-                  Budget Range (Optional)
-                </Label>
-              </div>
-
-              {/* CPM Budget */}
-              <div className="space-y-3">
-                <Label className="text-sm font-medium text-blue-700 dark:text-blue-300">
-                  CPM Budget (Cost Per 1,000 Views)
-                </Label>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="budgetCpmMin" className="text-sm">
-                      Minimum CPM ($)
-                    </Label>
-                    <Input
-                      id="budgetCpmMin"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={formData.budgetCpmMin || ""}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          budgetCpmMin: e.target.value
-                            ? parseFloat(e.target.value)
-                            : undefined,
-                        })
+            {/* Allowed Channels */}
+            <div className="space-y-3">
+              <Label className="text-sm font-medium">Allowed Platforms</Label>
+              <p className="text-xs text-muted-foreground">
+                Select which platforms creators can use for this campaign. All
+                platforms are selected by default.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    { key: "instagram", label: "Instagram" },
+                    { key: "tiktok", label: "TikTok" },
+                    { key: "youtube", label: "YouTube" },
+                  ] as const
+                ).map((platform) => (
+                  <label
+                    key={platform.key}
+                    className="flex items-center space-x-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={
+                        formData.allowedChannels?.includes(platform.key) ??
+                        false
                       }
-                      placeholder="0.00"
+                      onChange={(e) => {
+                        const currentChannels = formData.allowedChannels || [];
+                        if (e.target.checked) {
+                          setFormData({
+                            ...formData,
+                            allowedChannels: [...currentChannels, platform.key],
+                          });
+                        } else {
+                          setFormData({
+                            ...formData,
+                            allowedChannels: currentChannels.filter(
+                              (channel) => channel !== platform.key,
+                            ),
+                          });
+                        }
+                      }}
+                      className="rounded border-gray-300"
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="budgetCpmMax" className="text-sm">
-                      Maximum CPM ($)
-                    </Label>
-                    <Input
-                      id="budgetCpmMax"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={formData.budgetCpmMax || ""}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          budgetCpmMax: e.target.value
-                            ? parseFloat(e.target.value)
-                            : undefined,
-                        })
-                      }
-                      placeholder="0.00"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Flat Fee Budget */}
-              <div className="space-y-3">
-                <Label className="text-sm font-medium text-green-700 dark:text-green-300">
-                  Flat Fee Budget (Per Video/Content)
-                </Label>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="budgetFlatFeeMin" className="text-sm">
-                      Minimum Flat Fee ($)
-                    </Label>
-                    <Input
-                      id="budgetFlatFeeMin"
-                      type="number"
-                      step="1"
-                      min="0"
-                      value={formData.budgetFlatFeeMin || ""}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          budgetFlatFeeMin: e.target.value
-                            ? parseFloat(e.target.value)
-                            : undefined,
-                        })
-                      }
-                      placeholder="0"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="budgetFlatFeeMax" className="text-sm">
-                      Maximum Flat Fee ($)
-                    </Label>
-                    <Input
-                      id="budgetFlatFeeMax"
-                      type="number"
-                      step="1"
-                      min="0"
-                      value={formData.budgetFlatFeeMax || ""}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          budgetFlatFeeMax: e.target.value
-                            ? parseFloat(e.target.value)
-                            : undefined,
-                        })
-                      }
-                      placeholder="0"
-                    />
-                  </div>
-                </div>
+                    <span>{platform.label}</span>
+                  </label>
+                ))}
               </div>
             </div>
+
+            {/* Budget Range - Only for non-challenge campaigns */}
+            {formData.type !== "challenge" && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">
+                    Budget Range (Optional)
+                  </Label>
+                </div>
+
+                {/* CPM Budget */}
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                    CPM Budget (Cost Per 1,000 Views)
+                  </Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="budgetCpmMin" className="text-sm">
+                        Minimum CPM ($)
+                      </Label>
+                      <Input
+                        id="budgetCpmMin"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.budgetCpmMin || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            budgetCpmMin: e.target.value
+                              ? parseFloat(e.target.value)
+                              : undefined,
+                          })
+                        }
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="budgetCpmMax" className="text-sm">
+                        Maximum CPM ($)
+                      </Label>
+                      <Input
+                        id="budgetCpmMax"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.budgetCpmMax || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            budgetCpmMax: e.target.value
+                              ? parseFloat(e.target.value)
+                              : undefined,
+                          })
+                        }
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Flat Fee Budget */}
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium text-green-700 dark:text-green-300">
+                    Flat Fee Budget (Per Video/Content)
+                  </Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="budgetFlatFeeMin" className="text-sm">
+                        Minimum Flat Fee ($)
+                      </Label>
+                      <Input
+                        id="budgetFlatFeeMin"
+                        type="number"
+                        step="1"
+                        min="0"
+                        value={formData.budgetFlatFeeMin || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            budgetFlatFeeMin: e.target.value
+                              ? parseFloat(e.target.value)
+                              : undefined,
+                          })
+                        }
+                        placeholder="0"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="budgetFlatFeeMax" className="text-sm">
+                        Maximum Flat Fee ($)
+                      </Label>
+                      <Input
+                        id="budgetFlatFeeMax"
+                        type="number"
+                        step="1"
+                        min="0"
+                        value={formData.budgetFlatFeeMax || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            budgetFlatFeeMax: e.target.value
+                              ? parseFloat(e.target.value)
+                              : undefined,
+                          })
+                        }
+                        placeholder="0"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-between pt-4">
               <Button

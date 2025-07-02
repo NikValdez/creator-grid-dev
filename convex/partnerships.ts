@@ -1060,6 +1060,11 @@ export const getPartnershipHistoricalPerformance = query({
       )
       .collect();
 
+    // Filter out rejected videos only for earnings calculations, but return all videos for UI display
+    const validVideosForEarnings = videos.filter(
+      (video) => video.status !== "rejected",
+    );
+
     const unpublishedVideos = await ctx.db
       .query("creatorVideoProjects")
       .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
@@ -1077,12 +1082,19 @@ export const getPartnershipHistoricalPerformance = query({
 
     console.log(unpublishedVideosWithVersions);
 
-    const videoRequirements = calculateVideoRequirements(contract, videos);
+    const videoRequirements = calculateVideoRequirements(
+      contract,
+      validVideosForEarnings,
+    );
+
+    // Get campaign data to check type
+    const campaign = await ctx.db.get(contract.campaignId as Id<"campaigns">);
 
     return {
-      videos,
+      videos, // Return all videos including rejected ones for UI display
       unpublishedVideosWithVersions,
       contract,
+      campaign,
       totalRequiredVideos: videoRequirements?.totalRequired ?? null,
       postsLeft: videoRequirements?.postsLeft ?? null,
     };
@@ -1158,6 +1170,139 @@ export const terminatePartnership = mutation({
         appName: app.name,
       },
     );
+  },
+});
+
+export const joinCampaignWithoutApplication = mutation({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    if (!campaign.applicationNotRequired) {
+      throw new ConvexError("This campaign requires an application");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Check if creator already has an active partnership for this campaign
+    const existingPartnership = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
+      )
+      .order("desc")
+      .first();
+
+    if (
+      existingPartnership &&
+      (existingPartnership.status === "active" ||
+        existingPartnership.status === "pendingApproval")
+    ) {
+      throw new ConvexError(
+        "You already have an active partnership for this campaign",
+      );
+    }
+
+    const creatorInfo = await ctx.db.get(creator.userId);
+    if (!creatorInfo) {
+      throw new ConvexError("Creator info not found");
+    }
+
+    // For campaigns without application requirement, automatically create active partnership
+    const basePartnershipData = {
+      campaignId: args.campaignId,
+      creatorId: creator._id,
+      appId: campaign.appId,
+      status: "active" as const,
+      startDate: Date.now(),
+      endDate: campaign.endDate || Date.now() + 30 * 24 * 60 * 60 * 1000, // Default to 30 days if no end date
+      currency: "usd" as const,
+      requiredVideos: {
+        count: 0,
+        duration: 0, // 30 days
+      },
+    };
+
+    // Add predefined CPM if available
+    const partnershipData = campaign.predefinedCpm
+      ? {
+          ...basePartnershipData,
+          cpmRate: {
+            type: "perVideo" as const,
+            threshold: 0,
+            rate: campaign.predefinedCpm,
+            cutoffPeriod: 7,
+          },
+        }
+      : basePartnershipData;
+
+    const newPartnershipId = await ctx.db.insert(
+      "creatorContracts",
+      partnershipData,
+    );
+
+    // Notify app founders
+    const appFounders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", campaign.appId))
+      .collect();
+
+    for (const founder of appFounders) {
+      await ctx.db.insert("notifications", {
+        userId: founder.userId,
+        message: `${creatorInfo.name} has joined the ${campaign.name} campaign`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${newPartnershipId}`,
+        isRead: false,
+        appId: campaign.appId,
+        campaignId: campaign._id,
+      });
+    }
+
+    // Send email notification to founders about new creator joining
+    const founderEmails: string[] = [];
+    for (const founder of appFounders) {
+      const founderInfo = await ctx.db.get(founder.userId);
+      if (founderInfo?.email) {
+        founderEmails.push(founderInfo.email as string);
+      }
+    }
+
+    await ctx.scheduler.runAfter(
+      0,
+      internal.email.templates.founderEmail.sendCreatorJoinedCampaignEmail,
+      {
+        appName: app.name,
+        creatorName: creatorInfo.name as string,
+        campaignName: campaign.name,
+        contractId: newPartnershipId,
+        founderEmails,
+      },
+    );
+
+    return newPartnershipId;
   },
 });
 
