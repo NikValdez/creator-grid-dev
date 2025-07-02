@@ -118,6 +118,19 @@ export const addPartnershipVideo = action({
       throw new ConvexError("Video was posted before the partnership started");
     }
 
+    // Check if the video platform is allowed for this campaign
+    if (campaign.allowedChannels && campaign.allowedChannels.length > 0) {
+      if (
+        !campaign.allowedChannels.includes(
+          stats.platform as "tiktok" | "youtube" | "instagram",
+        )
+      ) {
+        throw new ConvexError(
+          `Videos from ${stats.platform} are not allowed for this campaign. Allowed platforms: ${campaign.allowedChannels.join(", ")}`,
+        );
+      }
+    }
+
     // since this is per video, we handle the total views cpm + base monthly fee in another function
     const earnings = calculateVideoEarnings(partnership, stats);
 
@@ -164,6 +177,17 @@ export const addPartnershipVideoInternal = internalAction({
       throw new ConvexError("Partnership not found");
     }
 
+    const campaign = await ctx.runQuery(
+      internal.campaigns.getCampaignInternal,
+      {
+        campaignId: partnership.campaignId,
+      },
+    );
+
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
     const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
       creatorId: partnership.creatorId,
     });
@@ -201,6 +225,19 @@ export const addPartnershipVideoInternal = internalAction({
 
     if (stats.postDate < partnership.startDate) {
       throw new ConvexError("Video was posted before the partnership started");
+    }
+
+    // Check if the video platform is allowed for this campaign
+    if (campaign.allowedChannels && campaign.allowedChannels.length > 0) {
+      if (
+        !campaign.allowedChannels.includes(
+          stats.platform as "tiktok" | "youtube" | "instagram",
+        )
+      ) {
+        throw new ConvexError(
+          `Videos from ${stats.platform} are not allowed for this campaign. Allowed platforms: ${campaign.allowedChannels.join(", ")}`,
+        );
+      }
     }
 
     // since this is per video, we handle the total views cpm + base monthly fee in another function
