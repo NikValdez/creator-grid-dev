@@ -140,6 +140,10 @@ export default function CreatorInvitesSettings() {
                           ? " for the duration of the contract"
                           : ` every ${invite.requiredVideos?.duration} days`}
                       </div>
+                      <div className="text-xs text-primary/60 italic mt-1">
+                        Note: This is the total number of videos you need to
+                        publish across all platforms.
+                      </div>
                     </div>
 
                     {/* Flat Fee Per Video */}

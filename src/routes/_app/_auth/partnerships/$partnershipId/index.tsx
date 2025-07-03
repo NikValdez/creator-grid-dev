@@ -812,6 +812,10 @@ function PartnershipDetails() {
                       ? " for the duration of the contract"
                       : ` every ${contractDetails.requiredVideos.duration} days`}
                   </p>
+                  <p className="text-xs text-primary/60 italic mt-1">
+                    Note: This is the total number of videos you need to publish
+                    across all platforms.
+                  </p>
                 </div>
 
                 {/* Contract Duration */}
@@ -1052,6 +1056,10 @@ function PartnershipDetails() {
                       ? " for the duration of the contract"
                       : ` every ${contractDetails.requiredVideos.duration} days`}
                   </p>
+                  <p className="text-xs text-primary/60 italic mt-1">
+                    Note: This is the total number of videos you need to publish
+                    across all platforms.
+                  </p>
                 </div>
 
                 {/* Contract Duration */}
@@ -1220,6 +1228,10 @@ function PartnershipDetails() {
                 ) <= 1
                   ? " for the duration of the contract"
                   : ` every ${contractDetails.requiredVideos.duration} days`}
+              </p>
+              <p className="text-xs text-primary/60 italic mt-1">
+                Note: This is the total number of videos you need to publish
+                across all platforms.
               </p>
             </div>
 

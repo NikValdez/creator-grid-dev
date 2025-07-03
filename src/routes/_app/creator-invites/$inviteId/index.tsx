@@ -621,6 +621,14 @@ function CreatorInvitePage() {
                 </span>
               </div>
             )}
+            {/* Clarification about cross-platform requirements */}
+            {((invite.requiredVideos?.count || invite.requiredVideoCount) ??
+              0) > 0 && (
+              <div className="text-sm text-primary/60 italic">
+                Note: This is the total number of videos you need to publish
+                across all platforms.
+              </div>
+            )}
 
             {/* Flat Fee Options - New structure with fallback */}
             {(invite.flatFee?.perVideo || invite.flatFeePerVideo) && (

@@ -217,6 +217,12 @@ export function PayoutCalculator({
                 days for {contractDurationDays.toFixed(0)} days)
               </p>
             )}
+            {requiredVideos && requiredVideos.count > 0 && (
+              <p className="text-xs text-primary/60 italic mt-1">
+                Note: This is the total number of videos you need to publish
+                across all platforms.
+              </p>
+            )}
           </div>
 
           <div className="space-y-4 mt-6 border-t pt-4">

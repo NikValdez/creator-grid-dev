@@ -248,6 +248,16 @@ export function PartnershipContractEmail({
             <Text style={{ margin: "5px 0" }}>
               • Required Videos : {requiredVideoCount}
             </Text>
+            <Text
+              style={{
+                margin: "5px 0 15px 20px",
+                fontSize: "12px",
+                color: "#666",
+              }}
+            >
+              Note: This is the total number of videos you need to publish
+              across all platforms.
+            </Text>
             {flatFeePerVideo && (
               <Text style={{ margin: "5px 0" }}>
                 • Flat Fee per Video: {currencySymbol}

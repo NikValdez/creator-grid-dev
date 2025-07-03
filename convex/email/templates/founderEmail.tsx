@@ -354,6 +354,16 @@ export function ContractStatusUpdateEmail({
                 ? "for the duration of the contract"
                 : `every ${requiredVideos.duration} days`}
             </Text>
+            <Text
+              style={{
+                margin: "5px 0 15px 20px",
+                fontSize: "12px",
+                color: "#666",
+              }}
+            >
+              Note: This is the total number of videos that need to be published
+              across all platforms.
+            </Text>
             {flatFee?.perVideo && (
               <Text style={{ margin: "5px 0" }}>
                 • Flat Fee per Video: {currencySymbol}
@@ -657,6 +667,18 @@ export function CreatorInviteEmail({
                     ) <= 1
                       ? "for the duration of the contract"
                       : `every ${contractTerms.requiredVideos.duration} days`}
+                  </Text>
+                )}
+                {contractTerms.requiredVideos.count > 0 && (
+                  <Text
+                    style={{
+                      margin: "5px 0 15px 20px",
+                      fontSize: "12px",
+                      color: "#666",
+                    }}
+                  >
+                    Note: This is the total number of videos that need to be
+                    published across all platforms.
                   </Text>
                 )}
                 {contractTerms.flatFee?.perVideo && (

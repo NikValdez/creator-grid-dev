@@ -470,6 +470,12 @@ export function ContractTermsForm({
       {/* Required Videos Section */}
       <div className="space-y-4 p-4 border rounded-lg">
         <h4 className="font-medium">Required Videos</h4>
+        <p className="text-sm text-gray-600">
+          This is the total number of videos that need to be created. If you
+          want content posted across multiple platforms, multiply your desired
+          video count by the number of platforms (e.g., 7 videos × 3 platforms =
+          21 total videos).
+        </p>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Label htmlFor="videoCount">Video Count</Label>
