@@ -59,9 +59,12 @@ export const refreshInstagramAccessToken = internalAction({
     userId: v.id("users"),
   },
   async handler(ctx, args) {
-    const creator = await ctx.runQuery(internal.creators.getCreatorInternal, {
-      userId: args.userId,
-    });
+    const creator = await ctx.runQuery(
+      internal.creators.getCreatorInternalByUserId,
+      {
+        userId: args.userId,
+      },
+    );
     if (!creator) {
       throw new Error("Creator not found");
     }
@@ -122,9 +125,12 @@ export const refreshTiktokAccessToken = internalAction({
     userId: v.id("users"),
   },
   async handler(ctx, args) {
-    const creator = await ctx.runQuery(internal.creators.getCreatorInternal, {
-      userId: args.userId,
-    });
+    const creator = await ctx.runQuery(
+      internal.creators.getCreatorInternalByUserId,
+      {
+        userId: args.userId,
+      },
+    );
     if (!creator) {
       throw new Error("Creator not found");
     }
@@ -197,9 +203,12 @@ export const refreshYouTubeAccessToken = internalAction({
     userId: v.id("users"),
   },
   async handler(ctx, args) {
-    const creator = await ctx.runQuery(internal.creators.getCreatorInternal, {
-      userId: args.userId,
-    });
+    const creator = await ctx.runQuery(
+      internal.creators.getCreatorInternalByUserId,
+      {
+        userId: args.userId,
+      },
+    );
     if (!creator) {
       throw new Error("Creator not found");
     }
@@ -512,9 +521,12 @@ export const updateCreatorStats = internalAction({
     userId: v.id("users"),
   },
   async handler(ctx, args) {
-    const creator = await ctx.runQuery(internal.creators.getCreatorInternal, {
-      userId: args.userId,
-    });
+    const creator = await ctx.runQuery(
+      internal.creators.getCreatorInternalByUserId,
+      {
+        userId: args.userId,
+      },
+    );
 
     if (!creator) {
       throw new ConvexError("Creator not found");
@@ -678,9 +690,12 @@ export const autoTrackSocials = internalAction({
     userId: v.id("users"),
   },
   async handler(ctx, args) {
-    const creator = await ctx.runQuery(internal.creators.getCreatorInternal, {
-      userId: args.userId,
-    });
+    const creator = await ctx.runQuery(
+      internal.creators.getCreatorInternalByUserId,
+      {
+        userId: args.userId,
+      },
+    );
 
     if (!creator) {
       throw new ConvexError("Creator not found");

@@ -146,6 +146,15 @@ export const createUpdateCampaign = mutation({
     startDate: v.optional(v.string()),
     endDate: v.optional(v.number()),
     creatorBrief: v.optional(v.string()),
+    creatorCriteria: v.optional(
+      v.array(
+        v.object({
+          title: v.string(),
+          description: v.string(),
+          weight: v.optional(v.number()),
+        }),
+      ),
+    ),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),
     budgetFlatFeeMin: v.optional(v.number()),
@@ -216,6 +225,7 @@ export const createUpdateCampaign = mutation({
           args.validationRequirements ?? campaign.validationRequirements,
         endDate: args.endDate ?? campaign.endDate,
         creatorBrief: args.creatorBrief ?? campaign.creatorBrief,
+        creatorCriteria: args.creatorCriteria ?? campaign.creatorCriteria,
         budgetCpmMin: args.budgetCpmMin ?? campaign.budgetCpmMin,
         budgetCpmMax: args.budgetCpmMax ?? campaign.budgetCpmMax,
         budgetFlatFeeMin: args.budgetFlatFeeMin ?? campaign.budgetFlatFeeMin,
@@ -236,6 +246,7 @@ export const createUpdateCampaign = mutation({
         status: "active",
         endDate: args.endDate,
         creatorBrief: args.creatorBrief,
+        creatorCriteria: args.creatorCriteria,
         budgetCpmMin: args.budgetCpmMin,
         budgetCpmMax: args.budgetCpmMax,
         budgetFlatFeeMin: args.budgetFlatFeeMin,

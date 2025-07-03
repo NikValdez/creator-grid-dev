@@ -5,6 +5,12 @@ export interface CampaignsListProps {
   selectedCampaignId?: string;
 }
 
+export interface CreatorCriterion {
+  title: string;
+  description: string;
+  weight?: number;
+}
+
 export interface CreateCampaignData {
   name: string;
   type: "CiR" | "influencer" | "challenge";
@@ -13,6 +19,7 @@ export interface CreateCampaignData {
   allowedChannels?: ("tiktok" | "youtube" | "instagram")[];
   validationRequirements?: string;
   creatorBrief?: string;
+  creatorCriteria?: CreatorCriterion[];
   endDate?: number;
   budgetCpmMin?: number;
   budgetCpmMax?: number;

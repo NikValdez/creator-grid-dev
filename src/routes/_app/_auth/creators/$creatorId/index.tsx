@@ -21,6 +21,7 @@ import {
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
+import ApplicationVideoLink from "@/components/Partnership/ApplicationVideoLink";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import CreatorSocialCard from "@/components/Creators/CreatorSocialCard";
@@ -466,14 +467,10 @@ function CreatorProfile() {
                         <ul className="list-inside list-disc space-y-2">
                           {application.links?.map((link, i) => (
                             <li key={i}>
-                              <a
-                                href={link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-500 hover:text-blue-600"
-                              >
-                                {link}
-                              </a>
+                              <ApplicationVideoLink
+                                storageId={link as Id<"_storage"> | string}
+                                index={i}
+                              />
                             </li>
                           ))}
                         </ul>
@@ -581,14 +578,10 @@ function CreatorProfile() {
                         <ul className="list-inside list-disc space-y-2">
                           {application.links?.map((link, i) => (
                             <li key={i}>
-                              <a
-                                href={link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-500 hover:text-blue-600"
-                              >
-                                {link}
-                              </a>
+                              <ApplicationVideoLink
+                                storageId={link as Id<"_storage"> | string}
+                                index={i}
+                              />
                             </li>
                           ))}
                         </ul>

@@ -1,4 +1,8 @@
-import { CreateCampaignData, CreateCampaignDialogProps } from "./types";
+import {
+  CreateCampaignData,
+  CreateCampaignDialogProps,
+  CreatorCriterion,
+} from "./types";
 import {
   Dialog,
   DialogContent,
@@ -6,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Info, Loader2 } from "lucide-react";
+import { Info, Loader2, Plus, X } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -19,6 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +31,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
-import { getTemplateBrief } from "./constants";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -73,6 +77,57 @@ export default function CreateCampaignDialog({
   const { mutateAsync: createCampaign, isPending } = useMutation({
     mutationFn: useConvexMutation(api.campaigns.createUpdateCampaign),
   });
+
+  // Helper function to determine if applications are required
+  const requiresApplications = () => {
+    if (formData.type === "challenge") {
+      return formData.isPublic && !formData.applicationNotRequired;
+    }
+    return formData.isPublic; // For CiR and influencer campaigns, public means applications are accepted
+  };
+
+  const addCriterion = () => {
+    const newCriterion: CreatorCriterion = {
+      title: "",
+      description: "",
+      weight: undefined,
+    };
+    setFormData({
+      ...formData,
+      creatorCriteria: [...(formData.creatorCriteria || []), newCriterion],
+    });
+  };
+
+  const removeCriterion = (index: number) => {
+    const updatedCriteria = formData.creatorCriteria?.filter(
+      (_, i) => i !== index,
+    );
+    setFormData({
+      ...formData,
+      creatorCriteria: updatedCriteria,
+    });
+  };
+
+  const updateCriterion = (
+    index: number,
+    field: keyof CreatorCriterion,
+    value: string | number,
+  ) => {
+    const updatedCriteria = formData.creatorCriteria?.map((criterion, i) =>
+      i === index ? { ...criterion, [field]: value } : criterion,
+    );
+    setFormData({
+      ...formData,
+      creatorCriteria: updatedCriteria,
+    });
+  };
+
+  const useTemplateCriteria = () => {
+    setFormData({
+      ...formData,
+      creatorCriteria: getTemplateCreatorCriteria(),
+    });
+  };
 
   const resetForm = () => {
     setFormData({
@@ -125,6 +180,23 @@ export default function CreateCampaignDialog({
       }
     }
 
+    // Creator criteria validation
+    if (requiresApplications() && formData.creatorCriteria) {
+      const hasEmptyFields = formData.creatorCriteria.some(
+        (criterion) => !criterion.title.trim() || !criterion.description.trim(),
+      );
+
+      if (hasEmptyFields) {
+        toast({
+          title: "Error",
+          description:
+            "All creator criteria must have both title and description.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     // Validate budget ranges if provided
     if (
       formData.budgetCpmMin !== undefined &&
@@ -165,6 +237,7 @@ export default function CreateCampaignDialog({
         validationRequirements:
           formData.validationRequirements?.trim() || undefined,
         creatorBrief: formData.creatorBrief?.trim() || undefined,
+        creatorCriteria: formData.creatorCriteria || undefined,
         endDate: endDateInput ? new Date(endDateInput).getTime() : undefined,
         budgetCpmMin: formData.budgetCpmMin,
         budgetCpmMax: formData.budgetCpmMax,
@@ -547,6 +620,139 @@ export default function CreateCampaignDialog({
               a comprehensive starting point.
             </p>
           </div>
+
+          {/* Creator Criteria - Only show when applications are required */}
+          {requiresApplications() && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Creator Evaluation Criteria
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Define specific criteria to evaluate creator applications.
+                  These will be used by AI to score and rank applicants.
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addCriterion}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Criterion
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={useTemplateCriteria}
+                >
+                  Use Template
+                </Button>
+              </div>
+
+              {formData.creatorCriteria &&
+                formData.creatorCriteria.length > 0 && (
+                  <div className="space-y-3">
+                    {formData.creatorCriteria.map((criterion, index) => (
+                      <div
+                        key={index}
+                        className="p-4 border rounded-lg space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <Label className="text-sm font-medium">
+                            Criterion {index + 1}
+                          </Label>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeCriterion(index)}
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-xs text-muted-foreground">
+                            Title *
+                          </Label>
+                          <Input
+                            type="text"
+                            value={criterion.title}
+                            onChange={(e) =>
+                              updateCriterion(index, "title", e.target.value)
+                            }
+                            placeholder="e.g., Content Quality & Production Value"
+                            className="w-full"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-xs text-muted-foreground">
+                            Description *
+                          </Label>
+                          <Textarea
+                            value={criterion.description}
+                            onChange={(e) =>
+                              updateCriterion(
+                                index,
+                                "description",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="Describe what this criterion evaluates..."
+                            className="w-full min-h-[80px]"
+                            rows={3}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-xs text-muted-foreground">
+                            Weight (Optional)
+                          </Label>
+                          <Input
+                            type="number"
+                            min="0"
+                            max="100"
+                            value={criterion.weight || ""}
+                            onChange={(e) =>
+                              updateCriterion(
+                                index,
+                                "weight",
+                                e.target.value ? parseInt(e.target.value) : "",
+                              )
+                            }
+                            placeholder="0-100"
+                            className="w-full"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Percentage weight for this criterion (leave empty
+                            for equal weighting)
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-blue-700 dark:text-blue-300">
+                  <p className="font-medium mb-1">How it works:</p>
+                  <p>
+                    AI will evaluate each creator application against these
+                    criteria and provide scores. This helps you identify the
+                    best candidates for your campaign efficiently.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Campaign Visibility */}
           <div className="space-y-3">

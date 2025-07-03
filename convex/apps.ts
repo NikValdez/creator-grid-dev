@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
 
 import { getAuthUserId } from "@convex-dev/auth/server";
 
@@ -99,6 +99,16 @@ export const getApp = query({
     }
 
     return app;
+  },
+});
+
+// Internal query to get app data for AI evaluation
+export const getAppInternal = internalQuery({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.appId);
   },
 });
 

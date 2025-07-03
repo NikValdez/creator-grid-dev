@@ -110,6 +110,16 @@ export const getUserAvatar = internalQuery({
   },
 });
 
+// Internal query to get file URL from storage for AI evaluation
+export const getFileUrl = internalQuery({
+  args: {
+    storageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.storage.getUrl(args.storageId);
+  },
+});
+
 export const calculateVideoRequirements = (
   contract: Doc<"creatorContracts">,
   videos: Doc<"contractVideos">[],

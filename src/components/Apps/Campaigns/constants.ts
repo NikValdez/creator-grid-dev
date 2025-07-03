@@ -104,3 +104,18 @@ export const getTemplateBrief = (
 ) => {
   return campaignType === "challenge" ? challengeTemplateBrief : templateBrief;
 };
+
+export const getTemplateCreatorCriteria = () => [
+  {
+    title: "Creator Brief Alignment",
+    description:
+      "How well does the creator's content style and approach align with our campaign brief and brand guidelines?",
+    weight: 70,
+  },
+  {
+    title: "Content Quality & Production Value",
+    description:
+      "Evaluate the visual quality, editing skills, audio clarity, and overall production value of submitted videos.",
+    weight: 30,
+  },
+];

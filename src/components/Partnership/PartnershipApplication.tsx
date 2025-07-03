@@ -1,30 +1,39 @@
-import { ChevronLeft, ExternalLink, Loader2 } from "lucide-react";
+import { ChevronLeft, ExternalLink, Loader2, Upload, X } from "lucide-react";
+import { Doc, Id } from "@cvx/_generated/dataModel";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 
+import ApplicationVideoLink from "./ApplicationVideoLink";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
-import { Doc } from "@cvx/_generated/dataModel";
 import { ERRORS } from "~/errors";
 import { Info } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { useForm } from "@tanstack/react-form";
 import { useToast } from "@/components/ui/use-toast";
+import { useUploadFiles } from "@xixixao/uploadstuff/react";
 import { z } from "zod";
 
 // Validation schema for the application form
 const applicationSchema = z.object({
-  productDemoVideo1: z.string().url("Please provide a valid URL"),
-  productDemoVideo2: z.string().url("Please provide a valid URL").optional(),
-  pitchVideo: z.string().url("Please provide a valid URL"),
   additionalInfo: z.string().optional(),
 });
 
 type ApplicationData = z.infer<typeof applicationSchema>;
+
+interface UploadedFile {
+  id: Id<"_storage">;
+  name: string;
+  type: "productDemo";
+}
+
+interface UploadResponse {
+  storageId: Id<"_storage">;
+}
 
 export default function PartnershipApplication({
   selectedCampaign,
@@ -36,6 +45,13 @@ export default function PartnershipApplication({
   ) => void;
 }) {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const productDemoInputRef = useRef<HTMLInputElement>(null);
+
+  const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
 
   const { data: applicationData } = useQuery(
     convexQuery(api.applications.getApplicationAndContractForCampaign, {
@@ -47,9 +63,6 @@ export default function PartnershipApplication({
   const existingContract = applicationData?.contract;
   const canReapply = applicationData?.canReapply ?? true;
 
-  // Get the most recent application for checking current status
-  const mostRecentApplication =
-    applications.length > 0 ? applications[0] : null;
   const hasPendingApplication = applications.some(
     (app) => app.status === "pending",
   );
@@ -65,33 +78,68 @@ export default function PartnershipApplication({
     ),
   });
 
-  const { toast } = useToast();
+  const { startUpload } = useUploadFiles(generateUploadUrl, {
+    onUploadComplete: async (uploaded) => {
+      const uploadResponse = uploaded[0].response as UploadResponse;
+
+      setUploadedFiles((prev) => [
+        ...prev,
+        {
+          id: uploadResponse.storageId,
+          name: uploaded[0].name,
+          type: "productDemo",
+        },
+      ]);
+
+      setIsUploading(false);
+      toast({
+        title: "File uploaded successfully",
+        description: `${uploaded[0].name} has been uploaded`,
+      });
+    },
+    onUploadError: () => {
+      setIsUploading(false);
+      toast({
+        title: "Upload failed",
+        description: "There was an error uploading your file",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleFileUpload = (files: File[]) => {
+    if (files.length === 0) return;
+
+    setIsUploading(true);
+    startUpload(files);
+  };
+
+  const removeFile = (fileId: Id<"_storage">) => {
+    setUploadedFiles((prev) => prev.filter((file) => file.id !== fileId));
+  };
 
   const form = useForm<ApplicationData>({
     defaultValues: {
-      productDemoVideo1: "",
-      productDemoVideo2: undefined,
-      pitchVideo: "",
       additionalInfo: undefined,
     },
     onSubmit: async ({ value }) => {
       if (!selectedCampaign) return;
 
+      if (uploadedFiles.length === 0) {
+        toast({
+          title: "Missing files",
+          description: "Please upload at least one product demo video",
+          variant: "destructive",
+        });
+        return;
+      }
+
       try {
         const validatedData = applicationSchema.parse(value);
 
-        const links = [
-          validatedData.productDemoVideo1,
-          validatedData.pitchVideo,
-        ];
-
-        if (validatedData.productDemoVideo2) {
-          links.push(validatedData.productDemoVideo2);
-        }
-
         await submitApplication({
           campaign: selectedCampaign._id,
-          links,
+          links: uploadedFiles.map((file) => file.id),
           additionalInfo: validatedData.additionalInfo,
         });
 
@@ -99,6 +147,9 @@ export default function PartnershipApplication({
           title: "Application submitted successfully",
           description: "You will be notified when your application is reviewed",
         });
+
+        // Reset form
+        setUploadedFiles([]);
       } catch (error) {
         console.error("Submission error:", error);
         toast({
@@ -526,16 +577,11 @@ export default function PartnershipApplication({
                         Submitted Videos:
                       </p>
                       {application.links?.map((link, linkIndex) => (
-                        <a
+                        <ApplicationVideoLink
                           key={linkIndex}
-                          href={link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
-                        >
-                          <ExternalLink className="h-3 w-3" />
-                          Video {linkIndex + 1}
-                        </a>
+                          storageId={link as Id<"_storage"> | string}
+                          index={linkIndex}
+                        />
                       ))}
                     </div>
                   </div>
@@ -544,68 +590,20 @@ export default function PartnershipApplication({
             </Card>
           )}
 
-          {mostRecentApplication && !canReapply ? (
+          {!canReapply && (
             <Card className="space-y-4 p-6">
-              <div className="flex items-center justify-between">
-                <h4 className="font-medium text-primary">
+              <div className="flex items-center gap-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 p-3">
+                <Info className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                <p className="text-sm text-blue-800 dark:text-blue-300">
                   {hasPendingApplication
-                    ? "Current Application Status"
-                    : "Application Status"}
-                </h4>
-                <span
-                  className={`rounded-full px-3 py-1 text-sm capitalize ${
-                    mostRecentApplication.status === "pending"
-                      ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200"
-                      : mostRecentApplication.status === "approved"
-                        ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-200"
-                        : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200"
-                  }`}
-                >
-                  {mostRecentApplication.status}
-                </span>
-              </div>
-              {mostRecentApplication.status === "rejected" &&
-                mostRecentApplication.rejectionReason && (
-                  <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3">
-                    <Info className="h-5 w-5 text-destructive" />
-                    <p className="text-sm font-medium text-destructive">
-                      {mostRecentApplication.rejectionReason}
-                    </p>
-                  </div>
-                )}
-              <div className="flex flex-col gap-4">
-                {mostRecentApplication.status === "pending" && (
-                  <div className="flex items-center gap-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 p-3">
-                    <Info className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                    <p className="text-sm text-blue-800 dark:text-blue-300">
-                      Your application is being reviewed. You cannot submit a
-                      new application while one is pending.
-                    </p>
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <h5 className="text-sm font-medium text-primary">
-                    Submitted Videos
-                  </h5>
-                  <div className="flex flex-col gap-2">
-                    {mostRecentApplication.links?.map((link, i) => (
-                      <a
-                        key={i}
-                        href={link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 text-sm text-primary/60 hover:text-primary"
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                        {link}
-                      </a>
-                    ))}
-                  </div>
-                </div>
+                    ? "Your application is being reviewed. You cannot submit a new application while one is pending."
+                    : "You have an active partnership or approved application for this campaign."}
+                </p>
               </div>
             </Card>
-          ) : (
+          )}
+
+          {canReapply && (
             <div className="space-y-6">
               {existingContract && canReapply && (
                 <Card className="space-y-4 p-6">
@@ -647,146 +645,90 @@ export default function PartnershipApplication({
                   className="space-y-6"
                 >
                   <div className="space-y-6">
-                    <div className="space-y-4">
+                    <div className="space-y-6">
                       <div>
                         <h4 className="font-medium text-primary">
                           Product Demo Videos
                         </h4>
                         <p className="text-sm text-primary/60">
-                          Create 1-2 unpublished YouTube Shorts demonstrating
-                          how you would promote {selectedCampaign.app.name}
+                          Upload 1-2 videos demonstrating how you would promote{" "}
+                          {selectedCampaign.app.name}.
                         </p>
                       </div>
 
-                      <form.Field
-                        name="productDemoVideo1"
-                        validators={{
-                          onChange: ({ value }) => {
-                            try {
-                              applicationSchema.shape.productDemoVideo1.parse(
-                                value,
-                              );
-                              return undefined;
-                            } catch (error) {
-                              if (error instanceof z.ZodError) {
-                                return error.errors[0].message;
-                              }
-                              return "Invalid URL format";
-                            }
-                          },
-                        }}
-                        children={(field) => (
-                          <div className="flex flex-col gap-1.5">
-                            <Input
-                              placeholder="YouTube link to your first demo video (required)"
-                              value={field.state.value}
-                              onBlur={field.handleBlur}
-                              onChange={(e) =>
-                                field.handleChange(e.target.value)
-                              }
-                              className={`bg-transparent ${
-                                field.state.meta.errors.length > 0 &&
-                                "border-destructive focus-visible:ring-destructive"
-                              }`}
-                            />
-                            {field.state.meta.errors.length > 0 && (
-                              <span className="text-sm text-destructive">
-                                {field.state.meta.errors.join(" ")}
-                              </span>
-                            )}
+                      <div className="space-y-4">
+                        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-6">
+                          {isUploading ? (
+                            <>
+                              <Loader2 className="mb-2 h-8 w-8 animate-spin text-primary/60" />
+                              <p className="mb-1 text-sm font-medium">
+                                Uploading video...
+                              </p>
+                              <p className="text-xs text-primary/60">
+                                Please wait while we process your video
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="mb-2 h-8 w-8 text-primary/60" />
+                              <p className="mb-1 text-sm font-medium">
+                                Upload product demo videos
+                              </p>
+                              <p className="mb-4 text-xs text-primary/60">
+                                Drag and drop or click to select video files
+                              </p>
+                              <input
+                                ref={productDemoInputRef}
+                                type="file"
+                                accept="video/*"
+                                multiple
+                                className="hidden"
+                                onChange={(e) => {
+                                  const files = Array.from(
+                                    e.target.files || [],
+                                  );
+                                  handleFileUpload(files);
+                                }}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() =>
+                                  productDemoInputRef.current?.click()
+                                }
+                                disabled={isUploading}
+                              >
+                                Select Videos
+                              </Button>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Display uploaded files */}
+                        {uploadedFiles.length > 0 && (
+                          <div className="space-y-2">
+                            <h5 className="text-sm font-medium">
+                              Uploaded Videos:
+                            </h5>
+                            {uploadedFiles.map((file) => (
+                              <div
+                                key={file.id}
+                                className="flex items-center justify-between p-2 bg-muted rounded"
+                              >
+                                <span className="text-sm">{file.name}</span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => removeFile(file.id)}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            ))}
                           </div>
                         )}
-                      />
-
-                      <form.Field
-                        name="productDemoVideo2"
-                        validators={{
-                          onChange: ({ value }) => {
-                            if (!value) return undefined;
-                            try {
-                              applicationSchema.shape.productDemoVideo2.parse(
-                                value,
-                              );
-                              return undefined;
-                            } catch (error) {
-                              if (error instanceof z.ZodError) {
-                                return error.errors[0].message;
-                              }
-                              return "Invalid URL format";
-                            }
-                          },
-                        }}
-                        children={(field) => (
-                          <div className="flex flex-col gap-1.5">
-                            <Input
-                              placeholder="YouTube link to your second demo video (optional)"
-                              value={field.state.value}
-                              onBlur={field.handleBlur}
-                              onChange={(e) =>
-                                field.handleChange(e.target.value)
-                              }
-                              className={`bg-transparent ${
-                                field.state.meta.errors.length > 0 &&
-                                "border-destructive focus-visible:ring-destructive"
-                              }`}
-                            />
-                            {field.state.meta.errors.length > 0 && (
-                              <span className="text-sm text-destructive">
-                                {field.state.meta.errors.join(" ")}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      />
-
-                      <div>
-                        <h4 className="font-medium text-primary">
-                          Talking Head Video
-                        </h4>
-                        <p className="text-sm text-primary/60">
-                          Share a video of yourself explaining why you're
-                          interested in partnering with{" "}
-                          {selectedCampaign.app.name}
-                        </p>
                       </div>
-
-                      <form.Field
-                        name="pitchVideo"
-                        validators={{
-                          onChange: ({ value }) => {
-                            try {
-                              applicationSchema.shape.pitchVideo.parse(value);
-                              return undefined;
-                            } catch (error) {
-                              if (error instanceof z.ZodError) {
-                                return error.errors[0].message;
-                              }
-                              return "Invalid URL format";
-                            }
-                          },
-                        }}
-                        children={(field) => (
-                          <div className="flex flex-col gap-1.5">
-                            <Input
-                              placeholder="YouTube link to your pitch video (required)"
-                              value={field.state.value}
-                              onBlur={field.handleBlur}
-                              onChange={(e) =>
-                                field.handleChange(e.target.value)
-                              }
-                              className={`bg-transparent ${
-                                field.state.meta.errors.length > 0 &&
-                                "border-destructive focus-visible:ring-destructive"
-                              }`}
-                            />
-                            {field.state.meta.errors.length > 0 && (
-                              <span className="text-sm text-destructive">
-                                {field.state.meta.errors.join(" ")}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      />
                     </div>
                   </div>
 

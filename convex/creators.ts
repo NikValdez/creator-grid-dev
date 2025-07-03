@@ -11,7 +11,7 @@ import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 
-export const getCreatorInternal = internalQuery({
+export const getCreatorInternalByUserId = internalQuery({
   args: {
     userId: v.id("users"),
   },
@@ -21,6 +21,15 @@ export const getCreatorInternal = internalQuery({
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .first();
     return creator;
+  },
+});
+
+export const getCreatorInternalByCreatorId = internalQuery({
+  args: {
+    creatorId: v.id("creators"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.creatorId);
   },
 });
 

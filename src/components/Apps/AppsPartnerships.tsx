@@ -31,6 +31,144 @@ import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
 import { useToast } from "@/components/ui/use-toast";
 
+// Helper function to render markdown text
+const renderMarkdown = (text: string) => {
+  // Convert markdown to HTML-like JSX
+  const lines = text.split("\n");
+  const elements: React.ReactNode[] = [];
+  let currentList: React.ReactNode[] = [];
+  let inList = false;
+
+  const processLine = (line: string, index: number) => {
+    // Handle bullet points and numbered lists
+    if (line.match(/^\s*[-*+]\s+/) || line.match(/^\s*\d+\.\s+/)) {
+      if (!inList) {
+        inList = true;
+        currentList = [];
+      }
+      const content = line
+        .replace(/^\s*[-*+]\s+/, "")
+        .replace(/^\s*\d+\.\s+/, "");
+      currentList.push(
+        <li key={`${index}-item`} className="ml-4">
+          {processInlineMarkdown(content)}
+        </li>,
+      );
+      return null;
+    } else {
+      if (inList) {
+        elements.push(
+          <ul key={`${index}-list`} className="list-disc list-inside mb-2">
+            {currentList}
+          </ul>,
+        );
+        currentList = [];
+        inList = false;
+      }
+
+      if (line.trim() === "") {
+        return <br key={index} />;
+      }
+
+      return (
+        <p key={index} className="mb-2">
+          {processInlineMarkdown(line)}
+        </p>
+      );
+    }
+  };
+
+  const processInlineMarkdown = (text: string) => {
+    // Handle bold text **text**
+    let result = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+
+    // Handle italic text *text*
+    result = result.replace(/\*(.*?)\*/g, "<em>$1</em>");
+
+    // Handle inline code `code`
+    result = result.replace(
+      /`(.*?)`/g,
+      '<code class="bg-secondary px-1 py-0.5 rounded text-sm">$1</code>',
+    );
+
+    // Convert HTML tags to JSX
+    return (
+      <span
+        dangerouslySetInnerHTML={{ __html: result }}
+        className="whitespace-pre-wrap"
+      />
+    );
+  };
+
+  lines.forEach((line, index) => {
+    const element = processLine(line, index);
+    if (element) {
+      elements.push(element);
+    }
+  });
+
+  // Handle any remaining list
+  if (inList && currentList.length > 0) {
+    elements.push(
+      <ul key="final-list" className="list-disc list-inside mb-2">
+        {currentList}
+      </ul>,
+    );
+  }
+
+  return elements;
+};
+
+// AI Analysis Dialog Component
+const AIAnalysisDialog = ({
+  open,
+  onOpenChange,
+  analysis,
+  creatorName,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  analysis: { score: number; notes: string } | null;
+  creatorName: string;
+}) => {
+  if (!analysis) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
+          <DialogTitle>
+            AI Analysis for {creatorName} (Score: {analysis.score}/100)
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex-1 overflow-y-auto min-h-0">
+          <div className="space-y-4">
+            <div className="rounded-lg border p-4 bg-secondary/50">
+              <h4 className="font-semibold mb-2">Overall Score</h4>
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-bold">{analysis.score}/100</div>
+                <div className="flex-1 bg-secondary rounded-full h-2">
+                  <div
+                    className="bg-primary h-2 rounded-full transition-all duration-300"
+                    style={{ width: `${analysis.score}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border p-4">
+              <h4 className="font-semibold mb-2">Detailed Analysis</h4>
+              <div className="prose prose-sm max-w-none text-primary/80 space-y-2">
+                {renderMarkdown(analysis.notes)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 // Extracted table components
 const ContractsTable = ({
   contracts,
@@ -160,87 +298,160 @@ const ApplicationsTable = ({
   selectedApplicationStatuses: string[];
   onCreatorClick: (creatorId: Id<"creators">) => void;
 }) => {
+  const [selectedAnalysis, setSelectedAnalysis] = useState<{
+    analysis: { score: number; notes: string };
+    creatorName: string;
+  } | null>(null);
+
+  // Sort applications by AI analysis score (highest to lowest)
+  const sortedApplications = [...applications].sort((a, b) => {
+    const scoreA = a.aiAnalysis?.score ?? -1;
+    const scoreB = b.aiAnalysis?.score ?? -1;
+    return scoreB - scoreA;
+  });
+
+  const handleScoreClick = (
+    e: React.MouseEvent,
+    analysis: { score: number; notes: string },
+    creatorName: string,
+  ) => {
+    e.stopPropagation();
+    setSelectedAnalysis({ analysis, creatorName });
+  };
+
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <div className="overflow-x-auto">
-        {!applications || applications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12">
-            <p className="mb-4 text-lg text-primary/60">
-              {selectedApplicationStatuses.length === 0
-                ? "No application status selected"
-                : "No applications found"}
-            </p>
-            <p className="text-sm text-primary/60">
-              {selectedApplicationStatuses.length === 0
-                ? "Please select at least one application status to view applications"
-                : "No applications match the selected status filters"}
-            </p>
-          </div>
-        ) : (
-          <table className="w-full">
-            <thead className="border-b border-border bg-secondary">
-              <tr>
-                <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                  Creator Name
-                </th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                  Apply Date
-                </th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {applicationsStatus === "LoadingMore" ? (
+    <>
+      <div className="rounded-lg border border-border bg-card">
+        <div className="overflow-x-auto">
+          {!applications || applications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <p className="mb-4 text-lg text-primary/60">
+                {selectedApplicationStatuses.length === 0
+                  ? "No application status selected"
+                  : "No applications found"}
+              </p>
+              <p className="text-sm text-primary/60">
+                {selectedApplicationStatuses.length === 0
+                  ? "Please select at least one application status to view applications"
+                  : "No applications match the selected status filters"}
+              </p>
+            </div>
+          ) : (
+            <table className="w-full">
+              <thead className="border-b border-border bg-secondary">
                 <tr>
-                  <td colSpan={4} className="px-6 py-4 text-center">
-                    <Loader2 className="animate-spin" />
-                  </td>
+                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                    Creator Name
+                  </th>
+                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                    Apply Date
+                  </th>
+                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                    AI Score
+                  </th>
+                  <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                    Status
+                  </th>
                 </tr>
-              ) : (
-                applications.map((partnership) => (
-                  <tr
-                    key={partnership.creatorId}
-                    className={
-                      partnership.creator.name
-                        ? "cursor-pointer hover:bg-secondary/50"
-                        : ""
-                    }
-                    onClick={() => {
-                      if (partnership.creator.name) {
-                        onCreatorClick(partnership.creatorId);
-                      }
-                    }}
-                  >
-                    <td className="px-6 py-4 text-sm text-primary hover:underline">
-                      {partnership.creator?.name ?? "Deleted Creator"}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-primary">
-                      {formatDate(
-                        new Date(partnership._creationTime).toISOString(),
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      <StatusBadge status={partnership.status} />
+              </thead>
+              <tbody className="divide-y divide-border">
+                {applicationsStatus === "LoadingMore" ? (
+                  <tr>
+                    <td colSpan={4} className="px-6 py-4 text-center">
+                      <Loader2 className="animate-spin" />
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        )}
+                ) : (
+                  sortedApplications.map((partnership) => (
+                    <tr
+                      key={partnership.creatorId}
+                      className={
+                        partnership.creator.name
+                          ? "cursor-pointer hover:bg-secondary/50"
+                          : ""
+                      }
+                      onClick={() => {
+                        if (partnership.creator.name) {
+                          onCreatorClick(partnership.creatorId);
+                        }
+                      }}
+                    >
+                      <td className="px-6 py-4 text-sm text-primary hover:underline">
+                        {partnership.creator?.name ?? "Deleted Creator"}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-primary">
+                        {formatDate(
+                          new Date(partnership._creationTime).toISOString(),
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {partnership.aiAnalysis ? (
+                          <button
+                            onClick={(e) => {
+                              if (partnership.aiAnalysis) {
+                                handleScoreClick(
+                                  e,
+                                  partnership.aiAnalysis,
+                                  partnership.creator?.name ??
+                                    "Unknown Creator",
+                                );
+                              }
+                            }}
+                            className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium border border-primary/20 hover:bg-primary/5 transition-colors"
+                          >
+                            <div className="flex items-center gap-1">
+                              <span className="font-bold">
+                                {partnership.aiAnalysis.score}
+                              </span>
+                              <span className="text-primary/60">/100</span>
+                            </div>
+                            <div
+                              className={`w-2 h-2 rounded-full ${
+                                partnership.aiAnalysis.score >= 80
+                                  ? "bg-green-500"
+                                  : partnership.aiAnalysis.score >= 60
+                                    ? "bg-yellow-500"
+                                    : "bg-red-500"
+                              }`}
+                            />
+                          </button>
+                        ) : (
+                          <span className="text-primary/60 text-sm">
+                            Pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        <StatusBadge status={partnership.status} />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
+        {applications &&
+          applications.length > 0 &&
+          applicationsStatus === "CanLoadMore" && (
+            <div className="flex justify-center p-4 border-t border-border">
+              <Button
+                variant="outline"
+                onClick={() => loadMoreApplications(10)}
+              >
+                Load More
+              </Button>
+            </div>
+          )}
       </div>
-      {applications &&
-        applications.length > 0 &&
-        applicationsStatus === "CanLoadMore" && (
-          <div className="flex justify-center p-4 border-t border-border">
-            <Button variant="outline" onClick={() => loadMoreApplications(10)}>
-              Load More
-            </Button>
-          </div>
-        )}
-    </div>
+
+      <AIAnalysisDialog
+        open={!!selectedAnalysis}
+        onOpenChange={() => setSelectedAnalysis(null)}
+        analysis={selectedAnalysis?.analysis ?? null}
+        creatorName={selectedAnalysis?.creatorName ?? ""}
+      />
+    </>
   );
 };
 

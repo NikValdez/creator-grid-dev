@@ -1,14 +1,34 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
 
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
+export const getApplicationVideoUrl = query({
+  args: {
+    storageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    return await ctx.storage.getUrl(args.storageId);
+  },
+});
+
 export const submitApplication = mutation({
   args: {
     campaign: v.id("campaigns"),
-    links: v.array(v.string()),
+    links: v.array(v.id("_storage")),
     additionalInfo: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -112,9 +132,17 @@ export const submitApplication = mutation({
         campaignId: campaign._id,
         creatorName: userInfo.name as string,
         message: args.additionalInfo || "",
-        links: args.links,
+        links: [],
         creatorStats: [],
         founderEmails,
+      },
+    );
+
+    await ctx.scheduler.runAfter(
+      0,
+      internal.node.ai_evaluateCreatorApplication,
+      {
+        applicationId: application,
       },
     );
 
@@ -296,5 +324,31 @@ export const getApplicationAndContractForCampaign = query({
       contract: existingContract,
       canReapply,
     };
+  },
+});
+
+// Internal query to get creator application for AI evaluation
+export const getCreatorApplicationInternal = internalQuery({
+  args: {
+    applicationId: v.id("creatorApplications"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.applicationId);
+  },
+});
+
+// Internal mutation to update AI analysis
+export const updateCreatorApplicationAiAnalysis = internalMutation({
+  args: {
+    applicationId: v.id("creatorApplications"),
+    aiAnalysis: v.object({
+      score: v.number(),
+      notes: v.string(),
+    }),
+  },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.applicationId, {
+      aiAnalysis: args.aiAnalysis,
+    });
   },
 });

@@ -108,6 +108,16 @@ const schema = defineSchema({
 
     validationRequirements: v.optional(v.string()), // for challenge campaigns, what counts as a valid post
 
+    creatorCriteria: v.optional(
+      v.array(
+        v.object({
+          title: v.string(),
+          description: v.string(),
+          weight: v.optional(v.number()),
+        }),
+      ),
+    ),
+
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),
@@ -182,11 +192,19 @@ const schema = defineSchema({
     ),
     // Application details
     message: v.optional(v.string()), // Creator's pitch/message
-    links: v.optional(v.array(v.string())), // array of links to videos (most likely unlisted yt videos)
+    links: v.optional(v.array(v.id("_storage"))), // array of links to videos (most likely unlisted yt videos)
     // Timestamps
     respondedAt: v.optional(v.number()),
     // If rejected, optional reason
     rejectionReason: v.optional(v.string()),
+
+    //TODO: make sure to not return this in the api unless it's the founder requesting the data
+    aiAnalysis: v.optional(
+      v.object({
+        score: v.number(), // out of 100
+        notes: v.string(),
+      }),
+    ),
   })
     .index("by_creator", ["creatorId"])
     .index("by_campaign", ["campaignId"])
