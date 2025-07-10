@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
+import { Doc, Id } from "./_generated/dataModel";
 import { calculateEarningsForContract, isValidStorageId } from "./helpers";
 import { mutation, query } from "./_generated/server";
 
-import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
@@ -43,6 +43,7 @@ export const getEndedContracts = query({
     const campaignMap = new Map();
     const creatorMap = new Map();
     const userMap = new Map();
+    const stripeConnectAccountMap = new Map();
 
     const contractsWithMoreData = await Promise.all(
       contracts.map(async (contract) => {
@@ -88,9 +89,13 @@ export const getEndedContracts = query({
 
         let creator;
         let userInfo;
+        let stripeConnectAccount;
         if (creatorMap.has(contract.creatorId)) {
           creator = creatorMap.get(contract.creatorId);
           userInfo = userMap.get(creator.userId);
+          stripeConnectAccount = stripeConnectAccountMap.get(
+            contract.creatorId,
+          );
         } else {
           creator = await ctx.db.get(contract.creatorId);
           if (creator) {
@@ -99,6 +104,18 @@ export const getEndedContracts = query({
             if (userInfo) {
               userMap.set(creator.userId, userInfo);
             }
+
+            // Fetch stripe connect account for this creator
+            stripeConnectAccount = await ctx.db
+              .query("stripeConnectAccounts")
+              .withIndex("byCreatorId", (q) =>
+                q.eq("creatorId", contract.creatorId),
+              )
+              .first();
+            stripeConnectAccountMap.set(
+              contract.creatorId,
+              stripeConnectAccount,
+            );
           }
         }
 
@@ -111,6 +128,7 @@ export const getEndedContracts = query({
             creator: {
               ...creator,
               name: userInfo?.name,
+              stripeConnectAccountId: stripeConnectAccount?.accountId || null,
             },
             earnings,
           };
@@ -120,6 +138,144 @@ export const getEndedContracts = query({
     );
 
     return contractsWithMoreData.filter(Boolean);
+  },
+});
+
+export const getVideosNeedingPayment = query({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", user).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new Error("App founder not found");
+    }
+
+    // Get all videos for this app
+    const videos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    // Create maps to store already fetched data
+    const contractMap = new Map();
+    const campaignMap = new Map();
+    const creatorMap = new Map();
+    const userMap = new Map();
+
+    const videosWithMoreData = await Promise.all(
+      videos.map(async (video) => {
+        // Only process videos that are approved and have earnings > 0
+        if (
+          video.status !== "approved" ||
+          !video.earnings ||
+          video.earnings <= 0
+        ) {
+          return null;
+        }
+
+        // Skip videos that have already been paid
+        if (video.paidAmount) {
+          return null;
+        }
+
+        // Get contract info
+        let contract: Doc<"creatorContracts"> | null = null;
+        if (contractMap.has(video.contractId)) {
+          contract = contractMap.get(video.contractId);
+        } else {
+          contract = await ctx.db.get(video.contractId);
+          if (contract) {
+            contractMap.set(video.contractId, contract);
+          }
+        }
+
+        if (!contract) return null;
+
+        // Get campaign info
+        let campaign: Doc<"campaigns"> | null = null;
+        if (campaignMap.has(contract.campaignId)) {
+          campaign = campaignMap.get(contract.campaignId);
+        } else {
+          campaign = await ctx.db.get(contract.campaignId);
+          if (campaign) {
+            campaignMap.set(contract.campaignId, campaign);
+          }
+        }
+
+        // Only include videos from challenge campaigns
+        if (!campaign || campaign.type !== "challenge") {
+          return null;
+        }
+
+        // We'll include videos regardless of cutoff period so we can show their status
+        // The frontend will handle showing the appropriate status and disabling actions
+
+        // Get creator info
+        let creator: Doc<"creators"> | null = null;
+        let userInfo: Doc<"users"> | null = null;
+        if (creatorMap.has(contract.creatorId)) {
+          creator = creatorMap.get(contract.creatorId);
+          userInfo = userMap.get(creator?.userId);
+        } else {
+          creator = await ctx.db.get(contract.creatorId);
+          if (creator) {
+            creatorMap.set(contract.creatorId, creator);
+            userInfo = await ctx.db.get(creator.userId);
+            if (userInfo) {
+              userMap.set(creator.userId, userInfo);
+            }
+          }
+        }
+
+        // Get video receipt URL if it exists
+        const paymentReceipt = video.paymentReceipt
+          ? video.paymentReceipt.includes("https://")
+            ? video.paymentReceipt
+            : isValidStorageId(video.paymentReceipt)
+              ? ((await ctx.storage.getUrl(
+                  video.paymentReceipt as Id<"_storage">,
+                )) ?? undefined)
+              : undefined
+          : undefined;
+
+        const creatorInvoice = video.creatorInvoice
+          ? video.creatorInvoice.includes("https://")
+            ? video.creatorInvoice
+            : isValidStorageId(video.creatorInvoice)
+              ? ((await ctx.storage.getUrl(
+                  video.creatorInvoice as Id<"_storage">,
+                )) ?? undefined)
+              : undefined
+          : undefined;
+
+        return {
+          ...video,
+          contract,
+          campaign,
+          creator: {
+            ...creator,
+            name: userInfo?.name,
+          },
+          creatorInvoice,
+          paymentReceipt,
+        };
+      }),
+    );
+
+    return videosWithMoreData.filter(Boolean);
   },
 });
 
@@ -293,6 +449,28 @@ export const payCreatorContract = mutation({
 
     if (!isAppFounder) {
       throw new ConvexError("You are not authorized to pay this contract");
+    }
+
+    const videos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
+      .collect();
+
+    const earnings = calculateEarningsForContract(contract, videos);
+
+    const amountToSendCreator =
+      earnings.earningsCPM +
+      earnings.earningsPerVideoBonus +
+      earnings.earningsFlatFee;
+    const amountToChargeFounder = amountToSendCreator * 1.2;
+
+    if (args.paidAmount < amountToChargeFounder) {
+      throw new ConvexError(
+        "Paid amount is insufficient. You need to pay at least " +
+          amountToChargeFounder +
+          " " +
+          contract.currency,
+      );
     }
 
     await ctx.db.patch(args.contractId, {

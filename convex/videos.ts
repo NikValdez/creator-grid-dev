@@ -39,6 +39,18 @@ export const getCreatorVideoInternal = internalQuery({
   },
 });
 
+export const getVideosByContractId = internalQuery({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("contractVideos")
+      .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
+      .collect();
+  },
+});
+
 export const addPartnershipVideo = action({
   args: {
     contractId: v.id("creatorContracts"),

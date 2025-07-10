@@ -33,7 +33,6 @@ import type * as env from "../env.js";
 import type * as exp__creatorInsights from "../exp__creatorInsights.js";
 import type * as helpers from "../helpers.js";
 import type * as http from "../http.js";
-import type * as init from "../init.js";
 import type * as invites from "../invites.js";
 import type * as migrations from "../migrations.js";
 import type * as node from "../node.js";
@@ -76,7 +75,6 @@ declare const fullApi: ApiFromModules<{
   exp__creatorInsights: typeof exp__creatorInsights;
   helpers: typeof helpers;
   http: typeof http;
-  init: typeof init;
   invites: typeof invites;
   migrations: typeof migrations;
   node: typeof node;

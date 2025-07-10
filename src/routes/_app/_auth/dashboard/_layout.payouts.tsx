@@ -1,20 +1,10 @@
-import {
-  CreditCard,
-  Download,
-  Filter,
-  Link,
-  Loader2,
-  Upload,
-} from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { CreditCard, Download, Filter, Loader2 } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
+import {
+  PayAllModal,
+  PaymentModal,
+  PaymentModalData,
+} from "@/components/Payouts";
 import {
   Select,
   SelectContent,
@@ -22,21 +12,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
-  formatCurrency,
-  formatDate,
-  getCurrencySymbol,
-  parseCurrencyInput,
-} from "@/utils/format";
+  convexQuery,
+  useConvexAction,
+  useConvexMutation,
+} from "@convex-dev/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { formatCurrency, formatDate, parseCurrencyInput } from "@/utils/format";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
@@ -53,14 +41,6 @@ export const Route = createFileRoute("/_app/_auth/dashboard/_layout/payouts")({
   }),
 });
 
-interface PaymentModalData {
-  contractId: Id<"creatorContracts">;
-  creatorName: string;
-  campaignName: string;
-  calculatedAmount: number;
-  currency: "usd" | "eur" | "gbp";
-}
-
 function PayoutsPage() {
   const { appId } = useAccount();
   const { toast } = useToast();
@@ -68,21 +48,32 @@ function PayoutsPage() {
   const navigate = useNavigate();
 
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isPayAllModalOpen, setIsPayAllModalOpen] = useState(false);
   const [selectedContract, setSelectedContract] =
     useState<PaymentModalData | null>(null);
+  const [selectedContracts, setSelectedContracts] = useState<
+    Set<Id<"creatorContracts">>
+  >(new Set());
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptUrl, setReceiptUrl] = useState("");
   const [receiptMode, setReceiptMode] = useState<"file" | "url">("file");
   const [paymentDate, setPaymentDate] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [isProcessingPayments, setIsProcessingPayments] = useState(false);
 
   // Filter states
   const [amountFilter, setAmountFilter] = useState<"all" | "greater-than-zero">(
     "all",
   );
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<
-    "all" | "paid" | "unpaid" | "awaiting-invoice" | "no-payment-needed"
+    | "all"
+    | "paid"
+    | "unpaid"
+    | "awaiting-invoice"
+    | "awaiting-cutoff-period"
+    | "no-payment-needed"
+    | "missing-payment-info"
   >("all");
 
   const { data: endedContracts, isLoading } = useQuery({
@@ -95,6 +86,8 @@ function PayoutsPage() {
   const { mutateAsync: payCreatorContract } = useMutation({
     mutationFn: useConvexMutation(api.payouts.payCreatorContract),
   });
+
+  const makePaymentAction = useConvexAction(api.stripe.makePayment);
 
   // File upload functionality
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
@@ -186,16 +179,61 @@ function PayoutsPage() {
     );
   };
 
+  const calculateCreatorAmount = (earnings?: {
+    earningsFlatFee: number;
+    earningsPerVideoBonus: number;
+    earningsCPM: number;
+  }) => {
+    return calculateTotalEarnings(earnings);
+  };
+
+  const calculateTotalAmountWithPlatformFee = (earnings?: {
+    earningsFlatFee: number;
+    earningsPerVideoBonus: number;
+    earningsCPM: number;
+  }) => {
+    const creatorAmount = calculateCreatorAmount(earnings);
+    return creatorAmount * 1.2; // 20% platform fee
+  };
+
+  const calculatePlatformFee = (earnings?: {
+    earningsFlatFee: number;
+    earningsPerVideoBonus: number;
+    earningsCPM: number;
+  }) => {
+    const creatorAmount = calculateCreatorAmount(earnings);
+    return creatorAmount * 0.2; // 20% platform fee
+  };
+
   const getPaymentStatus = (
     contract:
       | (Doc<"creatorContracts"> & {
           earnings: ReturnType<typeof calculateEarningsForContract>;
+          creator?: {
+            stripeConnectAccountId: string | null;
+            name?: string;
+          };
         })
       | null,
   ) => {
-    const totalAmount = calculateTotalEarnings(contract?.earnings);
-    if (totalAmount === 0) return "no-payment-needed";
+    const totalAmountWithFee = calculateTotalAmountWithPlatformFee(
+      contract?.earnings,
+    );
+    if (totalAmountWithFee === 0) return "no-payment-needed";
     if (contract?.paymentReceipt) return "paid";
+    if (!contract?.creator?.stripeConnectAccountId)
+      return "missing-payment-info";
+    if (contract?.cpmRate?.cutoffPeriod) {
+      const cutoffPeriod = contract.cpmRate.cutoffPeriod;
+      const invoiceReminderDate = new Date(
+        contract.endDate + cutoffPeriod * 24 * 60 * 60 * 1000,
+      );
+      const currentTime = new Date();
+      const delayMs = invoiceReminderDate.getTime() - currentTime.getTime();
+      if (delayMs > 0) {
+        return "awaiting-cutoff-period";
+      }
+    }
     if (!contract?.creatorInvoice) return "awaiting-invoice";
     return "unpaid";
   };
@@ -204,11 +242,13 @@ function PayoutsPage() {
   const contracts = (endedContracts || []).filter((contract) => {
     if (!contract) return false;
 
-    const totalAmount = calculateTotalEarnings(contract.earnings);
+    const totalAmountWithFee = calculateTotalAmountWithPlatformFee(
+      contract.earnings,
+    );
     const paymentStatus = getPaymentStatus(contract);
 
     // Apply amount filter
-    if (amountFilter === "greater-than-zero" && totalAmount <= 0) {
+    if (amountFilter === "greater-than-zero" && totalAmountWithFee <= 0) {
       return false;
     }
 
@@ -226,8 +266,20 @@ function PayoutsPage() {
       return false;
     }
     if (
+      paymentStatusFilter === "awaiting-cutoff-period" &&
+      paymentStatus !== "awaiting-cutoff-period"
+    ) {
+      return false;
+    }
+    if (
       paymentStatusFilter === "no-payment-needed" &&
       paymentStatus !== "no-payment-needed"
+    ) {
+      return false;
+    }
+    if (
+      paymentStatusFilter === "missing-payment-info" &&
+      paymentStatus !== "missing-payment-info"
     ) {
       return false;
     }
@@ -235,17 +287,73 @@ function PayoutsPage() {
     return true;
   });
 
+  // Get contracts that can be selected (amount > 0 and ready to pay)
+  const selectableContracts = contracts.filter((contract) => {
+    if (!contract) return false;
+    const totalAmountWithFee = calculateTotalAmountWithPlatformFee(
+      contract.earnings,
+    );
+    const paymentStatus = getPaymentStatus(contract);
+    return totalAmountWithFee > 0 && paymentStatus === "unpaid";
+  });
+
+  // Check if all selectable contracts are selected
+  const allSelectableSelected =
+    selectableContracts.length > 0 &&
+    selectableContracts.every(
+      (contract) => contract && selectedContracts.has(contract._id),
+    );
+
+  // Handle individual contract selection
+  const handleContractSelect = (
+    contractId: Id<"creatorContracts">,
+    checked: boolean,
+  ) => {
+    const newSelected = new Set(selectedContracts);
+    if (checked) {
+      newSelected.add(contractId);
+    } else {
+      newSelected.delete(contractId);
+    }
+    setSelectedContracts(newSelected);
+  };
+
+  // Handle select all toggle
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      const newSelected = new Set<Id<"creatorContracts">>();
+      selectableContracts.forEach((contract) => {
+        if (contract) {
+          newSelected.add(contract._id);
+        }
+      });
+      setSelectedContracts(newSelected);
+    } else {
+      setSelectedContracts(new Set());
+    }
+  };
+
+  // Handle pay all button click
+  const handlePayAll = () => {
+    setIsPayAllModalOpen(true);
+  };
+
   const handlePayInvoice = (contract: (typeof contracts)[0]) => {
     if (!contract) return;
-    const totalAmount = calculateTotalEarnings(contract.earnings);
+    const totalAmountWithFee = calculateTotalAmountWithPlatformFee(
+      contract.earnings,
+    );
+    const creatorAmount = calculateCreatorAmount(contract.earnings);
     setSelectedContract({
       contractId: contract._id,
       creatorName: contract.creator?.name || "Unknown Creator",
       campaignName: contract.campaign?.name || "Unknown Campaign",
-      calculatedAmount: totalAmount,
+      calculatedAmount: totalAmountWithFee,
+      creatorAmount: creatorAmount,
+      platformFee: calculatePlatformFee(contract.earnings),
       currency: contract.currency || "usd",
     });
-    setPaymentAmount(totalAmount.toFixed(2));
+    setPaymentAmount(totalAmountWithFee.toFixed(2));
     setIsPaymentModalOpen(true);
   };
 
@@ -390,6 +498,19 @@ function PayoutsPage() {
     setPaymentAmount("");
   };
 
+  const closePayAllModal = () => {
+    if (isProcessingPayments) {
+      toast({
+        title: "Cannot close",
+        description: "Please wait for payment processing to complete.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setIsPayAllModalOpen(false);
+    setSelectedContracts(new Set());
+  };
+
   return (
     <div className="space-y-6 p-6">
       {/* Filter Controls */}
@@ -439,8 +560,10 @@ function PayoutsPage() {
                   | "all"
                   | "paid"
                   | "unpaid"
+                  | "awaiting-cutoff-period"
                   | "awaiting-invoice"
-                  | "no-payment-needed",
+                  | "no-payment-needed"
+                  | "missing-payment-info",
               ) => setPaymentStatusFilter(value)}
             >
               <SelectTrigger className="w-[160px]">
@@ -453,8 +576,14 @@ function PayoutsPage() {
                 <SelectItem value="awaiting-invoice">
                   Awaiting invoice
                 </SelectItem>
+                <SelectItem value="awaiting-cutoff-period">
+                  Awaiting cutoff period
+                </SelectItem>
                 <SelectItem value="no-payment-needed">
                   No payment needed
+                </SelectItem>
+                <SelectItem value="missing-payment-info">
+                  Missing payment info
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -466,11 +595,42 @@ function PayoutsPage() {
         </div>
       </Card>
 
+      {/* Pay All Button */}
+      {selectedContracts.size > 0 && (
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-primary">
+                {selectedContracts.size} contract
+                {selectedContracts.size !== 1 ? "s" : ""} selected
+              </span>
+            </div>
+            <Button
+              onClick={handlePayAll}
+              className="inline-flex items-center gap-2"
+            >
+              <CreditCard className="h-4 w-4" />
+              Pay all ({selectedContracts.size})
+            </Button>
+          </div>
+        </Card>
+      )}
+
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="border-b bg-muted/50">
               <tr>
+                <th className="px-6 py-4 text-left text-sm font-medium text-primary w-12">
+                  {selectableContracts.length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={allSelectableSelected}
+                      onChange={(e) => handleSelectAll(e.target.checked)}
+                      className="rounded border-gray-300 text-primary focus:ring-primary"
+                    />
+                  )}
+                </th>
                 <th className="px-6 py-4 text-left text-sm font-medium text-primary">
                   Creator
                 </th>
@@ -501,8 +661,13 @@ function PayoutsPage() {
               {contracts.length > 0 ? (
                 contracts.map((contract) => {
                   const earnings = contract?.earnings;
-                  const totalAmount = calculateTotalEarnings(earnings);
+                  const totalAmountWithFee =
+                    calculateTotalAmountWithPlatformFee(earnings);
                   const paymentStatus = getPaymentStatus(contract);
+                  const isSelectable =
+                    totalAmountWithFee > 0 && paymentStatus === "unpaid";
+                  const isSelected =
+                    contract && selectedContracts.has(contract._id);
 
                   return (
                     <tr
@@ -517,6 +682,24 @@ function PayoutsPage() {
                         }
                       }}
                     >
+                      <td
+                        className="px-6 py-4"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isSelectable && contract && (
+                          <input
+                            type="checkbox"
+                            checked={isSelected ?? undefined}
+                            onChange={(e) =>
+                              handleContractSelect(
+                                contract._id,
+                                e.target.checked,
+                              )
+                            }
+                            className="rounded border-gray-300 text-primary focus:ring-primary"
+                          />
+                        )}
+                      </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center space-x-3">
                           <div>
@@ -558,43 +741,14 @@ function PayoutsPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex flex-col items-end">
+                          {/* Total Amount (including platform fee) */}
                           <p className="text-sm font-semibold text-primary">
-                            {formatCurrency(totalAmount, 2, contract?.currency)}
+                            {formatCurrency(
+                              totalAmountWithFee,
+                              2,
+                              contract?.currency,
+                            )}
                           </p>
-                          {earnings && totalAmount > 0 && (
-                            <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                              {earnings.earningsFlatFee > 0 && (
-                                <div>
-                                  Base:{" "}
-                                  {formatCurrency(
-                                    earnings.earningsFlatFee,
-                                    2,
-                                    contract?.currency,
-                                  )}
-                                </div>
-                              )}
-                              {earnings.earningsPerVideoBonus > 0 && (
-                                <div>
-                                  Video bonus:{" "}
-                                  {formatCurrency(
-                                    earnings.earningsPerVideoBonus,
-                                    2,
-                                    contract?.currency,
-                                  )}
-                                </div>
-                              )}
-                              {earnings.earningsCPM > 0 && (
-                                <div>
-                                  CPM:{" "}
-                                  {formatCurrency(
-                                    earnings.earningsCPM,
-                                    2,
-                                    contract?.currency,
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4 text-center">
@@ -606,7 +760,11 @@ function PayoutsPage() {
                                 ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400"
                                 : paymentStatus === "awaiting-invoice"
                                   ? "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400"
-                                  : "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400"
+                                  : paymentStatus === "awaiting-cutoff-period"
+                                    ? "bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400"
+                                    : paymentStatus === "missing-payment-info"
+                                      ? "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400"
+                                      : "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400"
                           }`}
                         >
                           {paymentStatus === "paid"
@@ -615,7 +773,11 @@ function PayoutsPage() {
                               ? "Ready to pay"
                               : paymentStatus === "awaiting-invoice"
                                 ? "Awaiting invoice"
-                                : "No payment needed"}
+                                : paymentStatus === "awaiting-cutoff-period"
+                                  ? "Awaiting cutoff period"
+                                  : paymentStatus === "missing-payment-info"
+                                    ? "Missing payment info"
+                                    : "No payment needed"}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-center">
@@ -665,6 +827,14 @@ function PayoutsPage() {
                           <span className="text-sm text-muted-foreground">
                             Waiting for creator invoice
                           </span>
+                        ) : paymentStatus === "awaiting-cutoff-period" ? (
+                          <span className="text-sm text-muted-foreground">
+                            Waiting for cutoff period to end
+                          </span>
+                        ) : paymentStatus === "missing-payment-info" ? (
+                          <span className="text-sm text-red-600 dark:text-red-400">
+                            Creator missing payment info
+                          </span>
                         ) : (
                           <span className="text-sm text-muted-foreground">
                             No action needed
@@ -676,7 +846,7 @@ function PayoutsPage() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center">
+                  <td colSpan={9} className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center space-y-2">
                       <p className="text-sm text-muted-foreground">
                         No contracts found matching the current filters.
@@ -693,225 +863,139 @@ function PayoutsPage() {
         </div>
       </Card>
 
-      {contracts.length > 0 && (
-        <div className="flex justify-end items-center text-sm text-muted-foreground">
-          <p>
-            Total amount due:{" "}
-            {contracts.length > 0 && contracts[0]?.currency
-              ? formatCurrency(
-                  contracts.reduce(
-                    (sum, contract) =>
-                      sum + calculateTotalEarnings(contract?.earnings),
-                    0,
-                  ),
-                  2,
-                  contracts[0].currency,
-                )
-              : formatCurrency(
-                  contracts.reduce(
-                    (sum, contract) =>
-                      sum + calculateTotalEarnings(contract?.earnings),
-                    0,
-                  ),
-                  2,
-                  "usd",
-                )}
-          </p>
-        </div>
-      )}
-
       {/* Payment Modal */}
-      <Dialog open={isPaymentModalOpen} onOpenChange={closeModal}>
-        <DialogContent className="sm:max-w-md max-h-[80vh] flex flex-col">
-          <DialogHeader className="flex-shrink-0">
-            <DialogTitle>Record Payment</DialogTitle>
-            <DialogDescription>
-              Upload payment receipt and record when the invoice was paid.
-            </DialogDescription>
-          </DialogHeader>
+      <PaymentModal
+        isOpen={isPaymentModalOpen}
+        onClose={closeModal}
+        selectedContract={selectedContract}
+        paymentDate={paymentDate}
+        setPaymentDate={setPaymentDate}
+        paymentAmount={paymentAmount}
+        setPaymentAmount={setPaymentAmount}
+        receiptMode={receiptMode}
+        setReceiptMode={setReceiptMode}
+        receiptFile={receiptFile}
+        receiptUrl={receiptUrl}
+        setReceiptUrl={setReceiptUrl}
+        isUploading={isUploading}
+        onSubmitPayment={handleSubmitPayment}
+        onFileChange={handleFileChange}
+        fileInputRef={fileInputRef}
+        minDate={
+          selectedContract
+            ? new Date(
+                endedContracts?.find(
+                  (c) => c?._id === selectedContract.contractId,
+                )?.startDate || Date.now(),
+              )
+                .toISOString()
+                .split("T")[0]
+            : undefined
+        }
+      />
 
-          {selectedContract && (
-            <div className="space-y-4 overflow-y-auto flex-1 px-1 scrollbar-hide">
-              <div className="bg-muted/50 p-4 rounded-lg space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    Creator:
-                  </span>
-                  <span className="text-sm font-medium">
-                    {selectedContract.creatorName}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    Campaign:
-                  </span>
-                  <span className="text-sm font-medium">
-                    {selectedContract.campaignName}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    Calculated Amount:
-                  </span>
-                  <span className="text-sm font-medium">
-                    {formatCurrency(
-                      selectedContract.calculatedAmount,
-                      2,
-                      selectedContract.currency,
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="payment-date">Payment Date</Label>
-                <Input
-                  id="payment-date"
-                  type="date"
-                  value={paymentDate}
-                  onChange={(e) => setPaymentDate(e.target.value)}
-                  min={
-                    selectedContract
-                      ? new Date(
-                          endedContracts?.find(
-                            (c) => c?._id === selectedContract.contractId,
-                          )?.startDate || Date.now(),
-                        )
-                          .toISOString()
-                          .split("T")[0]
-                      : undefined
-                  }
-                  max={new Date().toISOString().split("T")[0]}
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Payment date must be between the contract start date and today
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="payment-amount">
-                  Amount Paid ({selectedContract.currency.toUpperCase()})
-                </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                    {getCurrencySymbol(selectedContract.currency)}
-                  </span>
-                  <Input
-                    id="payment-amount"
-                    type="text"
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                    placeholder="0.00"
-                    className="pl-8"
-                    required
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Enter the actual amount you paid (can be different from
-                  calculated amount)
-                </p>
-              </div>
-
-              {/* Receipt Mode Toggle */}
-              <div className="space-y-2">
-                <Label>Receipt</Label>
-                <div className="flex rounded-lg border border-input p-1">
-                  <button
-                    type="button"
-                    className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                      receiptMode === "file"
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                    onClick={() => setReceiptMode("file")}
-                  >
-                    <Upload className="h-4 w-4 mr-2 inline" />
-                    Upload File
-                  </button>
-                  <button
-                    type="button"
-                    className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                      receiptMode === "url"
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                    onClick={() => setReceiptMode("url")}
-                  >
-                    <Link className="h-4 w-4 mr-2 inline" />
-                    Receipt URL
-                  </button>
-                </div>
-              </div>
-
-              {receiptMode === "file" ? (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={handleFileChange}
-                      className="flex-1"
-                    />
-                    {receiptFile && (
-                      <div className="flex items-center gap-1 text-sm text-green-600">
-                        <Upload className="h-4 w-4" />
-                        {receiptFile.name}
-                      </div>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Upload an image or PDF of the payment receipt
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
-                    <Link className="h-4 w-4 text-muted-foreground" />
-                    <input
-                      type="url"
-                      value={receiptUrl}
-                      onChange={(e) => setReceiptUrl(e.target.value)}
-                      placeholder="https://example.com/receipt.pdf"
-                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Provide a URL to the payment receipt
-                  </p>
-                </div>
-              )}
-            </div>
+      {/* Pay All Modal */}
+      <PayAllModal
+        isOpen={isPayAllModalOpen}
+        onClose={closePayAllModal}
+        selectedContracts={selectedContracts}
+        selectedContractsList={contracts
+          .filter(
+            (contract): contract is NonNullable<typeof contract> =>
+              contract !== null && selectedContracts.has(contract._id),
+          )
+          .map((contract) => ({
+            _id: contract._id,
+            creator: contract.creator,
+            campaign: contract.campaign,
+            currency: contract.currency,
+            earnings: contract.earnings,
+            creatorAmount: calculateCreatorAmount(contract.earnings),
+            platformFee: calculatePlatformFee(contract.earnings),
+            totalAmountWithFee: calculateTotalAmountWithPlatformFee(
+              contract.earnings,
+            ),
+          }))}
+        totalAmount={contracts
+          .filter((contract) => contract && selectedContracts.has(contract._id))
+          .reduce(
+            (sum, contract) =>
+              sum + calculateTotalAmountWithPlatformFee(contract?.earnings),
+            0,
           )}
+        currency={
+          (contracts.find(
+            (contract) => contract && selectedContracts.has(contract._id),
+          )?.currency as "usd" | "eur" | "gbp") || "usd"
+        }
+        onPayAll={async () => {
+          try {
+            setIsProcessingPayments(true);
+            const contractsToProcess = Array.from(selectedContracts);
+            let successCount = 0;
+            let errorCount = 0;
+            const errors: string[] = [];
 
-          <DialogFooter className="flex gap-2 flex-shrink-0 mt-4">
-            <Button variant="outline" onClick={closeModal}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSubmitPayment}
-              disabled={
-                !paymentDate ||
-                !paymentAmount ||
-                parseCurrencyInput(paymentAmount || "0") <= 0 ||
-                isUploading ||
-                (receiptMode === "file" && !receiptFile) ||
-                (receiptMode === "url" && !receiptUrl.trim())
+            toast({
+              title: "Processing payments",
+              description: `Starting payment process for ${contractsToProcess.length} contracts...`,
+            });
+
+            // Process payments sequentially to avoid overwhelming the system
+            for (const contractId of contractsToProcess) {
+              try {
+                await makePaymentAction({ contractId });
+                successCount++;
+              } catch (error) {
+                errorCount++;
+                const errorMessage =
+                  error instanceof ConvexError ? error.data : "Unknown error";
+                errors.push(`Contract ${contractId}: ${errorMessage}`);
+                console.error(
+                  `Error processing payment for contract ${contractId}:`,
+                  error,
+                );
               }
-            >
-              {isUploading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  {receiptMode === "file" ? "Uploading..." : "Recording..."}
-                </>
-              ) : (
-                "Record Payment"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            }
+
+            // Clear selections and close modal
+            setSelectedContracts(new Set());
+            closePayAllModal();
+
+            // Show final result
+            if (successCount > 0 && errorCount === 0) {
+              toast({
+                title: "All payments processed successfully",
+                description: `${successCount} payment${successCount !== 1 ? "s" : ""} completed successfully.`,
+              });
+            } else if (successCount > 0 && errorCount > 0) {
+              toast({
+                title: "Partial success",
+                description: `${successCount} payment${successCount !== 1 ? "s" : ""} succeeded, ${errorCount} failed. Check console for details.`,
+                variant: "destructive",
+              });
+            } else {
+              toast({
+                title: "Payment processing failed",
+                description: `All ${errorCount} payment${errorCount !== 1 ? "s" : ""} failed. ${errors[0] || "Check console for details."}`,
+                variant: "destructive",
+              });
+            }
+          } catch (error) {
+            console.error("Error in batch payment processing:", error);
+            toast({
+              title: "Error processing payments",
+              description:
+                "An unexpected error occurred while processing payments.",
+              variant: "destructive",
+            });
+            closePayAllModal();
+          } finally {
+            setIsProcessingPayments(false);
+          }
+        }}
+        isProcessing={isProcessingPayments}
+      />
     </div>
   );
 }

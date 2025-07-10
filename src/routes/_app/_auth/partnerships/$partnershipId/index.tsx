@@ -1626,7 +1626,7 @@ function PartnershipDetails() {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Please include your payment details (bank account, PayPal email,
+                Please include your payment details (bank account, card, email,
                 etc.) in your invoice.
               </p>
             </div>

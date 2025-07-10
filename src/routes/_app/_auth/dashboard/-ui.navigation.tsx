@@ -27,13 +27,11 @@ import { cn, useSignOut } from "@/utils/misc";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, usePaginatedQuery } from "convex/react";
 
-import { Route as BillingSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.billing";
 import { Button } from "@/components/ui/button";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Logo } from "@/components/ui/logo";
-import { PLANS } from "@cvx/schema";
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { Route as PayoutsRoute } from "@/routes/_app/_auth/dashboard/_layout.payouts";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
@@ -257,23 +255,6 @@ export function Navigation({ user }: { user: User }) {
                     </p>
                   </div>
                 </DropdownMenuItem>
-              )}
-
-              {user.subscription?.planKey === PLANS.FREE && (
-                <>
-                  <DropdownMenuSeparator className="mx-0 my-2" />
-                  <DropdownMenuItem className="p-0 focus:bg-transparent">
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      onClick={() =>
-                        navigate({ to: BillingSettingsRoute.fullPath })
-                      }
-                    >
-                      Upgrade to PRO
-                    </Button>
-                  </DropdownMenuItem>
-                </>
               )}
             </DropdownMenuContent>
           </DropdownMenu>

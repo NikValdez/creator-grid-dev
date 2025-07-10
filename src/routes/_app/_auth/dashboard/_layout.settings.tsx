@@ -5,6 +5,7 @@ import {
   useMatchRoute,
 } from "@tanstack/react-router";
 
+import { Route as BillingSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.billing";
 import { Route as CreatorInvitesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.creator-invites";
 import { Route as InvitesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.invites";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
@@ -29,6 +30,7 @@ export default function DashboardSettingsLayout() {
   const isCreatorInvitesPath = matchRoute({
     to: CreatorInvitesSettingsRoute.fullPath,
   });
+  const isBillingPath = matchRoute({ to: BillingSettingsRoute.fullPath });
   // Only fetch invites if we have an appId
   const { data: pendingInvites } = useQuery(
     convexQuery(api.invites.getAppFounderInvitesForUser, {}),
@@ -83,6 +85,21 @@ export default function DashboardSettingsLayout() {
               </span>
             </Link>
           )}
+          <Link
+            to={BillingSettingsRoute.fullPath}
+            className={cn(
+              `${buttonVariants({ variant: "ghost" })} ${isBillingPath && "bg-primary/5"}`,
+              "justify-start rounded-md",
+            )}
+          >
+            <span
+              className={cn(
+                `text-sm text-primary/80 ${isBillingPath && "font-medium text-primary"}`,
+              )}
+            >
+              Billing
+            </span>
+          </Link>
 
           {appId && hasPendingInvites && (
             <Link

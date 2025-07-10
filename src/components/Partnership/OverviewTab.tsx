@@ -19,6 +19,7 @@ import { formatCurrency, formatDate } from "@/utils/format";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useStripeConnectAccount } from "@/hooks";
 
 interface OverviewTabProps {
   contract: {
@@ -125,6 +126,51 @@ export default function OverviewTab({
   formatRevisionDate,
 }: OverviewTabProps) {
   const navigate = useNavigate();
+  const {
+    account,
+    hasAccount,
+    isLoading: isLoadingStripeAccount,
+    isChecked: stripeAccountChecked,
+    checkStripeConnectAccount,
+  } = useStripeConnectAccount();
+
+  const handleInvoiceUploadClick = async () => {
+    if (!user?._id) {
+      toast({
+        title: "Authentication required",
+        description: "Please log in to upload an invoice",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const result = await checkStripeConnectAccount();
+
+      if (!result.hasAccount) {
+        toast({
+          title: "Stripe Connect account required",
+          description:
+            "Please set up your Stripe Connect account in the billing settings before uploading an invoice.",
+          variant: "destructive",
+        });
+        // Redirect to billing page
+        navigate({ to: "/dashboard/settings/billing" });
+        return;
+      }
+
+      // If they have a Stripe Connect account, open the invoice dialog
+      setShowInvoiceUploadDialog(true);
+    } catch (error) {
+      console.error("Error checking Stripe Connect account:", error);
+      toast({
+        title: "Error checking payment setup",
+        description:
+          "There was an error checking your payment information. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -477,12 +523,60 @@ export default function OverviewTab({
                             request payment. Once uploaded, the company will be
                             notified and can process your payment.
                           </p>
+
+                          {/* Show payment method info if checked and has methods */}
+                          {stripeAccountChecked && hasAccount && (
+                            <div className="bg-green-50 dark:bg-green-950/20 p-3 rounded-md">
+                              <div className="flex items-center gap-2 text-green-700 dark:text-green-300 mb-2">
+                                <CheckCircle className="h-4 w-4" />
+                                <span className="text-xs font-medium">
+                                  Stripe Connect Account Ready
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <div className="w-6 h-4 bg-blue-600 rounded text-white text-xs flex items-center justify-center font-bold">
+                                  SC
+                                </div>
+                                <span className="text-xs text-green-700 dark:text-green-300">
+                                  {account?.business_profile?.name ||
+                                    "Stripe Connect Account"}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Show payment method warning if checked and no methods */}
+                          {stripeAccountChecked && !hasAccount && (
+                            <div className="bg-amber-50 dark:bg-amber-950/20 p-3 rounded-md">
+                              <p className="text-xs text-amber-800 dark:text-amber-200">
+                                ⚠️ You need to set up a Stripe Connect account
+                                before uploading an invoice.
+                              </p>
+                              <Link
+                                to="/dashboard/settings/billing"
+                                className="text-xs text-amber-600 hover:text-amber-800 underline mt-1 inline-block"
+                              >
+                                Set Up Stripe Connect Account
+                              </Link>
+                            </div>
+                          )}
+
                           <Button
-                            onClick={() => setShowInvoiceUploadDialog(true)}
+                            onClick={handleInvoiceUploadClick}
                             className="w-full"
+                            disabled={isLoadingStripeAccount}
                           >
-                            <Receipt className="h-4 w-4 mr-2" />
-                            Upload Invoice
+                            {isLoadingStripeAccount ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Checking...
+                              </>
+                            ) : (
+                              <>
+                                <Receipt className="h-4 w-4 mr-2" />
+                                Upload Invoice
+                              </>
+                            )}
                           </Button>
                         </div>
                       ) : (
@@ -533,7 +627,7 @@ export default function OverviewTab({
                       <p className="text-sm text-blue-800 dark:text-blue-200">
                         <strong>Invoice Required:</strong>{" "}
                         {creatorId
-                          ? "You need to upload your invoice with payment details (bank account, PayPal, etc.) before payment can be processed."
+                          ? "You need to upload your invoice with payment details before payment can be processed. Make sure you have a Stripe Connect account set up in your billing settings so the founder can pay you directly."
                           : "The creator needs to upload their invoice with payment details before you can process payment."}
                       </p>
                     ) : creatorId ? (

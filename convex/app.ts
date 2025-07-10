@@ -1,4 +1,3 @@
-import { PLANS, currencyValidator } from "@cvx/schema";
 import { mutation, query } from "@cvx/_generated/server";
 
 import { Doc } from "./_generated/dataModel";
@@ -15,12 +14,8 @@ export const getCurrentUser = query({
     if (!userId) {
       return;
     }
-    const [user, subscription, creator] = await Promise.all([
+    const [user, creator] = await Promise.all([
       ctx.db.get(userId),
-      ctx.db
-        .query("subscriptions")
-        .withIndex("userId", (q) => q.eq("userId", userId))
-        .unique(),
       ctx.db
         .query("creators")
         .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -75,9 +70,7 @@ export const getCurrentUser = query({
     if (!user) {
       return;
     }
-    const plan = subscription?.planId
-      ? await ctx.db.get(subscription.planId)
-      : undefined;
+
     const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
       ...user,
     });
@@ -90,13 +83,6 @@ export const getCurrentUser = query({
       appsList: appsList.filter(
         (app): app is NonNullable<typeof app> => app !== null,
       ),
-      subscription:
-        subscription && plan
-          ? {
-              ...subscription,
-              planKey: plan.key,
-            }
-          : undefined,
     };
   },
 });
@@ -111,33 +97,6 @@ export const updateName = mutation({
       return;
     }
     await ctx.db.patch(userId, { name: args.name });
-  },
-});
-
-export const completeOnboarding = mutation({
-  args: {
-    currency: currencyValidator,
-  },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      return;
-    }
-    const user = await ctx.db.get(userId);
-    if (!user) {
-      return;
-    }
-    if (user.customerId) {
-      return;
-    }
-    await ctx.scheduler.runAfter(
-      0,
-      internal.stripe.PREAUTH_createStripeCustomer,
-      {
-        currency: args.currency,
-        userId,
-      },
-    );
   },
 });
 
@@ -176,28 +135,6 @@ export const removeUserImage = mutation({
   },
 });
 
-export const getActivePlans = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      return;
-    }
-    const [free, pro] = await asyncMap(
-      [PLANS.FREE, PLANS.PRO] as const,
-      (key) =>
-        ctx.db
-          .query("plans")
-          .withIndex("key", (q) => q.eq("key", key))
-          .unique(),
-    );
-    if (!free || !pro) {
-      throw new Error("Plan not found");
-    }
-    return { free, pro };
-  },
-});
-
 export const deleteCurrentUserAccount = mutation({
   args: {},
   handler: async (ctx) => {
@@ -208,19 +145,6 @@ export const deleteCurrentUserAccount = mutation({
     const user = await ctx.db.get(userId);
     if (!user) {
       throw new Error("User not found");
-    }
-    const subscription = await ctx.db
-      .query("subscriptions")
-      .withIndex("userId", (q) => q.eq("userId", userId))
-      .unique();
-    if (!subscription) {
-      console.error("No subscription found");
-    } else {
-      await ctx.db.delete(subscription._id);
-      await ctx.scheduler.runAfter(
-        0,
-        internal.stripe.cancelCurrentUserSubscriptions,
-      );
     }
 
     const creator = await ctx.db

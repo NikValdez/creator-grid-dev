@@ -17,36 +17,6 @@ export const currencyValidator = v.union(
 );
 export type Currency = Infer<typeof currencyValidator>;
 
-export const INTERVALS = {
-  MONTH: "month",
-  YEAR: "year",
-} as const;
-export const intervalValidator = v.union(
-  v.literal(INTERVALS.MONTH),
-  v.literal(INTERVALS.YEAR),
-);
-export type Interval = Infer<typeof intervalValidator>;
-
-export const PLANS = {
-  FREE: "free",
-  PRO: "pro",
-} as const;
-export const planKeyValidator = v.union(
-  v.literal(PLANS.FREE),
-  v.literal(PLANS.PRO),
-);
-export type PlanKey = Infer<typeof planKeyValidator>;
-
-const priceValidator = v.object({
-  stripeId: v.string(),
-  amount: v.number(),
-});
-const pricesValidator = v.object({
-  [CURRENCIES.USD]: priceValidator,
-  [CURRENCIES.EUR]: priceValidator,
-  [CURRENCIES.GBP]: priceValidator,
-});
-
 export const appFields = {
   name: v.string(),
   description: v.string(),
@@ -71,7 +41,7 @@ export const userFields = {
   phone: v.optional(v.string()),
   phoneVerificationTime: v.optional(v.number()),
   isAnonymous: v.optional(v.boolean()),
-  customerId: v.optional(v.string()),
+  customerId: v.optional(v.string()), // STRIPE CUSTOMER ID
 };
 
 const schema = defineSchema({
@@ -414,8 +384,12 @@ const schema = defineSchema({
 
     // Earnings
     earnings: v.optional(v.number()),
-    // to be removed
-    isPaid: v.optional(v.boolean()),
+
+    // this is for challenge campaigns mainly for now
+    creatorInvoice: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
+    paidAmount: v.optional(v.number()),
+    paymentDate: v.optional(v.number()),
+    paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
 
     // Cronjob tracking
     lastUpdated: v.optional(v.number()),
@@ -637,35 +611,10 @@ const schema = defineSchema({
     audienceAnalysis: v.optional(v.string()),
   }).index("byHandle", ["handle"]),
 
-  // All stripe related tables are not currently used
-  // and are mainly there in case we want to add payments
-  // to the app in the future
-  plans: defineTable({
-    key: planKeyValidator,
-    stripeId: v.string(),
-    name: v.string(),
-    description: v.string(),
-    prices: v.object({
-      [INTERVALS.MONTH]: pricesValidator,
-      [INTERVALS.YEAR]: pricesValidator,
-    }),
-  })
-    .index("key", ["key"])
-    .index("stripeId", ["stripeId"]),
-  subscriptions: defineTable({
-    userId: v.id("users"),
-    planId: v.id("plans"),
-    priceStripeId: v.string(),
-    stripeId: v.string(),
-    currency: currencyValidator,
-    interval: intervalValidator,
-    status: v.string(),
-    currentPeriodStart: v.number(),
-    currentPeriodEnd: v.number(),
-    cancelAtPeriodEnd: v.boolean(),
-  })
-    .index("userId", ["userId"])
-    .index("stripeId", ["stripeId"]),
+  stripeConnectAccounts: defineTable({
+    creatorId: v.id("creators"),
+    accountId: v.string(),
+  }).index("byCreatorId", ["creatorId"]),
 });
 
 export default schema;
