@@ -461,6 +461,12 @@ const schema = defineSchema({
 
   apps: defineTable(appFields),
 
+  appCompetitorVideos: defineTable({
+    campaignIds: v.array(v.id("campaigns")), // the campaigns that this video should be shown in
+    appId: v.id("apps"),
+    videoUrl: v.string(),
+  }).index("by_app", ["appId"]),
+
   // Junction table for founders and the apps they own
   appFounders: defineTable({
     userId: v.id("users"),

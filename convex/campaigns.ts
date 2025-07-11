@@ -68,6 +68,39 @@ export const getCampaign = query({
   },
 });
 
+export const getAllCampaigns = query({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const app = await ctx.db.get(args.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", user).eq("appId", app._id),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    return await ctx.db
+      .query("campaigns")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+  },
+});
+
 export const getCampaigns = query({
   args: {
     appId: v.id("apps"),

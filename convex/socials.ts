@@ -4,6 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { action, internalAction } from "./_generated/server";
 
 import { ApifyClient } from "apify-client";
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
 export const saveInstagramAccessToken = internalAction({
@@ -1030,5 +1031,115 @@ export const getAllYoutubePosts = internalAction({
       id: video.snippet.resourceId.videoId,
       url: `https://www.youtube.com/watch?v=${video.snippet.resourceId.videoId}`,
     }));
+  },
+});
+
+type TTProfileVideo = {
+  id: string;
+  text: string;
+  textLanguage: string;
+  createTime: number;
+  createTimeISO: string;
+  isAd: boolean;
+  authorMeta: {
+    id: string;
+    name: string;
+    profileUrl: string;
+    nickName: string;
+    verified: boolean;
+    signature: string;
+    bioLink: string | null;
+    originalAvatarUrl: string;
+    avatar: string;
+    commerceUserInfo: {
+      commerceUser: boolean;
+    };
+    privateAccount: boolean;
+    region: string;
+    roomId: string;
+    ttSeller: boolean;
+    following: number;
+    friends: number;
+    fans: number;
+    heart: number;
+    video: number;
+    digg: number;
+  };
+  musicMeta: {
+    musicName: string;
+    musicAuthor: string;
+    musicOriginal: boolean;
+    playUrl: string;
+    coverMediumUrl: string;
+    originalCoverMediumUrl: string;
+    musicId: string;
+  };
+  webVideoUrl: string;
+  mediaUrls: string[];
+  videoMeta: {
+    height: number;
+    width: number;
+    duration: number;
+    coverUrl: string;
+    originalCoverUrl: string;
+    definition: string;
+    format: string;
+  };
+  diggCount: number;
+  shareCount: number;
+  playCount: number;
+  collectCount: number;
+  commentCount: number;
+  mentions: string[];
+  detailedMentions: unknown[];
+  hashtags: Array<{
+    name: string;
+  }>;
+  effectStickers: unknown[];
+  isSlideshow: boolean;
+  isPinned: boolean;
+  isSponsored: boolean;
+  input: string;
+  fromProfileSection: string;
+};
+
+export const retrieveTTProfileVideos = action({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    console.log("UserId is making the request", userId);
+
+    const APIFY_API_KEY = process.env.APIFY_API_KEY;
+    if (!APIFY_API_KEY) {
+      throw new ConvexError("APIFY_API_KEY is not set");
+    }
+
+    const client = new ApifyClient({
+      token: APIFY_API_KEY,
+    });
+
+    const input = {
+      profiles: [args.handle],
+      resultsPerPage: 30,
+      profileScrapeSections: ["videos"],
+      profileSorting: "popular",
+      excludePinnedPosts: false,
+      shouldDownloadCovers: false,
+      shouldDownloadSlideshowImages: false,
+      shouldDownloadSubtitles: false,
+      shouldDownloadVideos: false,
+    };
+
+    const run = await client.actor("OtzYfK1ndEGdwWFKQ").call(input);
+    const { items } = await client.dataset(run.defaultDatasetId).listItems();
+
+    // Return the video items
+    return items.map((item) => item as TTProfileVideo);
   },
 });

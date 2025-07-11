@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, usePaginatedQuery } from "convex/react";
 
 import { Button } from "@/components/ui/button";
+import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout.competitors";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
@@ -50,6 +51,7 @@ export function Navigation({ user }: { user: User }) {
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
   const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
+  const isCompetitorsPath = matchRoute({ to: CompetitorsRoute.fullPath });
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsContentRef = useRef<HTMLDivElement>(null);
@@ -508,37 +510,23 @@ export function Navigation({ user }: { user: User }) {
             </div>
           )}
 
-          {/* <div
-          className={cn(
-            `flex h-12 items-center border-b-2`,
-            isSettingsPath ? "border-primary" : "border-transparent",
+          {appId && (
+            <div
+              className={cn(
+                `flex h-12 items-center border-b-2`,
+                isCompetitorsPath ? "border-primary" : "border-transparent",
+              )}
+            >
+              <Link
+                to={CompetitorsRoute.fullPath}
+                className={cn(
+                  `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                )}
+              >
+                Competitors
+              </Link>
+            </div>
           )}
-        >
-          <Link
-            to={SettingsRoute.fullPath}
-            className={cn(
-              `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-            )}
-          >
-            Settings
-          </Link>
-        </div> */}
-          {/* TODO: Uncomment billing settings when we integrate payments */}
-          {/* <div
-          className={cn(
-            `flex h-12 items-center border-b-2`,
-            isBillingPath ? "border-primary" : "border-transparent",
-          )}
-        >
-          <Link
-            to={BillingSettingsRoute.fullPath}
-            className={cn(
-              `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-            )}
-          >
-            Billing
-          </Link>
-        </div> */}
         </div>
       )}
     </nav>

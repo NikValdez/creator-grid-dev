@@ -222,3 +222,18 @@ export const deleteApp = mutation({
     await ctx.db.delete(args.appId);
   },
 });
+
+export const checkAppFounder = query({
+  args: {
+    userId: v.id("users"),
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", args.userId).eq("appId", args.appId),
+      )
+      .first();
+  },
+});
