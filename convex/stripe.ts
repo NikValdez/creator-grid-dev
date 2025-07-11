@@ -386,11 +386,11 @@ export const createStripeConnectAccount = action({
     const accountLink = await stripe.accountLinks.create({
       account: accountId,
       refresh_url:
-        process.env.NODE_ENV === "production"
+        process.env.NODE_ENVIRONMENT === "production"
           ? "https://odyssey.life/dashboard/settings/billing"
           : "http://localhost:5173/dashboard/settings/billing",
       return_url:
-        process.env.NODE_ENV === "production"
+        process.env.NODE_ENVIRONMENT === "production"
           ? "https://odyssey.life/dashboard/settings/billing"
           : "http://localhost:5173/dashboard/settings/billing",
       type: "account_onboarding",
