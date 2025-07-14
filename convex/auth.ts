@@ -362,5 +362,29 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         return undefined;
       }
     },
+    async afterUserCreatedOrUpdated(ctx, args) {
+      const user = await ctx.db.get(args.userId);
+      if (!user) return;
+
+      const creator = await ctx.db
+        .query("creators")
+        // @ts-expect-error - this is a bug in the type system
+        .withIndex("by_user", (q) => q.eq("userId", user._id))
+        .first();
+
+      const isFounder = await ctx.db
+        .query("appFounders")
+        // @ts-expect-error - this is a bug in the type system
+        .withIndex("by_user", (q) => q.eq("userId", user._id))
+        .first();
+
+      if (creator || isFounder) return;
+
+      // Set user as creator by default
+      await ctx.db.insert("creators", {
+        userId: args.userId,
+        isPublic: true,
+      });
+    },
   },
 });

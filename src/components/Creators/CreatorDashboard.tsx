@@ -33,10 +33,12 @@ import { ConvexError } from "convex/values";
 import { Route as DiscoverPartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
+import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import StatCard from "@/components/Generic/StatCard";
 import StatusBadge from "@/components/Generic/StatusBadge";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
@@ -49,10 +51,12 @@ const NewPostDialog = ({
   campaign,
   contract,
   refetchDashboardData,
+  user,
 }: {
   campaign: Partial<Doc<"campaigns">> | undefined;
   contract: Partial<Doc<"creatorContracts">> | undefined;
   refetchDashboardData: () => void;
+  user: User | null | undefined;
 }) => {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -61,6 +65,10 @@ const NewPostDialog = ({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadMode, setUploadMode] = useState<"url" | "video">("url");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Check if user has social accounts connected (same logic as navigation)
+  const hasSocials =
+    user?.creatorSocials && Object.keys(user.creatorSocials).length > 0;
 
   const createPost = useAction(api.videos.addPartnershipVideo);
   const [isLoading, setIsLoading] = useState(false);
@@ -201,6 +209,74 @@ const NewPostDialog = ({
         <Plus className="h-4 w-4" />
         Add New Post
       </button>
+    );
+  }
+
+  // Check if user has social accounts connected - if not, redirect to settings
+  if (!hasSocials) {
+    return (
+      <Dialog>
+        <DialogTrigger asChild>
+          <button
+            className={cn(
+              buttonVariants({ variant: "default" }),
+              "flex items-center gap-2",
+            )}
+          >
+            <Plus className="h-4 w-4" />
+            Add New Post
+          </button>
+        </DialogTrigger>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Connect Social Media Accounts</DialogTitle>
+            <DialogDescription>
+              You need to connect your social media accounts before you can add
+              posts. This helps us verify your content and track performance.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-4 flex flex-col gap-4 text-center">
+            <div className="rounded-lg border border-border bg-secondary/20 p-4">
+              <div className="mb-3">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
+                  <svg
+                    className="h-6 w-6 text-red-600 dark:text-red-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth="1.5"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <h3 className="text-sm font-medium text-primary">
+                No Social Accounts Connected
+              </h3>
+              <p className="mt-1 text-xs text-primary/60">
+                Connect your social media accounts to start creating posts and
+                tracking performance.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="mt-4">
+            <Button
+              onClick={() => {
+                navigate({ to: SettingsRoute.fullPath });
+              }}
+              className="w-full"
+            >
+              Go to Settings
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     );
   }
 
@@ -757,7 +833,11 @@ const TotalVideosCard = ({
   );
 };
 
-export default function CreatorDashboard() {
+export default function CreatorDashboard({
+  user,
+}: {
+  user: User | undefined | null;
+}) {
   const { data: creatorCampaigns } = useQuery(
     convexQuery(api.dashboard.getCreatorCampaigns, {}),
   );
@@ -951,6 +1031,7 @@ export default function CreatorDashboard() {
                 campaign={selectedCampaign?.campaign}
                 contract={selectedCampaign?.contract}
                 refetchDashboardData={refetchDashboardData}
+                user={user}
               />
             </div>
           </div>

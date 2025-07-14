@@ -60,7 +60,9 @@ function PublicCampaignView() {
       <div className="space-y-8">
         <div>
           <h2 className="text-2xl font-bold text-primary">
-            Partnership Opportunity
+            {campaign.type === "challenge"
+              ? "Join the Challenge"
+              : "Partnership Opportunity"}
           </h2>
           <p className="text-base text-primary/60">
             Partner with {campaign.app.name}
@@ -220,7 +222,9 @@ function PublicCampaignView() {
             })
           }
         >
-          Apply for Partnership
+          {campaign.type === "challenge"
+            ? "Enroll Now"
+            : "Apply for Partnership"}
         </Button>
       </div>
     </div>

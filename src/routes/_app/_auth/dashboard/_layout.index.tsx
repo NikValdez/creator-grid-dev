@@ -35,7 +35,7 @@ export default function Dashboard() {
   }, [user, creatorId]);
 
   return creatorId ? (
-    <CreatorDashboard />
+    <CreatorDashboard user={user} />
   ) : appId ? (
     <CampaignsList appId={appId} selectedCampaignId={campaignId} />
   ) : null;

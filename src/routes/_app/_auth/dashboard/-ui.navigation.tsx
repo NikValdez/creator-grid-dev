@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Bell,
+  Bug,
   Check,
   ChevronDown,
   ChevronUp,
@@ -421,6 +422,21 @@ export function Navigation({ user }: { user: User }) {
                   Language
                 </span>
                 <LanguageSwitcher />
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                className="group h-9 w-full cursor-pointer justify-between rounded-md px-2"
+                onClick={() => {
+                  window.open(
+                    "https://alluring-risk-07b.notion.site/20ef2a7c3bd78052914be46e88791688",
+                    "_blank",
+                  );
+                }}
+              >
+                <span className="text-sm text-primary/60 group-hover:text-primary group-focus:text-primary">
+                  Submit Bug
+                </span>
+                <Bug className="h-[18px] w-[18px] stroke-[1.5px] text-primary/60 group-hover:text-primary group-focus:text-primary" />
               </DropdownMenuItem>
 
               <DropdownMenuSeparator className="mx-0 my-2" />
