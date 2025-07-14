@@ -1,6 +1,5 @@
 import {
   AlertCircle,
-  CheckCircle,
   CreditCard,
   ExternalLink,
   Globe,
@@ -19,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Elements } from "@stripe/react-stripe-js";
 import { Label } from "@/components/ui/label";
 import Stripe from "stripe";
+import StripeConnectElements from "@/components/Settings/StripeConnectElements";
 import StripePaymentElement from "@/components/Settings/StripePaymentElement";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
@@ -379,54 +379,7 @@ export default function BillingSettings() {
                 </div>
               </div>
             </div>
-          ) : isConnectAccountComplete ? (
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-3 p-4 rounded-lg bg-green-50 border border-green-200">
-                <CheckCircle className="h-5 w-5 text-green-600" />
-                <div>
-                  <p className="font-medium text-green-800">
-                    Payment Account Active
-                  </p>
-                  <p className="text-sm text-green-600">
-                    Your payment account is set up and ready to receive
-                    earnings.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <div className="p-4 rounded-lg bg-muted">
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Account ID
-                  </p>
-                  <p className="text-sm font-mono">{connectAccount.id}</p>
-                </div>
-                <div className="p-4 rounded-lg bg-muted">
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Country
-                  </p>
-                  <p className="text-sm">
-                    {connectAccount.country?.toUpperCase()}
-                  </p>
-                </div>
-              </div>
-
-              <Button
-                variant="outline"
-                className="flex items-center gap-2 w-fit"
-                onClick={() => {
-                  // Link to Stripe Express dashboard
-                  window.open(
-                    `https://connect.stripe.com/express/oauth/authorize?stripe_user[email]=${user?.email}&redirect_uri=${encodeURIComponent(window.location.origin)}/dashboard/settings/billing&client_id=${import.meta.env.VITE_STRIPE_PUBLIC_KEY?.split("_")[1]}`,
-                    "_blank",
-                  );
-                }}
-              >
-                <ExternalLink className="h-4 w-4" />
-                Manage in Stripe Dashboard
-              </Button>
-            </div>
-          ) : (
+          ) : isConnectAccountComplete ? null : (
             <div className="flex flex-col items-center gap-6 py-8">
               <AlertCircle className="h-12 w-12 text-yellow-500" />
               <div className="text-center max-w-md">
@@ -485,6 +438,23 @@ export default function BillingSettings() {
             </div>
           )}
         </div>
+
+        {/* Add Connect Elements for complete accounts */}
+        {isConnectAccountComplete && (
+          <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-primary">
+                Account Management
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Manage your payment account, view notifications, payouts, and
+                payment history
+              </p>
+            </div>
+
+            <StripeConnectElements />
+          </div>
+        )}
       </div>
     );
   }

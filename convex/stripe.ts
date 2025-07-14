@@ -165,6 +165,91 @@ export const getCustomerSessionClientSecret = action({
   },
 });
 
+export const createConnectAccountSession = action({
+  args: {},
+  handler: async (ctx, _): Promise<string> => {
+    console.log("🔵 createConnectAccountSession: Starting...");
+
+    const userId = await getAuthUserId(ctx);
+    console.log("🔵 createConnectAccountSession: userId =", userId);
+
+    if (!userId) throw new ConvexError("User not authenticated");
+
+    const creator = await ctx.runQuery(
+      internal.creators.getCreatorInternalByUserId,
+      {
+        userId: userId,
+      },
+    );
+    console.log("🔵 createConnectAccountSession: creator =", creator?._id);
+
+    if (!creator) throw new ConvexError("Could not find creator");
+
+    const stripeConnectAccount = await ctx.runQuery(
+      internal.stripe.getStripeConnectAccountByCreatorId,
+      {
+        creatorId: creator._id,
+      },
+    );
+    console.log(
+      "🔵 createConnectAccountSession: stripeConnectAccount =",
+      stripeConnectAccount?.accountId,
+    );
+
+    if (!stripeConnectAccount)
+      throw new ConvexError("Stripe connect account not found");
+
+    console.log(
+      "🔵 createConnectAccountSession: Creating account session for account:",
+      stripeConnectAccount.accountId,
+    );
+
+    const accountSession = await stripe.accountSessions.create({
+      account: stripeConnectAccount.accountId,
+      components: {
+        notification_banner: {
+          enabled: true,
+        },
+        account_management: {
+          enabled: true,
+          features: {
+            external_account_collection: true,
+          },
+        },
+        payouts: {
+          enabled: true,
+          features: {
+            standard_payouts: true,
+            instant_payouts: true,
+            edit_payout_schedule: true,
+          },
+        },
+        payments: {
+          enabled: true,
+          features: {
+            refund_management: true,
+            dispute_management: true,
+            capture_payments: true,
+          },
+        },
+        balances: {
+          enabled: true,
+        },
+      },
+    });
+
+    console.log(
+      "🔵 createConnectAccountSession: Account session created successfully",
+    );
+    console.log(
+      "🔵 createConnectAccountSession: Client secret exists:",
+      !!accountSession.client_secret,
+    );
+
+    return accountSession.client_secret;
+  },
+});
+
 export const getCustomerPaymentMethods = action({
   args: {
     userId: v.id("users"),
