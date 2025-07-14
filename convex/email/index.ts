@@ -37,7 +37,7 @@ export async function sendEmail(options: SendEmailOptions) {
     throw new Error(`Resend - ${ERRORS.ENVS_NOT_INITIALIZED}`);
   }
 
-  const from = AUTH_EMAIL ?? "Odyssey <hello@odyssey.life>";
+  const from = AUTH_EMAIL ?? "CreatorGrid <team@updates.creatorgrid.io>";
   const email = { from, ...options };
 
   const response = await fetch("https://api.resend.com/emails", {

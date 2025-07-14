@@ -38,11 +38,11 @@ function Privacy() {
                 Introduction
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Odyssey is committed to protecting your privacy. This Privacy
-                Policy outlines the types of personal information we collect and
-                process, how we use it, and the steps we take to ensure your
-                personal information is handled appropriately while using our
-                services.
+                CreatorGrid is committed to protecting your privacy. This
+                Privacy Policy outlines the types of personal information we
+                collect and process, how we use it, and the steps we take to
+                ensure your personal information is handled appropriately while
+                using our services.
               </p>
             </section>
 
@@ -51,18 +51,18 @@ function Privacy() {
                 User Registration
               </h2>
               <p className="mt-4 text-muted-foreground">
-                When you register for Odyssey, we collect your primary account
-                information, which includes user ID, name, profile image, and
-                date joined, to enable the creation of your user profile and to
-                provide you with a personalized experience when the app is being
-                signed in for the first time, in the foreground. Registration is
-                facilitated through Apple Sign In for iOS devices. These
-                information are encrypted in transit and in Cloud Storage.
-                Lastly, Odyssey collects the device token to enable push
-                notifications using Segment. This is a key step to help us send
-                you important messages, such as maintenance events, as well as
-                personalised marketing promotions. You can unsubscribe from
-                those at any moment.
+                When you register for CreatorGrid, we collect your primary
+                account information, which includes user ID, name, profile
+                image, and date joined, to enable the creation of your user
+                profile and to provide you with a personalized experience when
+                the app is being signed in for the first time, in the
+                foreground. Registration is facilitated through Apple Sign In
+                for iOS devices. These information are encrypted in transit and
+                in Cloud Storage. Lastly, CreatorGrid collects the device token
+                to enable push notifications using Segment. This is a key step
+                to help us send you important messages, such as maintenance
+                events, as well as personalised marketing promotions. You can
+                unsubscribe from those at any moment.
               </p>
             </section>
 

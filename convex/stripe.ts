@@ -472,11 +472,11 @@ export const createStripeConnectAccount = action({
       account: accountId,
       refresh_url:
         process.env.NODE_ENVIRONMENT === "production"
-          ? "https://odyssey.life/dashboard/settings/billing"
+          ? "https://creatorgrid.io/dashboard/settings/billing"
           : "http://localhost:5173/dashboard/settings/billing",
       return_url:
         process.env.NODE_ENVIRONMENT === "production"
-          ? "https://odyssey.life/dashboard/settings/billing"
+          ? "https://creatorgrid.io/dashboard/settings/billing"
           : "http://localhost:5173/dashboard/settings/billing",
       type: "account_onboarding",
     });

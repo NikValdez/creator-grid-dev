@@ -157,6 +157,8 @@ type CreatorJoinedCampaignOptions = FounderInfoOptions & {
   contractId: Id<"creatorContracts">;
 };
 
+const LOGO_URL = "https://creatorgrid.io/assets/logo-iS7VNwFv.png";
+
 /**
  * New Application Template
  */
@@ -180,12 +182,7 @@ export function NewApplicationEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             {creatorName ?? "A new creator"} has applied to create content for{" "}
@@ -322,12 +319,7 @@ export function ContractStatusUpdateEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             {creatorName} has {status === "approved" ? "approved" : "rejected"}{" "}
@@ -464,12 +456,7 @@ export function NewVideoSubmissionEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             {creatorName} has submitted a new video for {appName}.
@@ -554,12 +541,7 @@ export function CreatorInviteEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Hello{creatorName ? ` ${creatorName}` : ""},
           </Text>
@@ -808,12 +790,7 @@ export function ChatNotificationEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             You have received a new message from {creatorName} regarding{" "}
@@ -886,12 +863,7 @@ export function TeamInviteEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Hello{inviteeName ? ` ${inviteeName}` : ""},
           </Text>
@@ -970,12 +942,7 @@ export function VideoSubmissionForReviewEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             {creatorName} has submitted a new video for review for {appName}: "
@@ -1053,12 +1020,7 @@ export function ContractCompletionEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             The partnership contract with {creatorName} for {appName} has
@@ -1151,12 +1113,7 @@ export function InvoiceUploadEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Great news! {creatorName} has uploaded their invoice for the{" "}
@@ -1233,12 +1190,7 @@ export function ContractFullySignedFounderEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Great news! Your formal contract with {creatorName} for {appName}{" "}
@@ -1299,12 +1251,7 @@ export function CreatorJoinedCampaignEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Great news! <strong>{creatorName}</strong> has joined your{" "}

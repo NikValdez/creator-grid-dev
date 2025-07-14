@@ -29,7 +29,7 @@ export const Route = createRootRouteWithContext<{
     const matchWithTitle = [...router.state.matches]
       .reverse()
       .find((d) => d.routeContext?.title);
-    const title = matchWithTitle?.routeContext.title || "Odyssey";
+    const title = matchWithTitle?.routeContext.title || "CreatorGrid";
 
     return (
       <>

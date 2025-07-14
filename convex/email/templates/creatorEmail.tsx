@@ -77,6 +77,8 @@ type ContractCompletedOptions = CreatorEmailOptions & {
   creatorName: string;
 };
 
+const LOGO_URL = "https://creatorgrid.io/assets/logo-iS7VNwFv.png";
+
 /**
  * Application Templates
  */
@@ -96,12 +98,7 @@ export function ApplicationApprovedEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Great news! Your application to create content for {appName} has
@@ -158,12 +155,7 @@ export function ApplicationRejectedEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Thank you for your interest in creating content for {appName}. After
@@ -223,12 +215,7 @@ export function PartnershipContractEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             A new partnership contract has been created for you with {appName}.
@@ -346,12 +333,7 @@ export function ChatNotificationEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             You have received a new message from {appName}.
@@ -428,7 +410,7 @@ export function VideoStatusUpdateEmail({
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
           <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
+            src={`https://creatorgrid.io/assets/logo-iS7VNwFv.png`}
             width="40"
             height="37"
             alt=""
@@ -517,12 +499,7 @@ export function PartnershipTerminationEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             We regret to inform you that your partnership with {appName} has
@@ -614,12 +591,7 @@ export function ContractCompletionEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Your partnership contract with {appName} has officially ended. Thank
@@ -703,12 +675,7 @@ export function InvoiceReminderEmail({ appName }: CreatorEmailOptions) {
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             The cutoff period for your {appName} partnership has ended and your
@@ -794,12 +761,7 @@ export function PaymentConfirmationEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             🎉 Great news! Your payment has been successfully processed for the{" "}
@@ -919,12 +881,7 @@ export function ContractReadyForSigningEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Great news! Your formal contract with {appName} has been signed by{" "}
@@ -976,12 +933,7 @@ export function ContractFullySignedEmail({
         }}
       >
         <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
-          <Img
-            src={`https://odyssey.life/assets/logo-iS7VNwFv.png`}
-            width="40"
-            height="37"
-            alt=""
-          />
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Congratulations! The formal contract between {appName} and{" "}

@@ -217,7 +217,7 @@ function Index() {
             </Link>
           </div>
           <div className="text-sm text-muted-foreground">
-            © {new Date().getFullYear()} Odyssey. All rights reserved.
+            © {new Date().getFullYear()} CreatorGrid. All rights reserved.
           </div>
         </div>
       </footer>

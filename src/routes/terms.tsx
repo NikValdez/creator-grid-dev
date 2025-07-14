@@ -40,8 +40,8 @@ function Terms() {
                 1. Acceptance of Terms
               </h2>
               <p className="mt-4 text-muted-foreground">
-                By accessing and using Odyssey's services, you agree to be bound
-                by these Terms of Service and all applicable laws and
+                By accessing and using CreatorGrid's services, you agree to be
+                bound by these Terms of Service and all applicable laws and
                 regulations. If you do not agree with any of these terms, you
                 are prohibited from using or accessing our services.
               </p>
@@ -52,10 +52,11 @@ function Terms() {
                 2. Description of Service
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Odyssey provides a platform connecting creators and brands for
-                content creation and collaboration opportunities. Our services
-                include but are not limited to creator residency programs, brand
-                partnerships, and content creation management tools.
+                CreatorGrid provides a platform connecting creators and brands
+                for content creation and collaboration opportunities. Our
+                services include but are not limited to creator residency
+                programs, brand partnerships, and content creation management
+                tools.
               </p>
             </section>
 
@@ -89,9 +90,9 @@ function Terms() {
               </h2>
               <p className="mt-4 text-muted-foreground">
                 Users retain their intellectual property rights to content they
-                create. By using our services, you grant Odyssey a non-exclusive
-                license to use, store, and display your content for the purpose
-                of providing and improving our services.
+                create. By using our services, you grant CreatorGrid a
+                non-exclusive license to use, store, and display your content
+                for the purpose of providing and improving our services.
               </p>
             </section>
 
@@ -124,7 +125,7 @@ function Terms() {
                 8. Limitation of Liability
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Odyssey shall not be liable for any indirect, incidental,
+                CreatorGrid shall not be liable for any indirect, incidental,
                 special, consequential, or punitive damages resulting from your
                 use or inability to use our services.
               </p>

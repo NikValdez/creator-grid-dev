@@ -20,9 +20,9 @@ export const ResendOTP = Email({
   }) {
     const resend = new ResendAPI(provider.apiKey);
     const { error } = await resend.emails.send({
-      from: AUTH_EMAIL ?? "Odyssey <onboarding@odyssey.life>",
+      from: AUTH_EMAIL ?? "CreatorGrid <team@updates.creatorgrid.io>",
       to: [email],
-      subject: `Sign in to Odyssey`,
+      subject: `Sign in to CreatorGrid`,
       react: VerificationCodeEmail({ code: token, expires }),
     });
 
@@ -47,9 +47,9 @@ export const ResendOTPPasswordReset = Email({
   }) {
     const resend = new ResendAPI(provider.apiKey);
     const { error } = await resend.emails.send({
-      from: AUTH_EMAIL ?? "Odyssey <onboarding@odyssey.life>",
+      from: AUTH_EMAIL ?? "CreatorGrid <team@updates.creatorgrid.io>",
       to: [email],
-      subject: `Reset your password for Odyssey`,
+      subject: `Reset your password for CreatorGrid`,
       react: VerificationCodeEmail({ code: token, expires }),
     });
 

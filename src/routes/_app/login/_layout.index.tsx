@@ -218,7 +218,9 @@ function LoginForm({
     <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
       <div className="mb-2 flex flex-col gap-2">
         <h3 className="text-center text-2xl font-medium text-primary">
-          {step === "signIn" ? "Continue to Odyssey" : "Create your account"}
+          {step === "signIn"
+            ? "Continue to CreatorGrid"
+            : "Create your account"}
         </h3>
         <p className="text-center text-base font-normal text-primary/60">
           {step === "signIn"
