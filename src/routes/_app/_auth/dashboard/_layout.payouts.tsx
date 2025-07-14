@@ -365,20 +365,14 @@ function PayoutsPage() {
 
   const handleDownloadReceipt = (contract: (typeof contracts)[0]) => {
     if (!contract) return;
-    if (!contract.paymentReceipt) return;
 
-    // Check if it's a storage ID (starts with convex storage pattern) or a URL
-    if (
-      typeof contract.paymentReceipt === "string" &&
-      contract.paymentReceipt.startsWith("http")
-    ) {
-      // It's a URL
-      window.open(contract.paymentReceipt, "_blank");
-    } else {
-      // It's a storage ID, we need to get the URL from Convex
-      // For now, we'll assume it's a URL format. In a real app, you'd use the Convex file URL API
-      window.open(contract.paymentReceipt, "_blank");
-    }
+    // Founders should see founder receipt, with fallback to creator receipt
+    const receiptUrl =
+      contract?.founderPaymentReceipt || contract?.paymentReceipt;
+
+    if (!receiptUrl) return;
+
+    window.open(receiptUrl, "_blank");
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -848,9 +848,11 @@ function PartnershipDetails() {
                   }
                   flatFeeTimePeriod={contractDetails.flatFee?.timePeriod}
                   cpmRateType={contractDetails.cpmRate?.type || "perVideo"}
-                  contractDurationDays={Math.abs(
-                    (contractDetails.endDate - contractDetails.startDate) /
-                      (1000 * 60 * 60 * 24),
+                  contractDurationDays={Math.ceil(
+                    Math.abs(
+                      (contractDetails.endDate - contractDetails.startDate) /
+                        (1000 * 60 * 60 * 24),
+                    ),
                   )}
                   requiredVideos={contractDetails.requiredVideos}
                 />
@@ -889,37 +891,25 @@ function PartnershipDetails() {
       );
     }
 
-    if (contract.status === "terminated" && creatorId) {
-      return (
-        <Card className="col-span-2">
-          <div className="flex flex-col items-center justify-center p-12 h-full">
-            <h2 className="text-lg font-medium text-primary">
-              Partnership Terminated
-            </h2>
-            <p className="mt-2 text-center text-sm text-primary/60">
-              This partnership has been terminated. Please contact the app owner
-              for more information.
-            </p>
-          </div>
-        </Card>
-      );
-    }
-
-    if (contract.status === "completed") {
+    if (contract.status === "completed" || contract.status === "terminated") {
       return (
         <div className="col-span-2 space-y-6">
           <Card>
-            <div className="flex items-center justify-between p-6">
+            <div className="flex flex-col justify-between p-6 gap-4">
               <div className="space-y-2">
                 <h2 className="text-lg font-medium text-primary">
-                  Partnership Expired
+                  Partnership{" "}
+                  {contract.status === "completed" ? "Ended" : "Terminated"}
                 </h2>
                 <p className="text-sm text-primary/60">
-                  This partnership has ended. View your historical performance
-                  below or contact the app owner to renew.
+                  {contract.status === "completed"
+                    ? "This partnership has ended. View your historical performance below or contact the app owner to renew."
+                    : "This partnership has been terminated. View your historical performance below or contact the app owner to renew."}
                 </p>
               </div>
-              <Button variant="outline">Contact to Renew</Button>
+              <Button variant="secondary" onClick={() => setIsChatOpen(true)}>
+                Contact to Renew
+              </Button>
             </div>
           </Card>
 
@@ -1258,9 +1248,11 @@ function PartnershipDetails() {
               }
               flatFeeTimePeriod={contractDetails.flatFee?.timePeriod}
               cpmRateType={contractDetails.cpmRate?.type || "perVideo"}
-              contractDurationDays={Math.abs(
-                (contractDetails.endDate - contractDetails.startDate) /
-                  (1000 * 60 * 60 * 24),
+              contractDurationDays={Math.ceil(
+                Math.abs(
+                  (contractDetails.endDate - contractDetails.startDate) /
+                    (1000 * 60 * 60 * 24),
+                ),
               )}
               requiredVideos={contractDetails.requiredVideos}
             />

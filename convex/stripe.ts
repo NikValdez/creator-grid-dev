@@ -1,6 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery } from "./_generated/server";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import {
+  action,
+  internalAction,
+  internalMutation,
+  internalQuery,
+} from "./_generated/server";
 import { api, internal } from "./_generated/api";
 
 import { ERRORS } from "~/errors";
@@ -55,6 +61,18 @@ export const PREAUTH_getUserById = internalQuery({
   },
   handler: async (ctx, args): Promise<Doc<"users"> | null> => {
     return ctx.db.get(args.userId);
+  },
+});
+
+export const getAppFoundersByAppId = internalQuery({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
   },
 });
 
@@ -487,6 +505,679 @@ export const createStripeConnectAccount = action({
 
 // Stripe - Payment
 
+export const generatePaymentInvoices = internalAction({
+  args: {
+    contractId: v.id("creatorContracts"),
+    founderUserId: v.id("users"),
+    amountToChargeFounder: v.number(),
+    amountToSendCreator: v.number(),
+    currency: currencyValidator,
+    paymentDate: v.number(),
+  },
+  handler: async (ctx, args) => {
+    // Get contract details
+    const contract = await ctx.runQuery(
+      internal.partnerships.getPartnershipInternal,
+      {
+        contractId: args.contractId,
+      },
+    );
+
+    if (!contract) throw new ConvexError("Contract not found");
+
+    // Get app details
+    const app = await ctx.runQuery(internal.apps.getAppInternal, {
+      appId: contract.appId,
+    });
+
+    if (!app) throw new ConvexError("App not found");
+
+    // Get campaign details
+    const campaign = await ctx.runQuery(
+      internal.campaigns.getCampaignInternal,
+      {
+        campaignId: contract.campaignId,
+      },
+    );
+
+    if (!campaign) throw new ConvexError("Campaign not found");
+
+    // Get creator details
+    const creator = await ctx.runQuery(
+      internal.creators.getCreatorInternalByCreatorId,
+      {
+        creatorId: contract.creatorId,
+      },
+    );
+
+    if (!creator) throw new ConvexError("Creator not found");
+
+    const creatorUser = await ctx.runQuery(
+      internal.stripe.PREAUTH_getUserById,
+      {
+        userId: creator.userId,
+      },
+    );
+
+    if (!creatorUser) throw new ConvexError("Creator user not found");
+
+    // Get app founders for founder invoice
+    const appFounders = await ctx.runQuery(
+      internal.stripe.getAppFoundersByAppId,
+      {
+        appId: contract.appId,
+      },
+    );
+
+    if (!appFounders || appFounders.length === 0) {
+      throw new ConvexError("App founders not found");
+    }
+
+    const founderUser = await ctx.runQuery(
+      internal.stripe.PREAUTH_getUserById,
+      {
+        userId: args.founderUserId,
+      },
+    );
+
+    if (!founderUser) throw new ConvexError("Founder user not found");
+
+    // Helper functions
+    const formatCurrency = (amount: number, currency: string) => {
+      const currencySymbols: Record<string, string> = {
+        usd: "$",
+        eur: "€",
+        gbp: "£",
+      };
+      return `${currencySymbols[currency] || "$"}${amount.toFixed(2)}`;
+    };
+
+    const formatDate = (timestamp: number) => {
+      return new Date(timestamp).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+    };
+
+    const generateInvoiceNumber = () => {
+      // Use Unix timestamp to ensure uniqueness (almost 0% chance of collision)
+      return args.paymentDate.toString();
+    };
+
+    const invoiceNumber = generateInvoiceNumber();
+
+    // Company logo temporarily disabled due to performance issues with large base64
+    const logoBase64 = null;
+
+    // Create Creator Invoice
+    const creatorPdfDoc = await PDFDocument.create();
+    const creatorPage = creatorPdfDoc.addPage([612, 792]); // US Letter size
+    const font = await creatorPdfDoc.embedFont(StandardFonts.Helvetica);
+    const boldFont = await creatorPdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+    // Embed logo if available
+    let logoImage;
+    if (logoBase64) {
+      try {
+        logoImage = await creatorPdfDoc.embedPng(logoBase64);
+      } catch (error) {
+        console.warn("Failed to embed logo:", error);
+      }
+    }
+
+    // Colors
+    const primaryColor = rgb(0.1, 0.1, 0.1); // Dark gray for text
+    const secondaryColor = rgb(0.5, 0.5, 0.5); // Light gray for secondary text
+    const accentColor = rgb(0.2, 0.4, 0.8); // Blue for accent
+    const successColor = rgb(0.1, 0.6, 0.1); // Green for money
+
+    // Header with company info
+    creatorPage.drawRectangle({
+      x: 0,
+      y: 720,
+      width: 612,
+      height: 72,
+      color: rgb(0.97, 0.97, 0.97),
+    });
+
+    // Draw logo if available
+    let logoWidth = 0;
+    if (logoImage) {
+      const logoHeight = 40;
+      logoWidth = (logoImage.width / logoImage.height) * logoHeight;
+      creatorPage.drawImage(logoImage, {
+        x: 50,
+        y: 745,
+        width: logoWidth,
+        height: logoHeight,
+      });
+    }
+
+    creatorPage.drawText("CreatorGrid", {
+      x: logoWidth ? 60 + logoWidth : 50,
+      y: 760,
+      size: 24,
+      font: boldFont,
+      color: accentColor,
+    });
+
+    creatorPage.drawText("Creator Payment Invoice", {
+      x: logoWidth ? 60 + logoWidth : 50,
+      y: 735,
+      size: 14,
+      font: font,
+      color: primaryColor,
+    });
+
+    // Invoice details in top right
+    creatorPage.drawText(`Invoice #${invoiceNumber}`, {
+      x: 450,
+      y: 760,
+      size: 12,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    creatorPage.drawText(formatDate(args.paymentDate), {
+      x: 450,
+      y: 742,
+      size: 11,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Payment to section
+    creatorPage.drawText("Payment To", {
+      x: 50,
+      y: 680,
+      size: 14,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    creatorPage.drawText(creatorUser.name || "Creator", {
+      x: 50,
+      y: 660,
+      size: 13,
+      font: font,
+      color: primaryColor,
+    });
+
+    creatorPage.drawText(creatorUser.email || "", {
+      x: 50,
+      y: 642,
+      size: 11,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Payment from section
+    creatorPage.drawText("Payment From", {
+      x: 320,
+      y: 680,
+      size: 14,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    creatorPage.drawText(app.name, {
+      x: 320,
+      y: 660,
+      size: 13,
+      font: font,
+      color: primaryColor,
+    });
+
+    creatorPage.drawText(founderUser.email || "", {
+      x: 320,
+      y: 642,
+      size: 11,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Divider line
+    creatorPage.drawLine({
+      start: { x: 50, y: 620 },
+      end: { x: 562, y: 620 },
+      thickness: 1,
+      color: rgb(0.9, 0.9, 0.9),
+    });
+
+    // Contract details section
+    creatorPage.drawText("Contract Details", {
+      x: 50,
+      y: 590,
+      size: 14,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    const contractDetails = [
+      `Campaign: ${campaign.name}`,
+      `Contract Period: ${formatDate(contract.startDate)} - ${formatDate(contract.endDate)}`,
+    ];
+
+    contractDetails.forEach((detail, index) => {
+      creatorPage.drawText(detail, {
+        x: 50,
+        y: 570 - index * 18,
+        size: 11,
+        font: font,
+        color: primaryColor,
+      });
+    });
+
+    // Payment summary box
+    creatorPage.drawRectangle({
+      x: 40,
+      y: 420,
+      width: 532,
+      height: 80,
+      color: rgb(0.98, 1, 0.98),
+      borderColor: successColor,
+      borderWidth: 1,
+    });
+
+    creatorPage.drawText("Amount Received", {
+      x: 60,
+      y: 480,
+      size: 16,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    creatorPage.drawText(
+      formatCurrency(args.amountToSendCreator, args.currency),
+      {
+        x: 60,
+        y: 450,
+        size: 28,
+        font: boldFont,
+        color: successColor,
+      },
+    );
+
+    creatorPage.drawText("Payment processed via Stripe Connect", {
+      x: 60,
+      y: 432,
+      size: 11,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Footer
+    creatorPage.drawRectangle({
+      x: 0,
+      y: 0,
+      width: 612,
+      height: 60,
+      color: rgb(0.97, 0.97, 0.97),
+    });
+
+    creatorPage.drawText("Questions? Contact us at admin@creatorgrid.io", {
+      x: 50,
+      y: 35,
+      size: 11,
+      font: font,
+      color: secondaryColor,
+    });
+
+    creatorPage.drawText("Powered by CreatorGrid", {
+      x: 50,
+      y: 20,
+      size: 10,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Generate Creator PDF
+    const creatorPdfBytes = await creatorPdfDoc.save();
+
+    // Create Founder Receipt
+    const founderPdfDoc = await PDFDocument.create();
+    const founderPage = founderPdfDoc.addPage([612, 792]);
+    const founderFont = await founderPdfDoc.embedFont(StandardFonts.Helvetica);
+    const founderBoldFont = await founderPdfDoc.embedFont(
+      StandardFonts.HelveticaBold,
+    );
+
+    // Embed logo for founder receipt
+    let founderLogoImage;
+    if (logoBase64) {
+      try {
+        founderLogoImage = await founderPdfDoc.embedPng(logoBase64);
+      } catch (error) {
+        console.warn("Failed to embed logo in founder receipt:", error);
+      }
+    }
+
+    // Header with company info
+    founderPage.drawRectangle({
+      x: 0,
+      y: 720,
+      width: 612,
+      height: 72,
+      color: rgb(0.97, 0.97, 0.97),
+    });
+
+    // Draw logo if available
+    let founderLogoWidth = 0;
+    if (founderLogoImage) {
+      const logoHeight = 40;
+      founderLogoWidth =
+        (founderLogoImage.width / founderLogoImage.height) * logoHeight;
+      founderPage.drawImage(founderLogoImage, {
+        x: 50,
+        y: 745,
+        width: founderLogoWidth,
+        height: logoHeight,
+      });
+    }
+
+    founderPage.drawText("CreatorGrid", {
+      x: founderLogoWidth ? 60 + founderLogoWidth : 50,
+      y: 760,
+      size: 24,
+      font: founderBoldFont,
+      color: accentColor,
+    });
+
+    founderPage.drawText("Payment Receipt", {
+      x: founderLogoWidth ? 60 + founderLogoWidth : 50,
+      y: 735,
+      size: 14,
+      font: founderFont,
+      color: primaryColor,
+    });
+
+    // Receipt details in top right
+    founderPage.drawText(`Receipt #${invoiceNumber}`, {
+      x: 450,
+      y: 760,
+      size: 12,
+      font: founderBoldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(formatDate(args.paymentDate), {
+      x: 450,
+      y: 742,
+      size: 11,
+      font: founderFont,
+      color: secondaryColor,
+    });
+
+    // Bill to section
+    founderPage.drawText("Paid By", {
+      x: 50,
+      y: 680,
+      size: 14,
+      font: founderBoldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(founderUser.name || "App Founder", {
+      x: 50,
+      y: 660,
+      size: 13,
+      font: founderFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(founderUser.email || "", {
+      x: 50,
+      y: 642,
+      size: 11,
+      font: founderFont,
+      color: secondaryColor,
+    });
+
+    // Service provider section
+    founderPage.drawText("Service Provider", {
+      x: 320,
+      y: 680,
+      size: 14,
+      font: founderBoldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(creatorUser.name || "Creator", {
+      x: 320,
+      y: 660,
+      size: 13,
+      font: founderFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(creatorUser.email || "", {
+      x: 320,
+      y: 642,
+      size: 11,
+      font: founderFont,
+      color: secondaryColor,
+    });
+
+    // Divider line
+    founderPage.drawLine({
+      start: { x: 50, y: 620 },
+      end: { x: 562, y: 620 },
+      thickness: 1,
+      color: rgb(0.9, 0.9, 0.9),
+    });
+
+    // Contract details section
+    founderPage.drawText("Payment Details", {
+      x: 50,
+      y: 590,
+      size: 14,
+      font: founderBoldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(`Campaign: ${campaign.name}`, {
+      x: 50,
+      y: 570,
+      size: 11,
+      font: founderFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(
+      `Contract Period: ${formatDate(contract.startDate)} - ${formatDate(contract.endDate)}`,
+      {
+        x: 50,
+        y: 552,
+        size: 11,
+        font: founderFont,
+        color: primaryColor,
+      },
+    );
+
+    // Payment breakdown table
+    founderPage.drawRectangle({
+      x: 50,
+      y: 480,
+      width: 512,
+      height: 20,
+      color: rgb(0.95, 0.95, 0.95),
+    });
+
+    founderPage.drawText("Description", {
+      x: 60,
+      y: 486,
+      size: 11,
+      font: founderBoldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText("Amount", {
+      x: 480,
+      y: 486,
+      size: 11,
+      font: founderBoldFont,
+      color: primaryColor,
+    });
+
+    // Payment rows
+    const paymentRows = [
+      {
+        description: "Creator Payment",
+        amount: formatCurrency(args.amountToSendCreator, args.currency),
+      },
+      {
+        description: "Platform Fee (20%)",
+        amount: formatCurrency(
+          args.amountToChargeFounder - args.amountToSendCreator,
+          args.currency,
+        ),
+      },
+    ];
+
+    paymentRows.forEach((row, index) => {
+      const y = 465 - index * 18;
+      founderPage.drawText(row.description, {
+        x: 60,
+        y: y,
+        size: 11,
+        font: founderFont,
+        color: primaryColor,
+      });
+
+      founderPage.drawText(row.amount, {
+        x: 480,
+        y: y,
+        size: 11,
+        font: founderFont,
+        color: primaryColor,
+      });
+    });
+
+    // Total line
+    founderPage.drawLine({
+      start: { x: 50, y: 425 },
+      end: { x: 562, y: 425 },
+      thickness: 1,
+      color: rgb(0.9, 0.9, 0.9),
+    });
+
+    // Total amount box
+    founderPage.drawRectangle({
+      x: 40,
+      y: 350,
+      width: 532,
+      height: 60,
+      color: rgb(1, 0.98, 0.98),
+      borderColor: rgb(0.8, 0.2, 0.2),
+      borderWidth: 1,
+    });
+
+    founderPage.drawText("Total Charged", {
+      x: 60,
+      y: 385,
+      size: 16,
+      font: founderBoldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(
+      formatCurrency(args.amountToChargeFounder, args.currency),
+      {
+        x: 60,
+        y: 360,
+        size: 24,
+        font: founderBoldFont,
+        color: rgb(0.8, 0.2, 0.2),
+      },
+    );
+
+    // Footer
+    founderPage.drawRectangle({
+      x: 0,
+      y: 0,
+      width: 612,
+      height: 80,
+      color: rgb(0.97, 0.97, 0.97),
+    });
+
+    founderPage.drawText("Payment processed through Stripe", {
+      x: 50,
+      y: 55,
+      size: 11,
+      font: founderFont,
+      color: secondaryColor,
+    });
+
+    founderPage.drawText(
+      "Platform fee includes payment processing and service charges",
+      {
+        x: 50,
+        y: 40,
+        size: 10,
+        font: founderFont,
+        color: secondaryColor,
+      },
+    );
+
+    founderPage.drawText("Questions? Contact us at admin@creatorgrid.io", {
+      x: 50,
+      y: 25,
+      size: 11,
+      font: founderFont,
+      color: secondaryColor,
+    });
+
+    founderPage.drawText("Powered by CreatorGrid", {
+      x: 50,
+      y: 10,
+      size: 10,
+      font: founderFont,
+      color: secondaryColor,
+    });
+
+    // Generate Founder PDF
+    const founderPdfBytes = await founderPdfDoc.save();
+
+    // Upload Creator Invoice
+    const creatorUploadUrl = await ctx.storage.generateUploadUrl();
+    const creatorUploadResponse = await fetch(creatorUploadUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/pdf",
+      },
+      body: creatorPdfBytes,
+    });
+
+    if (!creatorUploadResponse.ok) {
+      throw new ConvexError("Failed to upload creator invoice");
+    }
+
+    const { storageId: creatorInvoiceId } = await creatorUploadResponse.json();
+
+    // Upload Founder Invoice
+    const founderUploadUrl = await ctx.storage.generateUploadUrl();
+    const founderUploadResponse = await fetch(founderUploadUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/pdf",
+      },
+      body: founderPdfBytes,
+    });
+
+    if (!founderUploadResponse.ok) {
+      throw new ConvexError("Failed to upload founder invoice");
+    }
+
+    const { storageId: founderInvoiceId } = await founderUploadResponse.json();
+
+    return {
+      creatorInvoiceId,
+      founderInvoiceId,
+    };
+  },
+});
+
 export const makePayment = action({
   args: {
     contractId: v.id("creatorContracts"),
@@ -631,24 +1322,26 @@ export const makePayment = action({
 
       console.log(intent);
 
-      let receiptUrl = null;
-      if (intent.latest_charge) {
-        const charge = await stripe.charges.retrieve(
-          typeof intent.latest_charge === "string"
-            ? intent.latest_charge
-            : intent.latest_charge.id,
-        );
-        receiptUrl = charge.receipt_url;
-      }
-
       if (intent.status === "succeeded") {
+        // Generate invoices instead of using Stripe receipt
+        const invoices = await ctx.runAction(
+          internal.stripe.generatePaymentInvoices,
+          {
+            contractId: args.contractId,
+            founderUserId: founderId as Id<"users">,
+            amountToChargeFounder: amountToChargeFounder,
+            amountToSendCreator: amountToSendCreator,
+            currency: contract.currency,
+            paymentDate: Date.now(),
+          },
+        );
+
         await ctx.runMutation(api.payouts.payCreatorContract, {
           contractId: args.contractId,
           paidAmount: intent.amount / 100,
           paymentDate: Date.now(),
-          paymentReceipt:
-            receiptUrl ??
-            "https://user-images.githubusercontent.com/23213295/89734573-da222400-da54-11ea-9041-e3309abbd241.png",
+          paymentReceipt: invoices.creatorInvoiceId,
+          founderPaymentReceipt: invoices.founderInvoiceId,
         });
       }
 

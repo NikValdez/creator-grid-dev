@@ -276,7 +276,8 @@ const schema = defineSchema({
     creatorInvoice: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
     paidAmount: v.optional(v.number()),
     paymentDate: v.optional(v.number()),
-    paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file
+    paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file (creator)
+    founderPaymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))), // url or file (founder)
   })
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])

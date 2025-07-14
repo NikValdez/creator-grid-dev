@@ -35,6 +35,7 @@ export type ContractTermsData = {
 };
 
 type DurationOption = "daily" | "weekly" | "monthly" | "contract";
+type FlatFeeDurationOption = "monthly" | "flatFeeContract";
 
 // Currency formatting utilities
 const getCurrencySymbol = (currency: "usd" | "eur" | "gbp"): string => {
@@ -133,16 +134,50 @@ const getDurationFromDays = (
 ): DurationOption => {
   const contractDays = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
 
+  // For contract duration, check first with tolerance to handle rounding issues
+  // This should take priority over other matches to ensure "For Entire Contract" works
+  if (Math.abs(days - contractDays) <= 1) return "contract";
+
+  // Then check exact matches for standard durations
   if (days === 1) return "daily";
   if (days === 7) return "weekly";
   if (days === 30) return "monthly";
-  if (days === contractDays) return "contract";
 
   // Default to closest match
   if (days <= 3) return "daily";
   if (days <= 14) return "weekly";
   if (days <= 45) return "monthly";
   return "contract";
+};
+
+const getFlatFeeDurationFromDays = (
+  days: number,
+  startDate: number,
+  endDate: number,
+): FlatFeeDurationOption => {
+  const contractDays = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
+
+  if (days === 30) return "monthly";
+  if (days === contractDays) return "flatFeeContract";
+
+  // Default to closest match
+  if (days <= 45) return "monthly";
+  return "flatFeeContract";
+};
+
+const getDaysFromFlatFeeDuration = (
+  option: FlatFeeDurationOption,
+  startDate: number,
+  endDate: number,
+): number => {
+  switch (option) {
+    case "monthly":
+      return 30;
+    case "flatFeeContract":
+      return Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
+    default:
+      return 30;
+  }
 };
 
 interface ContractTermsFormProps {
@@ -177,7 +212,7 @@ export function ContractTermsForm({
   );
 
   const currentFlatFeeDurationOption = contractData.flatFee?.timePeriod?.days
-    ? getDurationFromDays(
+    ? getFlatFeeDurationFromDays(
         contractData.flatFee.timePeriod.days,
         contractData.startDate,
         contractData.endDate,
@@ -286,8 +321,10 @@ export function ContractTermsForm({
     }
   };
 
-  const handleFlatFeeDurationChange = (durationOption: DurationOption) => {
-    const days = getDaysFromDuration(
+  const handleFlatFeeDurationChange = (
+    durationOption: FlatFeeDurationOption,
+  ) => {
+    const days = getDaysFromFlatFeeDuration(
       durationOption,
       contractData.startDate,
       contractData.endDate,
@@ -575,7 +612,9 @@ export function ContractTermsForm({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="monthly">Monthly</SelectItem>
-                  <SelectItem value="contract">For Entire Contract</SelectItem>
+                  <SelectItem value="flatFeeContract">
+                    For Entire Contract
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>

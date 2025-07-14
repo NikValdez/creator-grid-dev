@@ -66,18 +66,26 @@ export const InviteCreatorDialog = ({
 }: InviteCreatorDialogProps) => {
   const [emails, setEmails] = useState<string[]>([""]);
   const [customMessage, setCustomMessage] = useState("");
-  const [contractData, setContractData] = useState<ContractTermsData>({
-    startDate: Date.now(),
-    endDate: new Date(
+  const [contractData, setContractData] = useState<ContractTermsData>(() => {
+    const startDate = Date.now();
+    const endDate = new Date(
       new Date().getFullYear(),
       new Date().getMonth() + 1,
       0,
-    ).getTime(), // End of current month
-    currency: "usd",
-    requiredVideos: {
-      count: 1,
-      duration: 30,
-    },
+    ).getTime(); // End of current month
+    const contractDuration = Math.ceil(
+      (endDate - startDate) / (1000 * 60 * 60 * 24),
+    );
+
+    return {
+      startDate,
+      endDate,
+      currency: "usd" as const,
+      requiredVideos: {
+        count: 1,
+        duration: contractDuration, // Use actual contract duration instead of hardcoded 30
+      },
+    };
   });
   const { toast } = useToast();
 
@@ -93,13 +101,19 @@ export const InviteCreatorDialog = ({
   const resetForm = () => {
     setEmails([""]);
     setCustomMessage("");
+    const startDate = Date.now();
+    const endDate = Date.now() + 90 * 24 * 60 * 60 * 1000;
+    const contractDuration = Math.ceil(
+      (endDate - startDate) / (1000 * 60 * 60 * 24),
+    );
+
     setContractData({
-      startDate: Date.now(),
-      endDate: Date.now() + 90 * 24 * 60 * 60 * 1000,
+      startDate,
+      endDate,
       currency: "usd",
       requiredVideos: {
         count: 1,
-        duration: 30,
+        duration: contractDuration, // Use actual contract duration (90 days)
       },
     });
   };

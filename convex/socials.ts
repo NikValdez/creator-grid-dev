@@ -322,17 +322,40 @@ export const getVideoStats = internalAction({
 
       for (const account of creatorAuthTokens.instagram || []) {
         try {
-          const allMediaResponse = await fetch(
-            `https://graph.instagram.com/me/media?fields=id,caption,media_type,timestamp,permalink,shortcode&access_token=${account.accessToken}`,
-          );
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const allMedia = { data: [] as any[] };
+          let after = null;
+          let hasMore = true;
+          let mediaId = null;
 
-          const allMedia = await allMediaResponse.json();
-          console.log(allMedia);
+          while (hasMore && !mediaId) {
+            const url = new URL("https://graph.instagram.com/me/media");
+            url.searchParams.set(
+              "fields",
+              "id,caption,media_type,timestamp,permalink,shortcode",
+            );
+            url.searchParams.set("access_token", account.accessToken);
+            url.searchParams.set("limit", "50");
 
-          const mediaId = allMedia.data.find(
-            (media: { shortcode: string }) => media.shortcode === shortcode,
-          )?.id;
-          console.log(mediaId);
+            if (after) {
+              url.searchParams.set("after", after);
+            }
+
+            const allMediaResponse = await fetch(url.toString());
+            const response = await allMediaResponse.json();
+            console.log(response);
+
+            mediaId = response.data.find(
+              (media: { shortcode: string }) => media.shortcode === shortcode,
+            )?.id;
+
+            if (!mediaId) {
+              hasMore = response.paging?.next ? true : false;
+              after = response.paging?.cursors?.after || null;
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              allMedia.data.push(...(response.data as any[]));
+            }
+          }
 
           if (!mediaId) {
             throw new Error("Could not extract media ID from Instagram URL");

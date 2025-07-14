@@ -218,15 +218,15 @@ export function PaymentModal({
                 setActiveTab(value as "manual" | "stripe")
               }
             >
-              <TabsList className="grid w-full grid-cols-2">
+              <TabsList className="grid w-full grid-cols-1">
                 <TabsTrigger value="stripe" className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4" />
                   Stripe Payment
                 </TabsTrigger>
-                <TabsTrigger value="manual" className="flex items-center gap-2">
+                {/* <TabsTrigger value="manual" className="flex items-center gap-2">
                   <Upload className="h-4 w-4" />
                   Manual Payment
-                </TabsTrigger>
+                </TabsTrigger> */}
               </TabsList>
 
               {/* Stripe Payment Tab */}

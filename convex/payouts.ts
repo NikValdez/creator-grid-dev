@@ -77,6 +77,16 @@ export const getEndedContracts = query({
               : undefined
           : undefined;
 
+        const founderPaymentReceipt = contract.founderPaymentReceipt
+          ? contract.founderPaymentReceipt.includes("https://")
+            ? contract.founderPaymentReceipt
+            : isValidStorageId(contract.founderPaymentReceipt)
+              ? ((await ctx.storage.getUrl(
+                  contract.founderPaymentReceipt as Id<"_storage">,
+                )) ?? undefined)
+              : undefined
+          : undefined;
+
         const creatorInvoice = contract.creatorInvoice
           ? contract.creatorInvoice.includes("https://")
             ? contract.creatorInvoice
@@ -124,6 +134,7 @@ export const getEndedContracts = query({
             ...contract,
             creatorInvoice,
             paymentReceipt,
+            founderPaymentReceipt,
             campaign,
             creator: {
               ...creator,
@@ -400,6 +411,7 @@ export const payCreatorContract = mutation({
     paymentDate: v.number(),
     paidAmount: v.number(),
     paymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))),
+    founderPaymentReceipt: v.optional(v.union(v.string(), v.id("_storage"))),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -477,6 +489,7 @@ export const payCreatorContract = mutation({
       paidAmount: args.paidAmount,
       paymentDate: args.paymentDate,
       paymentReceipt: args.paymentReceipt,
+      founderPaymentReceipt: args.founderPaymentReceipt,
     });
 
     // Create notification for creator

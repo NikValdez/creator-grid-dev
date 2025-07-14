@@ -878,11 +878,22 @@ export const getPartnership = query({
           : undefined
       : undefined;
 
+    const founderPaymentReceipt = partnership.founderPaymentReceipt
+      ? partnership.founderPaymentReceipt.includes("https://")
+        ? partnership.founderPaymentReceipt
+        : isValidStorageId(partnership.founderPaymentReceipt)
+          ? ((await ctx.storage.getUrl(
+              partnership.founderPaymentReceipt as Id<"_storage">,
+            )) ?? undefined)
+          : undefined
+      : undefined;
+
     return {
       partnership: {
         ...partnership,
         paymentReceipt,
         creatorInvoice,
+        founderPaymentReceipt,
       },
       campaign,
       creator: {
@@ -1160,6 +1171,7 @@ export const terminatePartnership = mutation({
 
     await ctx.db.patch(args.partnershipId, {
       status: "terminated",
+      endDate: Date.now(),
     });
 
     await ctx.db.insert("notifications", {

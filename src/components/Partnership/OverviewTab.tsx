@@ -378,7 +378,14 @@ export default function OverviewTab({
                       </p>
                     </div>
 
-                    {partnership.partnership.paymentReceipt && (
+                    {/* Show appropriate receipt based on viewer role */}
+                    {((appId &&
+                      (partnership.partnership as Doc<"creatorContracts">)
+                        ?.founderPaymentReceipt) ||
+                      (creatorId && partnership.partnership.paymentReceipt) ||
+                      (!appId &&
+                        !creatorId &&
+                        partnership.partnership.paymentReceipt)) && (
                       <div className="rounded-lg bg-secondary p-4">
                         <p className="text-sm text-primary/60">
                           Payment Receipt
@@ -390,12 +397,19 @@ export default function OverviewTab({
                           asChild
                         >
                           <Link
-                            to={
-                              typeof partnership.partnership.paymentReceipt ===
-                              "string"
-                                ? partnership.partnership.paymentReceipt
-                                : `/api/storage/${partnership.partnership.paymentReceipt}`
-                            }
+                            to={(() => {
+                              // Show founder receipt for founders, creator receipt for creators
+                              const receiptUrl = appId
+                                ? (
+                                    partnership.partnership as Doc<"creatorContracts">
+                                  )?.founderPaymentReceipt ||
+                                  partnership.partnership.paymentReceipt
+                                : partnership.partnership.paymentReceipt;
+
+                              return typeof receiptUrl === "string"
+                                ? receiptUrl
+                                : `/api/storage/${receiptUrl}`;
+                            })()}
                             target="_blank"
                           >
                             <FileText className="h-4 w-4 mr-2" />
