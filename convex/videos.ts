@@ -977,12 +977,12 @@ export const manualReviewVideoDecision = mutation({
 // only used for testing/emergencies
 export const deleteAllInstagramVideos = internalMutation({
   args: {
-    creatorId: v.id("creators"),
+    contractId: v.id("creatorContracts"),
   },
   handler: async (ctx, args) => {
     const creatorVideos = await ctx.db
       .query("contractVideos")
-      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
       .collect();
 
     for (const video of creatorVideos) {
