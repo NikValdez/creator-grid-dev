@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
+import { ConvexError } from "convex/values";
 import { Id } from "~/convex/_generated/dataModel";
 import { Switch } from "@/components/ui/switch";
 import { Trash2 } from "lucide-react";
@@ -415,8 +416,8 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
       toast({
         title: "Error",
         description:
-          error instanceof Error
-            ? error.message
+          error instanceof ConvexError
+            ? error.data
             : "Failed to start video tracking",
         variant: "destructive",
       });
@@ -443,8 +444,8 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
       toast({
         title: "Error",
         description:
-          error instanceof Error
-            ? error.message
+          error instanceof ConvexError
+            ? error.data
             : "Failed to stop video tracking",
         variant: "destructive",
       });
