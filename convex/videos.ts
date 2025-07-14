@@ -99,7 +99,7 @@ export const addPartnershipVideo = action({
       );
     }
 
-    if (partnership.status !== "active" || partnership.endDate < Date.now()) {
+    if (partnership.status !== "active") {
       throw new ConvexError("Partnership is not active");
     }
 
@@ -208,7 +208,7 @@ export const addPartnershipVideoInternal = internalAction({
       throw new ConvexError("Creator not found");
     }
 
-    if (partnership.status !== "active" || partnership.endDate < Date.now()) {
+    if (partnership.status !== "active") {
       throw new ConvexError("Partnership is not active");
     }
 
@@ -414,7 +414,8 @@ export const updateVideoStats = internalAction({
 
       // Calculate days since contract ended
       const daysSinceContractEnded = Math.floor(
-        (Date.now() - partnership.endDate) / (1000 * 60 * 60 * 24),
+        (Date.now() - (partnership.endDate + 24 * 60 * 60 * 1000)) /
+          (1000 * 60 * 60 * 24),
       );
 
       console.log(`Contract has ended ${daysSinceContractEnded} days ago`);
@@ -522,7 +523,7 @@ export const startTrackingVideos = mutation({
       );
     }
 
-    if (contract.status !== "active" || contract.endDate < Date.now()) {
+    if (contract.status !== "active") {
       throw new ConvexError("Contract is not active or has ended");
     }
 
@@ -747,10 +748,7 @@ export const getVideosForApp = query({
       throw new ConvexError("Contract not found");
     }
 
-    if (
-      contractWithApp.status !== "active" ||
-      contractWithApp.endDate < Date.now()
-    ) {
+    if (contractWithApp.status !== "active") {
       throw new ConvexError("Contract is not active or has ended");
     }
 

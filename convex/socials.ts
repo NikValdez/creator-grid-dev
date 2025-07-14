@@ -732,7 +732,7 @@ export const autoTrackSocials = internalAction({
             if (!contract) {
               throw new ConvexError("Contract not found");
             }
-            if (contract.status !== "active" && contract.endDate < Date.now()) {
+            if (contract.status !== "active") {
               await ctx.runMutation(
                 internal.videos.stopTrackingVideosInternal,
                 {
