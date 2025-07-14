@@ -109,6 +109,7 @@ export const approveRejectContractRevision = mutation({
 
     if (args.status === "approved") {
       await ctx.db.patch(contract._id, {
+        status: "active",
         endDate: revision.newEndDate,
       });
     }
