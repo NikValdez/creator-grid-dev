@@ -973,3 +973,22 @@ export const manualReviewVideoDecision = mutation({
     return { success: true };
   },
 });
+
+// only used for testing/emergencies
+export const deleteAllInstagramVideos = internalMutation({
+  args: {
+    creatorId: v.id("creators"),
+  },
+  handler: async (ctx, args) => {
+    const creatorVideos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .collect();
+
+    for (const video of creatorVideos) {
+      if (video.platform === "instagram") {
+        await ctx.db.delete(video._id);
+      }
+    }
+  },
+});

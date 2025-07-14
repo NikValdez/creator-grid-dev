@@ -322,14 +322,14 @@ export const getVideoStats = internalAction({
 
       for (const account of creatorAuthTokens.instagram || []) {
         try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const allMedia = { data: [] as any[] };
+          let mediaId = null;
+          let foundMedia = null;
           let after = null;
           let hasMore = true;
-          let mediaId = null;
 
+          // Paginate through all media until we find the one we're looking for
           while (hasMore && !mediaId) {
-            const url = new URL("https://graph.instagram.com/me/media");
+            const url = new URL(`https://graph.instagram.com/me/media`);
             url.searchParams.set(
               "fields",
               "id,caption,media_type,timestamp,permalink,shortcode",
@@ -342,23 +342,44 @@ export const getVideoStats = internalAction({
             }
 
             const allMediaResponse = await fetch(url.toString());
-            const response = await allMediaResponse.json();
-            console.log(response);
 
-            mediaId = response.data.find(
+            if (!allMediaResponse.ok) {
+              throw new Error(
+                `Instagram API Error: ${allMediaResponse.statusText}`,
+              );
+            }
+
+            const allMedia = await allMediaResponse.json();
+            console.log(
+              `Fetched ${allMedia.data?.length || 0} Instagram posts`,
+            );
+
+            // Look for the media with the matching shortcode in this batch
+            const matchingMedia = allMedia.data?.find(
               (media: { shortcode: string }) => media.shortcode === shortcode,
-            )?.id;
+            );
 
-            if (!mediaId) {
-              hasMore = response.paging?.next ? true : false;
-              after = response.paging?.cursors?.after || null;
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              allMedia.data.push(...(response.data as any[]));
+            if (matchingMedia) {
+              mediaId = matchingMedia.id;
+              foundMedia = matchingMedia;
+              console.log("Found mediaId:", mediaId);
+              break;
+            }
+
+            // Check if there's more data to fetch
+            hasMore = allMedia.paging?.next ? true : false;
+            after = allMedia.paging?.cursors?.after || null;
+
+            // Add a small delay to avoid rate limiting
+            if (hasMore) {
+              await new Promise((resolve) => setTimeout(resolve, 500));
             }
           }
 
-          if (!mediaId) {
-            throw new Error("Could not extract media ID from Instagram URL");
+          if (!mediaId || !foundMedia) {
+            throw new Error(
+              "Could not extract media ID from Instagram URL - media not found in any batch",
+            );
           }
 
           const response = await fetch(
@@ -368,14 +389,8 @@ export const getVideoStats = internalAction({
           console.log(data);
 
           return {
-            title: allMedia.data.find(
-              (media: { shortcode: string }) => media.shortcode === shortcode,
-            )?.caption,
-            postDate: new Date(
-              allMedia.data.find(
-                (media: { shortcode: string }) => media.shortcode === shortcode,
-              )?.timestamp,
-            ).getTime(),
+            title: foundMedia.caption,
+            postDate: new Date(foundMedia.timestamp).getTime(),
             platform: "instagram",
             comments: data.data.find(
               (metric: { name: string }) => metric.name === "comments",
