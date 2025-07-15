@@ -21,16 +21,7 @@ export const appFields = {
   name: v.string(),
   description: v.string(),
   logo: v.optional(v.union(v.string(), v.id("_storage"))),
-  creatorBrief: v.optional(v.string()), // To be removed
-  budgetCpmMin: v.optional(v.number()), // To be removed
-  budgetCpmMax: v.optional(v.number()), // To be removed
-  budgetFlatFeeMin: v.optional(v.number()), // To be removed
-  budgetFlatFeeMax: v.optional(v.number()), // To be removed
   status: v.optional(v.union(v.literal("active"), v.literal("inactive"))), // To be removed
-  testflight: v.optional(v.string()),
-  website: v.optional(v.string()),
-  iosAppStoreLink: v.optional(v.string()),
-  androidAppStoreLink: v.optional(v.string()),
 };
 
 export const userFields = {
@@ -89,6 +80,16 @@ const schema = defineSchema({
     ),
 
     videos: v.optional(v.array(v.union(v.id("_storage"), v.string()))), // url or storage id of videos
+    urls: v.optional(
+      v.array(
+        v.object({
+          url: v.string(),
+          title: v.string(),
+        }),
+      ),
+    ), // urls of videos
+
+    // legacy fields
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),

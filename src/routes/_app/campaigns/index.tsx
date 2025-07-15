@@ -93,14 +93,21 @@ function PublicCampaignView() {
               <h4 className="font-medium text-primary">
                 What We're Looking For
               </h4>
-              <p className="mt-2 text-sm text-primary/60">
-                {campaign.creatorBrief}
-              </p>
+              {campaign.creatorBrief ? (
+                <div
+                  className="mt-2 text-sm text-primary/60 rich-text-display"
+                  dangerouslySetInnerHTML={{ __html: campaign.creatorBrief }}
+                />
+              ) : (
+                <p className="mt-2 text-sm text-primary/60">
+                  No brief provided
+                </p>
+              )}
             </div>
 
             {/* Campaign Marketing Videos */}
             {campaign.videos && campaign.videos.length > 0 && (
-              <CampaignVideos videos={campaign.videos} title="Videos" />
+              <CampaignVideos videos={campaign.videos} title="Walkthroughs" />
             )}
 
             {/* Allowed Platforms */}
@@ -175,45 +182,22 @@ function PublicCampaignView() {
               </div>
             )}
 
-            {(campaign.app.iosAppStoreLink ||
-              campaign.app.androidAppStoreLink ||
-              campaign.app.testflight) && (
+            {campaign.urls && campaign.urls.length > 0 && (
               <div>
-                <h4 className="font-medium text-primary">Try the App</h4>
+                <h4 className="font-medium text-primary">Useful Links</h4>
                 <div className="mt-2 flex flex-wrap gap-3">
-                  {campaign.app.iosAppStoreLink && (
+                  {campaign.urls.map((urlItem, index) => (
                     <a
-                      href={campaign.app.iosAppStoreLink}
+                      key={index}
+                      href={urlItem.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
                     >
                       <ExternalLink className="h-4 w-4" />
-                      App Store
+                      {urlItem.title}
                     </a>
-                  )}
-                  {campaign.app.androidAppStoreLink && (
-                    <a
-                      href={campaign.app.androidAppStoreLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                      Play Store
-                    </a>
-                  )}
-                  {campaign.app.testflight && (
-                    <a
-                      href={campaign.app.testflight}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                      TestFlight (Extended Trial)
-                    </a>
-                  )}
+                  ))}
                 </div>
               </div>
             )}

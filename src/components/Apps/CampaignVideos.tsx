@@ -132,9 +132,6 @@ export default function CampaignVideos({
             className="space-y-2 flex flex-col items-center w-full max-w-md"
           >
             <VideoItem video={video} index={index} />
-            <p className="text-xs text-muted-foreground text-center">
-              Video {index + 1}
-            </p>
           </div>
         ))}
       </div>

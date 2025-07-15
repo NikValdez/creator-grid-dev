@@ -119,3 +119,137 @@ img {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
+
+/*
+* Rich Text Editor Styles
+*/
+.rich-text-editor .ql-editor {
+  min-height: 150px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.rich-text-editor .ql-toolbar {
+  border-top: 1px solid hsl(var(--border));
+  border-left: 1px solid hsl(var(--border));
+  border-right: 1px solid hsl(var(--border));
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background-color: hsl(var(--background));
+}
+
+.rich-text-editor .ql-container {
+  border-bottom: 1px solid hsl(var(--border));
+  border-left: 1px solid hsl(var(--border));
+  border-right: 1px solid hsl(var(--border));
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  background-color: hsl(var(--background));
+}
+
+.rich-text-editor .ql-editor {
+  color: hsl(var(--foreground));
+  background-color: transparent;
+}
+
+.rich-text-editor .ql-editor.ql-blank::before {
+  color: hsl(var(--muted-foreground));
+  font-style: normal;
+}
+
+.rich-text-editor .ql-snow .ql-tooltip {
+  background-color: hsl(var(--popover));
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+}
+
+.rich-text-editor .ql-snow .ql-tooltip input {
+  background-color: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.rich-text-editor .ql-snow .ql-tooltip a {
+  color: hsl(var(--primary));
+}
+
+/* Dark mode adjustments */
+.dark .rich-text-editor .ql-snow .ql-stroke {
+  stroke: hsl(var(--muted-foreground));
+}
+
+.dark .rich-text-editor .ql-snow .ql-fill {
+  fill: hsl(var(--muted-foreground));
+}
+
+.dark .rich-text-editor .ql-snow .ql-picker-options {
+  background-color: hsl(var(--popover));
+  border: 1px solid hsl(var(--border));
+}
+
+.dark .rich-text-editor .ql-snow .ql-picker-item:hover {
+  background-color: hsl(var(--accent));
+}
+
+/* Rich Text Display Styles */
+.rich-text-display {
+  color: hsl(var(--foreground));
+}
+
+.rich-text-display h1,
+.rich-text-display h2,
+.rich-text-display h3 {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.rich-text-display h1 {
+  font-size: 1.25rem;
+}
+
+.rich-text-display h2 {
+  font-size: 1.125rem;
+}
+
+.rich-text-display h3 {
+  font-size: 1rem;
+}
+
+.rich-text-display ul,
+.rich-text-display ol {
+  margin-left: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.rich-text-display ul {
+  list-style-type: disc;
+}
+
+.rich-text-display ol {
+  list-style-type: decimal;
+}
+
+.rich-text-display li {
+  margin-bottom: 0.25rem;
+}
+
+.rich-text-display p {
+  margin-bottom: 0.5rem;
+}
+
+.rich-text-display a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+}
+
+.rich-text-display strong {
+  font-weight: 600;
+}
+
+.rich-text-display em {
+  font-style: italic;
+}

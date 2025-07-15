@@ -68,9 +68,6 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
   const currentApp = user.appsList.find((app) => app._id === appId);
   const [appDetails, setAppDetails] = useState({
     description: currentApp?.description ?? "",
-    website: currentApp?.website ?? "",
-    iosAppStoreLink: currentApp?.iosAppStoreLink ?? "",
-    androidAppStoreLink: currentApp?.androidAppStoreLink ?? "",
   });
   const [logoUrl, setLogoUrl] = useState(
     typeof currentApp?.logo === "string" ? currentApp.logo : "",
@@ -127,9 +124,6 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
     if (currentApp) {
       setAppDetails({
         description: currentApp.description ?? "",
-        website: currentApp.website ?? "",
-        iosAppStoreLink: currentApp.iosAppStoreLink ?? "",
-        androidAppStoreLink: currentApp.androidAppStoreLink ?? "",
       });
       setLogoUrl(typeof currentApp.logo === "string" ? currentApp.logo : "");
     }
@@ -353,75 +347,6 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
                 Remove Logo
               </Button>
             )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="website"
-              className="text-sm font-medium text-primary"
-            >
-              Website
-            </label>
-            <input
-              type="url"
-              id="website"
-              className="w-full rounded-md border border-border bg-transparent p-3 text-sm text-primary outline-none focus:border-primary"
-              placeholder="https://your-app-website.com"
-              value={appDetails.website}
-              onChange={(e) => {
-                const newDetails = { ...appDetails, website: e.target.value };
-                setAppDetails(newDetails);
-                debouncedUpdateApp(newDetails);
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="iosAppStoreLink"
-              className="text-sm font-medium text-primary"
-            >
-              iOS App Store Link
-            </label>
-            <input
-              type="url"
-              id="iosAppStoreLink"
-              className="w-full rounded-md border border-border bg-transparent p-3 text-sm text-primary outline-none focus:border-primary"
-              placeholder="https://apps.apple.com/app/your-app"
-              value={appDetails.iosAppStoreLink}
-              onChange={(e) => {
-                const newDetails = {
-                  ...appDetails,
-                  iosAppStoreLink: e.target.value,
-                };
-                setAppDetails(newDetails);
-                debouncedUpdateApp(newDetails);
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="androidAppStoreLink"
-              className="text-sm font-medium text-primary"
-            >
-              Android Play Store Link
-            </label>
-            <input
-              type="url"
-              id="androidAppStoreLink"
-              className="w-full rounded-md border border-border bg-transparent p-3 text-sm text-primary outline-none focus:border-primary"
-              placeholder="https://play.google.com/store/apps/details?id=your.app"
-              value={appDetails.androidAppStoreLink}
-              onChange={(e) => {
-                const newDetails = {
-                  ...appDetails,
-                  androidAppStoreLink: e.target.value,
-                };
-                setAppDetails(newDetails);
-                debouncedUpdateApp(newDetails);
-              }}
-            />
           </div>
         </div>
 

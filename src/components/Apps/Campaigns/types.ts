@@ -27,6 +27,10 @@ export interface CreateCampaignData {
   budgetFlatFeeMax?: number;
   predefinedCpm?: number;
   videos?: string[];
+  urls?: Array<{
+    url: string;
+    title: string;
+  }>;
 }
 
 export interface EditCampaignData extends CreateCampaignData {
@@ -59,6 +63,10 @@ export interface Campaign {
   budgetFlatFeeMax?: number;
   predefinedCpm?: number;
   videos?: string[];
+  urls?: Array<{
+    url: string;
+    title: string;
+  }>;
   creatorContracts: { _id: Id<"creatorContracts"> }[];
 }
 

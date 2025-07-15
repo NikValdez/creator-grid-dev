@@ -34,26 +34,28 @@ export default function GetInspired() {
           <TabsList
             className={`grid w-full ${hasCompetitorVideos ? "grid-cols-3" : "grid-cols-2"}`}
           >
-            <TabsTrigger value="trending">Find Trending Content</TabsTrigger>
-            <TabsTrigger value="creators">Creators Like You</TabsTrigger>
             {hasCompetitorVideos && (
-              <TabsTrigger value="competitors">Competitors</TabsTrigger>
+              <TabsTrigger value="competitors">
+                Similar Apps' Viral Content
+              </TabsTrigger>
             )}
+            <TabsTrigger value="creators">Other Creators' Videos</TabsTrigger>
+            <TabsTrigger value="trending">Find Trending Content</TabsTrigger>
           </TabsList>
-
-          <TabsContent value="trending" className="mt-8">
-            <FindTrendingContent />
-          </TabsContent>
-
-          <TabsContent value="creators" className="mt-8">
-            <AppCreators />
-          </TabsContent>
 
           {hasCompetitorVideos && (
             <TabsContent value="competitors" className="mt-8">
               <CompetitorVideos />
             </TabsContent>
           )}
+
+          <TabsContent value="creators" className="mt-8">
+            <AppCreators />
+          </TabsContent>
+
+          <TabsContent value="trending" className="mt-8">
+            <FindTrendingContent />
+          </TabsContent>
         </Tabs>
       </div>
     </div>

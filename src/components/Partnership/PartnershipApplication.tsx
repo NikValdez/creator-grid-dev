@@ -261,16 +261,23 @@ export default function PartnershipApplication({
         <div className="mt-6 space-y-6">
           <div>
             <h4 className="font-medium text-primary">What We're Looking For</h4>
-            <p className="mt-2 text-sm text-primary/60">
-              {selectedCampaign.creatorBrief}
-            </p>
+            {selectedCampaign.creatorBrief ? (
+              <div
+                className="mt-2 text-sm text-primary/60 rich-text-display"
+                dangerouslySetInnerHTML={{
+                  __html: selectedCampaign.creatorBrief,
+                }}
+              />
+            ) : (
+              <p className="mt-2 text-sm text-primary/60">No brief provided</p>
+            )}
           </div>
 
           {/* Campaign Marketing Videos */}
           {selectedCampaign.videos && selectedCampaign.videos.length > 0 && (
             <CampaignVideos
               videos={selectedCampaign.videos}
-              title="Videos"
+              title="Walkthroughs"
               className="my-6"
             />
           )}
@@ -300,45 +307,22 @@ export default function PartnershipApplication({
             </div>
           )}
 
-          {(selectedCampaign.app.iosAppStoreLink ||
-            selectedCampaign.app.androidAppStoreLink ||
-            selectedCampaign.app.testflight) && (
+          {selectedCampaign.urls && selectedCampaign.urls.length > 0 && (
             <div>
-              <h4 className="font-medium text-primary">Try the App</h4>
+              <h4 className="font-medium text-primary">Useful Links</h4>
               <div className="mt-2 flex flex-wrap gap-3">
-                {selectedCampaign.app.iosAppStoreLink && (
+                {selectedCampaign.urls.map((urlItem, index) => (
                   <a
-                    href={selectedCampaign.app.iosAppStoreLink}
+                    key={index}
+                    href={urlItem.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
                   >
                     <ExternalLink className="h-4 w-4" />
-                    App Store
+                    {urlItem.title}
                   </a>
-                )}
-                {selectedCampaign.app.androidAppStoreLink && (
-                  <a
-                    href={selectedCampaign.app.androidAppStoreLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    Play Store
-                  </a>
-                )}
-                {selectedCampaign.app.testflight && (
-                  <a
-                    href={selectedCampaign.app.testflight}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    TestFlight (Extended Trial)
-                  </a>
-                )}
+                ))}
               </div>
             </div>
           )}
@@ -396,7 +380,7 @@ export default function PartnershipApplication({
                     <div className="mb-4">
                       <CampaignVideos
                         videos={selectedCampaign.videos}
-                        title="Videos"
+                        title="Walkthroughs"
                       />
                     </div>
                   )}
@@ -462,7 +446,7 @@ export default function PartnershipApplication({
                     <div className="mb-4">
                       <CampaignVideos
                         videos={selectedCampaign.videos}
-                        title="Videos"
+                        title="Walkthroughs"
                       />
                     </div>
                   )}

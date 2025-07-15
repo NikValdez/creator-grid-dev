@@ -6,7 +6,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EditCampaignData, EditCampaignDialogProps } from "./types";
-import { ExternalLink, Info, Loader2, Trash2, Upload, X } from "lucide-react";
+import {
+  ExternalLink,
+  Info,
+  Loader2,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -20,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { getTemplateBrief } from "./constants";
@@ -53,6 +62,7 @@ export default function EditCampaignDialog({
     budgetFlatFeeMax: campaign.budgetFlatFeeMax,
     predefinedCpm: campaign.predefinedCpm,
     videos: campaign.videos || [], // Add existing videos
+    urls: campaign.urls || [], // Add existing URLs
   });
   const [endDateInput, setEndDateInput] = useState(
     campaign.endDate
@@ -87,6 +97,25 @@ export default function EditCampaignDialog({
   });
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const videoUploadRef = useRef<HTMLInputElement>(null);
+
+  // Campaign URL management state
+  const [campaignUrls, setCampaignUrls] = useState<
+    Array<{
+      id: string;
+      url: string;
+      title: string;
+      isExisting?: boolean;
+    }>
+  >(() => {
+    // Initialize with existing URLs
+    const existingUrls = campaign.urls || [];
+    return existingUrls.map((url, index) => ({
+      id: `existing-${index}`,
+      title: url.title,
+      url: url.url,
+      isExisting: true,
+    }));
+  });
 
   const { toast } = useToast();
 
@@ -164,6 +193,34 @@ export default function EditCampaignDialog({
 
     setIsUploadingVideo(true);
     startUpload(files);
+  };
+
+  // Campaign URL management functions
+  const addCampaignUrl = () => {
+    const urlId = Date.now().toString();
+    setCampaignUrls((prev) => [
+      ...prev,
+      {
+        id: urlId,
+        title: "",
+        url: "",
+        isExisting: false,
+      },
+    ]);
+  };
+
+  const removeCampaignUrl = (urlId: string) => {
+    setCampaignUrls((prev) => prev.filter((url) => url.id !== urlId));
+  };
+
+  const updateCampaignUrl = (
+    urlId: string,
+    field: "title" | "url",
+    value: string,
+  ) => {
+    setCampaignUrls((prev) =>
+      prev.map((url) => (url.id === urlId ? { ...url, [field]: value } : url)),
+    );
   };
 
   const { mutateAsync: updateCampaign, isPending: isUpdating } = useMutation({
@@ -380,6 +437,10 @@ export default function EditCampaignDialog({
         predefinedCpm: formData.predefinedCpm,
         // Videos are auto-saved, so we don't need to include them in manual updates
         // videos field will be preserved as-is from the last auto-save
+        urls: campaignUrls.map((url) => ({
+          url: url.url,
+          title: url.title,
+        })),
       };
 
       console.log(campaignData);
@@ -594,6 +655,89 @@ export default function EditCampaignDialog({
               </div>
             </div>
 
+            {/* Campaign URLs Section */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Useful Links (Optional)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Add helpful links that creators can access - TestFlight links,
+                  demo pages, documentation, etc.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={addCampaignUrl}
+                    className="flex items-center gap-2"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Link
+                  </Button>
+                </div>
+
+                {/* Display campaign URLs */}
+                {campaignUrls.length > 0 && (
+                  <div className="space-y-2">
+                    <h5 className="text-sm font-medium">Useful Links:</h5>
+                    {campaignUrls.map((urlItem) => (
+                      <div
+                        key={urlItem.id}
+                        className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                      >
+                        <div className="flex items-center gap-2 flex-1">
+                          <div className="h-8 w-8 bg-green-100 dark:bg-green-900/20 rounded flex items-center justify-center">
+                            <span className="text-xs text-green-600 dark:text-green-400">
+                              🔗
+                            </span>
+                          </div>
+                          <div className="flex-1 space-y-1">
+                            <Input
+                              value={urlItem.title}
+                              onChange={(e) =>
+                                updateCampaignUrl(
+                                  urlItem.id,
+                                  "title",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Link title"
+                              className="text-sm font-medium"
+                            />
+                            <Input
+                              value={urlItem.url}
+                              onChange={(e) =>
+                                updateCampaignUrl(
+                                  urlItem.id,
+                                  "url",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="https://..."
+                              className="text-xs"
+                            />
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeCampaignUrl(urlItem.id)}
+                          className="text-red-500 hover:text-red-700 ml-2"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Campaign Type - Read only for existing campaigns */}
             <div className="space-y-2">
               <Label className="text-sm font-medium">Campaign Type</Label>
@@ -634,15 +778,13 @@ export default function EditCampaignDialog({
                   Use Template
                 </Button>
               </div>
-              <Textarea
-                id="creatorBrief"
+              <RichTextEditor
                 value={formData.creatorBrief || ""}
-                onChange={(e) =>
-                  setFormData({ ...formData, creatorBrief: e.target.value })
+                onChange={(value) =>
+                  setFormData({ ...formData, creatorBrief: value })
                 }
                 placeholder="Describe what you're looking for in creators and content..."
                 className="min-h-[150px] font-mono text-sm"
-                rows={8}
               />
             </div>
 

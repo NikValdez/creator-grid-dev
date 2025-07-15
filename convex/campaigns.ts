@@ -194,6 +194,14 @@ export const createUpdateCampaign = mutation({
     budgetFlatFeeMax: v.optional(v.number()),
     predefinedCpm: v.optional(v.number()),
     videos: v.optional(v.array(v.union(v.string(), v.id("_storage")))),
+    urls: v.optional(
+      v.array(
+        v.object({
+          url: v.string(),
+          title: v.string(),
+        }),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -266,6 +274,7 @@ export const createUpdateCampaign = mutation({
         budgetFlatFeeMax: args.budgetFlatFeeMax ?? campaign.budgetFlatFeeMax,
         predefinedCpm: args.predefinedCpm ?? campaign.predefinedCpm,
         videos: args.videos ?? campaign.videos,
+        urls: args.urls ?? campaign.urls,
       });
 
       return campaign;
@@ -288,6 +297,7 @@ export const createUpdateCampaign = mutation({
         budgetFlatFeeMax: args.budgetFlatFeeMax,
         predefinedCpm: args.predefinedCpm,
         videos: args.videos,
+        urls: args.urls,
       });
 
       return campaign;

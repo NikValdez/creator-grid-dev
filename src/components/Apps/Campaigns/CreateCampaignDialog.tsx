@@ -29,6 +29,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
@@ -68,6 +69,15 @@ export default function CreateCampaignDialog({
   >([]);
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const videoUploadRef = useRef<HTMLInputElement>(null);
+
+  // Add URL state
+  const [campaignUrls, setCampaignUrls] = useState<
+    Array<{
+      id: string;
+      url: string;
+      title: string;
+    }>
+  >([]);
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
 
@@ -132,6 +142,33 @@ export default function CreateCampaignDialog({
         },
       ]);
     }
+  };
+
+  // Campaign URL management functions
+  const addCampaignUrl = () => {
+    const urlId = Date.now().toString();
+    setCampaignUrls((prev) => [
+      ...prev,
+      {
+        id: urlId,
+        title: "",
+        url: "",
+      },
+    ]);
+  };
+
+  const removeCampaignUrl = (urlId: string) => {
+    setCampaignUrls((prev) => prev.filter((url) => url.id !== urlId));
+  };
+
+  const updateCampaignUrl = (
+    urlId: string,
+    field: "title" | "url",
+    value: string,
+  ) => {
+    setCampaignUrls((prev) =>
+      prev.map((url) => (url.id === urlId ? { ...url, [field]: value } : url)),
+    );
   };
 
   const calculateRecommendedCpm = () => {
@@ -222,6 +259,7 @@ export default function CreateCampaignDialog({
       downloadToPaid: "8",
     });
     setUploadedVideos([]);
+    setCampaignUrls([]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -325,6 +363,13 @@ export default function CreateCampaignDialog({
         videos:
           uploadedVideos.length > 0
             ? uploadedVideos.map((video) => video.url || video.id)
+            : undefined,
+        urls:
+          campaignUrls.length > 0
+            ? campaignUrls.map((url) => ({
+                url: url.url,
+                title: url.title,
+              }))
             : undefined,
       };
 
@@ -501,6 +546,89 @@ export default function CreateCampaignDialog({
                   </li>
                 </ul>
               </div>
+            </div>
+          </div>
+
+          {/* Campaign URLs Section */}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">
+                Useful Links (Optional)
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Add helpful links that creators can access - TestFlight links,
+                demo pages, documentation, etc.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={addCampaignUrl}
+                  className="flex items-center gap-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Link
+                </Button>
+              </div>
+
+              {/* Display campaign URLs */}
+              {campaignUrls.length > 0 && (
+                <div className="space-y-2">
+                  <h5 className="text-sm font-medium">Useful Links:</h5>
+                  {campaignUrls.map((urlItem) => (
+                    <div
+                      key={urlItem.id}
+                      className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                    >
+                      <div className="flex items-center gap-2 flex-1">
+                        <div className="h-8 w-8 bg-green-100 dark:bg-green-900/20 rounded flex items-center justify-center">
+                          <span className="text-xs text-green-600 dark:text-green-400">
+                            🔗
+                          </span>
+                        </div>
+                        <div className="flex-1 space-y-1">
+                          <Input
+                            value={urlItem.title}
+                            onChange={(e) =>
+                              updateCampaignUrl(
+                                urlItem.id,
+                                "title",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="Link title"
+                            className="text-sm font-medium"
+                          />
+                          <Input
+                            value={urlItem.url}
+                            onChange={(e) =>
+                              updateCampaignUrl(
+                                urlItem.id,
+                                "url",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="https://..."
+                            className="text-xs"
+                          />
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeCampaignUrl(urlItem.id)}
+                        className="text-red-500 hover:text-red-700 ml-2"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -812,15 +940,13 @@ export default function CreateCampaignDialog({
                 Use Template
               </Button>
             </div>
-            <Textarea
-              id="creatorBrief"
+            <RichTextEditor
               value={formData.creatorBrief || ""}
-              onChange={(e) =>
-                setFormData({ ...formData, creatorBrief: e.target.value })
+              onChange={(value) =>
+                setFormData({ ...formData, creatorBrief: value })
               }
               placeholder="Describe what you're looking for in creators and content..."
               className="min-h-[150px] font-mono text-sm"
-              rows={8}
             />
             <p className="text-xs text-muted-foreground">
               Provide detailed guidelines for creators about content goals,
