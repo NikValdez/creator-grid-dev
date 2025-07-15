@@ -208,30 +208,19 @@ function ApplyPartnership() {
                               {campaign.app?.description ?? ""}
                             </p>
                             <div className="mt-2 flex gap-3">
-                              {campaign.app?.iosAppStoreLink && (
+                              {campaign.urls?.map((url) => (
                                 <a
-                                  href={campaign.app.iosAppStoreLink}
+                                  key={url.url}
+                                  href={url.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <ExternalLink className="h-3 w-3" />
-                                  iOS App Store
+                                  {url.title}
                                 </a>
-                              )}
-                              {campaign.app?.androidAppStoreLink && (
-                                <a
-                                  href={campaign.app.androidAppStoreLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <ExternalLink className="h-3 w-3" />
-                                  Android Play Store
-                                </a>
-                              )}
+                              ))}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">

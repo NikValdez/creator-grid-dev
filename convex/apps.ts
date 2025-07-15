@@ -38,11 +38,7 @@ export const updateApp = mutation({
   args: {
     appId: v.id("apps"),
     description: v.optional(v.string()),
-    website: v.optional(v.string()),
     logo: v.optional(v.union(v.string(), v.id("_storage"))),
-    iosAppStoreLink: v.optional(v.string()),
-    androidAppStoreLink: v.optional(v.string()),
-    testflight: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -67,11 +63,6 @@ export const updateApp = mutation({
     // Update the app
     await ctx.db.patch(args.appId, {
       description: args.description ?? existingApp?.description,
-      website: args.website ?? existingApp?.website,
-      iosAppStoreLink: args.iosAppStoreLink ?? existingApp?.iosAppStoreLink,
-      androidAppStoreLink:
-        args.androidAppStoreLink ?? existingApp?.androidAppStoreLink,
-      testflight: args.testflight ?? existingApp?.testflight,
       logo: args.logo ?? existingApp?.logo,
     });
   },
