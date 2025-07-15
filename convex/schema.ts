@@ -88,6 +88,7 @@ const schema = defineSchema({
       ),
     ),
 
+    videos: v.optional(v.array(v.union(v.id("_storage"), v.string()))), // url or storage id of videos
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),

@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Info, Loader2, Plus, X } from "lucide-react";
+import { Info, Loader2, Plus, Upload, X } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -24,6 +24,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,8 +34,8 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
+import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 export default function CreateCampaignDialog({
   open,
@@ -56,6 +57,82 @@ export default function CreateCampaignDialog({
     viewsToDownload: "0.25",
     downloadToPaid: "8",
   });
+
+  // Add video upload state
+  const [uploadedVideos, setUploadedVideos] = useState<
+    Array<{
+      id: string;
+      name: string;
+      url?: string;
+    }>
+  >([]);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const videoUploadRef = useRef<HTMLInputElement>(null);
+
+  const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+
+  const { startUpload } = useUploadFiles(generateUploadUrl, {
+    onUploadComplete: async (uploaded) => {
+      // Process all uploaded files
+      const newVideos = uploaded.map((upload) => {
+        const uploadResponse = upload.response as { storageId: string };
+        return {
+          id: uploadResponse.storageId,
+          name: upload.name,
+        };
+      });
+
+      setUploadedVideos((prev) => [...prev, ...newVideos]);
+
+      setIsUploadingVideo(false);
+      toast({
+        title: `Video${uploaded.length > 1 ? "s" : ""} uploaded successfully`,
+        description:
+          uploaded.length > 1
+            ? `${uploaded.length} videos have been uploaded`
+            : `${uploaded[0].name} has been uploaded`,
+      });
+    },
+    onUploadError: () => {
+      setIsUploadingVideo(false);
+      toast({
+        title: "Upload failed",
+        description: "There was an error uploading your video(s)",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleVideoUpload = (files: File[]) => {
+    if (files.length === 0) return;
+
+    setIsUploadingVideo(true);
+    startUpload(files);
+  };
+
+  const removeVideo = (videoId: string) => {
+    setUploadedVideos((prev) => prev.filter((video) => video.id !== videoId));
+  };
+
+  const addVideoUrl = () => {
+    const url = prompt("Enter video URL:");
+    if (url && url.trim()) {
+      const videoId = Date.now().toString();
+      setUploadedVideos((prev) => [
+        ...prev,
+        {
+          id: videoId,
+          name:
+            url.includes("youtube.com") || url.includes("youtu.be")
+              ? "YouTube Video"
+              : url.includes("vimeo.com")
+                ? "Vimeo Video"
+                : "External Video",
+          url: url.trim(),
+        },
+      ]);
+    }
+  };
 
   const calculateRecommendedCpm = () => {
     const { lifetimeRevenue, cacLtvRatio, viewsToDownload, downloadToPaid } =
@@ -144,6 +221,7 @@ export default function CreateCampaignDialog({
       viewsToDownload: "0.25",
       downloadToPaid: "8",
     });
+    setUploadedVideos([]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -244,6 +322,10 @@ export default function CreateCampaignDialog({
         budgetFlatFeeMin: formData.budgetFlatFeeMin,
         budgetFlatFeeMax: formData.budgetFlatFeeMax,
         predefinedCpm: formData.predefinedCpm,
+        videos:
+          uploadedVideos.length > 0
+            ? uploadedVideos.map((video) => video.url || video.id)
+            : undefined,
       };
 
       await createCampaign(campaignData);
@@ -294,6 +376,132 @@ export default function CreateCampaignDialog({
               Choose a descriptive name that helps you identify this campaign
               easily.
             </p>
+          </div>
+
+          {/* Marketing Videos Section */}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">
+                Marketing Videos (Optional)
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Upload videos to help creators understand your app better - app
+                demos, founder introductions, explainer videos, etc.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-6">
+                {isUploadingVideo ? (
+                  <>
+                    <Loader2 className="mb-2 h-8 w-8 animate-spin text-primary/60" />
+                    <p className="mb-1 text-sm font-medium">
+                      Uploading video...
+                    </p>
+                    <p className="text-xs text-primary/60">
+                      Please wait while we process your video
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="mb-2 h-8 w-8 text-primary/60" />
+                    <p className="mb-1 text-sm font-medium">
+                      Upload marketing videos
+                    </p>
+                    <p className="mb-4 text-xs text-primary/60">
+                      Drag and drop or click to select video files (multiple
+                      files supported)
+                    </p>
+                    <div className="flex gap-2">
+                      <input
+                        ref={videoUploadRef}
+                        type="file"
+                        accept="video/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || []);
+                          handleVideoUpload(files);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => videoUploadRef.current?.click()}
+                        disabled={isUploadingVideo}
+                      >
+                        Upload Videos
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={addVideoUrl}
+                        disabled={isUploadingVideo}
+                      >
+                        Add Video URL
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Display uploaded videos */}
+              {uploadedVideos.length > 0 && (
+                <div className="space-y-2">
+                  <h5 className="text-sm font-medium">Marketing Videos:</h5>
+                  {uploadedVideos.map((video) => (
+                    <div
+                      key={video.id}
+                      className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 bg-blue-100 dark:bg-blue-900/20 rounded flex items-center justify-center">
+                          <span className="text-xs text-blue-600 dark:text-blue-400">
+                            📹
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-sm font-medium">
+                            {video.name}
+                          </span>
+                          {video.url && (
+                            <p className="text-xs text-muted-foreground">
+                              External URL
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeVideo(video.id)}
+                        className="text-red-500 hover:text-red-700"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+              <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <div className="text-xs text-blue-700 dark:text-blue-300">
+                <p className="font-medium mb-1">Marketing Video Tips:</p>
+                <ul className="space-y-0.5">
+                  <li>
+                    • App demo videos help creators understand your product
+                  </li>
+                  <li>• Founder introduction videos add personal touch</li>
+                  <li>• Explainer videos show key features and benefits</li>
+                  <li>
+                    • Keep videos concise and engaging (2-5 minutes ideal)
+                  </li>
+                </ul>
+              </div>
+            </div>
           </div>
 
           {/* Campaign Type */}

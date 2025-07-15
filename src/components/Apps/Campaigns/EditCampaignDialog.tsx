@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EditCampaignData, EditCampaignDialogProps } from "./types";
-import { Loader2, Trash2 } from "lucide-react";
+import { ExternalLink, Info, Loader2, Trash2, Upload, X } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -14,17 +14,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { getTemplateBrief } from "./constants";
+import { useConvex } from "convex/react";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
+import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
 export default function EditCampaignDialog({
   open,
@@ -49,6 +52,7 @@ export default function EditCampaignDialog({
     budgetFlatFeeMin: campaign.budgetFlatFeeMin,
     budgetFlatFeeMax: campaign.budgetFlatFeeMax,
     predefinedCpm: campaign.predefinedCpm,
+    videos: campaign.videos || [], // Add existing videos
   });
   const [endDateInput, setEndDateInput] = useState(
     campaign.endDate
@@ -57,7 +61,110 @@ export default function EditCampaignDialog({
   );
   const [showEndCampaignDialog, setShowEndCampaignDialog] = useState(false);
 
+  // Video management state
+  const [uploadedVideos, setUploadedVideos] = useState<
+    Array<{
+      id: string;
+      name: string;
+      url?: string;
+      isExisting?: boolean;
+    }>
+  >(() => {
+    // Initialize with existing videos
+    const existingVideos = campaign.videos || [];
+    return existingVideos.map((video: string, index: number) => ({
+      id: video,
+      name: video.startsWith("http")
+        ? video.includes("youtube.com") || video.includes("youtu.be")
+          ? "YouTube Video"
+          : video.includes("vimeo.com")
+            ? "Vimeo Video"
+            : "External Video"
+        : `Campaign Video ${index + 1}`,
+      url: video.startsWith("http") ? video : undefined,
+      isExisting: true,
+    }));
+  });
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const videoUploadRef = useRef<HTMLInputElement>(null);
+
   const { toast } = useToast();
+
+  const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+
+  const { startUpload } = useUploadFiles(generateUploadUrl, {
+    onUploadComplete: async (uploaded) => {
+      // Process all uploaded files
+      const newVideos = uploaded.map((upload) => {
+        const uploadResponse = upload.response as { storageId: string };
+        return {
+          id: uploadResponse.storageId,
+          name: upload.name,
+          url: undefined,
+          isExisting: false,
+        };
+      });
+
+      const updatedVideos = [...uploadedVideos, ...newVideos];
+      setUploadedVideos(updatedVideos);
+
+      // Auto-save videos to backend immediately (preserve other existing campaign values)
+      try {
+        await updateCampaign({
+          campaignId: formData.campaignId,
+          appId: campaign.appId,
+          name: campaign.name, // Use existing value, not form value
+          type: campaign.type,
+          isPublic: campaign.isPublic,
+          applicationNotRequired: campaign.applicationNotRequired,
+          allowedChannels: campaign.allowedChannels as
+            | ("tiktok" | "youtube" | "instagram")[]
+            | undefined,
+          validationRequirements: campaign.validationRequirements,
+          creatorBrief: campaign.creatorBrief,
+          endDate: campaign.endDate,
+          budgetCpmMin: campaign.budgetCpmMin,
+          budgetCpmMax: campaign.budgetCpmMax,
+          budgetFlatFeeMin: campaign.budgetFlatFeeMin,
+          budgetFlatFeeMax: campaign.budgetFlatFeeMax,
+          predefinedCpm: campaign.predefinedCpm,
+          videos: updatedVideos.map((video) => video.url || video.id),
+        });
+
+        setIsUploadingVideo(false);
+        toast({
+          title: `Video${uploaded.length > 1 ? "s" : ""} uploaded and saved`,
+          description:
+            uploaded.length > 1
+              ? `${uploaded.length} videos have been uploaded and saved automatically`
+              : `${uploaded[0].name} has been uploaded and saved automatically`,
+        });
+      } catch (error) {
+        setIsUploadingVideo(false);
+        toast({
+          title: "Upload successful, but save failed",
+          description:
+            "Videos were uploaded but couldn't be saved to the campaign",
+          variant: "destructive",
+        });
+      }
+    },
+    onUploadError: () => {
+      setIsUploadingVideo(false);
+      toast({
+        title: "Upload failed",
+        description: "There was an error uploading your video(s)",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleVideoUpload = (files: File[]) => {
+    if (files.length === 0) return;
+
+    setIsUploadingVideo(true);
+    startUpload(files);
+  };
 
   const { mutateAsync: updateCampaign, isPending: isUpdating } = useMutation({
     mutationFn: useConvexMutation(api.campaigns.createUpdateCampaign),
@@ -66,6 +173,130 @@ export default function EditCampaignDialog({
   const { mutateAsync: endCampaign, isPending: isEnding } = useMutation({
     mutationFn: useConvexMutation(api.campaigns.endCampaign),
   });
+
+  const { mutateAsync: deleteCampaignVideo } = useMutation({
+    mutationFn: useConvexMutation(api.campaigns.deleteCampaignVideo),
+  });
+
+  const convex = useConvex();
+
+  const viewVideo = async (videoId: string, videoUrl?: string) => {
+    try {
+      if (videoUrl) {
+        // It's an external URL, open directly
+        window.open(videoUrl, "_blank");
+      } else {
+        // It's a storage ID, get the URL from the backend
+        const url = await convex.query(
+          api.creator_internal_videos.getAttachmentUrl,
+          {
+            storageId: videoId as Id<"_storage">,
+          },
+        );
+
+        if (url) {
+          window.open(url, "_blank");
+        } else {
+          toast({
+            title: "Unable to view video",
+            description: "Could not get video URL",
+            variant: "destructive",
+          });
+        }
+      }
+    } catch (error) {
+      toast({
+        title: "Error opening video",
+        description: "There was an error trying to view the video",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const removeVideo = async (videoId: string) => {
+    try {
+      // Use the new mutation to properly delete from storage
+      await deleteCampaignVideo({
+        campaignId: formData.campaignId,
+        videoId: videoId,
+      });
+
+      // Update local state
+      const updatedVideos = uploadedVideos.filter(
+        (video) => video.id !== videoId,
+      );
+      setUploadedVideos(updatedVideos);
+
+      toast({
+        title: "Video removed and deleted",
+        description: "Video has been removed from the campaign.",
+      });
+    } catch (error) {
+      toast({
+        title: "Remove failed",
+        description: "Couldn't remove video from the campaign",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const addVideoUrl = async () => {
+    const url = prompt("Enter video URL:");
+    if (url && url.trim()) {
+      const videoId = Date.now().toString();
+      const newVideo = {
+        id: videoId,
+        name:
+          url.includes("youtube.com") || url.includes("youtu.be")
+            ? "YouTube Video"
+            : url.includes("vimeo.com")
+              ? "Vimeo Video"
+              : "External Video",
+        url: url.trim(),
+        isExisting: false,
+      };
+
+      const updatedVideos = [...uploadedVideos, newVideo];
+      setUploadedVideos(updatedVideos);
+
+      // Auto-save videos to backend immediately (preserve other existing campaign values)
+      try {
+        await updateCampaign({
+          campaignId: formData.campaignId,
+          appId: campaign.appId,
+          name: campaign.name, // Use existing value, not form value
+          type: campaign.type,
+          isPublic: campaign.isPublic,
+          applicationNotRequired: campaign.applicationNotRequired,
+          allowedChannels: campaign.allowedChannels as
+            | ("tiktok" | "youtube" | "instagram")[]
+            | undefined,
+          validationRequirements: campaign.validationRequirements,
+          creatorBrief: campaign.creatorBrief,
+          endDate: campaign.endDate,
+          budgetCpmMin: campaign.budgetCpmMin,
+          budgetCpmMax: campaign.budgetCpmMax,
+          budgetFlatFeeMin: campaign.budgetFlatFeeMin,
+          budgetFlatFeeMax: campaign.budgetFlatFeeMax,
+          predefinedCpm: campaign.predefinedCpm,
+          videos: updatedVideos.map((video) => video.url || video.id),
+        });
+
+        toast({
+          title: "Video URL added and saved",
+          description: "Video URL has been added to the campaign automatically",
+        });
+      } catch (error) {
+        toast({
+          title: "Add failed",
+          description: "Couldn't add video URL to the campaign",
+          variant: "destructive",
+        });
+        // Revert the state change on error
+        setUploadedVideos(uploadedVideos);
+      }
+    }
+  };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,6 +378,8 @@ export default function EditCampaignDialog({
         budgetFlatFeeMin: formData.budgetFlatFeeMin,
         budgetFlatFeeMax: formData.budgetFlatFeeMax,
         predefinedCpm: formData.predefinedCpm,
+        // Videos are auto-saved, so we don't need to include them in manual updates
+        // videos field will be preserved as-is from the last auto-save
       };
 
       console.log(campaignData);
@@ -218,6 +451,147 @@ export default function EditCampaignDialog({
                 placeholder="Enter campaign name"
                 required
               />
+            </div>
+
+            {/* Marketing Videos Section */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Marketing Videos (Optional)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Manage videos that help creators understand your app - app
+                  demos, founder introductions, explainer videos, etc.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-6">
+                  {isUploadingVideo ? (
+                    <>
+                      <Loader2 className="mb-2 h-8 w-8 animate-spin text-primary/60" />
+                      <p className="mb-1 text-sm font-medium">
+                        Uploading video...
+                      </p>
+                      <p className="text-xs text-primary/60">
+                        Please wait while we process your video
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="mb-2 h-8 w-8 text-primary/60" />
+                      <p className="mb-1 text-sm font-medium">
+                        Add more marketing videos
+                      </p>
+                      <p className="mb-4 text-xs text-primary/60">
+                        Drag and drop or click to select video files (multiple
+                        files supported)
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          ref={videoUploadRef}
+                          type="file"
+                          accept="video/*"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => {
+                            const files = Array.from(e.target.files || []);
+                            handleVideoUpload(files);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => videoUploadRef.current?.click()}
+                          disabled={isUploadingVideo}
+                        >
+                          Upload Videos
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={addVideoUrl}
+                          disabled={isUploadingVideo}
+                        >
+                          Add Video URL
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Display uploaded videos */}
+                {uploadedVideos.length > 0 && (
+                  <div className="space-y-2">
+                    <h5 className="text-sm font-medium">Marketing Videos:</h5>
+                    {uploadedVideos.map((video) => (
+                      <div
+                        key={video.id}
+                        className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                      >
+                        <div
+                          className="flex items-center gap-2 cursor-pointer hover:bg-muted/80 rounded p-1 -m-1 flex-1"
+                          onClick={() => viewVideo(video.id, video.url)}
+                        >
+                          <div className="h-8 w-8 bg-blue-100 dark:bg-blue-900/20 rounded flex items-center justify-center">
+                            <span className="text-xs text-blue-600 dark:text-blue-400">
+                              📹
+                            </span>
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium">
+                                {video.name}
+                              </span>
+                              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                            </div>
+                            {video.url && (
+                              <p className="text-xs text-muted-foreground">
+                                External URL
+                              </p>
+                            )}
+                            {video.isExisting && (
+                              <p className="text-xs text-green-600 dark:text-green-400">
+                                Current video
+                              </p>
+                            )}
+                            <p className="text-xs text-blue-600 dark:text-blue-400">
+                              Click to view video
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeVideo(video.id)}
+                          className="text-red-500 hover:text-red-700 ml-2"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-blue-700 dark:text-blue-300">
+                  <p className="font-medium mb-1">Video Management:</p>
+                  <ul className="space-y-0.5">
+                    <li>
+                      • <strong>Videos auto-save</strong> - no need to click
+                      "Update Campaign"
+                    </li>
+                    <li>• Add new videos or remove existing ones</li>
+                    <li>• Changes will be visible to creators immediately</li>
+                    <li>
+                      • Removing videos won't affect existing partnerships
+                    </li>
+                  </ul>
+                </div>
+              </div>
             </div>
 
             {/* Campaign Type - Read only for existing campaigns */}

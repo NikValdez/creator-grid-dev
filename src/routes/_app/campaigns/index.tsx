@@ -2,6 +2,7 @@ import { ExternalLink, Loader2 } from "lucide-react";
 
 import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
+import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
 import { Id } from "@cvx/_generated/dataModel";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
@@ -95,6 +96,11 @@ function PublicCampaignView() {
                 {campaign.creatorBrief}
               </p>
             </div>
+
+            {/* Campaign Marketing Videos */}
+            {campaign.videos && campaign.videos.length > 0 && (
+              <CampaignVideos videos={campaign.videos} title="Videos" />
+            )}
 
             {/* Allowed Platforms */}
             {campaign.allowedChannels &&

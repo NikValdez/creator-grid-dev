@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import ApplicationVideoLink from "./ApplicationVideoLink";
 import { Button } from "@/components/ui/button";
+import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
 import { ERRORS } from "~/errors";
@@ -249,6 +250,15 @@ export default function PartnershipApplication({
             </p>
           </div>
 
+          {/* Campaign Marketing Videos */}
+          {selectedCampaign.videos && selectedCampaign.videos.length > 0 && (
+            <CampaignVideos
+              videos={selectedCampaign.videos}
+              title="Videos"
+              className="my-6"
+            />
+          )}
+
           {(selectedCampaign.budgetCpmMin ||
             selectedCampaign.budgetCpmMax ||
             selectedCampaign.budgetFlatFeeMin ||
@@ -364,6 +374,17 @@ export default function PartnershipApplication({
                   Campaign Information
                 </h5>
 
+                {/* Campaign Marketing Videos */}
+                {selectedCampaign.videos &&
+                  selectedCampaign.videos.length > 0 && (
+                    <div className="mb-4">
+                      <CampaignVideos
+                        videos={selectedCampaign.videos}
+                        title="Videos"
+                      />
+                    </div>
+                  )}
+
                 {/* Allowed Channels */}
                 {selectedCampaign.allowedChannels &&
                   selectedCampaign.allowedChannels.length > 0 && (
@@ -418,6 +439,17 @@ export default function PartnershipApplication({
                 <h3 className="font-medium text-primary mb-4 text-lg">
                   Campaign Details
                 </h3>
+
+                {/* Campaign Marketing Videos */}
+                {selectedCampaign.videos &&
+                  selectedCampaign.videos.length > 0 && (
+                    <div className="mb-4">
+                      <CampaignVideos
+                        videos={selectedCampaign.videos}
+                        title="Videos"
+                      />
+                    </div>
+                  )}
 
                 {/* Allowed Channels */}
                 {selectedCampaign.allowedChannels &&

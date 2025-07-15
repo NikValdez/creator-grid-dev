@@ -193,6 +193,7 @@ export const createUpdateCampaign = mutation({
     budgetFlatFeeMin: v.optional(v.number()),
     budgetFlatFeeMax: v.optional(v.number()),
     predefinedCpm: v.optional(v.number()),
+    videos: v.optional(v.array(v.union(v.string(), v.id("_storage")))),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -264,6 +265,7 @@ export const createUpdateCampaign = mutation({
         budgetFlatFeeMin: args.budgetFlatFeeMin ?? campaign.budgetFlatFeeMin,
         budgetFlatFeeMax: args.budgetFlatFeeMax ?? campaign.budgetFlatFeeMax,
         predefinedCpm: args.predefinedCpm ?? campaign.predefinedCpm,
+        videos: args.videos ?? campaign.videos,
       });
 
       return campaign;
@@ -285,6 +287,7 @@ export const createUpdateCampaign = mutation({
         budgetFlatFeeMin: args.budgetFlatFeeMin,
         budgetFlatFeeMax: args.budgetFlatFeeMax,
         predefinedCpm: args.predefinedCpm,
+        videos: args.videos,
       });
 
       return campaign;
@@ -329,6 +332,59 @@ export const endCampaign = mutation({
     return await ctx.db.patch(args.campaignId, {
       status: "ended",
     });
+  },
+});
+
+export const deleteCampaignVideo = mutation({
+  args: {
+    campaignId: v.id("campaigns"),
+    videoId: v.string(), // Can be storage ID or URL
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    // Check if user is a founder of this app
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", campaign.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError(
+        "You are not authorized to delete videos from this campaign",
+      );
+    }
+
+    // If it's a storage ID (not a URL), delete from storage
+    if (!args.videoId.includes("http")) {
+      try {
+        await ctx.storage.delete(args.videoId as Id<"_storage">);
+      } catch (error) {
+        // Log error but don't fail the entire operation
+        console.warn("Failed to delete storage file:", args.videoId, error);
+      }
+    }
+
+    // Remove from campaign videos array
+    const updatedVideos = (campaign.videos || []).filter(
+      (video) => video !== args.videoId,
+    );
+
+    await ctx.db.patch(args.campaignId, {
+      videos: updatedVideos.length > 0 ? updatedVideos : undefined,
+    });
+
+    return { success: true };
   },
 });
 
