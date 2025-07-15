@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
+import { Route as DashboardRoute } from "~/src/routes/_app/_auth/dashboard/_layout.index";
 import { ERRORS } from "~/errors";
 import { Info } from "lucide-react";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { useForm } from "@tanstack/react-form";
+import { useNavigate } from "@tanstack/react-router";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 import { z } from "zod";
@@ -38,15 +40,15 @@ interface UploadResponse {
 
 export default function PartnershipApplication({
   selectedCampaign,
-  setSelectedCampaign,
+  clearPendingCampaignId,
 }: {
   selectedCampaign: (Doc<"campaigns"> & { app: Doc<"apps"> }) | null;
-  setSelectedCampaign: (
-    campaign: (Doc<"campaigns"> & { app: Doc<"apps"> }) | null,
-  ) => void;
+
+  clearPendingCampaignId: () => void;
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -188,8 +190,8 @@ export default function PartnershipApplication({
         description: "You are now part of this campaign. Welcome aboard!",
       });
 
-      // Optionally redirect to the partnership page
-      // window.location.href = `/partnerships/${partnershipId}`;
+      // Redirect to dashboard
+      await navigate({ to: DashboardRoute.fullPath });
     } catch (error) {
       console.error("Join campaign error:", error);
       toast({
@@ -210,16 +212,30 @@ export default function PartnershipApplication({
   return (
     <div className="space-y-8">
       <div className="flex items-center">
-        <Button variant="ghost" onClick={() => setSelectedCampaign(null)}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            // Clear both URL params and pending campaign ID
+            clearPendingCampaignId();
+            navigate({
+              search: {},
+              replace: true,
+            });
+          }}
+        >
           <ChevronLeft className="h-4 w-4 mt-1" />
           Back
         </Button>
         <div className="flex-1 text-center">
           <h2 className="text-2xl font-bold text-primary">
-            Partnership Application
+            {selectedCampaign.type === "challenge"
+              ? "Join the Challenge"
+              : "Partnership Application"}
           </h2>
           <p className="text-base text-primary/60">
-            Apply to partner with {selectedCampaign.app.name}
+            {selectedCampaign.type === "challenge"
+              ? "Earn rewards by creating content that meets the requirements."
+              : "Apply to partner with " + selectedCampaign.app.name}
           </p>
         </div>
         <div className="w-[72px]"></div>
@@ -521,10 +537,10 @@ export default function PartnershipApplication({
                       {isJoining ? (
                         <>
                           <Loader2 className="animate-spin mr-2" />
-                          Joining Campaign...
+                          Enrolling...
                         </>
                       ) : (
-                        "Join Campaign"
+                        "Enroll Now"
                       )}
                     </Button>
                   </div>

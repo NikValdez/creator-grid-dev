@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
+import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useEffect } from "react";
@@ -14,24 +15,58 @@ export const Route = createFileRoute("/_app/_auth")({
 function AuthLayout() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
-  const { setCreatorId, setAppId, creatorId, appId } = useAccount();
+  const {
+    setCampaignId,
+    setAppId,
+    setCreatorId,
+    appId,
+    campaignId,
+    creatorId,
+    pendingCampaignId,
+    clearPendingCampaignId,
+  } = useAccount();
   const { identify } = useMixpanel();
   const navigate = useNavigate();
 
   // Handle account type setting first
   useEffect(() => {
-    if (!user || appId) return;
+    if (!user || appId || campaignId || creatorId) return;
 
     identify(user.email ?? user._id);
     if (user.creator) {
-      if (user.creator._id === creatorId) return;
-      console.log("auth setting creatorId", user.creator);
-      setCreatorId(user.creator._id);
+      if (user.creatorPartnerships.length === 0) {
+        console.log("auth setting creatorId", user.creator._id);
+        setCreatorId(user.creator._id);
+        if (pendingCampaignId) {
+          navigate({
+            to: ApplyPartnershipRoute.fullPath,
+            search: { selectedCampaignId: pendingCampaignId },
+          });
+        } else {
+          navigate({ to: ApplyPartnershipRoute.fullPath });
+        }
+        return;
+      }
+
+      if (user.creatorPartnerships.length > 0) {
+        // Set to the latest campaign
+        const latestCampaign = user.creatorPartnerships.sort(
+          (a, b) => b.campaign._creationTime - a.campaign._creationTime,
+        )[0];
+        console.log("auth setting campaignId", latestCampaign);
+        setCampaignId(latestCampaign.campaign._id, user.creator._id);
+      }
     } else if (user.appsList.length > 0) {
       console.log("auth setting appId", user.appsList);
       setAppId(user.appsList[0]._id);
     }
-  }, [user, setCreatorId, setAppId]);
+  }, [
+    user,
+    setCampaignId,
+    setAppId,
+    pendingCampaignId,
+    clearPendingCampaignId,
+  ]);
 
   // Then handle auth redirect
   useEffect(() => {

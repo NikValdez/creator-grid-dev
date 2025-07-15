@@ -20,23 +20,32 @@ export const Route = createFileRoute("/_app/_auth/dashboard/_layout/")({
 });
 
 export default function Dashboard() {
-  const { creatorId, appId } = useAccount();
+  const { creatorId, appId, campaignId, setCampaignId } = useAccount();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const navigate = useNavigate();
-  const { campaignId } = Route.useSearch();
+
+  const { campaignId: companyDashboardCampaignId } = Route.useSearch();
 
   useEffect(() => {
-    if (
-      creatorId &&
-      !user?.creatorPartnerships.some((p) => p.status === "active")
-    ) {
-      navigate({ to: PartnershipsRoute.fullPath });
+    if (creatorId && user) {
+      if (user.creatorPartnerships.length === 0) {
+        navigate({ to: PartnershipsRoute.fullPath });
+      } else if (!campaignId && !appId) {
+        // Set to the latest campaign if no campaign is selected
+        const latestCampaign = user.creatorPartnerships.sort(
+          (a, b) => b.campaign._creationTime - a.campaign._creationTime,
+        )[0];
+        setCampaignId(latestCampaign.campaign._id, creatorId);
+      }
     }
-  }, [user, creatorId]);
+  }, [user, creatorId, campaignId]);
 
-  return creatorId ? (
+  return creatorId && campaignId ? (
     <CreatorDashboard user={user} />
   ) : appId ? (
-    <CampaignsList appId={appId} selectedCampaignId={campaignId} />
+    <CampaignsList
+      appId={appId}
+      selectedCampaignId={companyDashboardCampaignId}
+    />
   ) : null;
 }

@@ -9,6 +9,7 @@ import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
@@ -221,12 +222,16 @@ function PublicCampaignView() {
 
         <Button
           className="w-full"
-          onClick={() =>
+          onClick={() => {
+            // Store the campaign ID for after authentication
+            const { setPendingCampaignId } = useAccount.getState();
+            setPendingCampaignId(campaign._id);
+
             navigate({
               to: ApplyForPartnershipRoute.fullPath,
               search: { selectedCampaignId: campaign._id },
-            })
-          }
+            });
+          }}
         >
           {campaign.type === "challenge"
             ? "Enroll Now"

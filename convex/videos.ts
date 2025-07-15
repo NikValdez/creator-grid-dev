@@ -742,14 +742,14 @@ export const getVideosForApp = query({
         q.eq("creatorId", creator._id).eq("appId", args.appId),
       )
       .order("desc")
-      .first();
+      .collect();
 
-    if (!contractWithApp) {
-      throw new ConvexError("Contract not found");
-    }
+    const activeContracts = contractWithApp.filter(
+      (contract) => contract.status === "active",
+    );
 
-    if (contractWithApp.status !== "active") {
-      throw new ConvexError("Contract is not active or has ended");
+    if (!activeContracts.length) {
+      throw new ConvexError("No active contracts found");
     }
 
     const videos = await ctx.db

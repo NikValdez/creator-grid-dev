@@ -14,6 +14,7 @@ export const getCreatorDashboard = query({
     contractId: v.optional(v.id("creatorContracts")),
   },
   handler: async (ctx, args) => {
+    console.log("args", args);
     if (!args.contractId) {
       return {
         videos: [],

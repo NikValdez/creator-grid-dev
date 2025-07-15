@@ -9,28 +9,15 @@ import {
 } from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { FileVideo, Link, Loader2, Plus, Target, Upload } from "lucide-react";
-import {
-  Link as RouterLink,
-  useNavigate,
-  useSearch,
-} from "@tanstack/react-router";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
-import { Route as DiscoverPartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
@@ -43,6 +30,7 @@ import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
 import { format } from "date-fns";
+import { useAccount } from "@/state/useAccount";
 import { useAction } from "convex/react";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
@@ -838,51 +826,27 @@ export default function CreatorDashboard({
 }: {
   user: User | undefined | null;
 }) {
-  const { data: creatorCampaigns } = useQuery(
-    convexQuery(api.dashboard.getCreatorCampaigns, {}),
-  );
+  const { campaignId } = useAccount();
 
   const navigate = useNavigate();
-  const search = useSearch({ from: "/_app/_auth/dashboard/_layout" });
 
-  // Get campaign ID from URL search params
-  const selectedCampaignId = search.campaignId;
+  const selectedCampaignId = campaignId;
 
-  // Sort campaigns by status (active first, ended last)
-  const sortedCreatorCampaigns = creatorCampaigns?.sort((a, b) => {
-    if (a.campaign.status === "active" && b.campaign.status !== "active")
-      return -1;
-    if (a.campaign.status !== "active" && b.campaign.status === "active")
-      return 1;
-    return 0;
-  });
-
-  // Set default selected campaign when creatorCampaigns loads
-  const effectiveSelectedCampaign =
-    selectedCampaignId || sortedCreatorCampaigns?.[0]?.campaign._id || "";
-  const selectedCampaign = sortedCreatorCampaigns?.find(
-    (creatorCampaign) =>
-      creatorCampaign?.campaign._id === effectiveSelectedCampaign,
+  const selectedCampaign = user?.creatorPartnerships.find(
+    (partnership) => partnership.campaign._id === selectedCampaignId,
   );
 
   const { data: dashboardData, refetch: refetchDashboardData } = useQuery(
     convexQuery(api.dashboard.getCreatorDashboard, {
-      contractId: selectedCampaign?.contract._id,
+      contractId: selectedCampaign?._id,
     }),
   );
-
-  // Function to handle campaign selection and update URL
-  const handleCampaignChange = (campaignId: string) => {
-    navigate({
-      search: (prev: Record<string, unknown>) => ({ ...prev, campaignId }),
-    });
-  };
 
   // Handler for unpublished videos click - navigate to videos overview or show message
   const handleUnpublishedVideosClick = () => {
     navigate({
       to: "/partnerships/$partnershipId",
-      params: { partnershipId: selectedCampaign?.contract._id },
+      params: { partnershipId: selectedCampaign?._id },
       search: (prev: Record<string, unknown>) => ({
         ...prev,
         tab: "videos",
@@ -971,65 +935,24 @@ export default function CreatorDashboard({
                 Content Overview
               </h2>
             </div>
-            {creatorCampaigns && creatorCampaigns.length > 0 && (
-              <div className="flex items-center justify-center">
-                <Select
-                  value={effectiveSelectedCampaign}
-                  onValueChange={handleCampaignChange}
-                >
-                  <SelectTrigger className="w-[400px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sortedCreatorCampaigns?.map((campaign) => (
-                      <SelectItem
-                        key={campaign.campaign._id}
-                        value={campaign.campaign._id}
-                      >
-                        <div className="flex items-center gap-2 w-full">
-                          <img
-                            src={campaign.app.logo}
-                            alt={campaign.app.name}
-                            className="h-6 w-6 rounded-full"
-                          />
-                          <span className="flex-1">
-                            {campaign.campaign.name}
-                          </span>
-                          <Badge
-                            className={`ml-2 text-xs ${
-                              campaign.campaign.status === "active"
-                                ? "bg-green-500 text-green-900"
-                                : "bg-red-500 text-red-900"
-                            }`}
-                          >
-                            {campaign.campaign.status === "active"
-                              ? "Active"
-                              : "Ended"}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 onClick={() =>
                   navigate({
                     to: "/partnerships/$partnershipId",
-                    params: { partnershipId: selectedCampaign?.contract._id },
+                    params: { partnershipId: selectedCampaign?._id },
                   })
                 }
-                disabled={!selectedCampaign?.contract._id}
+                disabled={!selectedCampaign?._id}
                 className="flex items-center gap-2"
               >
                 View Partnership
               </Button>
               <NewPostDialog
                 campaign={selectedCampaign?.campaign}
-                contract={selectedCampaign?.contract}
+                contract={selectedCampaign}
                 refetchDashboardData={refetchDashboardData}
                 user={user}
               />
@@ -1040,20 +963,8 @@ export default function CreatorDashboard({
             {dashboardData?.videos.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <p className="mb-4 text-lg text-primary/60">
-                  {creatorCampaigns?.length === 0
-                    ? `No existing app partnerships.`
-                    : "No published posts yet"}
+                  No published posts yet
                 </p>
-                {creatorCampaigns?.length === 0 && (
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      navigate({ to: DiscoverPartnershipsRoute.fullPath })
-                    }
-                  >
-                    Discover apps
-                  </Button>
-                )}
               </div>
             ) : (
               <TooltipProvider>
@@ -1121,11 +1032,7 @@ export default function CreatorDashboard({
                               params={{ partnershipId: post.contractId }}
                               className="hover:underline"
                             >
-                              {
-                                creatorCampaigns?.find(
-                                  (campaign) => campaign.app._id === post.appId,
-                                )?.app.name
-                              }
+                              {selectedCampaign?.app.name}
                             </RouterLink>
                           </td>
                           <td className="px-6 py-4">

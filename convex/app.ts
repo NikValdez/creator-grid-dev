@@ -23,7 +23,10 @@ export const getCurrentUser = query({
     ]);
 
     let creatorSocials: Partial<Doc<"creatorAuthTokens">> | undefined;
-    let creatorPartnerships: Doc<"creatorContracts">[] = [];
+    let creatorPartnerships: (Doc<"creatorContracts"> & {
+      campaign: Doc<"campaigns">;
+      app: Doc<"apps">;
+    })[] = [];
 
     if (creator) {
       const creatorAuthTokens = await ctx.db
@@ -39,11 +42,32 @@ export const getCurrentUser = query({
         };
       }
 
-      creatorPartnerships = await ctx.db
+      const partnerships = await ctx.db
         .query("creatorContracts")
         .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
         .order("desc")
-        .take(10);
+        .collect();
+
+      const partnershipsWithCampaigns = await asyncMap(
+        partnerships,
+        async (partnership) => {
+          const campaign = await ctx.db.get(partnership.campaignId);
+          const app = await ctx.db.get(partnership.appId);
+          if (!campaign || !app) {
+            return null;
+          }
+          return {
+            ...partnership,
+            campaign,
+            app,
+          };
+        },
+      );
+
+      creatorPartnerships = partnershipsWithCampaigns.filter(
+        (partnership): partnership is NonNullable<typeof partnership> =>
+          partnership !== null,
+      );
     }
 
     const appFounderList = await ctx.db
@@ -206,6 +230,10 @@ export const deleteCurrentUserAccount = mutation({
     await asyncMap(notifications, async (notification) => {
       await ctx.db.delete(notification._id);
     });
+
+    //TODO: delete stripeConnectAccount
+    //TODO: delete creatorVideoCommets/Projects/Versions ??
+    //TODO: delete creatorContracts ??
 
     await ctx.db.delete(userId);
     await asyncMap(

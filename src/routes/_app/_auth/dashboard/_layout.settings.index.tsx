@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_app/_auth/dashboard/_layout/settings/")(
 
 export default function DashboardSettings() {
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
-  const { appId } = useAccount();
+  const { appId, clearAccount } = useAccount();
   const signOut = useSignOut();
   const { mutateAsync: deleteCurrentUserAccount } = useMutation({
     mutationFn: useConvexMutation(api.app.deleteCurrentUserAccount),
@@ -32,6 +32,9 @@ export default function DashboardSettings() {
 
   const handleDeleteAccount = async () => {
     await deleteCurrentUserAccount({});
+    // clear local storage
+    clearAccount();
+    localStorage.clear();
     signOut();
   };
 

@@ -6,6 +6,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
 
@@ -14,7 +15,6 @@ import FloatingChat from "@/components/Chat/FloatingChat";
 import { Input } from "@/components/ui/input";
 import PartnershipApplication from "@/components/Partnership/PartnershipApplication";
 import { api } from "@cvx/_generated/api";
-import { createFileRoute } from "@tanstack/react-router";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
 
@@ -42,10 +42,25 @@ function ApplyPartnership() {
   >(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
+  const navigate = useNavigate();
   const search = Route.useSearch();
   const { selectedCampaignId } = search;
 
-  const { creatorId } = useAccount();
+  const { creatorId, pendingCampaignId, clearPendingCampaignId } = useAccount();
+
+  // Check if we should use pending campaign ID and update URL
+  useEffect(() => {
+    if (!selectedCampaignId && pendingCampaignId) {
+      navigate({
+        search: { selectedCampaignId: pendingCampaignId },
+        replace: true,
+      });
+      clearPendingCampaignId();
+    }
+  }, [selectedCampaignId, pendingCampaignId, navigate, clearPendingCampaignId]);
+
+  // Use the campaign ID from URL or pending
+  const effectiveCampaignId = selectedCampaignId || pendingCampaignId;
 
   const creator = useQuery(api.creators.getCreatorByCreatorId, {
     creatorId: creatorId as Id<"creators">,
@@ -55,7 +70,7 @@ function ApplyPartnership() {
     api.helpers.isCampaignFounderOrCampaignCreator,
     {
       accountType: "creator",
-      campaignId: selectedCampaignId,
+      campaignId: effectiveCampaignId,
     },
   );
 
@@ -66,15 +81,18 @@ function ApplyPartnership() {
   );
 
   useEffect(() => {
-    if (selectedCampaignId && campaignsAvailableForPartnerships.length > 0) {
+    if (effectiveCampaignId && campaignsAvailableForPartnerships.length > 0) {
       const campaign = campaignsAvailableForPartnerships.find(
-        (campaign) => campaign._id === selectedCampaignId,
+        (campaign) => campaign._id === effectiveCampaignId,
       );
       if (campaign) {
         setSelectedCampaign(campaign);
       }
+    } else if (!effectiveCampaignId) {
+      // Clear selected campaign when there's no campaign ID
+      setSelectedCampaign(null);
     }
-  }, [selectedCampaignId, campaignsAvailableForPartnerships]);
+  }, [effectiveCampaignId, campaignsAvailableForPartnerships]);
 
   const getCampaignTypeInfo = (type: "CiR" | "influencer" | "challenge") => {
     if (type === "CiR") {
@@ -169,7 +187,12 @@ function ApplyPartnership() {
                       <Card
                         key={campaign._id}
                         className="cursor-pointer p-4 transition-colors hover:bg-secondary/50"
-                        onClick={() => setSelectedCampaign(campaign)}
+                        onClick={() => {
+                          navigate({
+                            search: { selectedCampaignId: campaign._id },
+                            replace: true,
+                          });
+                        }}
                       >
                         <div className="flex items-center gap-3">
                           <img
@@ -250,7 +273,7 @@ function ApplyPartnership() {
           <div>
             <PartnershipApplication
               selectedCampaign={selectedCampaign}
-              setSelectedCampaign={setSelectedCampaign}
+              clearPendingCampaignId={clearPendingCampaignId}
             />
             {creator && hasPartneredWithApp && (
               <FloatingChat

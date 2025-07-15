@@ -26,7 +26,7 @@ function PartnershipLayout() {
   return (
     <div className="flex min-h-[100vh] w-full flex-col bg-secondary dark:bg-black">
       <Navigation user={user} />
-      <Header />
+      <Header user={user} />
       <Outlet />
     </div>
   );

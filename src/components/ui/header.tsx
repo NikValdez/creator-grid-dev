@@ -1,13 +1,15 @@
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 
+import { User } from "~/types";
 import { useAccount } from "@/state/useAccount";
 
-export function Header() {
+export function Header({ user }: { user: User }) {
   const router = useRouter();
   const { appId } = useAccount();
   const routeContext = useRouteContext({
     from: router.state.matches.slice(-1)[0].id,
   });
+  const { campaignId } = useAccount();
 
   // For the dashboard route, override the header with dynamic content
   const isDashboardRoute = router.state.matches.some(
@@ -18,10 +20,14 @@ export function Header() {
     (match) => match.routeId === "/_app/_auth/dashboard/_layout/partnerships/",
   );
 
+  const currentPartnership = user?.creatorPartnerships.find(
+    (partnership) => partnership.campaign._id === campaignId,
+  );
+
   const headerTitle = isDashboardRoute
-    ? appId
-      ? ""
-      : "Creator Dashboard"
+    ? campaignId
+      ? currentPartnership?.campaign.name
+      : "Campaign Name"
     : isPartnershipRoute
       ? appId
         ? "Creator Partnerships"
@@ -31,7 +37,25 @@ export function Header() {
   const headerDescription = isDashboardRoute
     ? appId
       ? ""
-      : "Manage your content and track earnings."
+      : currentPartnership?.app.name +
+        " | " +
+        new Date(currentPartnership?.startDate ?? "").toLocaleDateString(
+          "en-US",
+          {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          },
+        ) +
+        " - " +
+        new Date(currentPartnership?.endDate ?? "").toLocaleDateString(
+          "en-US",
+          {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          },
+        )
     : isPartnershipRoute
       ? appId
         ? "Manage your new & existing creators."

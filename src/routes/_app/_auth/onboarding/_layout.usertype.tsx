@@ -5,10 +5,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Route as AppOnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.app_onboarding";
 import { Button } from "@/components/ui/button";
+import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { LogOut } from "lucide-react";
 import { Route as PartnershipsApplyRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
-import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { api } from "@cvx/_generated/api";
+import { useAccount } from "@/state/useAccount";
 import { useSignOut } from "@/utils/misc";
 
 export const Route = createFileRoute("/_app/_auth/onboarding/_layout/usertype")(
@@ -25,26 +26,44 @@ export default function OnboardingUserType() {
   const [selectedType, setSelectedType] = useState<"creator" | "appFounder">();
   const navigate = useNavigate();
   const signOut = useSignOut();
+  const { pendingCampaignId, clearPendingCampaignId } = useAccount();
   const { mutateAsync: createCreator } = useMutation({
     mutationFn: useConvexMutation(api.creators.createCreator),
   });
 
   useEffect(() => {
     if (user?.creator) {
-      if (user.creatorPartnerships.some((p) => p.status === "active")) {
-        navigate({ to: PartnershipsRoute.fullPath });
+      if (user.creatorPartnerships.length > 0) {
+        navigate({ to: DashboardRoute.fullPath });
       } else {
-        navigate({ to: PartnershipsApplyRoute.fullPath });
+        // Check if there's a pending campaign ID to apply
+        if (pendingCampaignId) {
+          navigate({
+            to: PartnershipsApplyRoute.fullPath,
+            search: { selectedCampaignId: pendingCampaignId },
+          });
+        } else {
+          navigate({ to: PartnershipsApplyRoute.fullPath });
+        }
       }
     }
-  }, [user]);
+  }, [user, pendingCampaignId, clearPendingCampaignId]);
 
   const handleContinue = async () => {
     if (!selectedType) return;
 
     if (selectedType === "creator") {
       await createCreator({});
-      navigate({ to: PartnershipsApplyRoute.fullPath });
+
+      // Check if there's a pending campaign ID to apply
+      if (pendingCampaignId) {
+        navigate({
+          to: PartnershipsApplyRoute.fullPath,
+          search: { selectedCampaignId: pendingCampaignId },
+        });
+      } else {
+        navigate({ to: PartnershipsApplyRoute.fullPath });
+      }
     } else {
       navigate({ to: AppOnboardingRoute.fullPath });
     }

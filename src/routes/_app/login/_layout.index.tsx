@@ -2,14 +2,13 @@ import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
-import { Route as OnboardingUserTypeRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
-import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -30,43 +29,64 @@ function Login() {
     | "reset"
     | { email: string; type: "verification" }
     | { email: string; type: "reset" }
-  >("signIn");
+  >("signUp");
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
-  const { creatorId, appId, setCreatorId, setAppId } = useAccount();
+  const {
+    setCampaignId,
+    setAppId,
+    setCreatorId,
+    pendingCampaignId,
+    clearPendingCampaignId,
+  } = useAccount();
   const navigate = useNavigate();
 
   useEffect(() => {
     if ((isLoading && !isAuthenticated) || !user) {
       return;
     }
-    if (!isLoading && isAuthenticated && !user.name) {
-      navigate({ to: OnboardingNameRoute.fullPath });
-      return;
-    }
-    if (!isLoading && isAuthenticated && !creatorId && !appId) {
-      if (user.creator) {
-        setCreatorId(user.creator._id);
-        if (!user.creatorPartnerships.some((p) => p.status === "active")) {
-          navigate({ to: PartnershipsRoute.fullPath });
-        } else {
-          navigate({ to: DashboardRoute.fullPath });
-        }
+
+    if (!isLoading && isAuthenticated) {
+      if (!user.name) {
+        navigate({ to: OnboardingNameRoute.fullPath });
         return;
       } else if (user.appsList.length > 0) {
         setAppId(user.appsList[0]._id);
         navigate({ to: DashboardRoute.fullPath });
         return;
+      } else if (user.creator) {
+        console.log("running inside login");
+        if (user.creatorPartnerships.length === 0) {
+          setCreatorId(user.creator._id);
+          if (pendingCampaignId) {
+            navigate({
+              to: ApplyPartnershipRoute.fullPath,
+              search: { selectedCampaignId: pendingCampaignId },
+            });
+          } else {
+            navigate({ to: ApplyPartnershipRoute.fullPath });
+          }
+          return;
+        } else {
+          // Set to the latest campaign
+          const latestCampaign = user.creatorPartnerships.sort(
+            (a, b) => b.campaign._creationTime - a.campaign._creationTime,
+          )[0];
+          console.log("setting campaignId", latestCampaign.campaign._id);
+          setCampaignId(latestCampaign.campaign._id, user.creator._id);
+          if (pendingCampaignId) {
+            navigate({
+              to: ApplyPartnershipRoute.fullPath,
+              search: { selectedCampaignId: pendingCampaignId },
+            });
+          } else {
+            navigate({ to: DashboardRoute.fullPath });
+          }
+          return;
+        }
       }
-      console.log("Sending user to usertpe because no creatorId and no appId");
-      navigate({ to: OnboardingUserTypeRoute.fullPath });
-      return;
     }
-    if (!isLoading && isAuthenticated) {
-      navigate({ to: DashboardRoute.fullPath });
-      return;
-    }
-  }, [user]);
+  }, [user, pendingCampaignId, clearPendingCampaignId]);
 
   if (step === "signIn" || step === "signUp") {
     return (
@@ -220,12 +240,10 @@ function LoginForm({
         <h3 className="text-center text-2xl font-medium text-primary">
           {step === "signIn"
             ? "Continue to CreatorGrid"
-            : "Create your account"}
+            : "Create your CreatorGrid account"}
         </h3>
         <p className="text-center text-base font-normal text-primary/60">
-          {step === "signIn"
-            ? "Welcome back! Please log in to continue."
-            : "Welcome! Please create your account to get started."}
+          {step === "signIn" ? "Welcome back! Please log in to continue." : ""}
         </p>
       </div>
 
