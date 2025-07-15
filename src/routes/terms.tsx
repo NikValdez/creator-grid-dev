@@ -150,10 +150,10 @@ function Terms() {
               <p className="mt-4 text-muted-foreground">
                 For any questions about these Terms, please contact us at{" "}
                 <a
-                  href="mailto:pablo@odyssey.life"
+                  href="mailto:pablo@creatorgrid.io"
                   className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
                 >
-                  pablo@odyssey.life
+                  pablo@creatorgrid.io
                 </a>
               </p>
             </section>

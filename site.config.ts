@@ -8,6 +8,6 @@ export default {
   siteImage: "/images/og-image.png",
   favicon: "/src/assets/logo.png",
   twitterHandle: "",
-  email: "youssef@odyssey.life",
+  email: "youssef@creatorgrid.io",
   address: "",
 };
