@@ -262,7 +262,7 @@ export default function PartnershipApplication({
 
         <div className="mt-6 space-y-6">
           <div>
-            <h4 className="font-medium text-primary text-base">
+            <h4 className="font-semibold text-primary text-base">
               What We're Looking For
             </h4>
             {selectedCampaign.creatorBrief ? (
@@ -291,7 +291,7 @@ export default function PartnershipApplication({
             selectedCampaign.budgetFlatFeeMin ||
             selectedCampaign.budgetFlatFeeMax) && (
             <div>
-              <h4 className="font-medium text-primary text-base">Budget</h4>
+              <h4 className="font-semibold text-primary text-base">Budget</h4>
               <div className="mt-2 space-y-2">
                 {(selectedCampaign.budgetCpmMin ||
                   selectedCampaign.budgetCpmMax) && (
@@ -313,7 +313,7 @@ export default function PartnershipApplication({
 
           {selectedCampaign.urls && selectedCampaign.urls.length > 0 && (
             <div>
-              <h4 className="font-medium text-primary text-base">
+              <h4 className="font-semibold text-primary text-base">
                 Useful Links
               </h4>
               <div className="mt-2 flex flex-wrap gap-3">
@@ -397,7 +397,7 @@ export default function PartnershipApplication({
                 {selectedCampaign.allowedChannels &&
                   selectedCampaign.allowedChannels.length > 0 && (
                     <div className="mb-3">
-                      <h6 className="text-xs font-medium text-primary/80 mb-2">
+                      <h6 className="text-base font-semibold text-primary/80 mb-2">
                         Allowed Platforms
                       </h6>
                       <div className="flex gap-2">
@@ -417,7 +417,7 @@ export default function PartnershipApplication({
                 {/* Predefined CPM */}
                 {selectedCampaign.predefinedCpm && (
                   <div className="mb-3">
-                    <h6 className="text-xs font-medium text-primary/80 mb-2">
+                    <h6 className="text-base font-semibold text-primary/80 mb-2">
                       Payment Rate
                     </h6>
                     <div className="px-2 py-1 bg-green-50 dark:bg-green-900/20 rounded text-xs text-green-800 dark:text-green-300">
@@ -427,7 +427,7 @@ export default function PartnershipApplication({
                     {/* Earnings Calculator - Only for Challenge Campaigns */}
                     {selectedCampaign.type === "challenge" && (
                       <div className="mt-3 p-3 bg-gray-50 dark:bg-gray-900/20 rounded-lg">
-                        <h6 className="font-medium text-xs text-primary mb-2">
+                        <h6 className="font-semibold text-base text-primary mb-2">
                           Earnings Calculator
                         </h6>
                         <div className="space-y-2">
@@ -471,7 +471,7 @@ export default function PartnershipApplication({
                 {/* Validation Requirements */}
                 {selectedCampaign.validationRequirements && (
                   <div className="mb-3">
-                    <h6 className="text-xs font-medium text-primary/80 mb-2">
+                    <h6 className="text-base font-semibold text-primary/80 mb-2">
                       Content Requirements
                     </h6>
                     <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded text-xs text-blue-800 dark:text-blue-300">
@@ -487,7 +487,7 @@ export default function PartnershipApplication({
             <>
               {/* Campaign Requirements Card */}
               <Card className="p-6">
-                <h3 className="font-medium text-primary mb-4 text-lg">
+                <h3 className="font-semibold text-primary mb-4 text-lg">
                   Campaign Details
                 </h3>
 
@@ -506,7 +506,7 @@ export default function PartnershipApplication({
                 {selectedCampaign.allowedChannels &&
                   selectedCampaign.allowedChannels.length > 0 && (
                     <div className="mb-4">
-                      <h5 className="font-medium text-primary mb-2 text-base">
+                      <h5 className="font-semibold text-primary mb-2 text-base">
                         Allowed Platforms
                       </h5>
                       <div className="flex gap-3">
@@ -528,7 +528,7 @@ export default function PartnershipApplication({
                 {/* Predefined CPM */}
                 {selectedCampaign.predefinedCpm && (
                   <div className="mb-4">
-                    <h5 className="text-sm font-medium text-primary mb-2">
+                    <h5 className="text-sm font-semibold text-primary mb-2">
                       Payment Rate
                     </h5>
                     <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
@@ -540,7 +540,7 @@ export default function PartnershipApplication({
                     {/* Earnings Calculator - Only for Challenge Campaigns */}
                     {selectedCampaign.type === "challenge" && (
                       <div className="mt-3 p-4 bg-gray-50 dark:bg-gray-900/20 rounded-lg">
-                        <h6 className="font-medium text-sm text-primary mb-3">
+                        <h6 className="font-semibold text-sm text-primary mb-3">
                           Earnings Calculator
                         </h6>
                         <div className="space-y-3">
@@ -584,7 +584,7 @@ export default function PartnershipApplication({
                 {/* Validation Requirements */}
                 {selectedCampaign.validationRequirements && (
                   <div className="mb-4">
-                    <h5 className="text-sm font-medium text-primary mb-2">
+                    <h5 className="text-sm font-semibold text-primary mb-2">
                       Content Requirements
                     </h5>
                     <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">

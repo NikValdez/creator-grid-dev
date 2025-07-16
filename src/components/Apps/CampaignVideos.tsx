@@ -118,18 +118,18 @@ export default function CampaignVideos({
     <div className={`space-y-4 ${className}`}>
       <h4 className="font-medium text-primary text-base">{title}</h4>
       <div
-        className={`grid gap-4 ${
+        className={`grid gap-6 ${
           videos.length === 1
             ? "grid-cols-1 justify-items-center"
             : videos.length === 2
-              ? "grid-cols-1 md:grid-cols-2 justify-items-center"
-              : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 justify-items-center"
+              ? "grid-cols-1 lg:grid-cols-2 justify-items-center"
+              : "grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 justify-items-center"
         }`}
       >
         {videos.map((video, index) => (
           <div
             key={`${video}-${index}`}
-            className="space-y-2 flex flex-col items-center w-full max-w-md"
+            className="space-y-2 flex flex-col items-center w-full max-w-2xl"
           >
             <VideoItem video={video} index={index} />
           </div>

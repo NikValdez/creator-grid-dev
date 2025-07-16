@@ -93,7 +93,7 @@ function PublicCampaignView() {
 
           <div className="mt-6 space-y-6">
             <div>
-              <h4 className="font-medium text-primary text-base">
+              <h4 className="font-semibold text-primary text-base">
                 What We're Looking For
               </h4>
               {campaign.creatorBrief ? (
@@ -108,16 +108,11 @@ function PublicCampaignView() {
               )}
             </div>
 
-            {/* Campaign Marketing Videos */}
-            {campaign.videos && campaign.videos.length > 0 && (
-              <CampaignVideos videos={campaign.videos} title="Walkthroughs" />
-            )}
-
             {/* Allowed Platforms */}
             {campaign.allowedChannels &&
               campaign.allowedChannels.length > 0 && (
                 <div>
-                  <h4 className="font-medium text-primary text-base">
+                  <h4 className="font-semibold text-primary text-base">
                     Allowed Platforms
                   </h4>
                   <div className="mt-2 flex gap-3">
@@ -139,7 +134,7 @@ function PublicCampaignView() {
             {/* Predefined CPM */}
             {campaign.predefinedCpm && (
               <div>
-                <h4 className="font-medium text-primary text-base">
+                <h4 className="font-semibold text-primary text-base">
                   Payment Rate
                 </h4>
                 <div className="mt-2 flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
@@ -193,7 +188,7 @@ function PublicCampaignView() {
             {/* Validation Requirements */}
             {campaign.validationRequirements && (
               <div>
-                <h4 className="font-medium text-primary text-base">
+                <h4 className="font-semibold text-primary text-base">
                   Content Requirements
                 </h4>
                 <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
@@ -209,7 +204,7 @@ function PublicCampaignView() {
               campaign.budgetFlatFeeMin ||
               campaign.budgetFlatFeeMax) && (
               <div>
-                <h4 className="font-medium text-primary text-base">Budget</h4>
+                <h4 className="font-semibold text-primary text-base">Budget</h4>
                 <div className="mt-2 space-y-2">
                   {(campaign.budgetCpmMin || campaign.budgetCpmMax) && (
                     <p className="text-sm text-primary/60">
@@ -229,7 +224,7 @@ function PublicCampaignView() {
 
             {campaign.urls && campaign.urls.length > 0 && (
               <div>
-                <h4 className="font-medium text-primary text-base">
+                <h4 className="font-semibold text-primary text-base">
                   Useful Links
                 </h4>
                 <div className="mt-2 flex flex-wrap gap-3">
@@ -247,6 +242,11 @@ function PublicCampaignView() {
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* Campaign Marketing Videos */}
+            {campaign.videos && campaign.videos.length > 0 && (
+              <CampaignVideos videos={campaign.videos} title="Walkthroughs" />
             )}
           </div>
         </Card>
