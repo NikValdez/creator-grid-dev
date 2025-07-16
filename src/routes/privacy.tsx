@@ -133,10 +133,10 @@ function Privacy() {
                 If you have any questions about this Privacy Policy, please
                 contact us at{" "}
                 <a
-                  href="mailto:pablo@creatorgrid.io"
+                  href="mailto:creators@creatorgrid.io"
                   className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
                 >
-                  pablo@creatorgrid.io
+                  creators@creatorgrid.io
                 </a>
               </p>
             </section>
