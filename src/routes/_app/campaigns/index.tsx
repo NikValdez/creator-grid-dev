@@ -280,6 +280,12 @@ function PublicCampaignView() {
             ? "Enroll Now"
             : "Apply for Partnership"}
         </Button>
+        <p className="mt-4 text-sm text-muted-foreground text-center">
+          By proceeding, you agree to our{" "}
+          <a href="/terms" className="text-primary hover:underline">
+            Terms and Conditions
+          </a>
+        </p>
       </div>
     </div>
   );
