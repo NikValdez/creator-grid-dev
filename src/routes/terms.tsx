@@ -82,6 +82,11 @@ function Terms() {
                 use our services for any unlawful purpose or in violation of any
                 third-party rights.
               </p>
+              <p className="mt-4 text-muted-foreground">
+                No paid boost or ads allowed, views must be organic. Any form of
+                fake views, bot activity, or misleading content will disqualify
+                your entry.
+              </p>
             </section>
 
             <section>
@@ -89,10 +94,16 @@ function Terms() {
                 5. Intellectual Property
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Users retain their intellectual property rights to content they
-                create. By using our services, you grant CreatorGrid a
-                non-exclusive license to use, store, and display your content
-                for the purpose of providing and improving our services.
+                By submitting content on CreatorGrid, you transfer all
+                intellectual property (IP) rights to the company sponsoring the
+                campaign. The sponsoring company can reuse or repackage that
+                content as they see fit in any type of future campaigns,
+                including ads.
+              </p>
+              <p className="mt-4 text-muted-foreground">
+                By using our services, you grant CreatorGrid a non-exclusive
+                license to use, store, and display your content for the purpose
+                of providing and improving our services.
               </p>
             </section>
 
