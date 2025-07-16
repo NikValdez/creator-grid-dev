@@ -298,6 +298,97 @@ export default function PartnershipApplication({
             />
           )}
 
+          {/* Allowed Channels */}
+          {selectedCampaign.allowedChannels &&
+            selectedCampaign.allowedChannels.length > 0 && (
+              <div>
+                <h4 className="font-semibold text-primary text-base">
+                  Allowed Platforms
+                </h4>
+                <div className="mt-2 flex gap-3">
+                  {selectedCampaign.allowedChannels.map((channel) => (
+                    <div
+                      key={channel}
+                      className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
+                    >
+                      <PlatformIcon platform={channel} />
+                      <span className="text-sm font-medium capitalize">
+                        {channel}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          {/* Predefined CPM */}
+          {selectedCampaign.predefinedCpm && (
+            <div>
+              <h4 className="font-semibold text-primary text-base">
+                Payment Rate
+              </h4>
+              <div className="mt-2 flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                <span className="text-sm text-green-800 dark:text-green-300">
+                  ${selectedCampaign.predefinedCpm} CPM (per 1,000 views)
+                </span>
+              </div>
+
+              {/* Earnings Calculator - Only for Challenge Campaigns */}
+              {selectedCampaign.type === "challenge" && (
+                <div className="mt-3 p-4 bg-gray-50 dark:bg-gray-900/20 rounded-lg">
+                  <h5 className="font-semibold text-sm text-primary mb-3">
+                    Earnings Calculator
+                  </h5>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-primary/60">Views</span>
+                      <span className="text-sm font-medium text-primary">
+                        {viewsSlider[0].toLocaleString()}
+                      </span>
+                    </div>
+                    <Slider
+                      value={viewsSlider}
+                      onValueChange={setViewsSlider}
+                      max={1000000}
+                      min={0}
+                      step={10000}
+                      className="w-full"
+                    />
+                    <div className="flex items-center justify-between pt-2">
+                      <span className="text-sm text-primary/60">
+                        Potential Earnings
+                      </span>
+                      <span className="text-lg font-semibold text-green-600 dark:text-green-400">
+                        $
+                        {(
+                          (viewsSlider[0] / 1000) *
+                          selectedCampaign.predefinedCpm
+                        ).toLocaleString(undefined, {
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 0,
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Validation Requirements */}
+          {selectedCampaign.validationRequirements && (
+            <div>
+              <h4 className="font-semibold text-primary text-base">
+                Content Requirements
+              </h4>
+              <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <p className="text-sm text-blue-800 dark:text-blue-300">
+                  {selectedCampaign.validationRequirements}
+                </p>
+              </div>
+            </div>
+          )}
+
           {(selectedCampaign.budgetCpmMin ||
             selectedCampaign.budgetCpmMax ||
             selectedCampaign.budgetFlatFeeMin ||
@@ -344,6 +435,39 @@ export default function PartnershipApplication({
               </div>
             </div>
           )}
+
+          {/* Join Campaign Section - Only for campaigns that don't require applications */}
+          {selectedCampaign.applicationNotRequired &&
+            (!existingContract ||
+              (existingContract.status !== "active" &&
+                existingContract.status !== "pendingApproval")) && (
+              <div className="mt-6 pt-6 border-t">
+                <div className="text-center">
+                  <h4 className="text-lg font-semibold text-primary mb-2">
+                    Ready to Join?
+                  </h4>
+                  <p className="text-sm text-primary/60 mb-4">
+                    No application required! You can join this campaign
+                    instantly and start creating content.
+                  </p>
+                  <Button
+                    onClick={handleJoinCampaign}
+                    disabled={isJoining}
+                    className="w-full max-w-md text-lg py-6"
+                    size="lg"
+                  >
+                    {isJoining ? (
+                      <>
+                        <Loader2 className="animate-spin mr-2" />
+                        Enrolling...
+                      </>
+                    ) : (
+                      "Enroll Now"
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
         </div>
       </Card>
 
@@ -493,150 +617,7 @@ export default function PartnershipApplication({
                 )}
               </div>
             </Card>
-          ) : (
-            /* Show join campaign UI if no active partnership */
-            //TODO: fix UI for this
-            <>
-              {/* Campaign Requirements Card */}
-              <Card className="p-6">
-                <h3 className="font-semibold text-primary mb-4 text-lg">
-                  Campaign Details
-                </h3>
-
-                {/* Campaign Marketing Videos */}
-                {selectedCampaign.videos &&
-                  selectedCampaign.videos.length > 0 && (
-                    <div className="mb-4">
-                      <CampaignVideos
-                        videos={selectedCampaign.videos}
-                        title="Walkthroughs"
-                      />
-                    </div>
-                  )}
-
-                {/* Allowed Channels */}
-                {selectedCampaign.allowedChannels &&
-                  selectedCampaign.allowedChannels.length > 0 && (
-                    <div className="mb-4">
-                      <h5 className="font-semibold text-primary mb-2 text-base">
-                        Allowed Platforms
-                      </h5>
-                      <div className="flex gap-3">
-                        {selectedCampaign.allowedChannels.map((channel) => (
-                          <div
-                            key={channel}
-                            className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
-                          >
-                            <PlatformIcon platform={channel} />
-                            <span className="text-sm font-medium capitalize">
-                              {channel}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                {/* Predefined CPM */}
-                {selectedCampaign.predefinedCpm && (
-                  <div className="mb-4">
-                    <h5 className="text-sm font-semibold text-primary mb-2">
-                      Payment Rate
-                    </h5>
-                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                      <span className="text-sm text-green-800 dark:text-green-300">
-                        ${selectedCampaign.predefinedCpm} CPM (per 1,000 views)
-                      </span>
-                    </div>
-
-                    {/* Earnings Calculator - Only for Challenge Campaigns */}
-                    {selectedCampaign.type === "challenge" && (
-                      <div className="mt-3 p-4 bg-gray-50 dark:bg-gray-900/20 rounded-lg">
-                        <h6 className="font-semibold text-sm text-primary mb-3">
-                          Earnings Calculator
-                        </h6>
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm text-primary/60">
-                              Views
-                            </span>
-                            <span className="text-sm font-medium text-primary">
-                              {viewsSlider[0].toLocaleString()}
-                            </span>
-                          </div>
-                          <Slider
-                            value={viewsSlider}
-                            onValueChange={setViewsSlider}
-                            max={1000000}
-                            min={0}
-                            step={10000}
-                            className="w-full"
-                          />
-                          <div className="flex items-center justify-between pt-2">
-                            <span className="text-sm text-primary/60">
-                              Potential Earnings
-                            </span>
-                            <span className="text-lg font-semibold text-green-600 dark:text-green-400">
-                              $
-                              {(
-                                (viewsSlider[0] / 1000) *
-                                selectedCampaign.predefinedCpm
-                              ).toLocaleString(undefined, {
-                                minimumFractionDigits: 0,
-                                maximumFractionDigits: 0,
-                              })}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Validation Requirements */}
-                {selectedCampaign.validationRequirements && (
-                  <div className="mb-4">
-                    <h5 className="text-sm font-semibold text-primary mb-2">
-                      Content Requirements
-                    </h5>
-                    <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                      <p className="text-sm text-blue-800 dark:text-blue-300">
-                        {selectedCampaign.validationRequirements}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Join Campaign Section */}
-                <div className="mt-6 pt-6 border-t">
-                  <div className="text-center">
-                    <h5 className="text-lg font-semibold text-primary mb-2">
-                      Ready to Join?
-                    </h5>
-                    <p className="text-sm text-primary/60 mb-4">
-                      No application required! You can join this campaign
-                      instantly and start creating content.
-                    </p>
-                    <Button
-                      onClick={handleJoinCampaign}
-                      disabled={isJoining}
-                      className="w-full max-w-md text-lg py-6"
-                      size="lg"
-                    >
-                      {isJoining ? (
-                        <>
-                          <Loader2 className="animate-spin mr-2" />
-                          Enrolling...
-                        </>
-                      ) : (
-                        "Enroll Now"
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </>
-          )}
+          ) : null}
         </div>
       ) : (
         <div className="space-y-6">
