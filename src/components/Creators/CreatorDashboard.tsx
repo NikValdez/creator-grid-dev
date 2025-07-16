@@ -856,11 +856,8 @@ export default function CreatorDashboard({
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
-        {/* Content Goals Section */}
-        {/* <ContentGoalsCard dashboardData={dashboardData} /> */}
-
         {dashboardData?.videos.length === 0 && (
-          <div className="flex items-end gap-2 absolute top-8 right-8 h-[180px]">
+          <div className="flex justify-end items-center gap-2 relative bottom-36">
             <Button
               variant="secondary"
               onClick={() =>
@@ -884,7 +881,7 @@ export default function CreatorDashboard({
         )}
 
         {/* Stats Section */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4 relative bottom-12">
           <StatCard
             title="Total Earnings"
             value={formatCurrency(
@@ -951,7 +948,7 @@ export default function CreatorDashboard({
         </div>
 
         {/* Table Section */}
-        <div className="rounded-lg border border-border bg-card">
+        <div className="rounded-lg border border-border bg-card relative bottom-12">
           <div className="flex items-center justify-between p-6">
             <div className="flex items-center gap-4">
               <h2 className="text-xl font-medium text-primary">
@@ -1004,6 +1001,15 @@ export default function CreatorDashboard({
                         <strong>how to join, create, post, and get paid</strong>
                         , step by step.
                       </p>
+                    </div>
+
+                    <div className="relative aspect-video w-full mb-8">
+                      <iframe
+                        src="https://www.loom.com/share/e04d70b621dd44b68a0e8472918e3e9c?sid=02bab766-8edf-40a5-9598-ec31a3ad82ce"
+                        frameBorder="0"
+                        allowFullScreen
+                        className="absolute inset-0 w-full h-full"
+                      ></iframe>
                     </div>
 
                     <div className="border-t border-border pt-8">

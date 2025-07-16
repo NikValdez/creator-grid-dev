@@ -236,10 +236,6 @@ img {
   margin-bottom: 0.25rem;
 }
 
-.rich-text-display p {
-  margin-bottom: 0.5rem;
-}
-
 .rich-text-display a {
   color: hsl(var(--primary));
   text-decoration: underline;
