@@ -30,6 +30,7 @@ import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
 import { format } from "date-fns";
+import grid25Image from "@/assets/grid25.png";
 import { useAccount } from "@/state/useAccount";
 import { useAction } from "convex/react";
 import { useToast } from "@/components/ui/use-toast";
@@ -1005,7 +1006,7 @@ export default function CreatorDashboard({
 
                     <div className="relative aspect-video w-full mb-8">
                       <iframe
-                        src="https://www.loom.com/share/e04d70b621dd44b68a0e8472918e3e9c?sid=02bab766-8edf-40a5-9598-ec31a3ad82ce"
+                        src="https://www.loom.com/embed/e04d70b621dd44b68a0e8472918e3e9c?sid=021b8a39-3e3e-4880-b4d8-3cc8d15f0de8"
                         frameBorder="0"
                         allowFullScreen
                         className="absolute inset-0 w-full h-full"
@@ -1048,6 +1049,11 @@ export default function CreatorDashboard({
                               </strong>{" "}
                               after logging in to get full access for free
                               during the challenge.
+                              <img
+                                src={grid25Image}
+                                alt="Grid25 code redemption"
+                                className="mt-2 rounded-lg border border-border"
+                              />
                             </li>
                             <li>
                               Explore:
