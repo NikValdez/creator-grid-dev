@@ -325,9 +325,9 @@ function PartnershipDetails() {
         },
       ],
       founderContact: {
-        name: partnership.founder?.name,
-        email: partnership.founder?.email,
-        phone: partnership.founder?.phone,
+        name: "CreatorGrid Support Team",
+        email: "creators@creatorgrid.io",
+        phone: undefined,
       },
       creator: {
         id: partnership.creator.creatorId,
@@ -798,25 +798,27 @@ function PartnershipDetails() {
                 )}
 
                 {/* Required Videos */}
-                <div>
-                  <p className="text-sm text-primary/60">Required Videos</p>
-                  <p className="text-sm font-medium text-primary">
-                    {contractDetails.requiredVideos.count} video
-                    {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
-                    {contractDetails.requiredVideos.duration &&
-                    Math.abs(
-                      (contractDetails.endDate - contractDetails.startDate) /
-                        (1000 * 60 * 60 * 24) -
-                        contractDetails.requiredVideos.duration,
-                    ) <= 1
-                      ? " for the duration of the contract"
-                      : ` every ${contractDetails.requiredVideos.duration} days`}
-                  </p>
-                  <p className="text-xs text-primary/60 italic mt-1">
-                    Note: This is the total number of videos you need to publish
-                    across all platforms.
-                  </p>
-                </div>
+                {contractDetails.requiredVideos.count > 0 && (
+                  <div>
+                    <p className="text-sm text-primary/60">Required Videos</p>
+                    <p className="text-sm font-medium text-primary">
+                      {contractDetails.requiredVideos.count} video
+                      {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
+                      {contractDetails.requiredVideos.duration &&
+                      Math.abs(
+                        (contractDetails.endDate - contractDetails.startDate) /
+                          (1000 * 60 * 60 * 24) -
+                          contractDetails.requiredVideos.duration,
+                      ) <= 1
+                        ? " for the duration of the contract"
+                        : ` every ${contractDetails.requiredVideos.duration} days`}
+                    </p>
+                    <p className="text-xs text-primary/60 italic mt-1">
+                      Note: This is the total number of videos you need to
+                      publish across all platforms.
+                    </p>
+                  </div>
+                )}
 
                 {/* Contract Duration */}
                 <div>
@@ -1067,29 +1069,31 @@ function PartnershipDetails() {
                 </div>
               </div>
             </div>
-            {contract.deliverables && (
-              <div className="p-6">
-                <h2 className="text-lg font-medium text-primary">
-                  Previous Deliverables
-                </h2>
-                <div className="mt-4 space-y-4">
-                  <div className="rounded-lg bg-secondary p-4">
-                    <p className="font-medium text-primary">
-                      {contractDetails.requiredVideos.count} video
-                      {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
-                      {contractDetails.requiredVideos.duration &&
-                      Math.abs(
-                        (contractDetails.endDate - contractDetails.startDate) /
-                          (1000 * 60 * 60 * 24) -
-                          contractDetails.requiredVideos.duration,
-                      ) <= 1
-                        ? " for the duration of the contract"
-                        : ` every ${contractDetails.requiredVideos.duration} days`}
-                    </p>
+            {contract.deliverables &&
+              contractDetails.requiredVideos.count > 0 && (
+                <div className="p-6">
+                  <h2 className="text-lg font-medium text-primary">
+                    Previous Deliverables
+                  </h2>
+                  <div className="mt-4 space-y-4">
+                    <div className="rounded-lg bg-secondary p-4">
+                      <p className="font-medium text-primary">
+                        {contractDetails.requiredVideos.count} video
+                        {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
+                        {contractDetails.requiredVideos.duration &&
+                        Math.abs(
+                          (contractDetails.endDate -
+                            contractDetails.startDate) /
+                            (1000 * 60 * 60 * 24) -
+                            contractDetails.requiredVideos.duration,
+                        ) <= 1
+                          ? " for the duration of the contract"
+                          : ` every ${contractDetails.requiredVideos.duration} days`}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
           </Card>
         </div>
       );
@@ -1259,7 +1263,7 @@ function PartnershipDetails() {
           </div>
         </div>
 
-        {contract.deliverables && (
+        {contract.deliverables && contractDetails.requiredVideos.count > 0 && (
           <div className="p-6">
             <h2 className="text-lg font-medium text-primary">Deliverables</h2>
             <div className="mt-4 space-y-4">

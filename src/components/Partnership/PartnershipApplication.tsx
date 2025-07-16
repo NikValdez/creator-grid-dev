@@ -13,6 +13,7 @@ import { Route as DashboardRoute } from "~/src/routes/_app/_auth/dashboard/_layo
 import { ERRORS } from "~/errors";
 import { Info } from "lucide-react";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
+import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { useForm } from "@tanstack/react-form";
@@ -52,6 +53,7 @@ export default function PartnershipApplication({
 
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [viewsSlider, setViewsSlider] = useState([100000]); // Default to 100k views
   const productDemoInputRef = useRef<HTMLInputElement>(null);
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
@@ -260,7 +262,9 @@ export default function PartnershipApplication({
 
         <div className="mt-6 space-y-6">
           <div>
-            <h4 className="font-medium text-primary">What We're Looking For</h4>
+            <h4 className="font-medium text-primary text-base">
+              What We're Looking For
+            </h4>
             {selectedCampaign.creatorBrief ? (
               <div
                 className="mt-2 text-sm text-primary/60 rich-text-display"
@@ -287,7 +291,7 @@ export default function PartnershipApplication({
             selectedCampaign.budgetFlatFeeMin ||
             selectedCampaign.budgetFlatFeeMax) && (
             <div>
-              <h4 className="font-medium text-primary">Budget</h4>
+              <h4 className="font-medium text-primary text-base">Budget</h4>
               <div className="mt-2 space-y-2">
                 {(selectedCampaign.budgetCpmMin ||
                   selectedCampaign.budgetCpmMax) && (
@@ -309,7 +313,9 @@ export default function PartnershipApplication({
 
           {selectedCampaign.urls && selectedCampaign.urls.length > 0 && (
             <div>
-              <h4 className="font-medium text-primary">Useful Links</h4>
+              <h4 className="font-medium text-primary text-base">
+                Useful Links
+              </h4>
               <div className="mt-2 flex flex-wrap gap-3">
                 {selectedCampaign.urls.map((urlItem, index) => (
                   <a
@@ -338,7 +344,9 @@ export default function PartnershipApplication({
             existingContract.status === "pendingApproval") ? (
             <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
-                <h4 className="font-medium text-primary">Partnership Status</h4>
+                <h4 className="font-medium text-primary text-base">
+                  Partnership Status
+                </h4>
                 <span
                   className={`rounded-full px-3 py-1 text-sm capitalize ${
                     existingContract.status === "active"
@@ -415,6 +423,48 @@ export default function PartnershipApplication({
                     <div className="px-2 py-1 bg-green-50 dark:bg-green-900/20 rounded text-xs text-green-800 dark:text-green-300">
                       ${selectedCampaign.predefinedCpm} CPM (per 1,000 views)
                     </div>
+
+                    {/* Earnings Calculator - Only for Challenge Campaigns */}
+                    {selectedCampaign.type === "challenge" && (
+                      <div className="mt-3 p-3 bg-gray-50 dark:bg-gray-900/20 rounded-lg">
+                        <h6 className="font-medium text-xs text-primary mb-2">
+                          Earnings Calculator
+                        </h6>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-primary/60">
+                              Views
+                            </span>
+                            <span className="text-xs font-medium text-primary">
+                              {viewsSlider[0].toLocaleString()}
+                            </span>
+                          </div>
+                          <Slider
+                            value={viewsSlider}
+                            onValueChange={setViewsSlider}
+                            max={1000000}
+                            min={0}
+                            step={10000}
+                            className="w-full"
+                          />
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-xs text-primary/60">
+                              Potential Earnings
+                            </span>
+                            <span className="text-sm font-semibold text-green-600 dark:text-green-400">
+                              $
+                              {(
+                                (viewsSlider[0] / 1000) *
+                                selectedCampaign.predefinedCpm
+                              ).toLocaleString(undefined, {
+                                minimumFractionDigits: 0,
+                                maximumFractionDigits: 0,
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -433,6 +483,7 @@ export default function PartnershipApplication({
             </Card>
           ) : (
             /* Show join campaign UI if no active partnership */
+            //TODO: fix UI for this
             <>
               {/* Campaign Requirements Card */}
               <Card className="p-6">
@@ -455,7 +506,7 @@ export default function PartnershipApplication({
                 {selectedCampaign.allowedChannels &&
                   selectedCampaign.allowedChannels.length > 0 && (
                     <div className="mb-4">
-                      <h5 className="text-sm font-medium text-primary mb-2">
+                      <h5 className="font-medium text-primary mb-2 text-base">
                         Allowed Platforms
                       </h5>
                       <div className="flex gap-3">
@@ -485,6 +536,48 @@ export default function PartnershipApplication({
                         ${selectedCampaign.predefinedCpm} CPM (per 1,000 views)
                       </span>
                     </div>
+
+                    {/* Earnings Calculator - Only for Challenge Campaigns */}
+                    {selectedCampaign.type === "challenge" && (
+                      <div className="mt-3 p-4 bg-gray-50 dark:bg-gray-900/20 rounded-lg">
+                        <h6 className="font-medium text-sm text-primary mb-3">
+                          Earnings Calculator
+                        </h6>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm text-primary/60">
+                              Views
+                            </span>
+                            <span className="text-sm font-medium text-primary">
+                              {viewsSlider[0].toLocaleString()}
+                            </span>
+                          </div>
+                          <Slider
+                            value={viewsSlider}
+                            onValueChange={setViewsSlider}
+                            max={1000000}
+                            min={0}
+                            step={10000}
+                            className="w-full"
+                          />
+                          <div className="flex items-center justify-between pt-2">
+                            <span className="text-sm text-primary/60">
+                              Potential Earnings
+                            </span>
+                            <span className="text-lg font-semibold text-green-600 dark:text-green-400">
+                              $
+                              {(
+                                (viewsSlider[0] / 1000) *
+                                selectedCampaign.predefinedCpm
+                              ).toLocaleString(undefined, {
+                                minimumFractionDigits: 0,
+                                maximumFractionDigits: 0,
+                              })}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -538,7 +631,9 @@ export default function PartnershipApplication({
           {/* Show application history if there are previous applications */}
           {applications.length > 0 && (
             <Card className="space-y-4 p-6">
-              <h4 className="font-medium text-primary">Application History</h4>
+              <h4 className="font-medium text-primary text-base">
+                Application History
+              </h4>
               <p className="text-sm text-primary/60 mb-4">
                 {hasPendingApplication
                   ? "Your application history for this campaign (you have a pending application):"
@@ -640,7 +735,7 @@ export default function PartnershipApplication({
               {existingContract && canReapply && (
                 <Card className="space-y-4 p-6">
                   <div className="flex items-center justify-between">
-                    <h4 className="font-medium text-primary">
+                    <h4 className="font-medium text-primary text-base">
                       Previous Partnership
                     </h4>
                     <span
@@ -679,7 +774,7 @@ export default function PartnershipApplication({
                   <div className="space-y-6">
                     <div className="space-y-6">
                       <div>
-                        <h4 className="font-medium text-primary">
+                        <h4 className="font-medium text-primary text-base">
                           Product Demo Videos
                         </h4>
                         <p className="text-sm text-primary/60">
@@ -765,7 +860,9 @@ export default function PartnershipApplication({
                   </div>
 
                   <div>
-                    <h4 className="font-medium text-primary">Anything Else?</h4>
+                    <h4 className="font-medium text-primary text-base">
+                      Anything Else?
+                    </h4>
                     <p className="text-sm text-primary/60">
                       Share any additional information that might be relevant to
                       your application

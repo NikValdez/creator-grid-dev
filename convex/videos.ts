@@ -754,9 +754,7 @@ export const getVideosForApp = query({
 
     const videos = await ctx.db
       .query("contractVideos")
-      .withIndex("by_app_and_platform", (q) =>
-        q.eq("appId", args.appId).eq("platform", "tiktok"),
-      )
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
       .filter((q) => q.neq(q.field("creatorId"), creator._id))
       .order("desc")
       .paginate(args.paginationOpts);

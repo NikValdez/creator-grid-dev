@@ -56,6 +56,7 @@ function AuthLayout() {
           )[0];
           console.log("auth setting contractId", latestContract);
           setContractId(latestContract._id);
+          setCreatorId(latestContract.creatorId);
         }
       }
     } else if (user.appsList.length > 0 && !appId) {

@@ -116,7 +116,7 @@ export default function CampaignVideos({
 
   return (
     <div className={`space-y-4 ${className}`}>
-      <h4 className="font-medium text-primary">{title}</h4>
+      <h4 className="font-medium text-primary text-base">{title}</h4>
       <div
         className={`grid gap-4 ${
           videos.length === 1

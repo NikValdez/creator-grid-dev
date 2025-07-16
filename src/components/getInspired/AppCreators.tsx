@@ -1,4 +1,11 @@
 import { ExternalLink, Eye, Heart, Loader2, Play } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -130,6 +137,8 @@ export default function AppCreators({
 }: {
   campaign: Doc<"campaigns">;
 }) {
+  const [sortBy, setSortBy] = useState<string>("newest");
+
   // Get videos for the app using paginated query
   const {
     results: videos,
@@ -138,10 +147,28 @@ export default function AppCreators({
   } = usePaginatedQuery(
     api.videos.getVideosForApp,
     campaign?.appId ? { appId: campaign.appId } : "skip",
-    { initialNumItems: 12 },
+    { initialNumItems: 100 },
   );
 
   const isLoading = status === "LoadingFirstPage";
+
+  // Sort videos based on selected criteria
+  const sortedVideos = videos
+    ? [...videos].sort((a, b) => {
+        switch (sortBy) {
+          case "most-viewed":
+            return (b.views || 0) - (a.views || 0);
+          case "most-liked":
+            return (b.likes || 0) - (a.likes || 0);
+          case "newest":
+          default:
+            return (
+              new Date(b._creationTime).getTime() -
+              new Date(a._creationTime).getTime()
+            );
+        }
+      })
+    : [];
 
   if (!campaign) {
     return (
@@ -183,15 +210,31 @@ export default function AppCreators({
 
   return (
     <div className="space-y-6">
-      <div className="text-center space-y-2">
-        <h2 className="text-xl font-semibold text-primary">Creator Videos</h2>
-        <p className="text-muted-foreground">
-          Discover content from other creators working with this app
-        </p>
+      <div className="flex items-center justify-between">
+        <div className="text-center space-y-2">
+          <h2 className="text-xl font-semibold text-primary">Creator Videos</h2>
+          <p className="text-muted-foreground">
+            Discover content from other creators working with this app
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Sort by:</span>
+          <Select value={sortBy} onValueChange={setSortBy}>
+            <SelectTrigger className="w-[140px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest</SelectItem>
+              <SelectItem value="most-viewed">Most Viewed</SelectItem>
+              <SelectItem value="most-liked">Most Liked</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
-        {videos.map((video) => (
+        {sortedVideos.map((video) => (
           <div key={video._id} className="break-inside-avoid">
             <VideoCard video={video} />
           </div>

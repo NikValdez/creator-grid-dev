@@ -73,6 +73,7 @@ function Login() {
             (a, b) => b.campaign._creationTime - a.campaign._creationTime,
           )[0];
           console.log("setting contractId", latestContract._id);
+          setCreatorId(latestContract.creatorId);
           setContractId(latestContract._id);
           if (pendingCampaignId) {
             navigate({

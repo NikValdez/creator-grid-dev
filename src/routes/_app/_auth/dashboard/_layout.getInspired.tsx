@@ -51,7 +51,10 @@ export default function GetInspired() {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background p-6">
       <div className="mx-auto w-full max-w-5xl">
-        <Tabs defaultValue="trending" className="w-full">
+        <Tabs
+          defaultValue={hasCompetitorVideos ? "competitors" : "creators"}
+          className="w-full"
+        >
           <TabsList
             className={`grid w-full ${hasCompetitorVideos ? "grid-cols-3" : "grid-cols-2"}`}
           >

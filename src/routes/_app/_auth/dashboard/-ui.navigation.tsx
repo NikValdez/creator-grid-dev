@@ -255,6 +255,7 @@ export function Navigation({ user }: { user: User }) {
                           )}
                           onClick={() => {
                             if (user.creator) {
+                              setCreatorId(user.creator._id);
                               setContractId(partnership._id);
                               navigate({ to: DashboardRoute.fullPath });
                             }

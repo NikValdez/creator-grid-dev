@@ -6,12 +6,14 @@ import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
 import { Id } from "@cvx/_generated/dataModel";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
+import { Slider } from "@/components/ui/slider";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 export const Route = createFileRoute("/_app/campaigns/")({
   component: PublicCampaignView,
@@ -27,6 +29,7 @@ function PublicCampaignView() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { campaignId } = search;
+  const [viewsSlider, setViewsSlider] = useState([100000]); // Default to 100k views
 
   const { data: campaign, isLoading } = useQuery(
     convexQuery(api.campaigns.getPublicCampaignInfo, {
@@ -90,7 +93,7 @@ function PublicCampaignView() {
 
           <div className="mt-6 space-y-6">
             <div>
-              <h4 className="font-medium text-primary">
+              <h4 className="font-medium text-primary text-base">
                 What We're Looking For
               </h4>
               {campaign.creatorBrief ? (
@@ -114,7 +117,7 @@ function PublicCampaignView() {
             {campaign.allowedChannels &&
               campaign.allowedChannels.length > 0 && (
                 <div>
-                  <h4 className="font-medium text-primary">
+                  <h4 className="font-medium text-primary text-base">
                     Allowed Platforms
                   </h4>
                   <div className="mt-2 flex gap-3">
@@ -136,19 +139,61 @@ function PublicCampaignView() {
             {/* Predefined CPM */}
             {campaign.predefinedCpm && (
               <div>
-                <h4 className="font-medium text-primary">Payment Rate</h4>
+                <h4 className="font-medium text-primary text-base">
+                  Payment Rate
+                </h4>
                 <div className="mt-2 flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
                   <span className="text-sm text-green-800 dark:text-green-300">
                     ${campaign.predefinedCpm} CPM (per 1,000 views)
                   </span>
                 </div>
+
+                {/* Earnings Calculator - Only for Challenge Campaigns */}
+                {campaign.type === "challenge" && (
+                  <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-900/20 rounded-lg">
+                    <h5 className="font-medium text-sm text-primary mb-3">
+                      Earnings Calculator
+                    </h5>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-primary/60">Views</span>
+                        <span className="text-sm font-medium text-primary">
+                          {viewsSlider[0].toLocaleString()}
+                        </span>
+                      </div>
+                      <Slider
+                        value={viewsSlider}
+                        onValueChange={setViewsSlider}
+                        max={1000000}
+                        min={0}
+                        step={10000}
+                        className="w-full"
+                      />
+                      <div className="flex items-center justify-between pt-2">
+                        <span className="text-sm text-primary/60">
+                          Potential Earnings
+                        </span>
+                        <span className="text-lg font-semibold text-green-600 dark:text-green-400">
+                          $
+                          {(
+                            (viewsSlider[0] / 1000) *
+                            campaign.predefinedCpm
+                          ).toLocaleString(undefined, {
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 0,
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {/* Validation Requirements */}
             {campaign.validationRequirements && (
               <div>
-                <h4 className="font-medium text-primary">
+                <h4 className="font-medium text-primary text-base">
                   Content Requirements
                 </h4>
                 <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
@@ -164,7 +209,7 @@ function PublicCampaignView() {
               campaign.budgetFlatFeeMin ||
               campaign.budgetFlatFeeMax) && (
               <div>
-                <h4 className="font-medium text-primary">Budget</h4>
+                <h4 className="font-medium text-primary text-base">Budget</h4>
                 <div className="mt-2 space-y-2">
                   {(campaign.budgetCpmMin || campaign.budgetCpmMax) && (
                     <p className="text-sm text-primary/60">
@@ -184,7 +229,9 @@ function PublicCampaignView() {
 
             {campaign.urls && campaign.urls.length > 0 && (
               <div>
-                <h4 className="font-medium text-primary">Useful Links</h4>
+                <h4 className="font-medium text-primary text-base">
+                  Useful Links
+                </h4>
                 <div className="mt-2 flex flex-wrap gap-3">
                   {campaign.urls.map((urlItem, index) => (
                     <a
