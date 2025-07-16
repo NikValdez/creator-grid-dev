@@ -127,7 +127,7 @@ function PublicCampaignView() {
                   <h4 className="font-semibold text-primary text-base">
                     Allowed Platforms
                   </h4>
-                  <div className="mt-2 flex gap-3">
+                  <div className="mt-2 flex flex-wrap gap-2">
                     {campaign.allowedChannels.map((channel) => (
                       <div
                         key={channel}

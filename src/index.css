@@ -204,7 +204,6 @@ img {
 .rich-text-display h3 {
   color: hsl(var(--foreground));
   font-weight: 600;
-  margin-bottom: 0.5rem;
 }
 
 .rich-text-display h1 {

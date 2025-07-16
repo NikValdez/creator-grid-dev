@@ -250,6 +250,12 @@ function SocialPlatformCard({
             To add another {platformName} account, please log into the new
             account before connecting
           </p>
+          {platform === "youtube" && (
+            <p className="mt-1 text-xs text-primary/40">
+              Note: YouTube may show a warning that the app is not verified.
+              Click "Advanced" and then "Go to [app name] (unsafe)" to continue.
+            </p>
+          )}
         </div>
       )}
       <Button
