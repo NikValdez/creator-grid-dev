@@ -98,17 +98,6 @@ function PublicCampaignView() {
                   ? "About the Challenge"
                   : "What We're Looking For"}
               </h4>
-              {campaign.creatorBrief ? (
-                <div
-                  className="mt-2 text-sm text-primary/60 rich-text-display"
-                  dangerouslySetInnerHTML={{ __html: campaign.creatorBrief }}
-                />
-              ) : (
-                <p className="mt-2 text-sm text-primary/60">
-                  No brief provided
-                </p>
-              )}
-
               {campaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" && (
                 <div className="mt-4 aspect-video w-full">
                   <iframe
@@ -118,6 +107,16 @@ function PublicCampaignView() {
                     className="h-full w-full rounded-lg"
                   ></iframe>
                 </div>
+              )}
+              {campaign.creatorBrief ? (
+                <div
+                  className="mt-2 text-sm text-primary/60 rich-text-display"
+                  dangerouslySetInnerHTML={{ __html: campaign.creatorBrief }}
+                />
+              ) : (
+                <p className="mt-2 text-sm text-primary/60">
+                  No brief provided
+                </p>
               )}
             </div>
 
