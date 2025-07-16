@@ -1,31 +1,11 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { ExternalLink, Loader2, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Doc } from "@cvx/_generated/dataModel";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
-
-interface CompetitorVideo {
-  _id: string;
-  videoUrl: string;
-  campaignIds: string[];
-  campaigns: Array<{
-    _id: string;
-    name: string;
-    app?: {
-      _id: string;
-      name: string;
-      logo?: string;
-    };
-  }>;
-}
 
 const VideoEmbed = ({ url }: { url: string }) => {
   const [embedUrl, setEmbedUrl] = useState<string>("");
@@ -124,7 +104,7 @@ const VideoEmbed = ({ url }: { url: string }) => {
   );
 };
 
-const VideoCard = ({ video }: { video: CompetitorVideo }) => {
+const VideoCard = ({ video }: { video: Doc<"appCompetitorVideos"> }) => {
   return (
     <div className="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow group mb-4">
       <VideoEmbed url={video.videoUrl} />
@@ -148,34 +128,37 @@ const VideoCard = ({ video }: { video: CompetitorVideo }) => {
   );
 };
 
-const CampaignVideosSection = ({ videos }: { videos: CompetitorVideo[] }) => {
-  if (videos.length === 0) {
+export default function CompetitorVideos({
+  campaign,
+}: {
+  campaign: Doc<"campaigns">;
+}) {
+  // Get competitor videos for the campaign
+  const { data: competitorVideos, isLoading: isVideosLoading } = useQuery({
+    ...convexQuery(api.competitors.getCompetitorVideos, {
+      appId: campaign?.appId,
+      campaignId: campaign._id,
+    }),
+    enabled: !!campaign?._id && !!campaign?.appId,
+  });
+
+  const isLoading = isVideosLoading;
+
+  if (!campaign) {
     return (
-      <div className="text-center py-8">
-        <p className="text-muted-foreground">
-          No competitor videos found for this campaign
+      <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
+        <div className="flex justify-center">
+          <Play className="h-12 w-12 text-muted-foreground" />
+        </div>
+        <h3 className="text-lg font-semibold text-primary">
+          No Active Campaign
+        </h3>
+        <p className="text-muted-foreground max-w-md mx-auto">
+          Please select a campaign to view competitor videos.
         </p>
       </div>
     );
   }
-
-  return (
-    <div className="space-y-6">
-      <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
-        {videos.map((video) => (
-          <div key={video._id} className="break-inside-avoid">
-            <VideoCard video={video} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-export default function CompetitorVideos() {
-  const { data: competitorVideos, isLoading } = useQuery(
-    convexQuery(api.competitors.getCompetitorVideosForCreator, {}),
-  );
 
   if (isLoading) {
     return (
@@ -195,7 +178,7 @@ export default function CompetitorVideos() {
           No Competitor Videos
         </h3>
         <p className="text-muted-foreground max-w-md mx-auto">
-          No competitor videos have been added to your campaigns yet. Your app
+          No competitor videos have been added to this campaign yet. Your app
           founders can add competitor videos to help inspire your content
           creation.
         </p>
@@ -203,96 +186,25 @@ export default function CompetitorVideos() {
     );
   }
 
-  // Group videos by campaign
-  const videosByCampaign = competitorVideos.reduce<
-    Record<
-      string,
-      {
-        campaign: CompetitorVideo["campaigns"][0];
-        videos: CompetitorVideo[];
-      }
-    >
-  >((acc, video) => {
-    // For each campaign this video belongs to
-    video.campaigns.forEach((campaign) => {
-      if (!acc[campaign._id]) {
-        acc[campaign._id] = {
-          campaign: {
-            _id: campaign._id,
-            name: campaign.name,
-            app: campaign.app
-              ? {
-                  _id: campaign.app._id,
-                  name: campaign.app.name,
-                  logo: campaign.app.logo,
-                }
-              : undefined,
-          },
-          videos: [],
-        };
-      }
-      acc[campaign._id].videos.push({
-        ...video,
-        campaigns: video.campaigns.map((c) => ({
-          _id: c._id,
-          name: c.name,
-          app: c.app
-            ? {
-                _id: c.app._id,
-                name: c.app.name,
-                logo: c.app.logo,
-              }
-            : undefined,
-        })),
-      });
-    });
-    return acc;
-  }, {});
-
   return (
     <div className="space-y-6">
       <div className="text-center space-y-2">
+        <h2 className="text-xl font-semibold text-primary">
+          Competitor Videos
+        </h2>
         <p className="text-muted-foreground">
           Competitor videos added by your app founders to inspire your content
-          creation
+          creation for this campaign
         </p>
       </div>
 
-      <Accordion type="multiple" className="space-y-4">
-        {Object.entries(videosByCampaign).map(
-          ([campaignId, { campaign, videos }]) => (
-            <AccordionItem
-              key={campaignId}
-              value={campaignId}
-              className="border border-border rounded-lg bg-card"
-            >
-              <AccordionTrigger className="px-6 py-4 hover:no-underline">
-                <div className="flex items-center gap-3 text-left">
-                  {campaign.app?.logo && (
-                    <img
-                      src={campaign.app.logo}
-                      alt={campaign.app.name}
-                      className="h-6 w-6 rounded object-cover"
-                    />
-                  )}
-                  <div>
-                    <h3 className="font-semibold text-primary">
-                      {campaign.name}
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {campaign.app?.name} • {videos.length} video
-                      {videos.length === 1 ? "" : "s"}
-                    </p>
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="px-6 pb-6">
-                <CampaignVideosSection videos={videos} />
-              </AccordionContent>
-            </AccordionItem>
-          ),
-        )}
-      </Accordion>
+      <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
+        {competitorVideos.map((video) => (
+          <div key={video._id} className="break-inside-avoid">
+            <VideoCard video={video} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

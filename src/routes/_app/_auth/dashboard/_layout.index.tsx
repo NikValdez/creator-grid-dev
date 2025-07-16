@@ -1,8 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { Route as ApplyPartnershipRoute } from "../dashboard/_layout.partnerships.apply";
 import CampaignsList from "@/components/Apps/Campaigns/CampaignsList";
 import CreatorDashboard from "@/components/Creators/CreatorDashboard";
-import { Route as PartnershipsRoute } from "./_layout.partnerships.index";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useAccount } from "@/state/useAccount";
@@ -20,27 +20,25 @@ export const Route = createFileRoute("/_app/_auth/dashboard/_layout/")({
 });
 
 export default function Dashboard() {
-  const { creatorId, appId, campaignId, setCampaignId } = useAccount();
+  const { creatorId, appId, contractId } = useAccount();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const navigate = useNavigate();
+
+  console.log("contractId", contractId);
+  console.log("creatorId", creatorId);
+  console.log("appId", appId);
 
   const { campaignId: companyDashboardCampaignId } = Route.useSearch();
 
   useEffect(() => {
     if (creatorId && user) {
       if (user.creatorPartnerships.length === 0) {
-        navigate({ to: PartnershipsRoute.fullPath });
-      } else if (!campaignId && !appId) {
-        // Set to the latest campaign if no campaign is selected
-        const latestCampaign = user.creatorPartnerships.sort(
-          (a, b) => b.campaign._creationTime - a.campaign._creationTime,
-        )[0];
-        setCampaignId(latestCampaign.campaign._id, creatorId);
+        navigate({ to: ApplyPartnershipRoute.fullPath });
       }
     }
-  }, [user, creatorId, campaignId]);
+  }, [user, creatorId]);
 
-  return creatorId && campaignId ? (
+  return creatorId && contractId ? (
     <CreatorDashboard user={user} />
   ) : appId ? (
     <CampaignsList

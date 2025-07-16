@@ -9,7 +9,7 @@ export function Header({ user }: { user: User }) {
   const routeContext = useRouteContext({
     from: router.state.matches.slice(-1)[0].id,
   });
-  const { campaignId } = useAccount();
+  const { contractId } = useAccount();
 
   // For the dashboard route, override the header with dynamic content
   const isDashboardRoute = router.state.matches.some(
@@ -21,11 +21,11 @@ export function Header({ user }: { user: User }) {
   );
 
   const currentPartnership = user?.creatorPartnerships.find(
-    (partnership) => partnership.campaign._id === campaignId,
+    (partnership) => partnership._id === contractId,
   );
 
   const headerTitle = isDashboardRoute
-    ? campaignId
+    ? contractId
       ? currentPartnership?.campaign.name
       : "Campaign Name"
     : isPartnershipRoute

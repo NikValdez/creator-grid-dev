@@ -1229,19 +1229,20 @@ export const joinCampaignWithoutApplication = mutation({
     }
 
     // Check if creator already has an active partnership for this campaign
-    const existingPartnership = await ctx.db
+    const existingPartnerships = await ctx.db
       .query("creatorContracts")
       .withIndex("by_campaign_and_creator", (q) =>
         q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
       )
-      .order("desc")
-      .first();
+      .collect();
 
-    if (
-      existingPartnership &&
-      (existingPartnership.status === "active" ||
-        existingPartnership.status === "pendingApproval")
-    ) {
+    const hasActivePartnership = existingPartnerships.some(
+      (partnership) =>
+        partnership.status === "active" ||
+        partnership.status === "pendingApproval",
+    );
+
+    if (hasActivePartnership) {
       throw new ConvexError(
         "You already have an active partnership for this campaign",
       );

@@ -65,30 +65,35 @@ export const submitApplication = mutation({
       throw new ConvexError("Creator not found");
     }
 
-    const existingApplication = await ctx.db
+    const existingApplications = await ctx.db
       .query("creatorApplications")
       .withIndex("by_campaign_and_creator", (q) =>
         q.eq("campaignId", args.campaign).eq("creatorId", creator._id),
       )
-      .first();
+      .order("desc")
+      .collect();
 
-    if (existingApplication && existingApplication.status === "pending") {
+    const hasPendingApplication = existingApplications.some(
+      (application) => application.status === "pending",
+    );
+
+    if (hasPendingApplication) {
       throw new ConvexError("Application already exists");
     }
 
-    const existingContract = await ctx.db
+    const existingContracts = await ctx.db
       .query("creatorContracts")
       .withIndex("by_campaign_and_creator", (q) =>
         q.eq("campaignId", args.campaign).eq("creatorId", creator._id),
       )
-      .order("desc")
-      .first();
+      .collect();
 
-    if (
-      existingContract &&
-      (existingContract.status === "active" ||
-        existingContract.status === "pendingApproval")
-    ) {
+    const hasActiveContract = existingContracts.some(
+      (contract) =>
+        contract.status === "active" || contract.status === "pendingApproval",
+    );
+
+    if (hasActiveContract) {
       throw new ConvexError(
         "A partnership already exists for this creator and app",
       );

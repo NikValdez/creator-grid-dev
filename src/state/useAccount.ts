@@ -9,47 +9,46 @@ import { persist } from "zustand/middleware";
  */
 
 interface AccountState {
-  campaignId?: Id<"campaigns">;
+  contractId?: Id<"creatorContracts">;
   creatorId?: Id<"creators">;
   appId?: Id<"apps">;
-  pendingCampaignId?: Id<"campaigns">; // Temporary storage for campaign ID during auth flow
+
   setCreatorId: (id: Id<"creators"> | undefined) => void;
   setAppId: (id: Id<"apps"> | undefined) => void;
-  setCampaignId: (
-    campaignid: Id<"campaigns"> | undefined,
-    creatorid: Id<"creators"> | undefined,
-  ) => void;
+  setContractId: (id: Id<"creatorContracts"> | undefined) => void;
+
+  pendingCampaignId?: Id<"campaigns">; // Temporary storage for campaign ID during auth flow
   setPendingCampaignId: (id: Id<"campaigns"> | undefined) => void;
   clearPendingCampaignId: () => void;
+
   clearAccount: () => void;
 }
 
 export const useAccount = create<AccountState>()(
   persist(
     (set) => ({
-      campaignId: undefined,
       creatorId: undefined,
       appId: undefined,
+      contractId: undefined,
       pendingCampaignId: undefined,
-      setCampaignId: (id, creatorid) =>
-        set({ campaignId: id, creatorId: creatorid, appId: undefined }),
       setCreatorId: (id) => set({ creatorId: id, appId: undefined }),
       setAppId: (id) =>
-        set({ appId: id, campaignId: undefined, creatorId: undefined }),
+        set({ appId: id, creatorId: undefined, contractId: undefined }),
+      setContractId: (id) => set({ contractId: id, appId: undefined }),
       setPendingCampaignId: (id) => set({ pendingCampaignId: id }),
       clearPendingCampaignId: () => set({ pendingCampaignId: undefined }),
       clearAccount: () =>
         set({
-          campaignId: undefined,
           creatorId: undefined,
           appId: undefined,
+          contractId: undefined,
           pendingCampaignId: undefined,
         }),
     }),
     {
       name: "account-storage",
       partialize: (state) => ({
-        campaignId: state.campaignId,
+        contractId: state.contractId,
         creatorId: state.creatorId,
         appId: state.appId,
         pendingCampaignId: state.pendingCampaignId,

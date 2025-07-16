@@ -182,32 +182,22 @@ export const getSavedCompetitorVideoUrls = query({
 
 export const getCompetitorVideos = query({
   args: {
-    appId: v.id("apps"),
+    appId: v.optional(v.id("apps")),
     campaignId: v.optional(v.id("campaigns")),
   },
   handler: async (ctx, args) => {
+    if (!args.appId) {
+      return [];
+    }
+
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Unauthorized");
     }
 
-    // Check if user is a founder of this app
-    const appFounder = await ctx.db
-      .query("appFounders")
-      .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId),
-      )
-      .first();
-
-    if (!appFounder) {
-      throw new ConvexError(
-        "You are not authorized to view competitor videos for this app",
-      );
-    }
-
     let competitorVideos = await ctx.db
       .query("appCompetitorVideos")
-      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .withIndex("by_app", (q) => q.eq("appId", args.appId as Id<"apps">))
       .collect();
 
     // If campaignId is provided, filter videos that include this campaign
@@ -251,61 +241,20 @@ export const getCompetitorVideosForCreator = query({
       return [];
     }
 
-    // Get unique campaign IDs and their associated apps
-    const campaignData = await Promise.all(
-      activeContracts.map(async (contract) => {
-        const campaign = await ctx.db.get(contract.campaignId);
-        return campaign;
-      }),
-    );
+    let hasCompetitorVideos = false;
 
-    // Group campaigns by app ID
-    const appToCampaigns = new Map<Id<"apps">, Id<"campaigns">[]>();
-    campaignData.forEach((campaign) => {
-      if (!campaign) return;
-      const existing = appToCampaigns.get(campaign.appId) || [];
-      appToCampaigns.set(campaign.appId, [...existing, campaign._id]);
-    });
+    for (const contract of activeContracts) {
+      const competitorVideo = await ctx.db
+        .query("appCompetitorVideos")
+        .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+        .first();
 
-    // Query competitor videos by app, then filter by relevant campaigns
-    const competitorVideos = await Promise.all(
-      Array.from(appToCampaigns.entries()).map(async ([appId, campaigns]) => {
-        const videos = await ctx.db
-          .query("appCompetitorVideos")
-          .withIndex("by_app", (q) => q.eq("appId", appId))
-          .collect();
+      if (competitorVideo) {
+        hasCompetitorVideos = true;
+        break;
+      }
+    }
 
-        return videos.filter((video) =>
-          video.campaignIds.some((id) => campaigns.includes(id)),
-        );
-      }),
-    );
-
-    // Flatten and add campaign info
-    const videosWithCampaignInfo = await Promise.all(
-      competitorVideos.flat().map(async (video) => {
-        const relevantCampaigns = await Promise.all(
-          video.campaignIds
-            .filter((id) => campaignData.some((c) => c?._id === id))
-            .map(async (campaignId) => {
-              const campaign = await ctx.db.get(campaignId);
-              if (campaign) {
-                const app = await ctx.db.get(campaign.appId);
-                return { ...campaign, app };
-              }
-              return null;
-            }),
-        );
-
-        return {
-          ...video,
-          campaigns: relevantCampaigns.filter(
-            (c): c is NonNullable<typeof c> => c !== null,
-          ),
-        };
-      }),
-    );
-
-    return videosWithCampaignInfo.filter((video) => video.campaigns.length > 0);
+    return hasCompetitorVideos;
   },
 });

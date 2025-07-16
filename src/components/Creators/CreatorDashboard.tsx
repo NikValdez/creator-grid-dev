@@ -826,27 +826,26 @@ export default function CreatorDashboard({
 }: {
   user: User | undefined | null;
 }) {
-  const { campaignId } = useAccount();
+  const { contractId } = useAccount();
 
   const navigate = useNavigate();
 
-  const selectedCampaignId = campaignId;
-
-  const selectedCampaign = user?.creatorPartnerships.find(
-    (partnership) => partnership.campaign._id === selectedCampaignId,
+  const selectedContract = user?.creatorPartnerships.find(
+    (partnership) => partnership._id === contractId,
   );
 
-  const { data: dashboardData, refetch: refetchDashboardData } = useQuery(
-    convexQuery(api.dashboard.getCreatorDashboard, {
-      contractId: selectedCampaign?._id,
+  const { data: dashboardData, refetch: refetchDashboardData } = useQuery({
+    ...convexQuery(api.dashboard.getCreatorDashboard, {
+      contractId: contractId as Id<"creatorContracts">,
     }),
-  );
+    enabled: !!contractId,
+  });
 
   // Handler for unpublished videos click - navigate to videos overview or show message
   const handleUnpublishedVideosClick = () => {
     navigate({
       to: "/partnerships/$partnershipId",
-      params: { partnershipId: selectedCampaign?._id },
+      params: { partnershipId: contractId as Id<"creatorContracts"> },
       search: (prev: Record<string, unknown>) => ({
         ...prev,
         tab: "videos",
@@ -870,13 +869,13 @@ export default function CreatorDashboard({
                 (dashboardData?.earningsCPM ?? 0),
             )}
             subtitle=""
-            logo={selectedCampaign?.app.logo}
+            logo={selectedContract?.app.logo}
           />
           {dashboardData?.campaign?.type === "CiR" ||
           dashboardData?.campaign?.type === "challenge" ? (
             <SimpleTotalVideosCard
               publishedCount={dashboardData?.videos.length ?? 0}
-              logo={selectedCampaign?.app.logo}
+              logo={selectedContract?.app.logo}
             />
           ) : (
             <TotalVideosCard
@@ -889,7 +888,7 @@ export default function CreatorDashboard({
                   needs_revision: 0,
                 }
               }
-              logo={selectedCampaign?.app.logo}
+              logo={selectedContract?.app.logo}
               onUnpublishedClick={handleUnpublishedVideosClick}
             />
           )}
@@ -898,10 +897,10 @@ export default function CreatorDashboard({
               <h3 className="text-sm font-medium text-primary/60">
                 View Analytics
               </h3>
-              {selectedCampaign?.app.logo && (
+              {selectedContract?.app.logo && (
                 <img
-                  src={selectedCampaign.app.logo}
-                  alt={selectedCampaign.app.name}
+                  src={selectedContract.app.logo}
+                  alt={selectedContract.app.name}
                   className="h-6 w-6 rounded-full"
                 />
               )}
@@ -942,17 +941,17 @@ export default function CreatorDashboard({
                 onClick={() =>
                   navigate({
                     to: "/partnerships/$partnershipId",
-                    params: { partnershipId: selectedCampaign?._id },
+                    params: { partnershipId: selectedContract?._id },
                   })
                 }
-                disabled={!selectedCampaign?._id}
+                disabled={!selectedContract?._id}
                 className="flex items-center gap-2"
               >
                 View Partnership
               </Button>
               <NewPostDialog
-                campaign={selectedCampaign?.campaign}
-                contract={selectedCampaign}
+                campaign={selectedContract?.campaign}
+                contract={selectedContract}
                 refetchDashboardData={refetchDashboardData}
                 user={user}
               />
@@ -1032,7 +1031,7 @@ export default function CreatorDashboard({
                               params={{ partnershipId: post.contractId }}
                               className="hover:underline"
                             >
-                              {selectedCampaign?.app.name}
+                              {selectedContract?.app.name}
                             </RouterLink>
                           </td>
                           <td className="px-6 py-4">

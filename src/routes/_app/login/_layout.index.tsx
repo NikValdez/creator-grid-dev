@@ -33,7 +33,7 @@ function Login() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const {
-    setCampaignId,
+    setContractId,
     setAppId,
     setCreatorId,
     pendingCampaignId,
@@ -69,11 +69,11 @@ function Login() {
           return;
         } else {
           // Set to the latest campaign
-          const latestCampaign = user.creatorPartnerships.sort(
+          const latestContract = user.creatorPartnerships.sort(
             (a, b) => b.campaign._creationTime - a.campaign._creationTime,
           )[0];
-          console.log("setting campaignId", latestCampaign.campaign._id);
-          setCampaignId(latestCampaign.campaign._id, user.creator._id);
+          console.log("setting contractId", latestContract._id);
+          setContractId(latestContract._id);
           if (pendingCampaignId) {
             navigate({
               to: ApplyPartnershipRoute.fullPath,

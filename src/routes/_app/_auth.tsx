@@ -16,12 +16,11 @@ function AuthLayout() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const {
-    setCampaignId,
+    setContractId,
     setAppId,
     setCreatorId,
     appId,
-    campaignId,
-    creatorId,
+    contractId,
     pendingCampaignId,
     clearPendingCampaignId,
   } = useAccount();
@@ -30,39 +29,42 @@ function AuthLayout() {
 
   // Handle account type setting first
   useEffect(() => {
-    if (!user || appId || campaignId || creatorId) return;
+    console.log("auth useEffect");
+    if (!user) return;
 
     identify(user.email ?? user._id);
     if (user.creator) {
-      if (user.creatorPartnerships.length === 0) {
-        console.log("auth setting creatorId", user.creator._id);
-        setCreatorId(user.creator._id);
-        if (pendingCampaignId) {
-          navigate({
-            to: ApplyPartnershipRoute.fullPath,
-            search: { selectedCampaignId: pendingCampaignId },
-          });
-        } else {
-          navigate({ to: ApplyPartnershipRoute.fullPath });
+      if (!contractId && !appId) {
+        if (user.creatorPartnerships.length === 0) {
+          console.log("auth setting creatorId", user.creator._id);
+          setCreatorId(user.creator._id);
+          if (pendingCampaignId) {
+            navigate({
+              to: ApplyPartnershipRoute.fullPath,
+              search: { selectedCampaignId: pendingCampaignId },
+            });
+          } else {
+            navigate({ to: ApplyPartnershipRoute.fullPath });
+          }
+          return;
         }
-        return;
-      }
 
-      if (user.creatorPartnerships.length > 0) {
-        // Set to the latest campaign
-        const latestCampaign = user.creatorPartnerships.sort(
-          (a, b) => b.campaign._creationTime - a.campaign._creationTime,
-        )[0];
-        console.log("auth setting campaignId", latestCampaign);
-        setCampaignId(latestCampaign.campaign._id, user.creator._id);
+        if (user.creatorPartnerships.length > 0) {
+          // Set to the latest campaign
+          const latestContract = user.creatorPartnerships.sort(
+            (a, b) => b.campaign._creationTime - a.campaign._creationTime,
+          )[0];
+          console.log("auth setting contractId", latestContract);
+          setContractId(latestContract._id);
+        }
       }
-    } else if (user.appsList.length > 0) {
+    } else if (user.appsList.length > 0 && !appId) {
       console.log("auth setting appId", user.appsList);
       setAppId(user.appsList[0]._id);
     }
   }, [
     user,
-    setCampaignId,
+    setContractId,
     setAppId,
     pendingCampaignId,
     clearPendingCampaignId,

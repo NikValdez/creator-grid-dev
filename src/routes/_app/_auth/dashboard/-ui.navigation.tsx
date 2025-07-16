@@ -51,15 +51,12 @@ export function Navigation({ user }: { user: User }) {
   const {
     creatorId,
     appId,
-    campaignId,
+    contractId,
     setAppId,
-    setCampaignId,
+    setContractId,
     setCreatorId,
     clearAccount,
   } = useAccount();
-  console.log("!campaignId!", campaignId);
-  console.log("!creatorId!", creatorId);
-  console.log("!appId!", appId);
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
   const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
@@ -82,6 +79,14 @@ export function Navigation({ user }: { user: User }) {
       initialNumItems: 10,
     },
   );
+
+  console.log("contractId", contractId);
+  console.log("creatorId", creatorId);
+  console.log("appId", appId);
+
+  const selectedContract = contractId
+    ? user.creatorPartnerships.find((p) => p._id === contractId)
+    : null;
 
   const setNotificationsAsRead = useMutation(
     api.notifications.setNotificationsAsRead,
@@ -140,9 +145,9 @@ export function Navigation({ user }: { user: User }) {
   // Get the active account name
   const activeAccountName = appId
     ? user.appsList.find((app) => app._id === appId)?.name
-    : campaignId
-      ? user.creatorPartnerships.find((p) => p.campaign._id === campaignId)
-          ?.campaign.name
+    : contractId
+      ? user.creatorPartnerships.find((p) => p._id === contractId)?.campaign
+          .name
       : user.creator && user.creatorPartnerships.length > 0
         ? user.creatorPartnerships.sort(
             (a, b) => b.campaign._creationTime - a.campaign._creationTime,
@@ -174,7 +179,7 @@ export function Navigation({ user }: { user: User }) {
         <div className="flex h-10 items-center gap-2">
           <Link
             to={
-              !campaignId && creatorId
+              !contractId && creatorId
                 ? ApplyPartnershipRoute.fullPath
                 : DashboardRoute.fullPath
             }
@@ -192,10 +197,32 @@ export function Navigation({ user }: { user: User }) {
                   className="gap-2 px-2 data-[state=open]:bg-primary/5"
                 >
                   <div className="flex items-center gap-2">
-                    {activeAccountAvatar}
-                    <p className="text-sm font-medium text-primary/80">
-                      {activeAccountName || ""}
-                    </p>
+                    {contractId ? (
+                      <img
+                        className="h-8 w-8 rounded-full object-cover"
+                        alt={selectedContract?.campaign.name}
+                        src={selectedContract?.app.logo}
+                      />
+                    ) : (
+                      activeAccountAvatar
+                    )}
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium text-primary/80">
+                        {activeAccountName || ""}
+                      </p>
+                      {contractId && (
+                        <span
+                          className={cn(
+                            "text-xs px-2 py-0.5 rounded-full font-medium",
+                            selectedContract?.status === "active"
+                              ? "bg-green-100 text-green-800"
+                              : "bg-red-100 text-red-800",
+                          )}
+                        >
+                          {selectedContract?.status}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <span className="flex flex-col items-center justify-center">
                     <ChevronUp className="relative top-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
@@ -222,16 +249,13 @@ export function Navigation({ user }: { user: User }) {
                           key={partnership.campaign._id}
                           className={cn(
                             "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary",
-                            campaignId === partnership.campaign._id
+                            contractId === partnership._id
                               ? "bg-secondary"
                               : "",
                           )}
                           onClick={() => {
                             if (user.creator) {
-                              setCampaignId(
-                                partnership.campaign._id,
-                                user.creator._id,
-                              );
+                              setContractId(partnership._id);
                               navigate({ to: DashboardRoute.fullPath });
                             }
                           }}
@@ -239,8 +263,8 @@ export function Navigation({ user }: { user: User }) {
                           <div className="flex items-center gap-2">
                             <img
                               className="h-6 w-6 rounded-full object-cover"
-                              alt={user.name ?? user.email}
-                              src={user.avatarUrl}
+                              alt={partnership.campaign.name}
+                              src={partnership.app.logo}
                             />
                             <p className="text-sm font-medium text-primary/80">
                               {partnership.campaign.name}
@@ -509,8 +533,8 @@ export function Navigation({ user }: { user: User }) {
               <DropdownMenuItem
                 className="group h-9 w-full cursor-pointer justify-between rounded-md px-2"
                 onClick={() => {
-                  clearAccount();
                   localStorage.clear();
+                  clearAccount();
                   signOut();
                 }}
               >
@@ -524,7 +548,7 @@ export function Navigation({ user }: { user: User }) {
         </div>
       </div>
 
-      {!campaignId ? null : (
+      {!contractId && !appId ? null : (
         <div className="mx-auto flex w-full max-w-screen-xl items-center gap-3">
           <div
             className={cn(
@@ -575,7 +599,7 @@ export function Navigation({ user }: { user: User }) {
               </Link>
             </div>
           )}
-          {creatorId && (
+          {contractId && creatorId && selectedContract?.status === "active" && (
             <div
               className={cn(
                 `flex h-12 items-center border-b-2`,

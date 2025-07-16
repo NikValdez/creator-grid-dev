@@ -1,29 +1,10 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Doc, Id } from "@cvx/_generated/dataModel";
 import { ExternalLink, Eye, Heart, Loader2, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Doc } from "@cvx/_generated/dataModel";
 import { api } from "@cvx/_generated/api";
-import { convexQuery } from "@convex-dev/react-query";
 import { usePaginatedQuery } from "convex/react";
-import { useQuery } from "@tanstack/react-query";
-
-interface AppPartnership {
-  _id: Id<"creatorContracts">;
-  appId: Id<"apps">;
-  app?: {
-    _id: Id<"apps">;
-    name: string;
-    description?: string;
-    logo?: string;
-  };
-}
 
 const VideoEmbed = ({ url, platform }: { url: string; platform?: string }) => {
   const [embedUrl, setEmbedUrl] = useState<string>("");
@@ -144,58 +125,39 @@ const VideoCard = ({ video }: { video: Doc<"contractVideos"> }) => {
   );
 };
 
-const AppVideosSection = ({ app }: { app: AppPartnership["app"] }) => {
+export default function AppCreators({
+  campaign,
+}: {
+  campaign: Doc<"campaigns">;
+}) {
+  // Get videos for the app using paginated query
   const {
     results: videos,
     status,
     loadMore,
   } = usePaginatedQuery(
     api.videos.getVideosForApp,
-    app ? { appId: app._id } : { appId: "" as Id<"apps"> },
+    campaign?.appId ? { appId: campaign.appId } : "skip",
     { initialNumItems: 12 },
   );
 
-  if (!app) return null;
+  const isLoading = status === "LoadingFirstPage";
 
-  return (
-    <div className="space-y-6">
-      {status === "LoadingFirstPage" ? (
-        <div className="flex justify-center py-8">
-          <Loader2 className="animate-spin h-6 w-6" />
+  if (!campaign) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
+        <div className="flex justify-center">
+          <Play className="h-12 w-12 text-muted-foreground" />
         </div>
-      ) : videos && videos.length > 0 ? (
-        <>
-          <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
-            {videos.map((video) => (
-              <div key={video._id} className="break-inside-avoid">
-                <VideoCard video={video} />
-              </div>
-            ))}
-          </div>
-
-          {status === "CanLoadMore" && (
-            <div className="flex justify-center">
-              <Button variant="outline" onClick={() => loadMore(12)}>
-                Load More
-              </Button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="text-center py-8">
-          <p className="text-muted-foreground">
-            No TikTok videos found for this app
-          </p>
-        </div>
-      )}
-    </div>
-  );
-};
-
-export default function AppCreators() {
-  const { data: partnerships, isLoading } = useQuery(
-    convexQuery(api.partnerships.getPartnershipsForCreator, {}),
-  );
+        <h3 className="text-lg font-semibold text-primary">
+          No Active Campaign
+        </h3>
+        <p className="text-muted-foreground max-w-md mx-auto">
+          Please select a campaign to view videos from other creators.
+        </p>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -205,19 +167,15 @@ export default function AppCreators() {
     );
   }
 
-  if (!partnerships || partnerships.length === 0) {
+  if (!videos || videos.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center space-y-4">
         <div className="flex justify-center">
           <Play className="h-12 w-12 text-muted-foreground" />
         </div>
-        <h3 className="text-lg font-semibold text-primary">
-          No Active Partnerships
-        </h3>
+        <h3 className="text-lg font-semibold text-primary">No Videos Found</h3>
         <p className="text-muted-foreground max-w-md mx-auto">
-          You don't have any active partnerships yet. Once you start working
-          with apps, you'll be able to see content from other creators working
-          with the same apps here.
+          No videos from other creators have been found for this app yet.
         </p>
       </div>
     );
@@ -226,43 +184,27 @@ export default function AppCreators() {
   return (
     <div className="space-y-6">
       <div className="text-center space-y-2">
+        <h2 className="text-xl font-semibold text-primary">Creator Videos</h2>
         <p className="text-muted-foreground">
-          Discover content from other creators working with the same apps as you
+          Discover content from other creators working with this app
         </p>
       </div>
 
-      <Accordion type="multiple" className="space-y-4">
-        {partnerships.map((partnership) => (
-          <AccordionItem
-            key={partnership._id}
-            value={partnership._id}
-            className="border border-border rounded-lg bg-card"
-          >
-            <AccordionTrigger className="px-6 py-4 hover:no-underline">
-              <div className="flex items-center gap-3 text-left">
-                {partnership.app?.logo && (
-                  <img
-                    src={partnership.app.logo}
-                    alt={partnership.app.name}
-                    className="h-6 w-6 rounded object-cover"
-                  />
-                )}
-                <div>
-                  <h3 className="font-semibold text-primary">
-                    {partnership.app?.name || "Unknown App"}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Videos from all creators
-                  </p>
-                </div>
-              </div>
-            </AccordionTrigger>
-            <AccordionContent className="px-6 pb-6">
-              {partnership.app && <AppVideosSection app={partnership.app} />}
-            </AccordionContent>
-          </AccordionItem>
+      <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
+        {videos.map((video) => (
+          <div key={video._id} className="break-inside-avoid">
+            <VideoCard video={video} />
+          </div>
         ))}
-      </Accordion>
+      </div>
+
+      {status === "CanLoadMore" && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={() => loadMore(12)}>
+            Load More
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

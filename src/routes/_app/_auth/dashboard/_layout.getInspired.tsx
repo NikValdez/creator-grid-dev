@@ -1,11 +1,14 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import AppCreators from "@/components/getInspired/AppCreators";
 import CompetitorVideos from "@/components/getInspired/CompetitorVideos";
 import FindTrendingContent from "@/components/getInspired/FindTrendingContent";
+import { Id } from "@cvx/_generated/dataModel";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { useAccount } from "@/state/useAccount";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute(
@@ -20,12 +23,30 @@ export const Route = createFileRoute(
 });
 
 export default function GetInspired() {
+  const { contractId } = useAccount();
+  const navigate = useNavigate();
+
+  const { data: contract, isLoading: isContractLoading } = useQuery({
+    ...convexQuery(api.partnerships.getPartnership, {
+      partnershipId: contractId as Id<"creatorContracts">,
+    }),
+    enabled: !!contractId,
+  });
+
+  useEffect(() => {
+    if (!isContractLoading && contract?.partnership.status !== "active") {
+      navigate({ to: "/dashboard" });
+    }
+  }, [contract, isContractLoading]);
+
   // Check if there are competitor videos to show the tab
-  const { data: competitorVideos } = useQuery(
+  const { data: hasCompetitorVideos } = useQuery(
     convexQuery(api.competitors.getCompetitorVideosForCreator, {}),
   );
 
-  const hasCompetitorVideos = competitorVideos && competitorVideos.length > 0;
+  if (!contract) {
+    return null;
+  }
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background p-6">
@@ -45,12 +66,12 @@ export default function GetInspired() {
 
           {hasCompetitorVideos && (
             <TabsContent value="competitors" className="mt-8">
-              <CompetitorVideos />
+              <CompetitorVideos campaign={contract.campaign} />
             </TabsContent>
           )}
 
           <TabsContent value="creators" className="mt-8">
-            <AppCreators />
+            <AppCreators campaign={contract.campaign} />
           </TabsContent>
 
           <TabsContent value="trending" className="mt-8">

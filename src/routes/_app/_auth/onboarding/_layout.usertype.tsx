@@ -26,7 +26,8 @@ export default function OnboardingUserType() {
   const [selectedType, setSelectedType] = useState<"creator" | "appFounder">();
   const navigate = useNavigate();
   const signOut = useSignOut();
-  const { pendingCampaignId, clearPendingCampaignId } = useAccount();
+  const { pendingCampaignId, clearPendingCampaignId, clearAccount } =
+    useAccount();
   const { mutateAsync: createCreator } = useMutation({
     mutationFn: useConvexMutation(api.creators.createCreator),
   });
@@ -135,7 +136,11 @@ export default function OnboardingUserType() {
       </p>
 
       <Button
-        onClick={() => signOut()}
+        onClick={() => {
+          localStorage.clear();
+          clearAccount();
+          signOut();
+        }}
         variant="link"
         className="flex items-center gap-2"
       >

@@ -53,8 +53,14 @@ export const getCurrentUser = query({
         async (partnership) => {
           const campaign = await ctx.db.get(partnership.campaignId);
           const app = await ctx.db.get(partnership.appId);
-          if (!campaign || !app) {
+          if (!app || !campaign) {
             return null;
+          }
+          const logo = await ctx.runQuery(internal.helpers.getAppLogo, {
+            ...app,
+          });
+          if (logo) {
+            app.logo = logo;
           }
           return {
             ...partnership,
