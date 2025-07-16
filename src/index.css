@@ -126,7 +126,7 @@ img {
 .rich-text-editor .ql-editor {
   min-height: 150px;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1;
 }
 
 .rich-text-editor .ql-toolbar {
