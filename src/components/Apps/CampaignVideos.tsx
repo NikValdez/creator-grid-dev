@@ -43,7 +43,7 @@ function VideoItem({ video, index }: VideoItemProps) {
 
     if (videoId) {
       return (
-        <div className="relative rounded-lg overflow-hidden bg-black aspect-video max-w-full">
+        <div className="relative rounded-lg overflow-hidden bg-black aspect-video w-full min-h-[300px] max-h-[70vh]">
           <iframe
             src={`https://www.youtube.com/embed/${videoId}`}
             className="w-full h-full"
@@ -62,7 +62,7 @@ function VideoItem({ video, index }: VideoItemProps) {
     if (vimeoMatch) {
       const videoId = vimeoMatch[1];
       return (
-        <div className="relative rounded-lg overflow-hidden bg-black aspect-video max-w-full">
+        <div className="relative rounded-lg overflow-hidden bg-black aspect-video w-full min-h-[300px] max-h-[70vh]">
           <iframe
             src={`https://player.vimeo.com/video/${videoId}`}
             className="w-full h-full"
@@ -78,12 +78,11 @@ function VideoItem({ video, index }: VideoItemProps) {
   // For regular video files or other URLs
   if (displayUrl) {
     return (
-      <div className="relative rounded-lg overflow-hidden bg-black group flex items-center justify-center min-h-[200px] max-h-[80vh]">
+      <div className="relative rounded-lg overflow-hidden bg-black group flex items-center justify-center min-h-[300px] max-h-[70vh] w-full">
         <video
-          className="max-w-full max-h-full w-auto h-auto object-contain rounded-lg"
+          className="w-full h-full object-contain rounded-lg"
           controls
           preload="metadata"
-          style={{ aspectRatio: "auto" }}
         >
           <source src={displayUrl} type="video/mp4" />
           <source src={displayUrl} type="video/webm" />
@@ -96,7 +95,7 @@ function VideoItem({ video, index }: VideoItemProps) {
 
   // Fallback for loading or error states
   return (
-    <div className="relative rounded-lg overflow-hidden bg-muted aspect-video flex items-center justify-center min-h-[200px]">
+    <div className="relative rounded-lg overflow-hidden bg-muted aspect-video flex items-center justify-center min-h-[300px] w-full">
       <div className="text-center">
         <Play className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">Loading video...</p>
@@ -120,7 +119,7 @@ export default function CampaignVideos({
       <div
         className={`grid gap-6 ${
           videos.length === 1
-            ? "grid-cols-1 justify-items-center"
+            ? "grid-cols-1"
             : videos.length === 2
               ? "grid-cols-1 lg:grid-cols-2 justify-items-center"
               : "grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 justify-items-center"
@@ -129,7 +128,9 @@ export default function CampaignVideos({
         {videos.map((video, index) => (
           <div
             key={`${video}-${index}`}
-            className="space-y-2 flex flex-col items-center w-full max-w-2xl"
+            className={`space-y-2 flex flex-col items-center w-full ${
+              videos.length === 1 ? "max-w-none" : "max-w-2xl"
+            }`}
           >
             <VideoItem video={video} index={index} />
           </div>
