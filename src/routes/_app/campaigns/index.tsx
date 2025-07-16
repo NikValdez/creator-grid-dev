@@ -108,6 +108,17 @@ function PublicCampaignView() {
                   No brief provided
                 </p>
               )}
+
+              {campaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" && (
+                <div className="mt-4 aspect-video w-full">
+                  <iframe
+                    src="https://www.loom.com/embed/73a649cbc32a460cadfcaf18027941da?sid=311d2c82-34d4-47bc-ba49-9df8fa6bf86b"
+                    frameBorder="0"
+                    allowFullScreen
+                    className="h-full w-full rounded-lg"
+                  ></iframe>
+                </div>
+              )}
             </div>
 
             {/* Allowed Platforms */}
