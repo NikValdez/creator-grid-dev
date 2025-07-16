@@ -94,7 +94,9 @@ function PublicCampaignView() {
           <div className="mt-6 space-y-6">
             <div>
               <h4 className="font-semibold text-primary text-base">
-                What We're Looking For
+                {campaign.type === "challenge"
+                  ? "About the Challenge"
+                  : "What We're Looking For"}
               </h4>
               {campaign.creatorBrief ? (
                 <div

@@ -382,53 +382,25 @@ export const updateVideoStats = internalAction({
       );
     }
 
-    if (partnership.cpmRate?.type === "perVideo") {
-      // Check if video post date exists
-      if (!stats.postDate) {
-        throw new Error("Video post date not found");
-      }
+    if (!partnership.endDate) {
+      throw new Error("Contract end date not found");
+    }
 
-      // Calculate days since video was posted
-      const daysSincePosted = Math.floor(
-        (Date.now() - stats.postDate) / (1000 * 60 * 60 * 24),
-      );
+    // Calculate days since contract ended
+    const daysSinceContractEnded = Math.floor(
+      (Date.now() - (partnership.endDate + 24 * 60 * 60 * 1000)) /
+        (1000 * 60 * 60 * 24),
+    );
 
+    console.log(`Contract has ended ${daysSinceContractEnded} days ago`);
+    // If we've passed the cutoff period, return early since earnings are finalized
+    if (daysSinceContractEnded > (partnership.cpmRate?.cutoffPeriod ?? 0)) {
       console.log(
-        `Video (${video.title}) has been posted for ${daysSincePosted} days`,
+        "The cutoff period of ",
+        partnership.cpmRate?.cutoffPeriod ?? 0,
+        "days has been reached, skipping video update",
       );
-
-      // If we've passed the cutoff period, return early since earnings are finalized
-      if (daysSincePosted > partnership.cpmRate.cutoffPeriod) {
-        console.log(
-          "The cutoff period of ",
-          partnership.cpmRate.cutoffPeriod,
-          "days has been reached, skipping video update",
-        );
-        return;
-      }
-    } else if (partnership.cpmRate?.type === "totalViews") {
-      // Check if contract end date exists
-      if (!partnership.endDate) {
-        throw new Error("Contract end date not found");
-      }
-
-      // Calculate days since contract ended
-      const daysSinceContractEnded = Math.floor(
-        (Date.now() - (partnership.endDate + 24 * 60 * 60 * 1000)) /
-          (1000 * 60 * 60 * 24),
-      );
-
-      console.log(`Contract has ended ${daysSinceContractEnded} days ago`);
-
-      // If we've passed the cutoff period, return early since earnings are finalized
-      if (daysSinceContractEnded > partnership.cpmRate.cutoffPeriod) {
-        console.log(
-          "The cutoff period of ",
-          partnership.cpmRate.cutoffPeriod,
-          "days has been reached, skipping video update",
-        );
-        return;
-      }
+      return;
     }
 
     const flatFee =

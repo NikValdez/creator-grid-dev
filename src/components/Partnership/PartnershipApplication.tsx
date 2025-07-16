@@ -263,8 +263,20 @@ export default function PartnershipApplication({
         <div className="mt-6 space-y-6">
           <div>
             <h4 className="font-semibold text-primary text-base">
-              What We're Looking For
+              {selectedCampaign.type === "challenge"
+                ? "About the Challenge"
+                : "What We're Looking For"}
             </h4>
+            {selectedCampaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" && (
+              <div className="mt-4 aspect-video w-full">
+                <iframe
+                  src="https://www.loom.com/embed/73a649cbc32a460cadfcaf18027941da?sid=311d2c82-34d4-47bc-ba49-9df8fa6bf86b"
+                  frameBorder="0"
+                  allowFullScreen
+                  className="h-full w-full rounded-lg"
+                ></iframe>
+              </div>
+            )}
             {selectedCampaign.creatorBrief ? (
               <div
                 className="mt-2 text-sm text-primary/60 rich-text-display"
