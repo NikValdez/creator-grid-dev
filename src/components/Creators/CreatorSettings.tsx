@@ -250,14 +250,23 @@ function SocialPlatformCard({
             To add another {platformName} account, please log into the new
             account before connecting
           </p>
-          {platform === "youtube" && (
-            <p className="mt-1 text-xs text-primary/40">
-              Note: YouTube may show a warning that the app is not verified.
-              Click "Advanced" and then "Go to [app name] (unsafe)" to continue.
-            </p>
-          )}
         </div>
       )}
+      <div className="mb-2 flex flex-col gap-1">
+        {platform === "instagram" && (
+          <p className="text-xs text-primary/40">
+            CreatorGrid operates under the name Odyssey Labs Limited for now, so
+            don't be alarmed if you see that name on any of these verification
+            pages 🙂
+          </p>
+        )}
+        {platform === "youtube" && (
+          <p className="text-xs text-primary/40">
+            Note: YouTube may show a warning that the app is not verified. Click
+            "Advanced" and then "Go to CreatorGrid" to continue.
+          </p>
+        )}
+      </div>
       <Button
         type="button"
         variant="outline"
