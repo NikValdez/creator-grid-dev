@@ -1,16 +1,16 @@
-import { sentryVitePlugin } from "@sentry/vite-plugin";
-import { defineConfig } from "vite";
-import viteReact from "@vitejs/plugin-react";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
+import { defineConfig } from "vite";
 import path from "path";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
+import viteReact from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [
     TanStackRouterVite(),
     viteReact(),
     sentryVitePlugin({
-      org: "ugc-platform",
-      project: "odyssey",
+      org: "creatorgrid",
+      project: "creatorgrid",
     }),
   ],
 
