@@ -72,6 +72,19 @@ export const sendMessage = mutation({
       throw new ConvexError("Creator info not found");
     }
 
+    // Get the partnership contract
+    const partnershipContract = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaignId).eq("creatorId", args.creatorId),
+      )
+      .order("desc")
+      .first();
+
+    if (!partnershipContract) {
+      throw new ConvexError("Partnership contract not found");
+    }
+
     // Get the last message sent in this chat
     const lastMessage = await ctx.db
       .query("chatMessages")
@@ -106,22 +119,13 @@ export const sendMessage = mutation({
         });
       }
     } else {
-      const partnershipContract = await ctx.db
-        .query("creatorContracts")
-        .withIndex("by_campaign_and_creator", (q) =>
-          q.eq("campaignId", args.campaignId).eq("creatorId", args.creatorId),
-        )
-        .order("desc")
-        .first();
-      if (partnershipContract) {
-        await ctx.db.insert("notifications", {
-          userId: creator.userId,
-          message: `You have a new chat message from ${app.name}`,
-          redirectTo: `${process.env.SITE_URL}/partnerships/${partnershipContract._id}`,
-          isRead: false,
-          creatorId: args.creatorId,
-        });
-      }
+      await ctx.db.insert("notifications", {
+        userId: creator.userId,
+        message: `You have a new chat message from ${app.name}`,
+        redirectTo: `${process.env.SITE_URL}/partnerships/${partnershipContract._id}`,
+        isRead: false,
+        creatorId: args.creatorId,
+      });
     }
 
     // If there was a message in the last 10 minutes, skip sending email notification
@@ -141,6 +145,7 @@ export const sendMessage = mutation({
           message: args.message,
           hasMedia: false,
           email: creatorInfo.email as string,
+          contractId: partnershipContract._id,
         },
       );
     } else {
@@ -161,6 +166,7 @@ export const sendMessage = mutation({
           creatorName: creatorInfo.name as string,
           message: args.message,
           hasMedia: false,
+          contractId: partnershipContract._id,
           founderEmails,
         },
       );

@@ -45,6 +45,7 @@ type PartnershipEmailOptions = CreatorEmailOptions & {
 type ChatNotificationOptions = CreatorEmailOptions & {
   message: string;
   hasMedia?: boolean;
+  contractId: Id<"creatorContracts">;
 };
 
 type VideoStatusUpdateOptions = CreatorEmailOptions & {
@@ -320,6 +321,7 @@ export function ChatNotificationEmail({
   appName,
   message,
   hasMedia,
+  contractId,
 }: ChatNotificationOptions) {
   return (
     <Html>
@@ -358,7 +360,7 @@ export function ChatNotificationEmail({
           </Section>
 
           <Button
-            href={`${SITE_URL}/dashboard/messages`}
+            href={`${SITE_URL}/partnerships/${contractId}`}
             style={{
               backgroundColor: "#000000",
               borderRadius: "5px",
@@ -1094,6 +1096,7 @@ export const sendCreatorChatNotificationEmail = internalAction({
     appName: v.string(),
     message: v.string(),
     hasMedia: v.optional(v.boolean()),
+    contractId: v.id("creatorContracts"),
   },
   handler: async (_, args) => {
     const html = renderChatNotificationEmail(args);

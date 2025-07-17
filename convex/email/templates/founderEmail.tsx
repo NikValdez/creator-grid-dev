@@ -114,6 +114,7 @@ type ChatNotificationOptions = {
   creatorName: string;
   message: string;
   hasMedia?: boolean;
+  contractId: Id<"creatorContracts">;
 };
 
 type TeamInviteOptions = {
@@ -796,6 +797,7 @@ export function ChatNotificationEmail({
   creatorName,
   message,
   hasMedia,
+  contractId,
 }: ChatNotificationOptions) {
   return (
     <Html>
@@ -835,7 +837,7 @@ export function ChatNotificationEmail({
           </Section>
 
           <Button
-            href={`${SITE_URL}/dashboard/messages`}
+            href={`${SITE_URL}/partnerships/${contractId}`}
             style={{
               backgroundColor: "#000000",
               borderRadius: "5px",
@@ -1781,6 +1783,7 @@ export const sendFounderChatNotificationEmail = internalAction({
     creatorName: v.string(),
     message: v.string(),
     hasMedia: v.optional(v.boolean()),
+    contractId: v.id("creatorContracts"),
     founderEmails: v.array(v.string()),
   },
   handler: async (_, args) => {
