@@ -190,12 +190,8 @@ export default function CompetitorVideos({
     <div className="space-y-6">
       <div className="text-center space-y-2">
         <h2 className="text-xl font-semibold text-primary">
-          Competitor Videos
+          Similar apps’ viral content
         </h2>
-        <p className="text-muted-foreground">
-          Competitor videos added by your app founders to inspire your content
-          creation for this campaign
-        </p>
       </div>
 
       <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
