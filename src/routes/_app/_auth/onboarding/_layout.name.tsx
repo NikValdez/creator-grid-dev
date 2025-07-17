@@ -16,7 +16,7 @@ import { zodValidator } from "@tanstack/zod-form-adapter";
 export const Route = createFileRoute("/_app/_auth/onboarding/_layout/name")({
   component: OnboardingName,
   beforeLoad: () => ({
-    title: `Name`,
+    title: `Your Name`,
   }),
 });
 
