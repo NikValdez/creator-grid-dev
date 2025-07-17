@@ -2,6 +2,7 @@ import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
+import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useEffect } from "react";
@@ -33,6 +34,10 @@ function AuthLayout() {
     if (!user) return;
 
     identify(user.email ?? user._id);
+    if (!user.name) {
+      navigate({ to: OnboardingNameRoute.fullPath });
+      return;
+    }
     if (user.creator) {
       if (!contractId && !appId) {
         if (user.creatorPartnerships.length === 0) {
