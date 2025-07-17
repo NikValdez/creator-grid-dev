@@ -1392,9 +1392,10 @@ function PartnershipDetails() {
         >
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            {contract.status !== "pendingApproval" && (
-              <TabsTrigger value="contract">Contract</TabsTrigger>
-            )}
+            {contract.status !== "pendingApproval" &&
+              contract.campaign.type !== "challenge" && (
+                <TabsTrigger value="contract">Contract</TabsTrigger>
+              )}
             {contract.status !== "pendingApproval" && (
               <TabsTrigger value="performance">Performance</TabsTrigger>
             )}
