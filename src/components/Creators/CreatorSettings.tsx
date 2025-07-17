@@ -495,41 +495,6 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
 
   return (
     <div className="flex h-full w-full flex-col gap-6">
-      {/* Name */}
-      <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
-        <div className="flex flex-col gap-2 p-6">
-          <h2 className="text-xl font-medium text-primary">Your Name</h2>
-          <p className="text-sm font-normal text-primary/60">
-            This is your display name. It will be shown to app founders and on
-            your profile.
-          </p>
-        </div>
-
-        <div className="flex w-full flex-col gap-4 p-6 pt-0">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="name" className="text-sm font-medium text-primary">
-              Display Name
-            </label>
-            <input
-              id="name"
-              type="text"
-              className="w-full rounded-md border border-border bg-transparent p-3 text-sm text-primary outline-none focus:border-primary"
-              placeholder="Enter your display name..."
-              value={localName}
-              onChange={(e) => {
-                const newName = e.target.value;
-                setLocalName(newName);
-                debouncedUpdateName(newName);
-              }}
-            />
-            <p className="text-xs text-primary/40">
-              Your display name will be visible to app founders when you apply
-              to partnerships
-            </p>
-          </div>
-        </div>
-      </div>
-
       {/* Avatar */}
       <div className="flex w-full flex-col items-start rounded-lg border border-border bg-card">
         <div className="flex w-full items-start justify-between rounded-lg p-6">
@@ -701,6 +666,28 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
         </div>
 
         <div className="flex w-full flex-col gap-6 p-6 pt-0">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="name" className="text-sm font-medium text-primary">
+              Display Name
+            </label>
+            <input
+              id="name"
+              type="text"
+              className="w-full rounded-md border border-border bg-transparent p-3 text-sm text-primary outline-none focus:border-primary"
+              placeholder="Enter your display name..."
+              value={localName}
+              onChange={(e) => {
+                const newName = e.target.value;
+                setLocalName(newName);
+                debouncedUpdateName(newName);
+              }}
+            />
+            <p className="text-xs text-primary/40">
+              Your display name will be visible to app founders when you apply
+              to partnerships
+            </p>
+          </div>
+
           <div className="flex flex-col gap-1.5">
             <label htmlFor="bio" className="text-sm font-medium text-primary">
               Bio
