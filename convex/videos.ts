@@ -329,6 +329,64 @@ export const createUpdateVideoStats = internalMutation({
         lastUpdated: Date.now(),
       });
     } else {
+      if (args.status === "rejected" && args.rejectionReason) {
+        // send email + notifications to founders
+        const appFounders = await ctx.db
+          .query("appFounders")
+          .withIndex("by_app", (q) => q.eq("appId", video.appId))
+          .collect();
+
+        // Get app and creator information for notifications
+        const app = await ctx.db.get(video.appId);
+        const creator = await ctx.db.get(video.creatorId);
+        const contract = await ctx.db.get(video.contractId);
+
+        if (app && creator && contract) {
+          const creatorUser = await ctx.db.get(creator.userId);
+
+          if (creatorUser) {
+            // Collect founder emails and send notifications
+            const founderEmails: string[] = [];
+
+            const campaign = await ctx.db.get(contract.campaignId);
+            for (const founder of appFounders) {
+              // Send in-app notification
+              await ctx.db.insert("notifications", {
+                userId: founder.userId,
+                message: `A video by ${creatorUser.name} has been rejected by AI review for ${campaign?.name ?? "your campaign"}`,
+                redirectTo: `${process.env.SITE_URL}/dashboard`,
+                isRead: false,
+                appId: video.appId,
+              });
+
+              // Collect founder email for email notification
+              const founderUser = await ctx.db.get(founder.userId);
+              if (founderUser?.email) {
+                founderEmails.push(founderUser.email as string);
+              }
+            }
+
+            // Send email notification to all founders
+            if (founderEmails.length > 0) {
+              await ctx.scheduler.runAfter(
+                0,
+                internal.email.templates.founderEmail.sendVideoRejectionEmail,
+                {
+                  appName: app.name,
+                  creatorName: creatorUser.name ?? "Unknown Creator",
+                  videoTitle: video.title ?? "Untitled Video",
+                  videoUrl: video.url,
+                  platform: video.platform ?? "Unknown Platform",
+                  rejectionReason: args.rejectionReason,
+                  contractId: video.contractId,
+                  founderEmails,
+                },
+              );
+            }
+          }
+        }
+      }
+
       await ctx.db.patch(video._id, {
         title: args.title ?? video.title,
         postDate: args.postDate ?? video.postDate,
@@ -857,6 +915,9 @@ export const contestVideoDecision = mutation({
       .withIndex("by_app", (q) => q.eq("appId", contract.appId))
       .collect();
 
+    // Collect founder emails for email notifications
+    const founderEmails: string[] = [];
+
     for (const founder of founders) {
       await ctx.db.insert("notifications", {
         userId: founder.userId,
@@ -865,6 +926,32 @@ export const contestVideoDecision = mutation({
         isRead: false,
         appId: contract.appId,
       });
+
+      // Collect founder email for email notification
+      const founderUser = await ctx.db.get(founder.userId);
+      if (founderUser?.email) {
+        founderEmails.push(founderUser.email as string);
+      }
+    }
+
+    // Send email notification to all founders
+    if (founderEmails.length > 0) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.founderEmail.sendVideoContestEmail,
+        {
+          appName: app.name,
+          creatorName: creatorUser.name ?? "Unknown Creator",
+          videoTitle: video.title ?? "Untitled Video",
+          videoUrl: video.url,
+          platform: video.platform ?? "Unknown Platform",
+          originalRejectionReason:
+            video.rejectionReason ?? "No reason provided",
+          contestReason: args.contestReason,
+          contractId: video.contractId,
+          founderEmails,
+        },
+      );
     }
 
     return { success: true };

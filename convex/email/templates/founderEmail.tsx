@@ -157,6 +157,25 @@ type CreatorJoinedCampaignOptions = FounderInfoOptions & {
   contractId: Id<"creatorContracts">;
 };
 
+type VideoRejectionOptions = FounderInfoOptions & {
+  creatorName: string;
+  videoTitle: string;
+  videoUrl: string;
+  platform: string;
+  rejectionReason: string;
+  contractId: Id<"creatorContracts">;
+};
+
+type VideoContestOptions = FounderInfoOptions & {
+  creatorName: string;
+  videoTitle: string;
+  videoUrl: string;
+  platform: string;
+  originalRejectionReason: string;
+  contestReason: string;
+  contractId: Id<"creatorContracts">;
+};
+
 const LOGO_URL = "https://creatorgrid.io/assets/logo-iS7VNwFv.png";
 
 /**
@@ -1290,6 +1309,228 @@ export function CreatorJoinedCampaignEmail({
 }
 
 /**
+ * Video Rejection Template
+ */
+export function VideoRejectionEmail({
+  appName,
+  creatorName,
+  videoTitle,
+  videoUrl,
+  platform,
+  rejectionReason,
+  contractId,
+}: VideoRejectionOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        Video Rejected: "{videoTitle}" from {creatorName}
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            A video submitted by {creatorName} for {appName} has been rejected
+            by our AI review system.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0", fontWeight: "bold" }}>
+              Video Details:
+            </Text>
+            <Text style={{ margin: "5px 0" }}>• Title: {videoTitle}</Text>
+            <Text style={{ margin: "5px 0" }}>• Platform: {platform}</Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Video Link: <Link href={videoUrl}>{videoUrl}</Link>
+            </Text>
+          </Section>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#fee2e2",
+              borderRadius: "5px",
+              border: "1px solid #fca5a5",
+            }}
+          >
+            <Text
+              style={{ margin: "5px 0", fontWeight: "bold", color: "#dc2626" }}
+            >
+              Rejection Reason:
+            </Text>
+            <Text style={{ margin: "5px 0", color: "#dc2626" }}>
+              {rejectionReason}
+            </Text>
+          </Section>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            The creator can contest this decision if they believe the video
+            meets the requirements. If contested, you'll receive a notification
+            to review the video manually.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            View Partnership
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
+ * Video Contest Template
+ */
+export function VideoContestEmail({
+  appName,
+  creatorName,
+  videoTitle,
+  videoUrl,
+  platform,
+  originalRejectionReason,
+  contestReason,
+  contractId,
+}: VideoContestOptions) {
+  return (
+    <Html>
+      <Head />
+      <Preview>
+        Video Contest: "{videoTitle}" from {creatorName}
+      </Preview>
+      <Body
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily:
+            '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif',
+        }}
+      >
+        <Container style={{ margin: "0 auto", padding: "20px 0 48px" }}>
+          <Img src={LOGO_URL} width="40" height="37" alt="" />
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            {creatorName} has contested the AI rejection of their video for{" "}
+            {appName}. Manual review is now required.
+          </Text>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "5px",
+            }}
+          >
+            <Text style={{ margin: "5px 0", fontWeight: "bold" }}>
+              Video Details:
+            </Text>
+            <Text style={{ margin: "5px 0" }}>• Title: {videoTitle}</Text>
+            <Text style={{ margin: "5px 0" }}>• Platform: {platform}</Text>
+            <Text style={{ margin: "5px 0" }}>
+              • Video Link: <Link href={videoUrl}>{videoUrl}</Link>
+            </Text>
+          </Section>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#fee2e2",
+              borderRadius: "5px",
+              border: "1px solid #fca5a5",
+            }}
+          >
+            <Text
+              style={{ margin: "5px 0", fontWeight: "bold", color: "#dc2626" }}
+            >
+              Original AI Rejection Reason:
+            </Text>
+            <Text style={{ margin: "5px 0", color: "#dc2626" }}>
+              {originalRejectionReason}
+            </Text>
+          </Section>
+
+          <Section
+            style={{
+              margin: "20px 0",
+              padding: "20px",
+              backgroundColor: "#fef3c7",
+              borderRadius: "5px",
+              border: "1px solid #fbbf24",
+            }}
+          >
+            <Text
+              style={{ margin: "5px 0", fontWeight: "bold", color: "#d97706" }}
+            >
+              Creator's Contest Reason:
+            </Text>
+            <Text style={{ margin: "5px 0", color: "#d97706" }}>
+              {contestReason}
+            </Text>
+          </Section>
+
+          <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
+            Please review the video and the creator's reasoning to make a final
+            decision. You can approve or reject the video with your own
+            feedback.
+          </Text>
+
+          <Button
+            href={`${SITE_URL}/partnerships/${contractId}`}
+            style={{
+              backgroundColor: "#000000",
+              borderRadius: "5px",
+              color: "#ffffff",
+              display: "inline-block",
+              padding: "10px 20px",
+              textDecoration: "none",
+              margin: "20px 0",
+            }}
+          >
+            Review Video
+          </Button>
+
+          <Hr style={{ borderColor: "#cccccc", margin: "20px 0" }} />
+          <Text style={{ color: "#8898aa", fontSize: "12px" }}>
+            © {new Date().getFullYear()} {SITE_URL}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+/**
  * Renders
  */
 export function renderNewApplicationEmail(
@@ -1342,6 +1583,14 @@ export function renderCreatorJoinedCampaignEmail(
   args: CreatorJoinedCampaignOptions,
 ) {
   return render(<CreatorJoinedCampaignEmail {...args} />);
+}
+
+export function renderVideoRejectionEmail(args: VideoRejectionOptions) {
+  return render(<VideoRejectionEmail {...args} />);
+}
+
+export function renderVideoContestEmail(args: VideoContestOptions) {
+  return render(<VideoContestEmail {...args} />);
 }
 
 /**
@@ -1655,6 +1904,59 @@ export const sendCreatorJoinedCampaignEmail = internalAction({
       await sendEmail({
         to: email,
         subject: `🎉 ${args.creatorName} joined your ${args.campaignName} campaign!`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
+  },
+});
+
+export const sendVideoRejectionEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    videoTitle: v.string(),
+    videoUrl: v.string(),
+    platform: v.string(),
+    rejectionReason: v.string(),
+    contractId: v.id("creatorContracts"),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (_, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderVideoRejectionEmail(emailArgs);
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `Video Rejected: "${args.videoTitle}" from ${args.creatorName}`,
+        html,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+    }
+  },
+});
+
+export const sendVideoContestEmail = internalAction({
+  args: {
+    appName: v.string(),
+    founderName: v.optional(v.string()),
+    creatorName: v.string(),
+    videoTitle: v.string(),
+    videoUrl: v.string(),
+    platform: v.string(),
+    originalRejectionReason: v.string(),
+    contestReason: v.string(),
+    contractId: v.id("creatorContracts"),
+    founderEmails: v.array(v.string()),
+  },
+  handler: async (_, args) => {
+    const { founderEmails, ...emailArgs } = args;
+    const html = renderVideoContestEmail(emailArgs);
+    for (const email of founderEmails) {
+      await sendEmail({
+        to: email,
+        subject: `Video Contest: "${args.videoTitle}" from ${args.creatorName} - Manual Review Required`,
         html,
       });
       await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
