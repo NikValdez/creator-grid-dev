@@ -276,6 +276,41 @@ export default function VoicepalChallengeGettingStarted() {
             </ul>
           </div>
 
+          {/* Disclosure Guidelines */}
+          <div className="bg-card border border-border rounded-lg p-6">
+            <h3 className="text-lg font-semibold text-primary mb-4 flex items-center gap-2">
+              📋 CreatorGrid Disclosure Guidelines
+            </h3>
+            <p className="text-primary/80 mb-4">
+              Given that Flexible Brand Deals via CreatorGrid are paid
+              partnerships, it's important to disclose this appropriately in
+              your content.
+            </p>
+            <ul className="list-disc list-inside space-y-2 text-primary/80 mb-4">
+              <li>
+                Use <strong>#ad</strong>, <strong>#sponsored</strong>, or{" "}
+                <strong>
+                  "Paid partnership with [Brand Name] via CreatorGrid"
+                </strong>{" "}
+                in your caption or video description.
+              </li>
+              <li>
+                Make sure the disclosure is easy to see—not buried in hashtags
+                or hidden at the end.
+              </li>
+              <li>
+                For video, say or show that it's a paid partnership with the
+                brand through CreatorGrid.
+              </li>
+            </ul>
+            <div className="bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded-lg">
+              <p className="text-sm text-yellow-800 dark:text-yellow-300">
+                ⚠️ Disclosures are required by law in most countries, and help
+                keep you, brands, and CreatorGrid protected.
+              </p>
+            </div>
+          </div>
+
           {/* FAQ Section */}
           <div className="bg-card border border-border rounded-lg p-6">
             <h3 className="text-lg font-semibold text-primary mb-4 flex items-center gap-2">

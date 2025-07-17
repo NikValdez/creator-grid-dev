@@ -91,7 +91,36 @@ function Terms() {
 
             <section>
               <h2 className="text-2xl font-semibold tracking-tight">
-                5. Intellectual Property
+                5. CreatorGrid Disclosure Guidelines
+              </h2>
+              <p className="mt-4 text-muted-foreground">
+                Given that Flexible Brand Deals via CreatorGrid are paid
+                partnerships, it's important to disclose this appropriately in
+                your content.
+              </p>
+              <ul className="mt-4 space-y-2 text-muted-foreground">
+                <li>
+                  • Use #ad, #sponsored, or "Paid partnership with [Brand Name]
+                  via CreatorGrid" in your caption or video description.
+                </li>
+                <li>
+                  • Make sure the disclosure is easy to see—not buried in
+                  hashtags or hidden at the end.
+                </li>
+                <li>
+                  • For video, say or show that it's a paid partnership with the
+                  brand through CreatorGrid.
+                </li>
+              </ul>
+              <p className="mt-4 text-muted-foreground">
+                Disclosures are required by law in most countries, and help keep
+                you, brands, and CreatorGrid protected.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-2xl font-semibold tracking-tight">
+                6. Intellectual Property
               </h2>
               <p className="mt-4 text-muted-foreground">
                 By submitting content on CreatorGrid, you transfer all
@@ -109,7 +138,7 @@ function Terms() {
 
             <section>
               <h2 className="text-2xl font-semibold tracking-tight">
-                6. Payment Terms
+                7. Payment Terms
               </h2>
               <p className="mt-4 text-muted-foreground">
                 For paid services, you agree to pay all fees according to the
@@ -121,7 +150,7 @@ function Terms() {
 
             <section>
               <h2 className="text-2xl font-semibold tracking-tight">
-                7. Termination
+                8. Termination
               </h2>
               <p className="mt-4 text-muted-foreground">
                 We reserve the right to terminate or suspend access to our
@@ -133,7 +162,7 @@ function Terms() {
 
             <section>
               <h2 className="text-2xl font-semibold tracking-tight">
-                8. Limitation of Liability
+                9. Limitation of Liability
               </h2>
               <p className="mt-4 text-muted-foreground">
                 CreatorGrid shall not be liable for any indirect, incidental,
@@ -144,7 +173,7 @@ function Terms() {
 
             <section>
               <h2 className="text-2xl font-semibold tracking-tight">
-                9. Changes to Terms
+                10. Changes to Terms
               </h2>
               <p className="mt-4 text-muted-foreground">
                 We reserve the right to modify or replace these Terms at any
@@ -156,7 +185,7 @@ function Terms() {
 
             <section>
               <h2 className="text-2xl font-semibold tracking-tight">
-                10. Contact Information
+                11. Contact Information
               </h2>
               <p className="mt-4 text-muted-foreground">
                 For any questions about these Terms, please contact us at{" "}
