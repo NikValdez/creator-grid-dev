@@ -44,6 +44,7 @@ interface CompetitorVideo {
   views: number;
   likes: number;
   comments: number;
+  shares: number;
   userHandle: string;
   hashtags: string[];
 }
@@ -121,6 +122,7 @@ export default function CompetitorAnalysis() {
             playCount?: number;
             diggCount?: number;
             commentCount?: number;
+            shareCount?: number;
             authorMeta: { name: string };
             hashtags?: { name: string }[];
           }) => ({
@@ -131,6 +133,7 @@ export default function CompetitorAnalysis() {
             views: video.playCount || 0,
             likes: video.diggCount || 0,
             comments: video.commentCount || 0,
+            shares: video.shareCount || 0,
             userHandle: video.authorMeta.name,
             hashtags: video.hashtags?.map((tag) => tag.name) || [],
           }),
@@ -217,6 +220,7 @@ export default function CompetitorAnalysis() {
           views: v.views,
           likes: v.likes,
           comments: v.comments,
+          shares: v.shares,
           userHandle: v.userHandle,
         })),
       });
@@ -662,6 +666,9 @@ export default function CompetitorAnalysis() {
                           </Badge>
                           <Badge variant="outline" className="text-xs">
                             💬 {formatNumber(video.comments)}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs">
+                            📤 {formatNumber(video.shares)}
                           </Badge>
                         </div>
 

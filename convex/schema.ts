@@ -468,6 +468,10 @@ const schema = defineSchema({
     campaignIds: v.array(v.id("campaigns")), // the campaigns that this video should be shown in
     appId: v.id("apps"),
     videoUrl: v.string(),
+    title: v.optional(v.string()),
+    likes: v.optional(v.number()),
+    comments: v.optional(v.number()),
+    shares: v.optional(v.number()),
   }).index("by_app", ["appId"]),
 
   // Junction table for founders and the apps they own

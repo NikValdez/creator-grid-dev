@@ -17,6 +17,7 @@ export const addCompetitorVideos = mutation({
         views: v.optional(v.number()),
         likes: v.optional(v.number()),
         comments: v.optional(v.number()),
+        shares: v.optional(v.number()),
         userHandle: v.optional(v.string()),
       }),
     ),
@@ -72,6 +73,10 @@ export const addCompetitorVideos = mutation({
           appId: args.appId,
           campaignIds: args.campaignIds,
           videoUrl: video.videoUrl,
+          title: video.title,
+          likes: video.likes,
+          comments: video.comments,
+          shares: video.shares,
         });
       }
     }

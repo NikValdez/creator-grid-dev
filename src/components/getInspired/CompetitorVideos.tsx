@@ -7,6 +7,15 @@ import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 
+const formatNumber = (num: number) => {
+  if (num >= 1000000) {
+    return `${(num / 1000000).toFixed(1)}M`;
+  } else if (num >= 1000) {
+    return `${(num / 1000).toFixed(1)}K`;
+  }
+  return num.toString();
+};
+
 const VideoEmbed = ({ url }: { url: string }) => {
   const [embedUrl, setEmbedUrl] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
@@ -109,7 +118,7 @@ const VideoCard = ({ video }: { video: Doc<"appCompetitorVideos"> }) => {
     <div className="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow group mb-4">
       <VideoEmbed url={video.videoUrl} />
 
-      <div className="p-3">
+      <div className="p-3 space-y-2">
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground">Competitor Video</span>
@@ -122,6 +131,33 @@ const VideoCard = ({ video }: { video: Doc<"appCompetitorVideos"> }) => {
           >
             <ExternalLink className="h-3 w-3" />
           </Button>
+        </div>
+
+        {video.title && (
+          <p className="text-sm text-foreground line-clamp-2 leading-relaxed">
+            {video.title}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {video.likes !== undefined && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 px-2 py-1 rounded">
+              <span>❤️</span>
+              <span>{formatNumber(video.likes)}</span>
+            </div>
+          )}
+          {video.comments !== undefined && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 px-2 py-1 rounded">
+              <span>💬</span>
+              <span>{formatNumber(video.comments)}</span>
+            </div>
+          )}
+          {video.shares !== undefined && (
+            <div className="flex items-center gap-1 text-xs text-muted-foreground bg-secondary/50 px-2 py-1 rounded">
+              <span>📤</span>
+              <span>{formatNumber(video.shares)}</span>
+            </div>
+          )}
         </div>
       </div>
     </div>
