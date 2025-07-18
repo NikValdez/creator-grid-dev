@@ -24,17 +24,20 @@ export const addUsersToResendContacts = action({
 
     // Add each user as a contact in Resend
     for (const user of users) {
+      console.log(user);
       if (!user.email) {
+        console.log("No email");
         continue;
       } else {
         try {
-          await resend.contacts.create({
+          const res = await resend.contacts.create({
             email: user.email,
             firstName: user.name?.split(" ")[0] || "",
             lastName: user.name?.split(" ")[1] || "",
             unsubscribed: false,
             audienceId: "b72d8545-1bfa-4bbd-80c3-cba9a05c40fb",
           });
+          console.log(res);
         } catch (error) {
           console.error(`Failed to add contact ${user.email}:`, error);
         }
