@@ -198,6 +198,17 @@ export function calculateEarningsForContract(
       : 0
     : 0;
 
+  console.log("Days to calculate", daysToCalculate);
+  console.log(
+    "contract.flatFee.timePeriod days",
+    contract.flatFee?.timePeriod?.days,
+  );
+  console.log(
+    "contract.flatFee.timePeriod amount",
+    contract.flatFee?.timePeriod?.amount,
+  );
+  console.log("earningsFlatFee", earningsFlatFee);
+
   const earningsPerVideoBonus =
     (contract.flatFee?.perVideo ?? contract.flatFeePerVideo ?? 0) *
     videos.length;
