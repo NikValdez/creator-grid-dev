@@ -38,6 +38,8 @@ export const addUsersToResendContacts = action({
             audienceId: "b72d8545-1bfa-4bbd-80c3-cba9a05c40fb",
           });
           console.log(res);
+          // Add 2 second delay between each contact creation
+          await new Promise((resolve) => setTimeout(resolve, 2000));
         } catch (error) {
           console.error(`Failed to add contact ${user.email}:`, error);
         }
