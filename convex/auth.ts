@@ -3,6 +3,7 @@ import { ResendOTP, ResendOTPPasswordReset } from "./otp/ResendOTP";
 import { Doc } from "./_generated/dataModel";
 import Google from "@auth/core/providers/google";
 import { Password } from "@convex-dev/auth/providers/Password";
+import { Resend } from "resend";
 import TikTok from "@auth/core/providers/tiktok";
 import { convexAuth } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
@@ -385,6 +386,19 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         userId: args.userId,
         isPublic: true,
       });
+
+      try {
+        const resend = new Resend(process.env.RESEND_API_KEY);
+        await resend.contacts.create({
+          email: user.email,
+          firstName: user.name?.split(" ")[0] || "",
+          lastName: user.name?.split(" ")[1] || "",
+          unsubscribed: false,
+          audienceId: "b72d8545-1bfa-4bbd-80c3-cba9a05c40fb",
+        });
+      } catch (error) {
+        console.error(`Failed to add contact ${user.email}:`, error);
+      }
     },
   },
 });
