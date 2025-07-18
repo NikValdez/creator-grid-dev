@@ -1,9 +1,18 @@
+import { action, internalQuery } from "./_generated/server";
+
 import { Resend } from "resend";
-import { query } from "./_generated/server";
+import { internal } from "./_generated/api";
 
 const resend = new Resend(process.env.AUTH_RESEND_KEY);
 
-export const addUsersToResendContacts = query({
+export const getAllUsersBackend = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.db.query("users").collect();
+  },
+});
+
+export const addUsersToResendContacts = action({
   args: {},
   handler: async (ctx) => {
     if (process.env.NODE_ENVIRONMENT !== "production") {
@@ -11,7 +20,7 @@ export const addUsersToResendContacts = query({
       return;
     }
     // Get all users from the database
-    const users = await ctx.db.query("users").collect();
+    const users = await ctx.runQuery(internal.resend.getAllUsersBackend);
 
     // Add each user as a contact in Resend
     for (const user of users) {
