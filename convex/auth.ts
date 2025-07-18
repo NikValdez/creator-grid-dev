@@ -388,7 +388,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
       });
 
       try {
-        const resend = new Resend(process.env.RESEND_API_KEY);
+        const resend = new Resend(process.env.AUTH_RESEND_KEY);
         await resend.contacts.create({
           email: user.email,
           firstName: user.name?.split(" ")[0] || "",
