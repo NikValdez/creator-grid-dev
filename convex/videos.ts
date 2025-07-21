@@ -8,9 +8,9 @@ import {
   query,
 } from "./_generated/server";
 import { api, internal } from "./_generated/api";
+import { calculateVideoEarnings, normalizeVideoUrl } from "./helpers";
 
 import { Id } from "./_generated/dataModel";
-import { calculateVideoEarnings } from "./helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 
@@ -63,6 +63,17 @@ export const addPartnershipVideo = action({
       throw new ConvexError("User not found");
     }
 
+    // First resolve any URL redirects (especially for TikTok short URLs)
+    const resolvedUrl = await ctx.runAction(
+      internal.helpers.resolveUrlRedirects,
+      {
+        url: args.url,
+      },
+    );
+
+    // Then normalize the resolved URL to handle different variations of the same video
+    const normalizedUrl = normalizeVideoUrl(resolvedUrl);
+
     const partnership = await ctx.runQuery(
       internal.partnerships.getPartnershipInternal,
       {
@@ -106,7 +117,7 @@ export const addPartnershipVideo = action({
     const existingVideo = await ctx.runQuery(
       internal.videos.getCreatorVideoInternal,
       {
-        url: args.url,
+        url: normalizedUrl,
         creatorId: creator.id,
       },
     );
@@ -116,7 +127,7 @@ export const addPartnershipVideo = action({
     }
 
     const stats = await ctx.runAction(internal.socials.getVideoStats, {
-      url: args.url,
+      url: normalizedUrl,
       creatorId: creator.id,
     });
 
@@ -149,7 +160,7 @@ export const addPartnershipVideo = action({
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       contractId: args.contractId,
       appId: partnership.appId,
-      url: args.url,
+      url: normalizedUrl,
       creatorId: creator.id,
       title: stats.title,
       postDate: stats.postDate,
@@ -165,7 +176,7 @@ export const addPartnershipVideo = action({
 
     if (campaign.type === "challenge") {
       await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
-        url: args.url,
+        url: normalizedUrl,
         creatorId: creator.id,
       });
     }
@@ -178,6 +189,17 @@ export const addPartnershipVideoInternal = internalAction({
     url: v.string(),
   },
   handler: async (ctx, args) => {
+    // First resolve any URL redirects (especially for TikTok short URLs)
+    const resolvedUrl = await ctx.runAction(
+      internal.helpers.resolveUrlRedirects,
+      {
+        url: args.url,
+      },
+    );
+
+    // Then normalize the resolved URL to handle different variations of the same video
+    const normalizedUrl = normalizeVideoUrl(resolvedUrl);
+
     const partnership = await ctx.runQuery(
       internal.partnerships.getPartnershipInternal,
       {
@@ -215,7 +237,7 @@ export const addPartnershipVideoInternal = internalAction({
     const existingVideo = await ctx.runQuery(
       internal.videos.getCreatorVideoInternal,
       {
-        url: args.url,
+        url: normalizedUrl,
         creatorId: creator.id,
       },
     );
@@ -225,7 +247,7 @@ export const addPartnershipVideoInternal = internalAction({
     }
 
     const stats = await ctx.runAction(internal.socials.getVideoStats, {
-      url: args.url,
+      url: normalizedUrl,
       creatorId: creator.id,
     });
 
@@ -258,7 +280,7 @@ export const addPartnershipVideoInternal = internalAction({
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       contractId: args.contractId,
       appId: partnership.appId,
-      url: args.url,
+      url: normalizedUrl,
       creatorId: creator.id,
       title: stats.title,
       postDate: stats.postDate,

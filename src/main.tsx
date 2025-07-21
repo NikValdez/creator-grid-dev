@@ -11,6 +11,11 @@ Sentry.init({
   // Setting this option to true will send default PII data to Sentry.
   // For example, automatic IP address collection on events
   sendDefaultPii: true,
+  environment:
+    import.meta.env.VITE_CONVEX_URL.includes("frugal-fly") ||
+    import.meta.env.VITE_CONVEX_URL.includes("creatorgrid")
+      ? "production"
+      : "development",
 });
 
 // Render the app

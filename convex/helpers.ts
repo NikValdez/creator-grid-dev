@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
 import { appFields, userFields } from "./schema";
-import { internalQuery, query } from "./_generated/server";
+import { internalAction, internalQuery, query } from "./_generated/server";
 
 import { VideoStats } from "./socials";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -14,6 +14,105 @@ export function isValidStorageId(id: string): boolean {
   const storageIdPattern = /^[a-z0-9]+$/;
   return storageIdPattern.test(id) && id.length >= 30 && id.length <= 40;
 }
+
+// Helper function to normalize social media video URLs
+export function normalizeVideoUrl(url: string): string {
+  try {
+    const urlObj = new URL(url);
+
+    // TikTok URL normalization
+    if (urlObj.hostname.includes("tiktok.com")) {
+      // Extract video ID from /video/(\d+) pattern
+      const videoIdMatch = urlObj.pathname.match(/\/video\/(\d+)/);
+      if (videoIdMatch) {
+        const videoId = videoIdMatch[1];
+        // Extract username from /@([^/]+) pattern
+        const usernameMatch = urlObj.pathname.match(/@([^/]+)/);
+        if (usernameMatch) {
+          const username = usernameMatch[1];
+          return `https://www.tiktok.com/@${username}/video/${videoId}`;
+        }
+      }
+      // Return original URL if we can't parse it properly
+      return url;
+    }
+
+    // Instagram URL normalization
+    if (urlObj.hostname.includes("instagram.com")) {
+      // Extract post/reel ID from /p/([^/]+) or /reel/([^/]+) pattern
+      const postIdMatch = urlObj.pathname.match(/\/(p|reel)\/([^/?]+)/);
+      if (postIdMatch) {
+        const postId = postIdMatch[2];
+        return `https://www.instagram.com/p/${postId}/`;
+      }
+      // Return original URL if we can't parse it properly
+      return url;
+    }
+
+    // YouTube URL normalization
+    if (
+      urlObj.hostname.includes("youtube.com") ||
+      urlObj.hostname.includes("youtu.be")
+    ) {
+      let videoId = "";
+
+      if (urlObj.hostname === "youtu.be") {
+        // Short URL format: https://youtu.be/VIDEO_ID
+        videoId = urlObj.pathname.slice(1).split("?")[0];
+      } else if (urlObj.pathname.includes("/shorts/")) {
+        // YouTube Shorts format: https://www.youtube.com/shorts/VIDEO_ID or https://youtube.com/shorts/VIDEO_ID
+        videoId = urlObj.pathname.split("/shorts/")[1].split("?")[0];
+      } else {
+        // Regular YouTube URL: https://www.youtube.com/watch?v=VIDEO_ID
+        videoId = urlObj.searchParams.get("v") || "";
+      }
+
+      if (videoId) {
+        return `https://www.youtube.com/watch?v=${videoId}`;
+      }
+      // Return original URL if we can't parse it properly
+      return url;
+    }
+
+    // For other platforms or unrecognized URLs, return as-is
+    return url;
+  } catch (error) {
+    // If URL parsing fails, return the original URL
+    return url;
+  }
+}
+
+// Internal action to resolve URL redirects (especially for TikTok short URLs)
+export const resolveUrlRedirects = internalAction({
+  args: {
+    url: v.string(),
+  },
+  handler: async (_, args) => {
+    try {
+      const urlObj = new URL(args.url);
+
+      // Only resolve redirects for TikTok short URLs (vm.tiktok.com)
+      if (urlObj.hostname === "vm.tiktok.com") {
+        const response = await fetch(args.url, {
+          method: "HEAD", // Use HEAD to avoid downloading content
+          redirect: "follow",
+        });
+
+        if (response.ok && response.url !== args.url) {
+          // Return the resolved URL
+          return response.url;
+        }
+      }
+
+      // For all other URLs, return unchanged
+      return args.url;
+    } catch (error) {
+      console.error("Error resolving URL redirect:", error);
+      // If redirect resolution fails, return original URL
+      return args.url;
+    }
+  },
+});
 
 // We ask for the accountType because we want to show the
 // appropriate data on the frontend. If we don't get the accountType,
