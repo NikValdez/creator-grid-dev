@@ -24,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrency, formatNumber } from "@/utils/format";
+import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -524,6 +524,13 @@ const ManualReviewDialog = ({
 // Define the contract status type
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 
+// Define the video status type
+type VideoStatus =
+  | "ai_reviewing"
+  | "needs_manual_review"
+  | "approved"
+  | "rejected";
+
 export default function AppDashboard({
   campaignId,
 }: {
@@ -537,12 +544,17 @@ export default function AppDashboard({
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([
     "active",
   ]);
+  // State for video status filter (for challenge campaigns)
+  const [selectedVideoStatuses, setSelectedVideoStatuses] = useState<string[]>([
+    "approved",
+    "needs_manual_review",
+  ]);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [downloadingVideos, setDownloadingVideos] = useState<Set<string>>(
     new Set(),
   );
 
-  const { data: dashboardData } = useQuery(
+  const { data: dashboardData, isLoading } = useQuery(
     convexQuery(api.dashboard.getAppFoundersDashboard, {
       appId: appId as Id<"apps">,
       campaignId,
@@ -558,6 +570,15 @@ export default function AppDashboard({
         .map((creator) => creator.contract?.status)
         .filter((status): status is ContractStatus => status !== undefined) ||
         [],
+    ),
+  );
+
+  // Get all unique video statuses from all videos (publishedVideos contains all videos, not just published ones)
+  const allVideoStatuses: VideoStatus[] = Array.from(
+    new Set(
+      dashboardData?.publishedVideos
+        .map((video) => video.status)
+        .filter((status): status is VideoStatus => status !== undefined) || [],
     ),
   );
 
@@ -594,9 +615,19 @@ export default function AppDashboard({
   console.log("Filtered creator ids", filteredCreatorIds);
 
   const filteredVideos =
-    dashboardData?.publishedVideos.filter((video) =>
-      filteredCreatorIds.has(video.creatorId),
-    ) || [];
+    dashboardData?.publishedVideos.filter((video) => {
+      // Filter by contract status (creator must be in filtered list)
+      if (!filteredCreatorIds.has(video.creatorId)) {
+        return false;
+      }
+
+      // For challenge campaigns, also filter by video status
+      if (dashboardData?.campaign?.type === "challenge") {
+        return selectedVideoStatuses.includes(video.status || "");
+      }
+
+      return true;
+    }) || [];
 
   console.log("Filtered videos", filteredVideos);
 
@@ -634,6 +665,22 @@ export default function AppDashboard({
 
   const handleSelectNone = () => {
     setSelectedStatuses([]);
+  };
+
+  const handleVideoStatusToggle = (status: string, checked: boolean) => {
+    if (checked) {
+      setSelectedVideoStatuses((prev) => [...prev, status]);
+    } else {
+      setSelectedVideoStatuses((prev) => prev.filter((s) => s !== status));
+    }
+  };
+
+  const handleSelectAllVideoStatuses = () => {
+    setSelectedVideoStatuses([...allVideoStatuses]);
+  };
+
+  const handleSelectNoneVideoStatuses = () => {
+    setSelectedVideoStatuses([]);
   };
 
   const handleCreatorClick = (creatorId: Id<"creators">) => {
@@ -712,6 +759,18 @@ export default function AppDashboard({
       search: status ? { status } : undefined,
     });
   };
+
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+        <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm text-primary/60">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
@@ -797,68 +856,135 @@ export default function AppDashboard({
               <TabsTrigger value="creators">Creators</TabsTrigger>
             </TabsList>
 
-            {/* Contract Status Filter */}
-            {allStatuses.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <Filter className="h-4 w-4 mr-2" />
-                    Filter ({selectedStatuses.length}/{allStatuses.length})
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  <DropdownMenuLabel>
-                    Filter by Contract Status
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-
-                  <div className="flex items-center justify-between px-2 py-1">
-                    <Button
-                      onClick={handleSelectAll}
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs h-6 px-2"
-                    >
-                      All
+            <div className="flex items-center gap-2">
+              {/* Contract Status Filter */}
+              {allStatuses.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <Filter className="h-4 w-4 mr-2" />
+                      Contract ({selectedStatuses.length}/{allStatuses.length})
                     </Button>
-                    <Button
-                      onClick={handleSelectNone}
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs h-6 px-2"
-                    >
-                      None
-                    </Button>
-                  </div>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuLabel>
+                      Filter by Contract Status
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
 
-                  <DropdownMenuSeparator />
+                    <div className="flex items-center justify-between px-2 py-1">
+                      <Button
+                        onClick={handleSelectAll}
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs h-6 px-2"
+                      >
+                        All
+                      </Button>
+                      <Button
+                        onClick={handleSelectNone}
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs h-6 px-2"
+                      >
+                        None
+                      </Button>
+                    </div>
 
-                  {allStatuses.map((status) => (
-                    <DropdownMenuCheckboxItem
-                      key={status}
-                      checked={selectedStatuses.includes(status)}
-                      onCheckedChange={(checked) =>
-                        handleStatusToggle(status, checked)
-                      }
-                    >
-                      <div className="flex items-center space-x-2">
-                        <StatusBadge status={status} />
-                        <span className="sr-only">
-                          {status.replace("_", " ")}
-                        </span>
+                    <DropdownMenuSeparator />
+
+                    {allStatuses.map((status) => (
+                      <DropdownMenuCheckboxItem
+                        key={status}
+                        checked={selectedStatuses.includes(status)}
+                        onCheckedChange={(checked) =>
+                          handleStatusToggle(status, checked)
+                        }
+                      >
+                        <div className="flex items-center space-x-2">
+                          <StatusBadge status={status} />
+                          <span className="sr-only">
+                            {status.replace("_", " ")}
+                          </span>
+                        </div>
+                      </DropdownMenuCheckboxItem>
+                    ))}
+
+                    <DropdownMenuSeparator />
+
+                    <div className="px-2 py-1 text-xs text-muted-foreground">
+                      Showing {filteredCreatorsAndContracts.length} of{" "}
+                      {dashboardData?.allCreators.length || 0} creators
+                    </div>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+
+              {/* Video Status Filter (for challenge campaigns) */}
+              {dashboardData?.campaign?.type === "challenge" &&
+                allVideoStatuses.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <Filter className="h-4 w-4 mr-2" />
+                        Video ({selectedVideoStatuses.length}/
+                        {allVideoStatuses.length})
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-64">
+                      <DropdownMenuLabel>
+                        Filter by Video Status
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+
+                      <div className="flex items-center justify-between px-2 py-1">
+                        <Button
+                          onClick={handleSelectAllVideoStatuses}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          All
+                        </Button>
+                        <Button
+                          onClick={handleSelectNoneVideoStatuses}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          None
+                        </Button>
                       </div>
-                    </DropdownMenuCheckboxItem>
-                  ))}
 
-                  <DropdownMenuSeparator />
+                      <DropdownMenuSeparator />
 
-                  <div className="px-2 py-1 text-xs text-muted-foreground">
-                    Showing {filteredCreatorsAndContracts.length} of{" "}
-                    {dashboardData?.allCreators.length || 0} creators
-                  </div>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                      {allVideoStatuses.map((status) => (
+                        <DropdownMenuCheckboxItem
+                          key={status}
+                          checked={selectedVideoStatuses.includes(status)}
+                          onCheckedChange={(checked) =>
+                            handleVideoStatusToggle(status, checked)
+                          }
+                        >
+                          <div className="flex items-center space-x-2">
+                            <StatusBadge status={status} />
+                            <span className="sr-only">
+                              {status.replace("_", " ")}
+                            </span>
+                          </div>
+                        </DropdownMenuCheckboxItem>
+                      ))}
+
+                      <DropdownMenuSeparator />
+
+                      <div className="px-2 py-1 text-xs text-muted-foreground">
+                        Showing {filteredVideos.length} of{" "}
+                        {dashboardData?.publishedVideos.length || 0} videos
+                      </div>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+            </div>
           </div>
 
           <TabsContent value="posts" className="mt-4">
@@ -940,7 +1066,7 @@ export default function AppDashboard({
                                   rel="noopener noreferrer"
                                   className="text-sm text-primary hover:underline"
                                 >
-                                  {post.title}
+                                  {truncateText(post.title ?? "No title")}
                                 </a>
                               </td>
                               <td className="px-6 py-4">

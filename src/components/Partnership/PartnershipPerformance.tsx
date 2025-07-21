@@ -296,6 +296,9 @@ export function PartnershipPerformance({
                       <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
                         Date Posted
                       </th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-primary/60">
+                        Last Updated
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -352,6 +355,13 @@ export function PartnershipPerformance({
                         <td className="px-4 py-4 text-right text-sm text-primary">
                           {video.postDate
                             ? formatDate(new Date(video.postDate).toISOString())
+                            : ""}
+                        </td>
+                        <td className="px-4 py-4 text-right text-sm text-primary">
+                          {video.lastUpdated
+                            ? formatDate(
+                                new Date(video.lastUpdated).toISOString(),
+                              )
                             : ""}
                         </td>
                       </tr>
