@@ -183,13 +183,17 @@ export function calculateEarningsForContract(
   const daysSinceContractHasStarted = Math.floor(
     (Date.now() - contract.startDate) / (1000 * 60 * 60 * 24),
   );
-  const daysSinceContractHasEnded = Math.floor(
-    (contract.endDate - contract.startDate) / (1000 * 60 * 60 * 24),
+
+  // we add 1 day to the end date to include the last day of the contract
+  const contractDurationInDays = Math.floor(
+    (contract.endDate + 24 * 60 * 60 * 1000 - contract.startDate) /
+      (1000 * 60 * 60 * 24),
   );
-  const daysToCalculate = Math.min(
-    daysSinceContractHasStarted,
-    daysSinceContractHasEnded,
-  );
+
+  const daysToCalculate =
+    contract.status === "completed" || contract.status === "terminated"
+      ? contractDurationInDays
+      : daysSinceContractHasStarted;
 
   const earningsFlatFee = contract.flatFee?.timePeriod
     ? daysToCalculate >= contract.flatFee.timePeriod.days
