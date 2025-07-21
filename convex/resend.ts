@@ -67,7 +67,7 @@ export const addUsersToResendContacts = internalAction({
           });
           console.log(res);
           // Add 2 second delay between each contact creation
-          await new Promise((resolve) => setTimeout(resolve, 2000));
+          await new Promise((resolve) => setTimeout(resolve, 1000));
         } catch (error) {
           console.error(`Failed to add contact ${user.email}:`, error);
         }
