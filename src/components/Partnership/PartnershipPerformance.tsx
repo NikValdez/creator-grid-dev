@@ -116,8 +116,19 @@ export function PartnershipPerformance({
       (video) => !video.contractVideoId,
     );
 
-  // Get total number of videos (published + unpublished without contractVideoId)
-  const totalVideos = partnershipData.videos.length + unpublishedVideos.length;
+  // For challenge campaigns, only count approved videos in main stats
+  // For non-challenge campaigns, count all videos as before
+  const isChallengeCampaign = partnershipData.campaign?.type === "challenge";
+
+  const videosForStats = isChallengeCampaign
+    ? partnershipData.videos.filter((video) => video.status === "approved")
+    : partnershipData.videos;
+
+  // Get total number of videos (published + unpublished)
+  // Challenge campaigns don't have unpublished videos, so we only count published ones
+  const totalVideos = isChallengeCampaign
+    ? videosForStats.length
+    : videosForStats.length + unpublishedVideos.length;
 
   return (
     <div className="grid gap-6">
@@ -190,7 +201,7 @@ export function PartnershipPerformance({
             <div className="rounded-lg bg-secondary p-4">
               <p className="text-sm text-primary/60">Total Views</p>
               <p className="text-2xl font-medium text-primary">
-                {partnershipData.videos
+                {videosForStats
                   .reduce((sum, video) => sum + (video.views || 0), 0)
                   .toLocaleString()}
               </p>

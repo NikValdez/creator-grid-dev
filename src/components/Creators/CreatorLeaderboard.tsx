@@ -211,9 +211,7 @@ export function CreatorLeaderboard() {
       <div className="flex w-full flex-col gap-4 p-6">
         {/* Header with Jump to Me button */}
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold text-primary">
-            Creator Leaderboard
-          </h1>
+          <div className="invisible w-0"></div>
           {creatorId && (
             <div>
               {isCurrentUserOnLeaderboard ? (
