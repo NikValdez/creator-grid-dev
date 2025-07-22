@@ -398,6 +398,7 @@ const schema = defineSchema({
     lastUpdated: v.optional(v.number()),
   })
     .index("by_contract", ["contractId"])
+    .index("by_status", ["status"])
     .index("by_creator", ["creatorId"])
     .index("by_app", ["appId"])
     .index("by_app_and_creator", ["appId", "creatorId"])

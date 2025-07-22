@@ -438,6 +438,24 @@ export default function VoicepalChallengeGettingStarted() {
                       <li>Bug reports: Click your avatar → "Report a bug"</li>
                     </ul>
                   </div>
+                  <div>
+                    <p className="font-medium text-primary/90">
+                      Q: Where can I find the CreatorGrid Terms and Conditions?
+                    </p>
+                    <p className="text-primary/80">
+                      You can find them{" "}
+                      <a
+                        href="https://creatorgrid.io/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:underline"
+                      >
+                        here
+                      </a>
+                      . Please make sure you read through them to ensure all
+                      your posts comply with guidelines.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

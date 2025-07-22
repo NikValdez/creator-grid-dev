@@ -33,6 +33,7 @@ import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
+import { Route as LeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.leaderboard";
 import { Logo } from "@/components/ui/logo";
 import { Route as OpportunitiesRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
@@ -60,6 +61,7 @@ export function Navigation({ user }: { user: User }) {
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
   const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
+  const isLeaderboardPath = matchRoute({ to: LeaderboardRoute.fullPath });
   const isCompetitorsPath = matchRoute({ to: CompetitorsRoute.fullPath });
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -601,21 +603,38 @@ export function Navigation({ user }: { user: User }) {
             </div>
           )}
           {contractId && creatorId && selectedContract?.status === "active" && (
-            <div
-              className={cn(
-                `flex h-12 items-center border-b-2`,
-                isGetInspiredPath ? "border-primary" : "border-transparent",
-              )}
-            >
-              <Link
-                to={GetInspiredRoute.fullPath}
+            <>
+              <div
                 className={cn(
-                  `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                  `flex h-12 items-center border-b-2`,
+                  isGetInspiredPath ? "border-primary" : "border-transparent",
                 )}
               >
-                Get Inspired
-              </Link>
-            </div>
+                <Link
+                  to={GetInspiredRoute.fullPath}
+                  className={cn(
+                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                  )}
+                >
+                  Get Inspired
+                </Link>
+              </div>
+              <div
+                className={cn(
+                  `flex h-12 items-center border-b-2`,
+                  isLeaderboardPath ? "border-primary" : "border-transparent",
+                )}
+              >
+                <Link
+                  to={LeaderboardRoute.fullPath}
+                  className={cn(
+                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                  )}
+                >
+                  Leaderboard
+                </Link>
+              </div>
+            </>
           )}
 
           {appId && (

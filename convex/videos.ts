@@ -189,7 +189,12 @@ export const addPartnershipVideo = action({
       creatorId: creator.id,
       title: stats.title,
       postDate: stats.postDate,
-      status: campaign.type === "challenge" ? "ai_reviewing" : undefined,
+      status:
+        campaign.type === "challenge"
+          ? process.env.NODE_ENVIRONMENT === "production"
+            ? "ai_reviewing"
+            : "approved"
+          : undefined,
       platform: stats.platform,
       views: stats.views,
       likes: stats.likes,
@@ -200,10 +205,12 @@ export const addPartnershipVideo = action({
     });
 
     if (campaign.type === "challenge") {
-      await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
-        url: normalizedUrl,
-        creatorId: creator.id,
-      });
+      if (process.env.NODE_ENVIRONMENT === "production") {
+        await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
+          url: normalizedUrl,
+          creatorId: creator.id,
+        });
+      }
     }
   },
 });
@@ -1099,5 +1106,64 @@ export const deleteAllInstagramVideos = internalMutation({
         await ctx.db.delete(video._id);
       }
     }
+  },
+});
+
+export const getLeaderboardData = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    // Get all videos (approved or without status - for backwards compatibility)
+    const allVideos = await ctx.db.query("contractVideos").collect();
+
+    // Filter to only include approved videos or videos without status (backwards compatibility)
+    const videos = allVideos.filter(
+      (video) => !video.status || video.status === "approved",
+    );
+
+    // Group videos by creator and calculate total views
+    const creatorStats = new Map();
+
+    for (const video of videos) {
+      const creator = await ctx.db.get(video.creatorId);
+      if (!creator) continue;
+
+      const creatorUser = await ctx.db.get(creator.userId);
+      if (!creatorUser) continue;
+
+      const stats = creatorStats.get(creator._id) || {
+        creatorId: creator._id,
+        name: creatorUser.name,
+        avatarUrl: creatorUser.image,
+        totalViews: 0,
+        totalLikes: 0,
+        totalVideos: 0,
+        videos: [],
+      };
+
+      stats.totalViews += video.views || 0;
+      stats.totalLikes += video.likes || 0;
+      stats.totalVideos += 1;
+      stats.videos.push({
+        title: video.title,
+        url: video.url,
+        views: video.views,
+        likes: video.likes,
+        platform: video.platform,
+        postDate: video.postDate,
+      });
+
+      creatorStats.set(creator._id, stats);
+    }
+
+    // Convert to array and sort by total views
+    return Array.from(creatorStats.values())
+      .sort((a, b) => b.totalViews - a.totalViews)
+      .filter((stats) => stats.totalVideos > 0);
   },
 });
