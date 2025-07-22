@@ -83,7 +83,8 @@ export const StatusDialog = ({
       case "ai_reviewing":
         return {
           title: "AI Reviewing",
-          description: "This video is currently being reviewed by AI",
+          description:
+            "This video is currently being reviewed by AI. Companies can override this review if needed.",
           details: [{ label: "Status", value: "AI Reviewing" }],
         };
       default:

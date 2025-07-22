@@ -377,7 +377,10 @@ const ManualReviewDialog = ({
 
       toast({
         title: `Video ${decision}`,
-        description: `The video has been ${decision}`,
+        description:
+          video.status === "ai_reviewing"
+            ? `AI review overridden - video has been ${decision}`
+            : `The video has been ${decision}`,
       });
 
       setIsOpen(false);
@@ -401,16 +404,33 @@ const ManualReviewDialog = ({
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          Review
+          {video.status === "ai_reviewing" ? "Override AI" : "Review"}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[80vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Manual Video Review</DialogTitle>
+          <DialogTitle>
+            {video.status === "ai_reviewing"
+              ? "Override AI Review"
+              : "Manual Video Review"}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto space-y-4">
-          {/* Show contest reason and original rejection */}
+          {/* Show different content based on video status */}
+          {video.status === "ai_reviewing" && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 dark:bg-blue-900/20 dark:border-blue-800">
+              <h4 className="font-medium text-primary mb-2">
+                AI Review in Progress
+              </h4>
+              <p className="text-sm text-primary/80">
+                This video is currently being reviewed by AI. You can override
+                the AI review and make a decision now.
+              </p>
+            </div>
+          )}
+
+          {/* Show contest reason and original rejection for contested videos */}
           {video.contestReason && (
             <div className="bg-secondary border border-border rounded-lg p-4">
               <h4 className="font-medium text-primary mb-2">
@@ -511,7 +531,9 @@ const ManualReviewDialog = ({
               >
                 {isSubmitting
                   ? "Submitting..."
-                  : `${decision === "approved" ? "Approve" : "Reject"} Video`}
+                  : video.status === "ai_reviewing"
+                    ? `Override AI & ${decision === "approved" ? "Approve" : "Reject"}`
+                    : `${decision === "approved" ? "Approve" : "Reject"} Video`}
               </Button>
             </DialogFooter>
           </form>
@@ -1098,7 +1120,8 @@ export default function AppDashboard({
                                         dashboardData?.campaign?.type
                                       }
                                     />
-                                    {post.status === "needs_manual_review" && (
+                                    {(post.status === "needs_manual_review" ||
+                                      post.status === "ai_reviewing") && (
                                       <ManualReviewDialog video={post} />
                                     )}
                                   </div>

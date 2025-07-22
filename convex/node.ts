@@ -143,6 +143,8 @@ If they have, please return "APPROVED". If they have not, please return "REJECTE
           ? genResponse.text
           : undefined,
       });
+    } else {
+      throw new ConvexError(`No video file found for video: ${args.url}`);
     }
   },
 });

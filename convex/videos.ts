@@ -1041,9 +1041,12 @@ export const manualReviewVideoDecision = mutation({
       );
     }
 
-    // Only allow manual review for videos that need manual review
-    if (video.status !== "needs_manual_review") {
-      throw new ConvexError("This video is not awaiting manual review");
+    // Allow manual review for videos that need manual review or are being reviewed by AI
+    if (
+      video.status !== "needs_manual_review" &&
+      video.status !== "ai_reviewing"
+    ) {
+      throw new ConvexError("This video is not awaiting review");
     }
 
     // Update video status and manual review reason (preserve original AI rejection reason)

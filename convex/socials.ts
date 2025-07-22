@@ -714,6 +714,10 @@ export const getDownloadUrl = action({
           (item.formats as DownloadFormat[]).length - 1
         ]?.url;
 
+    if (!downloadUrl) {
+      throw new ConvexError(`No download url found for video: ${args.url}`);
+    }
+
     await ctx.runMutation(internal.videos.updateVideoDownloadUrl, {
       contractVideoId: args.contractVideoId,
       downloadUrl,
