@@ -1110,16 +1110,32 @@ export const deleteAllInstagramVideos = internalMutation({
 });
 
 export const getLeaderboardData = query({
-  args: {},
-  handler: async (ctx) => {
+  args: {
+    contractId: v.optional(v.id("creatorContracts")),
+  },
+  handler: async (ctx, args) => {
+    if (!args.contractId) {
+      return [];
+    }
+
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
       throw new ConvexError("User not found");
     }
 
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
     // Get all videos (approved or without status - for backwards compatibility)
-    const allVideos = await ctx.db.query("contractVideos").collect();
+    const allVideos = await ctx.runQuery(
+      internal.videos.getVideosByCampaignId,
+      {
+        campaignId: contract.campaignId,
+      },
+    );
 
     // Filter to only include approved videos or videos without status (backwards compatibility)
     const videos = allVideos.filter(

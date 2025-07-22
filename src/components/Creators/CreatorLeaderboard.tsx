@@ -172,8 +172,11 @@ export function CreatorLeaderboard() {
   const [selectedCreator, setSelectedCreator] = useState<CreatorStats | null>(
     null,
   );
+  const { contractId } = useAccount();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const leaderboardData = useQuery(api.videos.getLeaderboardData);
+  const leaderboardData = useQuery(api.videos.getLeaderboardData, {
+    contractId: contractId,
+  });
   const { creatorId } = useAccount();
   const currentUserRef = useRef<HTMLDivElement>(null);
 
@@ -198,7 +201,7 @@ export function CreatorLeaderboard() {
   const isCurrentUserOnLeaderboard =
     currentUserPosition !== undefined && currentUserPosition >= 0;
 
-  if (!leaderboardData) {
+  if (!leaderboardData || !contractId) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
