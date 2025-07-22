@@ -335,7 +335,7 @@ const ManualReviewDialog = ({
   onReviewCompleted,
 }: {
   video: Video;
-  onReviewCompleted: () => void;
+  onReviewCompleted?: () => void;
 }) => {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
@@ -383,7 +383,7 @@ const ManualReviewDialog = ({
       setIsOpen(false);
       setDecision("");
       setReason("");
-      onReviewCompleted();
+      onReviewCompleted?.();
     } catch (error) {
       console.error("Error making manual review decision:", error);
       toast({
@@ -1099,12 +1099,7 @@ export default function AppDashboard({
                                       }
                                     />
                                     {post.status === "needs_manual_review" && (
-                                      <ManualReviewDialog
-                                        video={post}
-                                        onReviewCompleted={() =>
-                                          window.location.reload()
-                                        }
-                                      />
+                                      <ManualReviewDialog video={post} />
                                     )}
                                   </div>
                                 </td>

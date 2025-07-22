@@ -174,6 +174,15 @@ export default function VoicepalChallengeGettingStarted() {
                     className="text-blue-600 hover:underline font-medium"
                   >
                     Book Here
+                  </a>{" "}
+                  or watch{" "}
+                  <a
+                    href="https://docs.google.com/document/d/1NtCQWSA6Wz-Dtb4a-hrLJUKCupRGaPEFHerDqRaTeLM/edit?tab=t.0"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:underline font-medium"
+                  >
+                    previous recordings
                   </a>
                 </li>
                 <li>

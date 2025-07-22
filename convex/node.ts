@@ -11,6 +11,28 @@ import { ConvexError } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { v } from "convex/values";
 
+export const rerun_ai_review_for_campaign_videos = internalAction({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const videos = await ctx.runQuery(internal.videos.getVideosByCampaignId, {
+      campaignId: args.campaignId,
+    });
+
+    let delayMs = 0;
+    for (const video of videos) {
+      if (video.status === "ai_reviewing") {
+        await ctx.scheduler.runAfter(delayMs, internal.node.ai_reviewVideo, {
+          url: video.url,
+          creatorId: video.creatorId,
+        });
+        delayMs += 180000; // Add 3 minutes delay for each subsequent video
+      }
+    }
+  },
+});
+
 export const ai_reviewVideo = internalAction({
   args: {
     url: v.string(),

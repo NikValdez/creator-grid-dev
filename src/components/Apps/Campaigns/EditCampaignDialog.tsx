@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Id } from "@cvx/_generated/dataModel";
@@ -116,6 +116,69 @@ export default function EditCampaignDialog({
       isExisting: true,
     }));
   });
+
+  // Reset form data when dialog opens OR campaign changes
+  useEffect(() => {
+    setFormData({
+      campaignId: campaign._id,
+      name: campaign.name,
+      type: campaign.type,
+      isPublic: campaign.isPublic,
+      applicationNotRequired: campaign.applicationNotRequired,
+      allowedChannels: campaign.allowedChannels as (
+        | "tiktok"
+        | "youtube"
+        | "instagram"
+      )[],
+      validationRequirements: campaign.validationRequirements || "",
+      creatorBrief: campaign.creatorBrief || "",
+      budgetCpmMin: campaign.budgetCpmMin,
+      budgetCpmMax: campaign.budgetCpmMax,
+      budgetFlatFeeMin: campaign.budgetFlatFeeMin,
+      budgetFlatFeeMax: campaign.budgetFlatFeeMax,
+      predefinedCpm: campaign.predefinedCpm,
+      videos: campaign.videos || [],
+      urls: campaign.urls || [],
+    });
+
+    setEndDateInput(
+      campaign.endDate
+        ? new Date(campaign.endDate).toISOString().split("T")[0]
+        : "",
+    );
+
+    // Reset uploaded videos
+    const existingVideos = campaign.videos || [];
+    setUploadedVideos(
+      existingVideos.map((video: string, index: number) => ({
+        id: video,
+        name: video.startsWith("http")
+          ? video.includes("youtube.com") || video.includes("youtu.be")
+            ? "YouTube Video"
+            : video.includes("vimeo.com")
+              ? "Vimeo Video"
+              : "External Video"
+          : `Campaign Video ${index + 1}`,
+        url: video.startsWith("http") ? video : undefined,
+        isExisting: true,
+      })),
+    );
+
+    // Reset campaign URLs
+    const existingUrls = campaign.urls || [];
+    setCampaignUrls(
+      existingUrls.map((url, index) => ({
+        id: `existing-${index}`,
+        title: url.title,
+        url: url.url,
+        isExisting: true,
+      })),
+    );
+
+    // Reset other dialog states
+    setShowEndCampaignDialog(false);
+    setIsUploadingVideo(false);
+  }, [campaign, open]);
 
   const { toast } = useToast();
 

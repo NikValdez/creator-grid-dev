@@ -34,113 +34,57 @@ import { useToast } from "@/components/ui/use-toast";
 // Stripe Connect supported countries based on official documentation
 // https://docs.stripe.com/connect/cross-border-payouts
 const STRIPE_CONNECT_COUNTRIES = [
-  "AD",
-  "AL",
-  "AR",
-  "AT",
-  "AU",
-  "AZ",
-  "BA",
-  "BE",
-  "BG",
-  "BH",
-  "BO",
-  "BR",
-  "BW",
-  "CA",
-  "CH",
-  "CL",
-  "CO",
-  "CR",
-  "CY",
-  "CZ",
-  "DE",
-  "DK",
-  "DO",
-  "EC",
-  "EE",
-  "EG",
-  "ES",
-  "FI",
-  "FR",
-  "GB",
-  "GE",
-  "GH",
-  "GI",
-  "GR",
-  "GT",
-  "GY",
-  "HK",
-  "HR",
-  "HU",
-  "ID",
-  "IE",
-  "IL",
-  "IN",
-  "IS",
-  "IT",
-  "JM",
-  "JO",
-  "JP",
-  "KE",
-  "KR",
-  "KW",
-  "KZ",
-  "LI",
-  "LK",
-  "LT",
-  "LU",
-  "LV",
-  "MA",
-  "MC",
-  "MD",
-  "ME",
-  "MG",
-  "MK",
-  "MN",
-  "MO",
-  "MU",
-  "MX",
-  "MY",
-  "MZ",
-  "NA",
-  "NE",
-  "NG",
-  "NL",
-  "NO",
-  "NZ",
-  "OM",
-  "PA",
-  "PE",
-  "PH",
-  "PK",
-  "PL",
-  "PT",
-  "PY",
-  "QA",
-  "RO",
-  "RS",
-  "RW",
-  "SA",
-  "SE",
-  "SG",
-  "SI",
-  "SK",
-  "SM",
-  "SV",
-  "TH",
-  "TN",
-  "TR",
-  "TT",
-  "TW",
-  "TZ",
-  "UA",
-  "AE",
-  "US",
-  "UY",
-  "UZ",
-  "VN",
-  "ZA",
+  "AU", // Australia
+  "AT", // Austria
+  "BE", // Belgium
+  "BR", // Brazil
+  "BG", // Bulgaria
+  "CA", // Canada
+  "CI", // Côte d'Ivoire
+  "HR", // Croatia
+  "CY", // Cyprus
+  "CZ", // Czech Republic
+  "DK", // Denmark
+  "EE", // Estonia
+  "FI", // Finland
+  "FR", // France
+  "DE", // Germany
+  "GH", // Ghana
+  "GI", // Gibraltar
+  "GR", // Greece
+  "HK", // Hong Kong
+  "HU", // Hungary
+  "IN", // India
+  "ID", // Indonesia
+  "IE", // Ireland
+  "IT", // Italy
+  "JP", // Japan
+  "KE", // Kenya
+  "LV", // Latvia
+  "LI", // Liechtenstein
+  "LT", // Lithuania
+  "LU", // Luxembourg
+  "MY", // Malaysia
+  "MT", // Malta
+  "MX", // Mexico
+  "NL", // Netherlands
+  "NZ", // New Zealand
+  "NG", // Nigeria
+  "NO", // Norway
+  "PL", // Poland
+  "PT", // Portugal
+  "RO", // Romania
+  "SG", // Singapore
+  "SK", // Slovakia
+  "SI", // Slovenia
+  "ZA", // South Africa
+  "ES", // Spain
+  "SE", // Sweden
+  "CH", // Switzerland
+  "TH", // Thailand
+  "AE", // United Arab Emirates
+  "GB", // United Kingdom
+  "US", // United States
 ];
 
 // Convert countries object to array, filter for Stripe supported countries, and sort by name

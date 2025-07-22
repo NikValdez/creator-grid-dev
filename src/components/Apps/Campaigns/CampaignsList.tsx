@@ -131,7 +131,13 @@ export default function CampaignsList({
         {editingCampaign && (
           <EditCampaignDialog
             open={showEditDialog}
-            onOpenChange={setShowEditDialog}
+            onOpenChange={(open) => {
+              setShowEditDialog(open);
+              if (!open) {
+                // Clear the editing campaign when dialog closes to ensure fresh state
+                setEditingCampaign(null);
+              }
+            }}
             campaign={editingCampaign}
           />
         )}

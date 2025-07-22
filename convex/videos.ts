@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { Doc, Id } from "./_generated/dataModel";
 import {
   action,
   internalAction,
@@ -10,7 +11,6 @@ import {
 import { api, internal } from "./_generated/api";
 import { calculateVideoEarnings, normalizeVideoUrl } from "./helpers";
 
-import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 
@@ -36,6 +36,31 @@ export const getCreatorVideoInternal = internalQuery({
         )
         .first();
     }
+  },
+});
+
+export const getVideosByCampaignId = internalQuery({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const contracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+      .collect();
+
+    const videos: Doc<"contractVideos">[] = [];
+    for (const contract of contracts) {
+      const contractVideos = await ctx.runQuery(
+        internal.videos.getVideosByContractId,
+        {
+          contractId: contract._id,
+        },
+      );
+      videos.push(...contractVideos);
+    }
+
+    return videos;
   },
 });
 
