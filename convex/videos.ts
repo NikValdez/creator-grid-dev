@@ -1136,10 +1136,14 @@ export const getLeaderboardData = query({
       const creatorUser = await ctx.db.get(creator.userId);
       if (!creatorUser) continue;
 
+      const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
+        ...creatorUser,
+      });
+
       const stats = creatorStats.get(creator._id) || {
         creatorId: creator._id,
         name: creatorUser.name,
-        avatarUrl: creatorUser.image,
+        avatarUrl: avatarUrl || undefined,
         totalViews: 0,
         totalLikes: 0,
         totalVideos: 0,
