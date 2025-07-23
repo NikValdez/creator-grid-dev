@@ -1,10 +1,22 @@
 import {
   AlertCircle,
+  CheckCircle2,
   CreditCard,
+  Download,
   ExternalLink,
+  FileText,
   Globe,
   Loader2,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -12,22 +24,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useAction, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Elements } from "@stripe/react-stripe-js";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Stripe from "stripe";
 import StripeConnectElements from "@/components/Settings/StripeConnectElements";
 import StripePaymentElement from "@/components/Settings/StripePaymentElement";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { countries } from "countries-list";
-import { createFileRoute } from "@tanstack/react-router";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
 import { loadStripe } from "@stripe/stripe-js";
 import { useAccount } from "@/state/useAccount";
-import { useAction } from "convex/react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -112,6 +127,13 @@ const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
 
 export default function BillingSettings() {
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
+  const { data: bankDetails } = useQuery(
+    convexQuery(api.app.getUserBankDetails, {}),
+  );
+  const { data: invoicesAndPayouts } = useQuery(
+    convexQuery(api.app.getCreatorInvoicesAndPayouts, {}),
+  );
+
   const createStripeCustomer = useAction(api.stripe.createStripeCustomer);
   const getCustomerSessionClientSecret = useAction(
     api.stripe.getCustomerSessionClientSecret,
@@ -122,7 +144,10 @@ export default function BillingSettings() {
   const createStripeConnectAccount = useAction(
     api.stripe.createStripeConnectAccount,
   );
+  const updateUserBankDetails = useMutation(api.app.updateUserBankDetails);
+
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   const [clientSecret, setClientSecret] = useState<string | undefined>(
     undefined,
@@ -137,9 +162,29 @@ export default function BillingSettings() {
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<string>("");
 
+  // Bank details form state
+  const [showBankDetailsModal, setShowBankDetailsModal] = useState(false);
+  const [showBankDetailsForm, setShowBankDetailsForm] = useState(false);
+  const [savingBankDetails, setSavingBankDetails] = useState(false);
+  const [bankDetailsForm, setBankDetailsForm] = useState({
+    firstName: "",
+    lastName: "",
+    homeAddress: "",
+    iban: "",
+    accountNumber: "",
+    bicOrSwift: "",
+  });
+
   const { creatorId } = useAccount();
 
   const isCreator = !!creatorId;
+
+  // Populate form when bank details are loaded
+  useEffect(() => {
+    if (bankDetails) {
+      setBankDetailsForm(bankDetails);
+    }
+  }, [bankDetails]);
 
   // Ensure Stripe customer is created when component loads
   useEffect(() => {
@@ -242,6 +287,51 @@ export default function BillingSettings() {
     }
   };
 
+  const handleBankDetailsSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    // Validate required fields
+    if (
+      !bankDetailsForm.firstName.trim() ||
+      !bankDetailsForm.lastName.trim() ||
+      !bankDetailsForm.homeAddress.trim() ||
+      !bankDetailsForm.iban.trim() ||
+      !bankDetailsForm.accountNumber.trim() ||
+      !bankDetailsForm.bicOrSwift.trim()
+    ) {
+      toast({
+        title: "Missing Fields",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSavingBankDetails(true);
+    try {
+      await updateUserBankDetails(bankDetailsForm);
+
+      toast({
+        title: "Success",
+        description: bankDetails
+          ? "Bank details updated successfully!"
+          : "Bank details saved successfully!",
+      });
+
+      setShowBankDetailsForm(false);
+      setShowBankDetailsModal(false);
+    } catch (error) {
+      console.error("Error saving bank details:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save bank details. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingBankDetails(false);
+    }
+  };
+
   const isConnectAccountComplete =
     connectAccount &&
     connectAccount.details_submitted &&
@@ -250,138 +340,200 @@ export default function BillingSettings() {
   if (isCreator) {
     return (
       <div className="flex flex-col gap-6 w-full">
-        <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold text-primary">
-              Payment Account
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Manage your payment account to receive earnings from partnerships
-            </p>
+        {/* Only show Payment Account setup if user doesn't have bank details */}
+        {!bankDetails && (
+          <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-primary">
+                Payment Account
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Manage your payment account to receive earnings from
+                partnerships
+              </p>
+            </div>
+
+            {connectAccountLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin" />
+                <span className="ml-2">Loading account information...</span>
+              </div>
+            ) : connectAccountError ? (
+              <div className="flex flex-col items-center gap-6 py-8">
+                <AlertCircle className="h-12 w-12 text-muted-foreground" />
+                <div className="text-center max-w-md">
+                  <h4 className="text-lg font-medium text-primary mb-2">
+                    Set Up Your Payment Account
+                  </h4>
+                  <p className="text-sm text-muted-foreground mb-6">
+                    To receive earnings from your partnerships, you need to set
+                    up a payment account. This will allow us to securely
+                    transfer your earnings to your bank account.
+                  </p>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="country"
+                        className="flex items-center gap-2"
+                      >
+                        <Globe className="h-4 w-4" />
+                        Where are you located or where is your business
+                        incorporated?
+                      </Label>
+                      <Select
+                        value={selectedCountry}
+                        onValueChange={setSelectedCountry}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select your country/region" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[300px]">
+                          {stripeCountryOptions.map((country) => (
+                            <SelectItem key={country.code} value={country.code}>
+                              <span className="flex items-center gap-2">
+                                <span>{country.flag}</span>
+                                <span>{country.name}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <Button
+                      onClick={handleCreateConnectAccount}
+                      disabled={creatingAccount || !selectedCountry}
+                      className="flex items-center gap-2 w-full"
+                    >
+                      {creatingAccount ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CreditCard className="h-4 w-4" />
+                      )}
+                      Set Up Payment Account
+                    </Button>
+
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-card px-2 text-muted-foreground">
+                          Or
+                        </span>
+                      </div>
+                    </div>
+
+                    <Dialog
+                      open={showBankDetailsModal}
+                      onOpenChange={setShowBankDetailsModal}
+                    >
+                      <DialogTrigger asChild>
+                        <Button variant="outline" className="w-full">
+                          I don't see my country
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Manual Bank Transfer Setup</DialogTitle>
+                          <DialogDescription>
+                            Setting up manual bank transfers may result in:
+                            <br />
+                            • Additional verification requirements
+                            <br />
+                            • Manual processing and potential delays
+                            <br />
+                            • Back-and-forth communication for payment
+                            verification
+                            <br />
+                            <strong>
+                              We highly recommend using Stripe Connect instead
+                              for faster, automated payments.
+                            </strong>
+                          </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="flex-col sm:flex-row gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => setShowBankDetailsModal(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              setShowBankDetailsModal(false);
+                              setShowBankDetailsForm(true);
+                            }}
+                          >
+                            Continue Anyway
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </div>
+              </div>
+            ) : isConnectAccountComplete ? null : (
+              <div className="flex flex-col items-center gap-6 py-8">
+                <AlertCircle className="h-12 w-12 text-yellow-500" />
+                <div className="text-center max-w-md">
+                  <h4 className="text-lg font-medium text-primary mb-2">
+                    Complete Your Payment Setup
+                  </h4>
+                  <p className="text-sm text-muted-foreground mb-6">
+                    Your payment account needs additional information to start
+                    receiving payments.
+                  </p>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="country"
+                        className="flex items-center gap-2"
+                      >
+                        <Globe className="h-4 w-4" />
+                        Where are you located or where is your business
+                        incorporated?
+                      </Label>
+                      <Select
+                        value={selectedCountry}
+                        onValueChange={setSelectedCountry}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select your country/region" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[300px]">
+                          {stripeCountryOptions.map((country) => (
+                            <SelectItem key={country.code} value={country.code}>
+                              <span className="flex items-center gap-2">
+                                <span>{country.flag}</span>
+                                <span>{country.name}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <Button
+                      onClick={handleCreateConnectAccount}
+                      disabled={creatingAccount || !selectedCountry}
+                      className="flex items-center gap-2 w-full"
+                    >
+                      {creatingAccount ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <ExternalLink className="h-4 w-4" />
+                      )}
+                      Complete Setup
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-
-          {connectAccountLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin" />
-              <span className="ml-2">Loading account information...</span>
-            </div>
-          ) : connectAccountError ? (
-            <div className="flex flex-col items-center gap-6 py-8">
-              <AlertCircle className="h-12 w-12 text-muted-foreground" />
-              <div className="text-center max-w-md">
-                <h4 className="text-lg font-medium text-primary mb-2">
-                  Set Up Your Payment Account
-                </h4>
-                <p className="text-sm text-muted-foreground mb-6">
-                  To receive earnings from your partnerships, you need to set up
-                  a payment account. This will allow us to securely transfer
-                  your earnings to your bank account.
-                </p>
-
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="country"
-                      className="flex items-center gap-2"
-                    >
-                      <Globe className="h-4 w-4" />
-                      Where are you located or where is your business
-                      incorporated?
-                    </Label>
-                    <Select
-                      value={selectedCountry}
-                      onValueChange={setSelectedCountry}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select your country/region" />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-[300px]">
-                        {stripeCountryOptions.map((country) => (
-                          <SelectItem key={country.code} value={country.code}>
-                            <span className="flex items-center gap-2">
-                              <span>{country.flag}</span>
-                              <span>{country.name}</span>
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <Button
-                    onClick={handleCreateConnectAccount}
-                    disabled={creatingAccount || !selectedCountry}
-                    className="flex items-center gap-2 w-full"
-                  >
-                    {creatingAccount ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <CreditCard className="h-4 w-4" />
-                    )}
-                    Set Up Payment Account
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : isConnectAccountComplete ? null : (
-            <div className="flex flex-col items-center gap-6 py-8">
-              <AlertCircle className="h-12 w-12 text-yellow-500" />
-              <div className="text-center max-w-md">
-                <h4 className="text-lg font-medium text-primary mb-2">
-                  Complete Your Payment Setup
-                </h4>
-                <p className="text-sm text-muted-foreground mb-6">
-                  Your payment account needs additional information to start
-                  receiving payments.
-                </p>
-
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="country"
-                      className="flex items-center gap-2"
-                    >
-                      <Globe className="h-4 w-4" />
-                      Where are you located or where is your business
-                      incorporated?
-                    </Label>
-                    <Select
-                      value={selectedCountry}
-                      onValueChange={setSelectedCountry}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select your country/region" />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-[300px]">
-                        {stripeCountryOptions.map((country) => (
-                          <SelectItem key={country.code} value={country.code}>
-                            <span className="flex items-center gap-2">
-                              <span>{country.flag}</span>
-                              <span>{country.name}</span>
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <Button
-                    onClick={handleCreateConnectAccount}
-                    disabled={creatingAccount || !selectedCountry}
-                    className="flex items-center gap-2 w-full"
-                  >
-                    {creatingAccount ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <ExternalLink className="h-4 w-4" />
-                    )}
-                    Complete Setup
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+        )}
 
         {/* Add Connect Elements for complete accounts */}
         {isConnectAccountComplete && (
@@ -397,6 +549,308 @@ export default function BillingSettings() {
             </div>
 
             <StripeConnectElements />
+          </div>
+        )}
+
+        {/* Bank Details Form Modal */}
+        <Dialog
+          open={showBankDetailsForm}
+          onOpenChange={setShowBankDetailsForm}
+        >
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>
+                {bankDetails ? "Update Bank Details" : "Bank Details"}
+              </DialogTitle>
+              <DialogDescription>
+                Enter your banking information for manual transfers. All
+                sensitive data is encrypted.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleBankDetailsSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="firstName">First Name *</Label>
+                  <Input
+                    id="firstName"
+                    value={bankDetailsForm.firstName}
+                    onChange={(e) =>
+                      setBankDetailsForm((prev) => ({
+                        ...prev,
+                        firstName: e.target.value,
+                      }))
+                    }
+                    placeholder="Enter your first name"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="lastName">Last Name *</Label>
+                  <Input
+                    id="lastName"
+                    value={bankDetailsForm.lastName}
+                    onChange={(e) =>
+                      setBankDetailsForm((prev) => ({
+                        ...prev,
+                        lastName: e.target.value,
+                      }))
+                    }
+                    placeholder="Enter your last name"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="homeAddress">Home Address *</Label>
+                <Textarea
+                  id="homeAddress"
+                  value={bankDetailsForm.homeAddress}
+                  onChange={(e) =>
+                    setBankDetailsForm((prev) => ({
+                      ...prev,
+                      homeAddress: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter your full address"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="iban">IBAN *</Label>
+                <Input
+                  id="iban"
+                  type="text"
+                  value={bankDetailsForm.iban}
+                  onChange={(e) =>
+                    setBankDetailsForm((prev) => ({
+                      ...prev,
+                      iban: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter your IBAN"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="accountNumber">Account Number *</Label>
+                <Input
+                  id="accountNumber"
+                  type="text"
+                  value={bankDetailsForm.accountNumber}
+                  onChange={(e) =>
+                    setBankDetailsForm((prev) => ({
+                      ...prev,
+                      accountNumber: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter your account number"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="bicOrSwift">BIC/SWIFT Code *</Label>
+                <Input
+                  id="bicOrSwift"
+                  type="text"
+                  value={bankDetailsForm.bicOrSwift}
+                  onChange={(e) =>
+                    setBankDetailsForm((prev) => ({
+                      ...prev,
+                      bicOrSwift: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter your BIC/SWIFT code"
+                  required
+                />
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowBankDetailsForm(false)}
+                  disabled={savingBankDetails}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={savingBankDetails}>
+                  {savingBankDetails ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                      {bankDetails ? "Update" : "Save"} Bank Details
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Bank Details Display */}
+        {bankDetails && (
+          <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold text-primary">
+                  Bank Details
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Your saved banking information for manual transfers
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowBankDetailsForm(true)}
+              >
+                Update Details
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <Label className="text-muted-foreground">Name</Label>
+                <p className="font-medium">
+                  {bankDetails.firstName} {bankDetails.lastName}
+                </p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">Address</Label>
+                <p className="font-medium">{bankDetails.homeAddress}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">IBAN</Label>
+                <p className="font-mono">{bankDetails.iban}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">Account Number</Label>
+                <p className="font-mono">{bankDetails.accountNumber}</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">BIC/SWIFT</Label>
+                <p className="font-mono">{bankDetails.bicOrSwift}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Invoices and Payouts Section */}
+        {bankDetails && invoicesAndPayouts && (
+          <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-primary">
+                Invoices & Payouts
+              </h3>
+            </div>
+
+            <div className="space-y-6">
+              {/* Contract Payments */}
+              {invoicesAndPayouts.contracts.length > 0 && (
+                <div>
+                  <h4 className="font-medium mb-3">Contract Payments</h4>
+                  <div className="space-y-3">
+                    {invoicesAndPayouts.contracts.map((contract) => (
+                      <Card
+                        key={contract._id}
+                        className="p-4 cursor-pointer hover:bg-accent/50 transition-colors"
+                        onClick={() =>
+                          navigate({ to: `/partnerships/${contract._id}` })
+                        }
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-medium">
+                              {contract.app?.name} - {contract.campaign?.name}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {new Date(
+                                contract.startDate,
+                              ).toLocaleDateString()}{" "}
+                              -{" "}
+                              {new Date(contract.endDate).toLocaleDateString()}
+                            </p>
+                            {contract.paidAmount && (
+                              <p className="text-sm font-medium text-green-600">
+                                Paid: {contract.currency.toUpperCase()}{" "}
+                                {contract.paidAmount}
+                                {contract.paymentDate && (
+                                  <span className="text-muted-foreground ml-2">
+                                    on{" "}
+                                    {new Date(
+                                      contract.paymentDate,
+                                    ).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex gap-2">
+                            {contract.creatorInvoiceUrl && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (contract.creatorInvoiceUrl) {
+                                    window.open(
+                                      contract.creatorInvoiceUrl,
+                                      "_blank",
+                                    );
+                                  }
+                                }}
+                              >
+                                <FileText className="h-4 w-4 mr-1" />
+                                Invoice
+                              </Button>
+                            )}
+                            {contract.paymentReceiptUrl && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (contract.paymentReceiptUrl) {
+                                    window.open(
+                                      contract.paymentReceiptUrl,
+                                      "_blank",
+                                    );
+                                  }
+                                }}
+                              >
+                                <Download className="h-4 w-4 mr-1" />
+                                Receipt
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-3 text-center">
+                    Click on a contract to view detailed breakdown and
+                    partnership information
+                  </p>
+                </div>
+              )}
+
+              {invoicesAndPayouts.contracts.length === 0 && (
+                <div className="text-center py-8">
+                  <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground">
+                    No invoices or payouts yet
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

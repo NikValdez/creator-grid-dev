@@ -32,7 +32,17 @@ export const userFields = {
   phone: v.optional(v.string()),
   phoneVerificationTime: v.optional(v.number()),
   isAnonymous: v.optional(v.boolean()),
-  customerId: v.optional(v.string()), // STRIPE CUSTOMER ID
+  customerId: v.optional(v.string()), // STRIPE CUSTOMER ID MAINLY USED FOR FOUNDERS
+  bankDetails: v.optional(
+    v.object({
+      firstName: v.string(),
+      lastName: v.string(),
+      homeAddress: v.string(),
+      iban: v.string(),
+      accountNumber: v.string(),
+      bicOrSwift: v.string(),
+    }),
+  ),
 };
 
 const schema = defineSchema({

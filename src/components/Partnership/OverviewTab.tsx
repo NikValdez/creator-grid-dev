@@ -19,6 +19,9 @@ import { formatCurrency, formatDate } from "@/utils/format";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { api } from "@cvx/_generated/api";
+import { convexQuery } from "@convex-dev/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useStripeConnectAccount } from "@/hooks";
 
 interface OverviewTabProps {
@@ -134,6 +137,11 @@ export default function OverviewTab({
     checkStripeConnectAccount,
   } = useStripeConnectAccount();
 
+  // Fetch user's bank details
+  const { data: bankDetails } = useQuery(
+    convexQuery(api.app.getUserBankDetails, {}),
+  );
+
   const handleInvoiceUploadClick = async () => {
     if (!user?._id) {
       toast({
@@ -147,11 +155,15 @@ export default function OverviewTab({
     try {
       const result = await checkStripeConnectAccount();
 
-      if (!result.hasAccount) {
+      // Check if user has either Stripe Connect account or bank details
+      const hasStripeAccount = result.hasAccount;
+      const hasBankDetails = !!bankDetails;
+
+      if (!hasStripeAccount && !hasBankDetails) {
         toast({
-          title: "Stripe Connect account required",
+          title: "Payment method required",
           description:
-            "Please set up your Stripe Connect account in the billing settings before uploading an invoice.",
+            "Please set up either a Stripe Connect account or bank details in the billing settings before uploading an invoice.",
           variant: "destructive",
         });
         // Redirect to billing page
@@ -159,10 +171,10 @@ export default function OverviewTab({
         return;
       }
 
-      // If they have a Stripe Connect account, open the invoice dialog
+      // If they have at least one payment method, allow invoice upload
       setShowInvoiceUploadDialog(true);
     } catch (error) {
-      console.error("Error checking Stripe Connect account:", error);
+      console.error("Error checking payment setup:", error);
       toast({
         title: "Error checking payment setup",
         description:
@@ -539,41 +551,60 @@ export default function OverviewTab({
                           </p>
 
                           {/* Show payment method info if checked and has methods */}
-                          {stripeAccountChecked && hasAccount && (
-                            <div className="bg-green-50 dark:bg-green-950/20 p-3 rounded-md">
-                              <div className="flex items-center gap-2 text-green-700 dark:text-green-300 mb-2">
-                                <CheckCircle className="h-4 w-4" />
-                                <span className="text-xs font-medium">
-                                  Stripe Connect Account Ready
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <div className="w-6 h-4 bg-blue-600 rounded text-white text-xs flex items-center justify-center font-bold">
-                                  SC
+                          {stripeAccountChecked &&
+                            (hasAccount || bankDetails) && (
+                              <div className="bg-green-50 dark:bg-green-950/20 p-3 rounded-md">
+                                <div className="flex items-center gap-2 text-green-700 dark:text-green-300 mb-2">
+                                  <CheckCircle className="h-4 w-4" />
+                                  <span className="text-xs font-medium">
+                                    Payment Method Ready
+                                  </span>
                                 </div>
-                                <span className="text-xs text-green-700 dark:text-green-300">
-                                  {account?.business_profile?.name ||
-                                    "Stripe Connect Account"}
-                                </span>
+                                <div className="space-y-2">
+                                  {hasAccount && (
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-4 bg-blue-600 rounded text-white text-xs flex items-center justify-center font-bold">
+                                        SC
+                                      </div>
+                                      <span className="text-xs text-green-700 dark:text-green-300">
+                                        {account?.business_profile?.name ||
+                                          "Stripe Connect Account"}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {bankDetails && (
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-4 bg-emerald-600 rounded text-white text-xs flex items-center justify-center font-bold">
+                                        BD
+                                      </div>
+                                      <span className="text-xs text-green-700 dark:text-green-300">
+                                        Bank Details ({bankDetails.firstName}{" "}
+                                        {bankDetails.lastName})
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            )}
 
                           {/* Show payment method warning if checked and no methods */}
-                          {stripeAccountChecked && !hasAccount && (
-                            <div className="bg-amber-50 dark:bg-amber-950/20 p-3 rounded-md">
-                              <p className="text-xs text-amber-800 dark:text-amber-200">
-                                ⚠️ You need to set up a Stripe Connect account
-                                before uploading an invoice.
-                              </p>
-                              <Link
-                                to="/dashboard/settings/billing"
-                                className="text-xs text-amber-600 hover:text-amber-800 underline mt-1 inline-block"
-                              >
-                                Set Up Stripe Connect Account
-                              </Link>
-                            </div>
-                          )}
+                          {stripeAccountChecked &&
+                            !hasAccount &&
+                            !bankDetails && (
+                              <div className="bg-amber-50 dark:bg-amber-950/20 p-3 rounded-md">
+                                <p className="text-xs text-amber-800 dark:text-amber-200">
+                                  ⚠️ You need to set up either a Stripe Connect
+                                  account or bank details before uploading an
+                                  invoice.
+                                </p>
+                                <Link
+                                  to="/dashboard/settings/billing"
+                                  className="text-xs text-amber-600 hover:text-amber-800 underline mt-1 inline-block"
+                                >
+                                  Set Up Payment Method
+                                </Link>
+                              </div>
+                            )}
 
                           <Button
                             onClick={handleInvoiceUploadClick}

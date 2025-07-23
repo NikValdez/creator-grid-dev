@@ -212,6 +212,14 @@ function PayoutsPage() {
           creator?: {
             stripeConnectAccountId: string | null;
             name?: string;
+            bankDetails?: {
+              firstName: string;
+              lastName: string;
+              homeAddress: string;
+              iban: string;
+              accountNumber: string;
+              bicOrSwift: string;
+            } | null;
           };
         })
       | null,
@@ -221,8 +229,13 @@ function PayoutsPage() {
     );
     if (totalAmountWithFee === 0) return "no-payment-needed";
     if (contract?.paymentReceipt) return "paid";
-    if (!contract?.creator?.stripeConnectAccountId)
-      return "missing-payment-info";
+
+    // Check if creator has either Stripe Connect account or bank details
+    const hasStripeAccount = !!contract?.creator?.stripeConnectAccountId;
+    const hasBankDetails = !!contract?.creator?.bankDetails;
+
+    if (!hasStripeAccount && !hasBankDetails) return "missing-payment-info";
+
     if (contract?.cpmRate?.cutoffPeriod) {
       const cutoffPeriod = contract.cpmRate.cutoffPeriod;
       const invoiceReminderDate = new Date(
@@ -294,8 +307,28 @@ function PayoutsPage() {
       contract.earnings,
     );
     const paymentStatus = getPaymentStatus(contract);
-    return totalAmountWithFee > 0 && paymentStatus === "unpaid";
+
+    // Only allow selection if:
+    // 1. Amount > 0 and ready to pay
+    // 2. Creator has Stripe Connect account (not manual payment only)
+    const hasStripeAccount = !!contract.creator?.stripeConnectAccountId;
+    const isManualPaymentOnly =
+      !!contract.creator?.bankDetails && !hasStripeAccount;
+
+    return (
+      totalAmountWithFee > 0 &&
+      paymentStatus === "unpaid" &&
+      !isManualPaymentOnly
+    );
   });
+
+  // Helper function to check if a contract is manual payment only
+  const isManualPaymentOnly = (contract: (typeof contracts)[0]) => {
+    if (!contract) return false;
+    const hasStripeAccount = !!contract.creator?.stripeConnectAccountId;
+    const hasBankDetails = !!contract.creator?.bankDetails;
+    return hasBankDetails && !hasStripeAccount;
+  };
 
   // Check if all selectable contracts are selected
   const allSelectableSelected =
@@ -344,6 +377,8 @@ function PayoutsPage() {
       contract.earnings,
     );
     const creatorAmount = calculateCreatorAmount(contract.earnings);
+    const contractIsManualOnly = isManualPaymentOnly(contract);
+
     setSelectedContract({
       contractId: contract._id,
       creatorName: contract.creator?.name || "Unknown Creator",
@@ -352,8 +387,11 @@ function PayoutsPage() {
       creatorAmount: creatorAmount,
       platformFee: calculatePlatformFee(contract.earnings),
       currency: contract.currency || "usd",
+      isManualPaymentOnly: contractIsManualOnly,
+      creatorBankDetails: contract.creator?.bankDetails || null,
+      creatorInvoiceUrl: contract.creatorInvoice || null,
     });
-    setPaymentAmount(totalAmountWithFee.toFixed(2));
+    setPaymentAmount(creatorAmount.toFixed(2)); // Set to creator amount, not total
     setIsPaymentModalOpen(true);
   };
 
@@ -577,7 +615,7 @@ function PayoutsPage() {
                   No payment needed
                 </SelectItem>
                 <SelectItem value="missing-payment-info">
-                  Missing payment info
+                  Missing payment method
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -659,9 +697,12 @@ function PayoutsPage() {
                     calculateTotalAmountWithPlatformFee(earnings);
                   const paymentStatus = getPaymentStatus(contract);
                   const isSelectable =
-                    totalAmountWithFee > 0 && paymentStatus === "unpaid";
+                    totalAmountWithFee > 0 &&
+                    paymentStatus === "unpaid" &&
+                    !isManualPaymentOnly(contract);
                   const isSelected =
                     contract && selectedContracts.has(contract._id);
+                  const contractIsManualOnly = isManualPaymentOnly(contract);
 
                   return (
                     <tr
@@ -680,7 +721,11 @@ function PayoutsPage() {
                         className="px-6 py-4"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {isSelectable && contract && (
+                        {contractIsManualOnly ? (
+                          <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                            Manual Payment Only
+                          </span>
+                        ) : isSelectable && contract ? (
                           <input
                             type="checkbox"
                             checked={isSelected ?? undefined}
@@ -692,7 +737,7 @@ function PayoutsPage() {
                             }
                             className="rounded border-gray-300 text-primary focus:ring-primary"
                           />
-                        )}
+                        ) : null}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center space-x-3">
@@ -770,7 +815,7 @@ function PayoutsPage() {
                                 : paymentStatus === "awaiting-cutoff-period"
                                   ? "Awaiting cutoff period"
                                   : paymentStatus === "missing-payment-info"
-                                    ? "Missing payment info"
+                                    ? "Creator needs payment method"
                                     : "No payment needed"}
                         </span>
                       </td>
@@ -827,7 +872,7 @@ function PayoutsPage() {
                           </span>
                         ) : paymentStatus === "missing-payment-info" ? (
                           <span className="text-sm text-red-600 dark:text-red-400">
-                            Creator missing payment info
+                            Creator needs payment method
                           </span>
                         ) : (
                           <span className="text-sm text-muted-foreground">
@@ -900,7 +945,9 @@ function PayoutsPage() {
           )
           .map((contract) => ({
             _id: contract._id,
-            creator: contract.creator,
+            creator: contract.creator
+              ? { name: contract.creator.name || "Unknown Creator" }
+              : undefined,
             campaign: contract.campaign,
             currency: contract.currency,
             earnings: contract.earnings,

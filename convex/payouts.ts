@@ -1,16 +1,45 @@
 import { ConvexError, v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
 import { calculateEarningsForContract, isValidStorageId } from "./helpers";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
+
+// Type for decrypted bank details
+type BankDetails = {
+  firstName: string;
+  lastName: string;
+  homeAddress: string;
+  iban: string;
+  accountNumber: string;
+  bicOrSwift: string;
+} | null;
+
+// Type for contract with additional data
+type ContractWithDetails = Doc<"creatorContracts"> & {
+  creatorInvoice?: string;
+  paymentReceipt?: string;
+  founderPaymentReceipt?: string;
+  campaign: Doc<"campaigns">;
+  creator: Doc<"creators"> & {
+    name?: string;
+    stripeConnectAccountId: string | null;
+    bankDetails: BankDetails;
+    hasManualPaymentMethod: boolean;
+  };
+  earnings: {
+    earningsFlatFee: number;
+    earningsPerVideoBonus: number;
+    earningsCPM: number;
+  };
+};
 
 export const getEndedContracts = query({
   args: {
     appId: v.id("apps"),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<(ContractWithDetails | null)[]> => {
     const user = await getAuthUserId(ctx);
 
     if (!user) {
@@ -40,115 +69,136 @@ export const getEndedContracts = query({
       .collect();
 
     // Create maps to store already fetched data
-    const campaignMap = new Map();
-    const creatorMap = new Map();
-    const userMap = new Map();
-    const stripeConnectAccountMap = new Map();
+    const campaignMap = new Map<Id<"campaigns">, Doc<"campaigns">>();
+    const creatorMap = new Map<Id<"creators">, Doc<"creators">>();
+    const userMap = new Map<Id<"users">, Doc<"users">>();
+    const stripeConnectAccountMap = new Map<
+      Id<"creators">,
+      Doc<"stripeConnectAccounts"> | null
+    >();
 
-    const contractsWithMoreData = await Promise.all(
-      contracts.map(async (contract) => {
-        const videos = await ctx.db
-          .query("contractVideos")
-          .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
-          .collect();
+    const contractsWithMoreData: (ContractWithDetails | null)[] =
+      await Promise.all(
+        contracts.map(async (contract): Promise<ContractWithDetails | null> => {
+          const videos = await ctx.db
+            .query("contractVideos")
+            .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+            .collect();
 
-        // Filter out rejected videos for earnings calculations
-        const validVideos = videos.filter(
-          (video) => video.status !== "rejected",
-        );
-        const earnings = calculateEarningsForContract(contract, validVideos);
-        let campaign;
-        if (campaignMap.has(contract.campaignId)) {
-          campaign = campaignMap.get(contract.campaignId);
-        } else {
-          campaign = await ctx.db.get(contract.campaignId);
-          if (campaign) {
-            campaignMap.set(contract.campaignId, campaign);
-          }
-        }
-
-        const paymentReceipt = contract.paymentReceipt
-          ? contract.paymentReceipt.includes("https://")
-            ? contract.paymentReceipt
-            : isValidStorageId(contract.paymentReceipt)
-              ? ((await ctx.storage.getUrl(
-                  contract.paymentReceipt as Id<"_storage">,
-                )) ?? undefined)
-              : undefined
-          : undefined;
-
-        const founderPaymentReceipt = contract.founderPaymentReceipt
-          ? contract.founderPaymentReceipt.includes("https://")
-            ? contract.founderPaymentReceipt
-            : isValidStorageId(contract.founderPaymentReceipt)
-              ? ((await ctx.storage.getUrl(
-                  contract.founderPaymentReceipt as Id<"_storage">,
-                )) ?? undefined)
-              : undefined
-          : undefined;
-
-        const creatorInvoice = contract.creatorInvoice
-          ? contract.creatorInvoice.includes("https://")
-            ? contract.creatorInvoice
-            : isValidStorageId(contract.creatorInvoice)
-              ? ((await ctx.storage.getUrl(
-                  contract.creatorInvoice as Id<"_storage">,
-                )) ?? undefined)
-              : undefined
-          : undefined;
-
-        let creator;
-        let userInfo;
-        let stripeConnectAccount;
-        if (creatorMap.has(contract.creatorId)) {
-          creator = creatorMap.get(contract.creatorId);
-          userInfo = userMap.get(creator.userId);
-          stripeConnectAccount = stripeConnectAccountMap.get(
-            contract.creatorId,
+          // Filter out rejected videos for earnings calculations
+          const validVideos = videos.filter(
+            (video) => video.status !== "rejected",
           );
-        } else {
-          creator = await ctx.db.get(contract.creatorId);
-          if (creator) {
-            creatorMap.set(contract.creatorId, creator);
-            userInfo = await ctx.db.get(creator.userId);
-            if (userInfo) {
-              userMap.set(creator.userId, userInfo);
+          const earnings = calculateEarningsForContract(contract, validVideos);
+          let campaign;
+          if (campaignMap.has(contract.campaignId)) {
+            campaign = campaignMap.get(contract.campaignId);
+          } else {
+            campaign = await ctx.db.get(contract.campaignId);
+            if (campaign) {
+              campaignMap.set(contract.campaignId, campaign);
             }
-
-            // Fetch stripe connect account for this creator
-            stripeConnectAccount = await ctx.db
-              .query("stripeConnectAccounts")
-              .withIndex("byCreatorId", (q) =>
-                q.eq("creatorId", contract.creatorId),
-              )
-              .first();
-            stripeConnectAccountMap.set(
-              contract.creatorId,
-              stripeConnectAccount,
-            );
           }
-        }
 
-        if (campaign) {
-          return {
-            ...contract,
-            creatorInvoice,
-            paymentReceipt,
-            founderPaymentReceipt,
-            campaign,
-            creator: {
-              ...creator,
-              name: userInfo?.name,
-              stripeConnectAccountId: stripeConnectAccount?.accountId || null,
-            },
-            earnings,
-          };
-        }
-        return null;
-      }),
+          const paymentReceipt = contract.paymentReceipt
+            ? contract.paymentReceipt.includes("https://")
+              ? contract.paymentReceipt
+              : isValidStorageId(contract.paymentReceipt)
+                ? ((await ctx.storage.getUrl(
+                    contract.paymentReceipt as Id<"_storage">,
+                  )) ?? undefined)
+                : undefined
+            : undefined;
+
+          const founderPaymentReceipt = contract.founderPaymentReceipt
+            ? contract.founderPaymentReceipt.includes("https://")
+              ? contract.founderPaymentReceipt
+              : isValidStorageId(contract.founderPaymentReceipt)
+                ? ((await ctx.storage.getUrl(
+                    contract.founderPaymentReceipt as Id<"_storage">,
+                  )) ?? undefined)
+                : undefined
+            : undefined;
+
+          const creatorInvoice = contract.creatorInvoice
+            ? contract.creatorInvoice.includes("https://")
+              ? contract.creatorInvoice
+              : isValidStorageId(contract.creatorInvoice)
+                ? ((await ctx.storage.getUrl(
+                    contract.creatorInvoice as Id<"_storage">,
+                  )) ?? undefined)
+                : undefined
+            : undefined;
+
+          let creator;
+          let userInfo;
+          let stripeConnectAccount;
+          let bankDetails = null;
+
+          if (creatorMap.has(contract.creatorId)) {
+            creator = creatorMap.get(contract.creatorId);
+            if (creator) {
+              userInfo = userMap.get(creator.userId);
+            }
+            stripeConnectAccount = stripeConnectAccountMap.get(
+              contract.creatorId,
+            );
+          } else {
+            creator = await ctx.db.get(contract.creatorId);
+            if (creator) {
+              creatorMap.set(contract.creatorId, creator);
+              userInfo = await ctx.db.get(creator.userId);
+              if (userInfo) {
+                userMap.set(creator.userId, userInfo);
+
+                // Get bank details if user has them (for manual payment)
+                if (userInfo.bankDetails) {
+                  bankDetails = await ctx.runQuery(
+                    internal.app.getUserBankDetailsInternal,
+                    { userId: userInfo._id },
+                  );
+                }
+              }
+
+              // Fetch stripe connect account for this creator
+              stripeConnectAccount = await ctx.db
+                .query("stripeConnectAccounts")
+                .withIndex("byCreatorId", (q) =>
+                  q.eq("creatorId", contract.creatorId),
+                )
+                .first();
+              stripeConnectAccountMap.set(
+                contract.creatorId,
+                stripeConnectAccount,
+              );
+            }
+          }
+
+          if (campaign && creator) {
+            return {
+              ...contract,
+              creatorInvoice,
+              paymentReceipt,
+              founderPaymentReceipt,
+              campaign,
+              creator: {
+                ...creator,
+                name: userInfo?.name,
+                stripeConnectAccountId: stripeConnectAccount?.accountId || null,
+                bankDetails: bankDetails, // Include bank details for manual payment
+                hasManualPaymentMethod:
+                  !!bankDetails && !stripeConnectAccount?.accountId, // Flag for manual payment
+              },
+              earnings,
+            };
+          }
+          return null;
+        }),
+      );
+
+    return contractsWithMoreData.filter(
+      (contract): contract is ContractWithDetails => contract !== null,
     );
-
-    return contractsWithMoreData.filter(Boolean);
   },
 });
 
@@ -474,15 +524,61 @@ export const payCreatorContract = mutation({
       earnings.earningsCPM +
       earnings.earningsPerVideoBonus +
       earnings.earningsFlatFee;
-    const amountToChargeFounder = amountToSendCreator * 1.2;
 
-    if (args.paidAmount < amountToChargeFounder) {
+    if (args.paidAmount < amountToSendCreator) {
       throw new ConvexError(
         "Paid amount is insufficient. You need to pay at least " +
-          amountToChargeFounder +
+          amountToSendCreator +
           " " +
           contract.currency,
       );
+    }
+    // Get creator info to check if they have bank details
+    const creator = await ctx.db.get(contract.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    const stripeConnectAccount = await ctx.db
+      .query("stripeConnectAccounts")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", contract.creatorId))
+      .first();
+
+    const creatorUser = await ctx.db.get(creator.userId);
+    if (!creatorUser) {
+      throw new ConvexError("Creator user not found");
+    }
+    if (!creatorUser.bankDetails && !stripeConnectAccount) {
+      throw new ConvexError(
+        "Creator does not have bank details or Stripe Connect account set up",
+      );
+    }
+
+    // Handle manual payment processing because it is either one or the other
+    if (creatorUser.bankDetails) {
+      // Charge the founder the 20% platform fee via Stripe based on the larger amount
+      const platformFee = Math.max(amountToSendCreator, args.paidAmount) * 0.2; // 20% fee
+
+      try {
+        // Schedule the platform fee charge action (it will save the invoice directly to the contract)
+        await ctx.scheduler.runAfter(
+          1000,
+          internal.stripe.chargeFounderPlatformFee,
+          {
+            contractId: args.contractId,
+            founderUserId: userId,
+            platformFeeAmount: platformFee,
+            currency: contract.currency,
+            paymentDate: args.paymentDate,
+          },
+        );
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : "Unknown error";
+        throw new ConvexError(
+          `Failed to schedule platform fee charge: ${errorMessage}`,
+        );
+      }
     }
 
     await ctx.db.patch(args.contractId, {
@@ -492,14 +588,15 @@ export const payCreatorContract = mutation({
       founderPaymentReceipt: args.founderPaymentReceipt,
     });
 
-    // Create notification for creator
-    const creator = await ctx.db.get(contract.creatorId);
     const campaign = await ctx.db.get(contract.campaignId);
 
     if (creator) {
+      const paymentMethod = creatorUser.bankDetails
+        ? "manual bank transfer"
+        : "Stripe";
       await ctx.db.insert("notifications", {
         userId: creator.userId,
-        message: `Payment has been processed for your ${campaign?.name || "campaign"} partnership. Check your partnership details for the receipt.`,
+        message: `Payment has been processed via ${paymentMethod} for your ${campaign?.name || "campaign"} partnership. Check your partnership details for the receipt.`,
         isRead: false,
         redirectTo: `/partnerships/${args.contractId}`,
         appId: contract.appId,
@@ -508,10 +605,9 @@ export const payCreatorContract = mutation({
       });
 
       // Send payment confirmation email to creator
-      const creatorUser = await ctx.db.get(creator.userId);
       const app = await ctx.db.get(contract.appId);
 
-      if (creatorUser?.email) {
+      if (creatorUser.email) {
         await ctx.scheduler.runAfter(
           0,
           internal.email.templates.creatorEmail.sendPaymentConfirmationEmail,
@@ -526,5 +622,18 @@ export const payCreatorContract = mutation({
         );
       }
     }
+  },
+});
+
+// Internal mutation to update contract founder invoice
+export const updateContractFounderInvoice = internalMutation({
+  args: {
+    contractId: v.id("creatorContracts"),
+    founderPaymentReceipt: v.id("_storage"),
+  },
+  handler: async (ctx, args): Promise<void> => {
+    await ctx.db.patch(args.contractId, {
+      founderPaymentReceipt: args.founderPaymentReceipt,
+    });
   },
 });

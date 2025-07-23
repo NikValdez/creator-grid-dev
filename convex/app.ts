@@ -1,6 +1,9 @@
-import { mutation, query } from "@cvx/_generated/server";
+import { internalQuery, mutation, query } from "@cvx/_generated/server";
 
+import { ConvexError } from "convex/values";
+import CryptoJS from "crypto-js";
 import { Doc } from "./_generated/dataModel";
+import { Id } from "@cvx/_generated/dataModel";
 import { User } from "~/types";
 import { asyncMap } from "convex-helpers";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -257,5 +260,184 @@ export const deleteCurrentUserAccount = mutation({
         await ctx.db.delete(authAccount._id);
       },
     );
+  },
+});
+
+// Server-side encryption utilities for sensitive bank data using crypto-js AES
+function encryptSensitiveData(data: string): string {
+  if (!data) return data;
+
+  const ENCRYPTION_KEY =
+    process.env.ENCRYPTION_KEY || "default-key-change-in-production";
+
+  // Use AES encryption from crypto-js
+  const encrypted = CryptoJS.AES.encrypt(data, ENCRYPTION_KEY).toString();
+  return encrypted;
+}
+
+function decryptSensitiveData(encryptedData: string): string {
+  if (!encryptedData) return encryptedData;
+
+  const ENCRYPTION_KEY =
+    process.env.ENCRYPTION_KEY || "default-key-change-in-production";
+
+  try {
+    // Use AES decryption from crypto-js
+    const decrypted = CryptoJS.AES.decrypt(encryptedData, ENCRYPTION_KEY);
+    return decrypted.toString(CryptoJS.enc.Utf8);
+  } catch (error) {
+    console.error("Error decrypting data:", error);
+    return "";
+  }
+}
+
+export const updateUserBankDetails = mutation({
+  args: {
+    firstName: v.string(),
+    lastName: v.string(),
+    homeAddress: v.string(),
+    iban: v.string(),
+    accountNumber: v.string(),
+    bicOrSwift: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not authenticated");
+    }
+
+    // Encrypt sensitive data (including home address for privacy)
+    const encryptedBankDetails = {
+      firstName: args.firstName, // Keep names unencrypted for display purposes
+      lastName: args.lastName,
+      homeAddress: encryptSensitiveData(args.homeAddress), // Now encrypted
+      iban: encryptSensitiveData(args.iban),
+      accountNumber: encryptSensitiveData(args.accountNumber),
+      bicOrSwift: encryptSensitiveData(args.bicOrSwift),
+    };
+
+    await ctx.db.patch(userId, {
+      bankDetails: encryptedBankDetails,
+    });
+
+    return { success: true };
+  },
+});
+
+export const getUserBankDetails = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+
+    const user = await ctx.db.get(userId);
+    if (!user?.bankDetails) {
+      return null;
+    }
+
+    // Decrypt sensitive data for the user to view
+    return {
+      firstName: user.bankDetails.firstName,
+      lastName: user.bankDetails.lastName,
+      homeAddress: decryptSensitiveData(user.bankDetails.homeAddress), // Now decrypted
+      iban: decryptSensitiveData(user.bankDetails.iban),
+      accountNumber: decryptSensitiveData(user.bankDetails.accountNumber),
+      bicOrSwift: decryptSensitiveData(user.bankDetails.bicOrSwift),
+    };
+  },
+});
+
+// Internal query to get bank details for a specific user (for payouts system)
+export const getUserBankDetailsInternal = internalQuery({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.db.get(args.userId);
+    if (!user?.bankDetails) {
+      return null;
+    }
+
+    // Decrypt sensitive data
+    return {
+      firstName: user.bankDetails.firstName,
+      lastName: user.bankDetails.lastName,
+      homeAddress: decryptSensitiveData(user.bankDetails.homeAddress),
+      iban: decryptSensitiveData(user.bankDetails.iban),
+      accountNumber: decryptSensitiveData(user.bankDetails.accountNumber),
+      bicOrSwift: decryptSensitiveData(user.bankDetails.bicOrSwift),
+    };
+  },
+});
+
+export const getCreatorInvoicesAndPayouts = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not authenticated");
+    }
+
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    if (!creator) {
+      return { contracts: [], videos: [] };
+    }
+
+    // Get all contracts for this creator
+    const contracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .filter((q) =>
+        q.or(
+          q.eq(q.field("status"), "completed"),
+          q.eq(q.field("status"), "terminated"),
+        ),
+      )
+      .collect();
+
+    // Get contract details with app and campaign info
+    const contractsWithDetails = await Promise.all(
+      contracts.map(async (contract) => {
+        const app = await ctx.db.get(contract.appId);
+        const campaign = await ctx.db.get(contract.campaignId);
+
+        // Get invoice URL if it exists
+        const creatorInvoiceUrl = contract.creatorInvoice
+          ? contract.creatorInvoice.includes("https://")
+            ? contract.creatorInvoice
+            : await ctx.storage.getUrl(
+                contract.creatorInvoice as Id<"_storage">,
+              )
+          : null;
+
+        const paymentReceiptUrl = contract.paymentReceipt
+          ? contract.paymentReceipt.includes("https://")
+            ? contract.paymentReceipt
+            : await ctx.storage.getUrl(
+                contract.paymentReceipt as Id<"_storage">,
+              )
+          : null;
+
+        return {
+          ...contract,
+          app: app ? { name: app.name, _id: app._id } : null,
+          campaign: campaign
+            ? { name: campaign.name, _id: campaign._id }
+            : null,
+          creatorInvoiceUrl,
+          paymentReceiptUrl,
+        };
+      }),
+    );
+
+    return {
+      contracts: contractsWithDetails,
+    };
   },
 });

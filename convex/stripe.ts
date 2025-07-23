@@ -1352,3 +1352,329 @@ export const makePayment = action({
     }
   },
 });
+
+// Charge founder platform fee for manual bank transfer payments
+export const chargeFounderPlatformFee = internalAction({
+  args: {
+    contractId: v.id("creatorContracts"),
+    founderUserId: v.id("users"),
+    platformFeeAmount: v.number(),
+    currency: currencyValidator,
+    paymentDate: v.number(),
+  },
+  handler: async (ctx, args): Promise<void> => {
+    // Get contract details
+    const contract = await ctx.runQuery(
+      internal.partnerships.getPartnershipInternal,
+      { contractId: args.contractId },
+    );
+
+    if (!contract) throw new ConvexError("Contract not found");
+
+    // Get founder user details
+    const founderUser = await ctx.runQuery(
+      internal.stripe.PREAUTH_getUserById,
+      { userId: args.founderUserId },
+    );
+
+    if (!founderUser || !founderUser.customerId) {
+      throw new ConvexError("Founder user not found or no Stripe customer ID");
+    }
+
+    // Get payment methods for the founder
+    const paymentMethods = await ctx.runAction(
+      api.stripe.getCustomerPaymentMethods,
+      { userId: args.founderUserId },
+    );
+
+    if (
+      !paymentMethods.hasPaymentMethod ||
+      paymentMethods.paymentMethods.length === 0
+    ) {
+      throw new ConvexError("Founder must have a payment method on file");
+    }
+
+    try {
+      // Charge the platform fee
+      const intent = await stripe.paymentIntents.create({
+        amount: args.platformFeeAmount * 100, // Convert to cents
+        currency: args.currency,
+        customer: founderUser.customerId,
+        payment_method: paymentMethods.paymentMethods[0].id,
+        off_session: true,
+        confirm: true,
+        description: `Platform fee for manual payment - Contract ${args.contractId}`,
+      });
+
+      if (intent.status === "succeeded") {
+        // Generate platform fee invoice
+        const invoices: { founderInvoiceId: Id<"_storage"> } =
+          await ctx.runAction(internal.stripe.generateManualPaymentInvoices, {
+            contractId: args.contractId,
+            founderUserId: args.founderUserId,
+            platformFeeAmount: args.platformFeeAmount,
+            currency: args.currency,
+            paymentDate: args.paymentDate,
+          });
+
+        // Save the founder invoice directly to the contract
+        await ctx.runMutation(internal.payouts.updateContractFounderInvoice, {
+          contractId: args.contractId,
+          founderPaymentReceipt: invoices.founderInvoiceId,
+        });
+
+        console.log(
+          "Platform fee charged successfully for manual payment and invoice saved to contract",
+        );
+      } else {
+        throw new ConvexError("Platform fee payment failed");
+      }
+    } catch (error) {
+      console.error("Error charging platform fee:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error";
+      throw new ConvexError(`Platform fee charge failed: ${errorMessage}`);
+    }
+  },
+});
+
+// Generate invoices for manual payment (platform fee invoice for founder)
+export const generateManualPaymentInvoices = internalAction({
+  args: {
+    contractId: v.id("creatorContracts"),
+    founderUserId: v.id("users"),
+    platformFeeAmount: v.number(),
+    currency: currencyValidator,
+    paymentDate: v.number(),
+  },
+  handler: async (ctx, args): Promise<{ founderInvoiceId: Id<"_storage"> }> => {
+    // Get contract details
+    const contract = await ctx.runQuery(
+      internal.partnerships.getPartnershipInternal,
+      { contractId: args.contractId },
+    );
+
+    if (!contract) throw new ConvexError("Contract not found");
+
+    // Get app details
+    const app = await ctx.runQuery(internal.apps.getAppInternal, {
+      appId: contract.appId,
+    });
+
+    if (!app) throw new ConvexError("App not found");
+
+    // Get campaign details
+    const campaign = await ctx.runQuery(
+      internal.campaigns.getCampaignInternal,
+      { campaignId: contract.campaignId },
+    );
+
+    if (!campaign) throw new ConvexError("Campaign not found");
+
+    // Get founder user details
+    const founderUser = await ctx.runQuery(
+      internal.stripe.PREAUTH_getUserById,
+      { userId: args.founderUserId },
+    );
+
+    if (!founderUser) throw new ConvexError("Founder user not found");
+
+    // Helper functions
+    const formatCurrency = (amount: number, currency: string) => {
+      const currencySymbols: Record<string, string> = {
+        usd: "$",
+        eur: "€",
+        gbp: "£",
+      };
+      return `${currencySymbols[currency] || "$"}${amount.toFixed(2)}`;
+    };
+
+    const formatDate = (timestamp: number) => {
+      return new Date(timestamp).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+    };
+
+    const generateInvoiceNumber = () => {
+      return args.paymentDate.toString() + "_platform_fee";
+    };
+
+    const invoiceNumber = generateInvoiceNumber();
+
+    // Create Platform Fee Invoice for Founder
+    const founderPdfDoc = await PDFDocument.create();
+    const founderPage = founderPdfDoc.addPage([612, 792]); // US Letter size
+    const font = await founderPdfDoc.embedFont(StandardFonts.Helvetica);
+    const boldFont = await founderPdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+    // Colors
+    const primaryColor = rgb(0.1, 0.1, 0.1);
+    const secondaryColor = rgb(0.5, 0.5, 0.5);
+
+    // Header
+    founderPage.drawRectangle({
+      x: 0,
+      y: 720,
+      width: 612,
+      height: 72,
+      color: rgb(0.97, 0.97, 0.97),
+    });
+
+    founderPage.drawText("PLATFORM FEE INVOICE", {
+      x: 50,
+      y: 750,
+      size: 20,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(`Invoice #: ${invoiceNumber}`, {
+      x: 50,
+      y: 730,
+      size: 12,
+      font: font,
+      color: secondaryColor,
+    });
+
+    founderPage.drawText(`Date: ${formatDate(args.paymentDate)}`, {
+      x: 400,
+      y: 730,
+      size: 12,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Bill to section
+    founderPage.drawText("Bill To:", {
+      x: 50,
+      y: 680,
+      size: 14,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(founderUser.name || "App Founder", {
+      x: 50,
+      y: 660,
+      size: 12,
+      font: font,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(founderUser.email || "", {
+      x: 50,
+      y: 645,
+      size: 12,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Service details
+    founderPage.drawText("Service Details:", {
+      x: 50,
+      y: 600,
+      size: 14,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(`Manual Payment Processing Fee`, {
+      x: 50,
+      y: 580,
+      size: 12,
+      font: font,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(`Campaign: ${campaign.name}`, {
+      x: 50,
+      y: 565,
+      size: 11,
+      font: font,
+      color: secondaryColor,
+    });
+
+    founderPage.drawText(`App: ${app.name}`, {
+      x: 50,
+      y: 550,
+      size: 11,
+      font: font,
+      color: secondaryColor,
+    });
+
+    // Amount box
+    founderPage.drawRectangle({
+      x: 40,
+      y: 450,
+      width: 532,
+      height: 60,
+      color: rgb(0.98, 0.98, 1),
+      borderColor: rgb(0.2, 0.2, 0.8),
+      borderWidth: 1,
+    });
+
+    founderPage.drawText("Platform Fee (20%)", {
+      x: 60,
+      y: 485,
+      size: 14,
+      font: boldFont,
+      color: primaryColor,
+    });
+
+    founderPage.drawText(
+      formatCurrency(args.platformFeeAmount, args.currency),
+      {
+        x: 60,
+        y: 465,
+        size: 20,
+        font: boldFont,
+        color: rgb(0.2, 0.2, 0.8),
+      },
+    );
+
+    // Footer
+    founderPage.drawText("Thank you for using CreatorGrid", {
+      x: 50,
+      y: 100,
+      size: 12,
+      font: font,
+      color: secondaryColor,
+    });
+
+    founderPage.drawText(
+      "This fee covers manual payment processing and platform services",
+      {
+        x: 50,
+        y: 85,
+        size: 10,
+        font: font,
+        color: secondaryColor,
+      },
+    );
+
+    // Generate PDF
+    const founderPdfBytes = await founderPdfDoc.save();
+
+    // Upload Founder Invoice
+    const founderUploadUrl = await ctx.storage.generateUploadUrl();
+    const founderUploadResponse = await fetch(founderUploadUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/pdf",
+      },
+      body: founderPdfBytes,
+    });
+
+    if (!founderUploadResponse.ok) {
+      throw new ConvexError("Failed to upload founder platform fee invoice");
+    }
+
+    const { storageId: founderInvoiceId } = await founderUploadResponse.json();
+
+    return {
+      founderInvoiceId,
+    };
+  },
+});

@@ -35,6 +35,16 @@ export interface PaymentModalData {
   creatorAmount: number;
   platformFee: number;
   currency: "usd" | "eur" | "gbp";
+  isManualPaymentOnly?: boolean; // Indicates if creator only has bank details
+  creatorBankDetails?: {
+    firstName: string;
+    lastName: string;
+    homeAddress: string;
+    iban: string;
+    accountNumber: string;
+    bicOrSwift: string;
+  } | null;
+  creatorInvoiceUrl?: string | null;
 }
 
 interface PaymentModalProps {
@@ -76,10 +86,23 @@ export function PaymentModal({
   fileInputRef,
   minDate,
 }: PaymentModalProps) {
-  const [activeTab, setActiveTab] = useState<"manual" | "stripe">("stripe");
+  // Set initial tab based on whether it's manual payment only
+  const initialTab = selectedContract?.isManualPaymentOnly
+    ? "manual"
+    : "stripe";
+  const [activeTab, setActiveTab] = useState<"manual" | "stripe">(initialTab);
   const [isProcessingStripePayment, setIsProcessingStripePayment] =
     useState(false);
   const { toast } = useToast();
+
+  // Update tab when selectedContract changes
+  useEffect(() => {
+    if (selectedContract?.isManualPaymentOnly) {
+      setActiveTab("manual");
+    } else {
+      setActiveTab("stripe");
+    }
+  }, [selectedContract?.isManualPaymentOnly]);
 
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const {
@@ -130,16 +153,20 @@ export function PaymentModal({
   const isPaymentAmountValid = () => {
     if (!selectedContract) return false;
     const enteredAmount = parseCurrencyInput(paymentAmount || "0");
-    return enteredAmount >= selectedContract.calculatedAmount;
+    return enteredAmount >= selectedContract.creatorAmount;
   };
 
   const getPaymentValidationMessage = () => {
     if (!selectedContract) return "";
     const enteredAmount = parseCurrencyInput(paymentAmount || "0");
-    if (enteredAmount < selectedContract.calculatedAmount) {
-      return `Minimum payment amount is ${formatCurrency(selectedContract.calculatedAmount, 2, selectedContract.currency)} (including 20% platform fee)`;
+    if (enteredAmount < selectedContract.creatorAmount) {
+      return `Minimum payment amount is ${formatCurrency(selectedContract.creatorAmount, 2, selectedContract.currency)} (creator earnings)`;
     }
     return "";
+  };
+
+  const calculatePlatformFeeFromAmount = (amount: number) => {
+    return amount * 0.2; // 20% of whatever amount is paid
   };
 
   return (
@@ -218,19 +245,115 @@ export function PaymentModal({
                 setActiveTab(value as "manual" | "stripe")
               }
             >
-              <TabsList className="grid w-full grid-cols-1">
-                <TabsTrigger value="stripe" className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4" />
-                  Stripe Payment
-                </TabsTrigger>
-                {/* <TabsTrigger value="manual" className="flex items-center gap-2">
+              <TabsList
+                className={`grid w-full ${selectedContract?.isManualPaymentOnly ? "grid-cols-1" : "grid-cols-2"}`}
+              >
+                {!selectedContract?.isManualPaymentOnly && (
+                  <TabsTrigger
+                    value="stripe"
+                    className="flex items-center gap-2"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    Stripe Payment
+                  </TabsTrigger>
+                )}
+                <TabsTrigger value="manual" className="flex items-center gap-2">
                   <Upload className="h-4 w-4" />
                   Manual Payment
-                </TabsTrigger> */}
+                </TabsTrigger>
               </TabsList>
 
-              {/* Stripe Payment Tab */}
-              <TabsContent value="stripe" className="space-y-4 mt-4">
+              {/* Stripe Payment Tab - only show if not manual payment only */}
+              {!selectedContract?.isManualPaymentOnly && (
+                <TabsContent value="stripe" className="space-y-4 mt-4">
+                  {isLoadingPaymentMethods ? (
+                    <div className="bg-muted/50 p-4 rounded-lg text-center">
+                      <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground">
+                        Loading payment information...
+                      </p>
+                    </div>
+                  ) : hasPaymentMethod && paymentMethods.length > 0 ? (
+                    <>
+                      {/* Payment Method Display */}
+                      <div className="space-y-3">
+                        <h4 className="text-sm font-medium text-primary">
+                          Payment Method:
+                        </h4>
+                        <div className="bg-muted/50 p-4 rounded-lg">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-6 bg-gray-800 rounded text-white text-xs flex items-center justify-center font-bold">
+                                {formatCardBrand(paymentMethods[0].brand)}
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium">
+                                  •••• •••• •••• {paymentMethods[0].last4}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Expires{" "}
+                                  {paymentMethods[0].expMonth
+                                    ?.toString()
+                                    .padStart(2, "0")}
+                                  /{paymentMethods[0].expYear}
+                                </p>
+                              </div>
+                            </div>
+                            <RouterLink
+                              to="/dashboard/settings/billing"
+                              className="text-xs text-blue-600 hover:text-blue-800 underline"
+                            >
+                              Change
+                            </RouterLink>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Payment Info */}
+                      <div className="bg-blue-50 dark:bg-blue-950/20 p-4 rounded-lg space-y-2">
+                        <h4 className="text-sm font-medium text-blue-900 dark:text-blue-100 flex items-center gap-2">
+                          💳 Automatic Payment
+                        </h4>
+                        <div className="text-sm text-blue-800 dark:text-blue-200 space-y-1">
+                          <p>
+                            • Payment will be charged to your card automatically
+                          </p>
+                          <p>
+                            • Funds will be transferred directly to the creator
+                          </p>
+                          <p>
+                            • A receipt will be automatically uploaded to the
+                            contract
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="bg-amber-50 dark:bg-amber-950/20 p-6 rounded-lg text-center space-y-4">
+                      <div className="text-amber-800 dark:text-amber-200">
+                        <div className="text-2xl mb-2">💳</div>
+                        <h4 className="text-lg font-medium mb-2">
+                          Payment Method Required
+                        </h4>
+                        <p className="text-sm mb-4">
+                          You need to add a payment method to your account
+                          before you can process automatic payments.
+                        </p>
+                        <RouterLink
+                          to="/dashboard/settings/billing"
+                          className="inline-flex items-center justify-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-sm font-medium transition-colors"
+                        >
+                          Add Payment Method
+                        </RouterLink>
+                      </div>
+                    </div>
+                  )}
+                </TabsContent>
+              )}
+
+              {/* Manual Payment Tab */}
+              <TabsContent value="manual" className="space-y-4 mt-4">
+                {/* Check if payment method is available for manual payments */}
                 {isLoadingPaymentMethods ? (
                   <div className="bg-muted/50 p-4 rounded-lg text-center">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
@@ -238,12 +361,31 @@ export function PaymentModal({
                       Loading payment information...
                     </p>
                   </div>
-                ) : hasPaymentMethod && paymentMethods.length > 0 ? (
+                ) : !hasPaymentMethod || paymentMethods.length === 0 ? (
+                  <div className="bg-red-50 dark:bg-red-950/20 p-6 rounded-lg text-center space-y-4">
+                    <div className="text-red-800 dark:text-red-200">
+                      <div className="text-2xl mb-2">💳</div>
+                      <h4 className="text-lg font-medium mb-2">
+                        Payment Method Required for Manual Payments
+                      </h4>
+                      <p className="text-sm mb-4">
+                        You need to add a payment method to your account before
+                        you can process manual payments.
+                      </p>
+                      <RouterLink
+                        to="/dashboard/settings/billing"
+                        className="inline-flex items-center justify-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-md text-sm font-medium transition-colors"
+                      >
+                        Add Payment Method
+                      </RouterLink>
+                    </div>
+                  </div>
+                ) : (
                   <>
-                    {/* Payment Method Display */}
+                    {/* Payment Method Display for Manual Payments */}
                     <div className="space-y-3">
                       <h4 className="text-sm font-medium text-primary">
-                        Payment Method:
+                        Platform Fee Payment Method:
                       </h4>
                       <div className="bg-muted/50 p-4 rounded-lg">
                         <div className="flex items-center justify-between">
@@ -274,169 +416,274 @@ export function PaymentModal({
                       </div>
                     </div>
 
-                    {/* Payment Info */}
-                    <div className="bg-blue-50 dark:bg-blue-950/20 p-4 rounded-lg space-y-2">
-                      <h4 className="text-sm font-medium text-blue-900 dark:text-blue-100 flex items-center gap-2">
-                        💳 Automatic Payment
+                    {/* Platform Fee Explanation for Manual Payments */}
+                    <div className="bg-amber-50 dark:bg-amber-950/20 p-4 rounded-lg space-y-2">
+                      <h4 className="text-sm font-medium text-amber-900 dark:text-amber-100 flex items-center gap-2">
+                        🏦 Manual Payment Process
                       </h4>
-                      <div className="text-sm text-blue-800 dark:text-blue-200 space-y-1">
+                      <div className="text-sm text-amber-800 dark:text-amber-200 space-y-2">
                         <p>
-                          • Payment will be charged to your card automatically
+                          <strong>Step 1:</strong> Transfer the payment amount
+                          to the creator using their bank details below.
                         </p>
                         <p>
-                          • Funds will be transferred directly to the creator
+                          <strong>Step 2:</strong> Record the payment here with
+                          a receipt.
                         </p>
                         <p>
-                          • A receipt will be automatically uploaded to the
-                          contract
+                          <strong>Step 3:</strong> We'll automatically charge
+                          your card on file{" "}
+                          <span className="font-bold text-blue-700 dark:text-blue-300">
+                            20% of whatever amount you pay
+                          </span>{" "}
+                          as our platform fee.
                         </p>
+                        <div className="bg-blue-100 dark:bg-blue-900/30 p-2 rounded text-xs">
+                          <strong>Example:</strong> If you pay{" "}
+                          {formatCurrency(
+                            selectedContract?.creatorAmount || 0,
+                            2,
+                            selectedContract?.currency || "usd",
+                          )}
+                          , we charge{" "}
+                          {formatCurrency(
+                            calculatePlatformFeeFromAmount(
+                              selectedContract?.creatorAmount || 0,
+                            ),
+                            2,
+                            selectedContract?.currency || "usd",
+                          )}{" "}
+                          fee. If you pay more, the fee increases
+                          proportionally.
+                        </div>
                       </div>
                     </div>
                   </>
-                ) : (
-                  <div className="bg-amber-50 dark:bg-amber-950/20 p-6 rounded-lg text-center space-y-4">
-                    <div className="text-amber-800 dark:text-amber-200">
-                      <div className="text-2xl mb-2">💳</div>
-                      <h4 className="text-lg font-medium mb-2">
-                        Payment Method Required
-                      </h4>
-                      <p className="text-sm mb-4">
-                        You need to add a payment method to your account before
-                        you can process automatic payments.
-                      </p>
-                      <RouterLink
-                        to="/dashboard/settings/billing"
-                        className="inline-flex items-center justify-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-sm font-medium transition-colors"
-                      >
-                        Add Payment Method
-                      </RouterLink>
-                    </div>
-                  </div>
                 )}
-              </TabsContent>
 
-              {/* Manual Payment Tab */}
-              <TabsContent value="manual" className="space-y-4 mt-4">
-                <div className="space-y-2">
-                  <Label htmlFor="payment-date">Payment Date</Label>
-                  <Input
-                    id="payment-date"
-                    type="date"
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    min={minDate}
-                    max={new Date().toISOString().split("T")[0]}
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Payment date must be between the contract start date and
-                    today
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="payment-amount">
-                    Amount Paid ({selectedContract.currency.toUpperCase()})
-                  </Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
-                      {getCurrencySymbol(selectedContract.currency)}
-                    </span>
-                    <Input
-                      id="payment-amount"
-                      type="text"
-                      value={paymentAmount}
-                      onChange={(e) => setPaymentAmount(e.target.value)}
-                      placeholder="0.00"
-                      className="pl-8"
-                      required
-                    />
-                  </div>
-                  <div className="text-xs space-y-1">
-                    <p className="text-muted-foreground">
-                      Minimum required:{" "}
-                      {formatCurrency(
-                        selectedContract.calculatedAmount,
-                        2,
-                        selectedContract.currency,
-                      )}
-                    </p>
-                    {!isPaymentAmountValid() && paymentAmount && (
-                      <p className="text-red-600 font-medium">
-                        {getPaymentValidationMessage()}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Receipt Mode Toggle */}
-                <div className="space-y-2">
-                  <Label>Receipt</Label>
-                  <div className="flex rounded-lg border border-input p-1">
-                    <button
-                      type="button"
-                      className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                        receiptMode === "file"
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                      onClick={() => setReceiptMode("file")}
-                    >
-                      <Upload className="h-4 w-4 mr-2 inline" />
-                      Upload File
-                    </button>
-                    <button
-                      type="button"
-                      className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                        receiptMode === "url"
-                          ? "bg-primary text-primary-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                      onClick={() => setReceiptMode("url")}
-                    >
-                      <Link className="h-4 w-4 mr-2 inline" />
-                      Receipt URL
-                    </button>
-                  </div>
-                </div>
-
-                {receiptMode === "file" ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*,.pdf"
-                        onChange={onFileChange}
-                        className="flex-1"
-                      />
-                      {receiptFile && (
-                        <div className="flex items-center gap-1 text-sm text-green-600">
-                          <Upload className="h-4 w-4" />
-                          {receiptFile.name}
+                {/* Creator Bank Details - only show if payment method is available */}
+                {hasPaymentMethod &&
+                  !isLoadingPaymentMethods &&
+                  selectedContract?.creatorBankDetails && (
+                    <div className="bg-muted/50 p-4 rounded-lg space-y-3">
+                      <h4 className="text-sm font-medium text-primary flex items-center gap-2">
+                        🏦 Creator Bank Details
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <p className="text-muted-foreground text-xs">
+                            Account Holder
+                          </p>
+                          <p className="font-medium">
+                            {selectedContract.creatorBankDetails.firstName}{" "}
+                            {selectedContract.creatorBankDetails.lastName}
+                          </p>
                         </div>
-                      )}
+                        <div>
+                          <p className="text-muted-foreground text-xs">
+                            Address
+                          </p>
+                          <p className="font-medium">
+                            {selectedContract.creatorBankDetails.homeAddress}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground text-xs">IBAN</p>
+                          <p className="font-mono text-sm">
+                            {selectedContract.creatorBankDetails.iban}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground text-xs">
+                            Account Number
+                          </p>
+                          <p className="font-mono text-sm">
+                            {selectedContract.creatorBankDetails.accountNumber}
+                          </p>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <p className="text-muted-foreground text-xs">
+                            BIC/SWIFT Code
+                          </p>
+                          <p className="font-mono text-sm">
+                            {selectedContract.creatorBankDetails.bicOrSwift}
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Upload an image or PDF of the payment receipt
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
-                      <Link className="h-4 w-4 text-muted-foreground" />
-                      <input
-                        type="url"
-                        value={receiptUrl}
-                        onChange={(e) => setReceiptUrl(e.target.value)}
-                        placeholder="https://example.com/receipt.pdf"
-                        className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  )}
+
+                {/* Creator Invoice - only show if payment method is available */}
+                {hasPaymentMethod &&
+                  !isLoadingPaymentMethods &&
+                  selectedContract?.creatorInvoiceUrl && (
+                    <div className="bg-muted/50 p-4 rounded-lg">
+                      <h4 className="text-sm font-medium text-primary flex items-center gap-2 mb-2">
+                        📄 Creator Invoice
+                      </h4>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="w-full"
+                      >
+                        <a
+                          href={selectedContract.creatorInvoiceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-2"
+                        >
+                          <Upload className="h-4 w-4" />
+                          View/Download Invoice
+                        </a>
+                      </Button>
+                    </div>
+                  )}
+
+                {/* Payment form fields - only show if payment method is available */}
+                {hasPaymentMethod && !isLoadingPaymentMethods && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="payment-date">Payment Date</Label>
+                      <Input
+                        id="payment-date"
+                        type="date"
+                        value={paymentDate}
+                        onChange={(e) => setPaymentDate(e.target.value)}
+                        min={minDate}
+                        max={new Date().toISOString().split("T")[0]}
+                        required
                       />
+                      <p className="text-xs text-muted-foreground">
+                        Payment date must be between the contract start date and
+                        today
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Provide a URL to the payment receipt
-                    </p>
-                  </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="payment-amount">
+                        Amount Paid ({selectedContract.currency.toUpperCase()})
+                      </Label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
+                          {getCurrencySymbol(selectedContract.currency)}
+                        </span>
+                        <Input
+                          id="payment-amount"
+                          type="text"
+                          value={paymentAmount}
+                          onChange={(e) => setPaymentAmount(e.target.value)}
+                          placeholder="0.00"
+                          className="pl-8"
+                          required
+                        />
+                      </div>
+                      <div className="text-xs space-y-1">
+                        <p className="text-muted-foreground">
+                          Minimum amount (creator earnings):{" "}
+                          {formatCurrency(
+                            selectedContract.creatorAmount,
+                            2,
+                            selectedContract.currency,
+                          )}
+                        </p>
+                        {paymentAmount &&
+                          parseCurrencyInput(paymentAmount) > 0 && (
+                            <div className="bg-blue-50 dark:bg-blue-950/20 p-2 rounded">
+                              <p className="text-blue-800 dark:text-blue-200 font-medium">
+                                Platform fee (20%):{" "}
+                                {formatCurrency(
+                                  calculatePlatformFeeFromAmount(
+                                    parseCurrencyInput(paymentAmount || "0"),
+                                  ),
+                                  2,
+                                  selectedContract.currency,
+                                )}
+                              </p>
+                              <p className="text-blue-700 dark:text-blue-300 text-xs">
+                                This will be charged to your card after
+                                recording payment
+                              </p>
+                            </div>
+                          )}
+                        {!isPaymentAmountValid() && paymentAmount && (
+                          <p className="text-red-600 font-medium">
+                            {getPaymentValidationMessage()}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Receipt Mode Toggle */}
+                    <div className="space-y-2">
+                      <Label>Receipt</Label>
+                      <div className="flex rounded-lg border border-input p-1">
+                        <button
+                          type="button"
+                          className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                            receiptMode === "file"
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                          onClick={() => setReceiptMode("file")}
+                        >
+                          <Upload className="h-4 w-4 mr-2 inline" />
+                          Upload File
+                        </button>
+                        <button
+                          type="button"
+                          className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                            receiptMode === "url"
+                              ? "bg-primary text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                          onClick={() => setReceiptMode("url")}
+                        >
+                          <Link className="h-4 w-4 mr-2 inline" />
+                          Receipt URL
+                        </button>
+                      </div>
+                    </div>
+
+                    {receiptMode === "file" ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*,.pdf"
+                            onChange={onFileChange}
+                            className="flex-1"
+                          />
+                          {receiptFile && (
+                            <div className="flex items-center gap-1 text-sm text-green-600">
+                              <Upload className="h-4 w-4" />
+                              {receiptFile.name}
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Upload an image or PDF of the payment receipt
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
+                          <Link className="h-4 w-4 text-muted-foreground" />
+                          <input
+                            type="url"
+                            value={receiptUrl}
+                            onChange={(e) => setReceiptUrl(e.target.value)}
+                            placeholder="https://example.com/receipt.pdf"
+                            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Provide a URL to the payment receipt
+                        </p>
+                      </div>
+                    )}
+                  </>
                 )}
               </TabsContent>
             </Tabs>
@@ -452,7 +699,7 @@ export function PaymentModal({
             Cancel
           </Button>
 
-          {activeTab === "stripe" ? (
+          {activeTab === "stripe" && !selectedContract?.isManualPaymentOnly ? (
             hasPaymentMethod ? (
               <Button
                 onClick={handleStripePayment}
@@ -478,7 +725,7 @@ export function PaymentModal({
                 </Button>
               </RouterLink>
             )
-          ) : (
+          ) : hasPaymentMethod ? (
             <Button
               onClick={onSubmitPayment}
               disabled={
@@ -488,7 +735,8 @@ export function PaymentModal({
                 isUploading ||
                 (receiptMode === "file" && !receiptFile) ||
                 (receiptMode === "url" && !receiptUrl.trim()) ||
-                isProcessingStripePayment
+                isProcessingStripePayment ||
+                isLoadingPaymentMethods
               }
             >
               {isUploading ? (
@@ -497,9 +745,15 @@ export function PaymentModal({
                   {receiptMode === "file" ? "Uploading..." : "Recording..."}
                 </>
               ) : (
-                "Record Payment"
+                "Record Manual Payment"
               )}
             </Button>
+          ) : (
+            <RouterLink to="/dashboard/settings/billing">
+              <Button className="bg-red-600 hover:bg-red-700 text-white">
+                Add Payment Method
+              </Button>
+            </RouterLink>
           )}
         </DialogFooter>
       </DialogContent>
