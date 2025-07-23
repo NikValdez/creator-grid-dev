@@ -240,7 +240,7 @@ export const getAppFoundersDashboard = query({
     }
 
     const unpaidCreatorContracts = appCreatorContracts.filter(
-      (contract) => !contract.paidAmount && contract.endDate < Date.now(),
+      (contract) => !contract.paidAmount,
     );
 
     let unpaidCreatorContractsToPay = 0;
@@ -248,7 +248,8 @@ export const getAppFoundersDashboard = query({
       // Filter out rejected videos when calculating earnings
       const contractVideos = publishedVideos.filter(
         (video) =>
-          video.contractId === contract._id && video.status !== "rejected",
+          video.contractId === contract._id &&
+          (!video.status || video.status === "approved"),
       );
 
       const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
@@ -287,16 +288,6 @@ export const getAppFoundersDashboard = query({
     );
 
     const campaign = await ctx.db.get(args.campaignId);
-
-    console.log("Published videos", publishedVideos);
-    console.log(
-      "Video status counts by contract status",
-      videoStatusCountsByContractStatus,
-    );
-    console.log("Unpaid creator contracts to pay", unpaidCreatorContractsToPay);
-    console.log("All creators", allCreators);
-    console.log("Campaign", campaign);
-    console.log("App creator contracts", appCreatorContracts);
 
     return {
       publishedVideos,

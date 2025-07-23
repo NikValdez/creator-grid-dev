@@ -6,92 +6,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Doc } from "@cvx/_generated/dataModel";
+import { VideoEmbed } from "@/components/ui/video-embed";
 import { api } from "@cvx/_generated/api";
-import { usePaginatedQuery } from "convex/react";
-
-const VideoEmbed = ({ url, platform }: { url: string; platform?: string }) => {
-  const [embedUrl, setEmbedUrl] = useState<string>("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>("");
-
-  useEffect(() => {
-    const generateEmbedUrl = () => {
-      try {
-        if (
-          platform?.toLowerCase() === "tiktok" ||
-          url.includes("tiktok.com")
-        ) {
-          // For TikTok, we'll use the oEmbed approach
-          // TikTok embed URLs follow this pattern
-          const videoId = url.split("/video/")[1]?.split("?")[0];
-          if (videoId) {
-            setEmbedUrl(`https://www.tiktok.com/embed/v2/${videoId}`);
-          } else {
-            setError("Could not extract TikTok video ID");
-          }
-        } else {
-          setError("Unsupported platform");
-        }
-      } catch (err) {
-        setError("Error generating embed URL");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    generateEmbedUrl();
-  }, [url, platform]);
-
-  if (isLoading) {
-    return (
-      <div className="aspect-[9/16] bg-secondary/20 flex items-center justify-center">
-        <Loader2 className="animate-spin h-6 w-6" />
-      </div>
-    );
-  }
-
-  if (error || !embedUrl) {
-    return (
-      <div
-        className="aspect-[9/16] bg-gradient-to-br from-primary/10 to-secondary/20 flex items-center justify-center relative cursor-pointer group"
-        onClick={() => window.open(url, "_blank")}
-      >
-        <Play className="h-8 w-8 text-primary/60 group-hover:text-primary transition-colors" />
-        <div className="absolute top-2 right-2 bg-black/70 text-white text-xs px-2 py-1 rounded">
-          {platform?.toUpperCase() || "VIDEO"}
-        </div>
-        <div className="absolute bottom-2 left-2 text-xs text-white bg-black/70 px-2 py-1 rounded">
-          Click to view
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="aspect-[9/16] relative">
-      <iframe
-        src={embedUrl}
-        width="100%"
-        height="100%"
-        frameBorder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-        className="rounded-t-lg"
-        loading="lazy"
-        scrolling="no"
-        style={{
-          overflow: "hidden",
-          scrollbarWidth: "none",
-          msOverflowStyle: "none",
-        }}
-      />
-    </div>
-  );
-};
+import { convexQuery } from "@convex-dev/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 const VideoCard = ({ video }: { video: Doc<"contractVideos"> }) => {
   return (
@@ -140,17 +62,11 @@ export default function AppCreators({
   const [sortBy, setSortBy] = useState<string>("newest");
 
   // Get videos for the app using paginated query
-  const {
-    results: videos,
-    status,
-    loadMore,
-  } = usePaginatedQuery(
-    api.videos.getVideosForApp,
-    campaign?.appId ? { appId: campaign.appId } : "skip",
-    { initialNumItems: 100 },
-  );
-
-  const isLoading = status === "LoadingFirstPage";
+  const { data: videos, isLoading } = useQuery({
+    ...convexQuery(api.videos.getVideosForCampaign, {
+      campaignId: campaign._id,
+    }),
+  });
 
   // Sort videos based on selected criteria
   const sortedVideos = videos
@@ -163,8 +79,8 @@ export default function AppCreators({
           case "newest":
           default:
             return (
-              new Date(b._creationTime).getTime() -
-              new Date(a._creationTime).getTime()
+              new Date(b.postDate || 0).getTime() -
+              new Date(a.postDate || 0).getTime()
             );
         }
       })
@@ -211,6 +127,7 @@ export default function AppCreators({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
+        <div className="invisible w-0"></div>
         <div className="text-center space-y-2">
           <h2 className="text-xl font-semibold text-primary">Creator Videos</h2>
           <p className="text-muted-foreground">
@@ -240,14 +157,6 @@ export default function AppCreators({
           </div>
         ))}
       </div>
-
-      {status === "CanLoadMore" && (
-        <div className="flex justify-center">
-          <Button variant="outline" onClick={() => loadMore(12)}>
-            Load More
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

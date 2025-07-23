@@ -24,10 +24,6 @@ export default function Dashboard() {
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const navigate = useNavigate();
 
-  console.log("contractId", contractId);
-  console.log("creatorId", creatorId);
-  console.log("appId", appId);
-
   const { campaignId: companyDashboardCampaignId } = Route.useSearch();
 
   useEffect(() => {

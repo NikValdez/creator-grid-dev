@@ -12,7 +12,6 @@ import { api, internal } from "./_generated/api";
 import { calculateVideoEarnings, normalizeVideoUrl } from "./helpers";
 
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { paginationOptsValidator } from "convex/server";
 
 export const getCreatorVideoInternal = internalQuery({
   args: {
@@ -43,7 +42,7 @@ export const getVideosByCampaignId = internalQuery({
   args: {
     campaignId: v.id("campaigns"),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<Doc<"contractVideos">[]> => {
     const contracts = await ctx.db
       .query("creatorContracts")
       .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
@@ -799,10 +798,9 @@ export const stopTrackingVideosInternal = internalMutation({
   },
 });
 
-export const getVideosForApp = query({
+export const getVideosForCampaign = query({
   args: {
-    appId: v.id("apps"),
-    paginationOpts: paginationOptsValidator,
+    campaignId: v.id("campaigns"),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -822,28 +820,27 @@ export const getVideosForApp = query({
 
     const contractWithApp = await ctx.db
       .query("creatorContracts")
-      .withIndex("by_creator_and_app", (q) =>
-        q.eq("creatorId", creator._id).eq("appId", args.appId),
+      .withIndex("by_campaign_and_creator", (q) =>
+        q.eq("campaignId", args.campaignId).eq("creatorId", creator._id),
       )
       .order("desc")
       .collect();
 
-    const activeContracts = contractWithApp.filter(
-      (contract) => contract.status === "active",
-    );
+    console.log(contractWithApp);
 
-    if (!activeContracts.length) {
+    if (
+      !contractWithApp.length ||
+      !contractWithApp.find((c) => c.status === "active")
+    ) {
       throw new ConvexError("No active contracts found");
     }
 
-    const videos = await ctx.db
-      .query("contractVideos")
-      .withIndex("by_app_and_platform", (q) =>
-        q.eq("appId", args.appId).eq("platform", "tiktok"),
-      )
-      .filter((q) => q.neq(q.field("creatorId"), creator._id))
-      .order("desc")
-      .paginate(args.paginationOpts);
+    const videos: Doc<"contractVideos">[] = await ctx.runQuery(
+      internal.videos.getVideosByCampaignId,
+      {
+        campaignId: args.campaignId,
+      },
+    );
 
     return videos;
   },

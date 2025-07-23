@@ -404,7 +404,11 @@ const ManualReviewDialog = ({
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          {video.status === "ai_reviewing" ? "Override AI" : "Review"}
+          {video.status === "ai_reviewing"
+            ? "Override AI"
+            : video.status === "approved"
+              ? "Override Approval"
+              : "Review"}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[80vh] flex flex-col">
@@ -412,7 +416,9 @@ const ManualReviewDialog = ({
           <DialogTitle>
             {video.status === "ai_reviewing"
               ? "Override AI Review"
-              : "Manual Video Review"}
+              : video.status === "approved"
+                ? "Override Video Approval"
+                : "Manual Video Review"}
           </DialogTitle>
         </DialogHeader>
 
@@ -426,6 +432,18 @@ const ManualReviewDialog = ({
               <p className="text-sm text-primary/80">
                 This video is currently being reviewed by AI. You can override
                 the AI review and make a decision now.
+              </p>
+            </div>
+          )}
+
+          {video.status === "approved" && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4 dark:bg-green-900/20 dark:border-green-800">
+              <h4 className="font-medium text-primary mb-2">
+                Video Currently Approved
+              </h4>
+              <p className="text-sm text-primary/80">
+                This video was approved by AI. You can override this decision if
+                you disagree with the approval.
               </p>
             </div>
           )}
@@ -533,7 +551,9 @@ const ManualReviewDialog = ({
                   ? "Submitting..."
                   : video.status === "ai_reviewing"
                     ? `Override AI & ${decision === "approved" ? "Approve" : "Reject"}`
-                    : `${decision === "approved" ? "Approve" : "Reject"} Video`}
+                    : video.status === "approved"
+                      ? `Override Approval & ${decision === "approved" ? "Keep Approved" : "Reject"}`
+                      : `${decision === "approved" ? "Approve" : "Reject"} Video`}
               </Button>
             </DialogFooter>
           </form>
@@ -628,13 +648,9 @@ export default function AppDashboard({
       })
       .filter((item): item is NonNullable<typeof item> => item !== null) || [];
 
-  console.log("Filtered creators and contracts", filteredCreatorsAndContracts);
-
   const filteredCreatorIds = new Set(
     filteredCreatorsAndContracts.map((creator) => creator._id),
   );
-
-  console.log("Filtered creator ids", filteredCreatorIds);
 
   const filteredVideos =
     dashboardData?.publishedVideos.filter((video) => {
@@ -650,8 +666,6 @@ export default function AppDashboard({
 
       return true;
     }) || [];
-
-  console.log("Filtered videos", filteredVideos);
 
   // Calculate filtered video status counts based on selected contract statuses
   const filteredVideoStatusCounts = {
@@ -1121,7 +1135,8 @@ export default function AppDashboard({
                                       }
                                     />
                                     {(post.status === "needs_manual_review" ||
-                                      post.status === "ai_reviewing") && (
+                                      post.status === "ai_reviewing" ||
+                                      post.status === "approved") && (
                                       <ManualReviewDialog video={post} />
                                     )}
                                   </div>
