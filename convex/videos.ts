@@ -826,8 +826,6 @@ export const getVideosForCampaign = query({
       .order("desc")
       .collect();
 
-    console.log(contractWithApp);
-
     if (
       !contractWithApp.length ||
       !contractWithApp.find((c) => c.status === "active")
@@ -835,12 +833,21 @@ export const getVideosForCampaign = query({
       throw new ConvexError("No active contracts found");
     }
 
-    const videos: Doc<"contractVideos">[] = await ctx.runQuery(
-      internal.videos.getVideosByCampaignId,
-      {
-        campaignId: args.campaignId,
-      },
-    );
+    const contracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+      .collect();
+
+    const videos: Doc<"contractVideos">[] = [];
+    for (const contract of contracts) {
+      const contractVideos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract_and_status", (q) =>
+          q.eq("contractId", contract._id).eq("status", "approved"),
+        )
+        .collect();
+      videos.push(...contractVideos);
+    }
 
     return videos;
   },
