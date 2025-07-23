@@ -17,7 +17,7 @@ import { useState } from "react";
 
 const VideoCard = ({ video }: { video: Doc<"contractVideos"> }) => {
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow group mb-4">
+    <div className="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow group">
       <VideoEmbed url={video.url} platform={video.platform} />
 
       <div className="p-3">
@@ -60,6 +60,7 @@ export default function AppCreators({
   campaign: Doc<"campaigns">;
 }) {
   const [sortBy, setSortBy] = useState<string>("newest");
+  const [videosToShow, setVideosToShow] = useState(50);
 
   // Get videos for the app using paginated query
   const { data: videos, isLoading } = useQuery({
@@ -85,6 +86,14 @@ export default function AppCreators({
         }
       })
     : [];
+
+  // Slice videos to show only the desired number
+  const displayedVideos = sortedVideos.slice(0, videosToShow);
+  const hasMoreVideos = sortedVideos.length > videosToShow;
+
+  const loadMoreVideos = () => {
+    setVideosToShow((prev) => Math.min(prev + 50, sortedVideos.length));
+  };
 
   if (!campaign) {
     return (
@@ -150,13 +159,25 @@ export default function AppCreators({
         </div>
       </div>
 
-      <div className="columns-1 md:columns-2 lg:columns-3 gap-6">
-        {sortedVideos.map((video) => (
-          <div key={video._id} className="break-inside-avoid">
-            <VideoCard video={video} />
-          </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {displayedVideos.map((video) => (
+          <VideoCard key={video._id} video={video} />
         ))}
       </div>
+
+      {hasMoreVideos && (
+        <div className="flex justify-center mt-8">
+          <Button onClick={loadMoreVideos} variant="outline" className="px-8">
+            Load More Videos ({sortedVideos.length - videosToShow} remaining)
+          </Button>
+        </div>
+      )}
+
+      {!hasMoreVideos && sortedVideos.length > 50 && (
+        <div className="text-center text-muted-foreground text-sm mt-8">
+          Showing all {sortedVideos.length} videos
+        </div>
+      )}
     </div>
   );
 }
