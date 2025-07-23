@@ -822,7 +822,7 @@ export default function AppDashboard({
               value={formatCurrency(
                 dashboardData?.unpaidCreatorContractsToPay ?? 0,
               )}
-              subtitle="Pending creator payments"
+              subtitle={`Pending creator payments ${dashboardData?.campaign?.type === "challenge" ? "(approved videos only)" : ""}`}
               icon={<DollarSign className="h-5 w-5 text-primary/60" />}
             />
           </div>
