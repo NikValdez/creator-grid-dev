@@ -126,11 +126,11 @@ export const updateCreatorContracts = internalMutation({
     for (const contract of page) {
       if (contract.status === "active" && contract.endDate) {
         const endDate = new Date(contract.endDate);
-        const oneDayAfterEnd = new Date(
-          endDate.getTime() + 24 * 60 * 60 * 1000,
-        );
+        const nextDay = new Date(endDate);
+        nextDay.setDate(nextDay.getDate() + 1);
+        nextDay.setHours(0, 0, 0, 0); // Start of next day
 
-        if (new Date() > oneDayAfterEnd) {
+        if (new Date() >= nextDay) {
           // Only send emails if we're actually changing the status from active to completed
           // This prevents sending duplicate emails if the cron runs multiple times
           console.log(`Contract ${contract._id} is being marked as completed`);
@@ -264,14 +264,11 @@ export const updateCreatorContracts = internalMutation({
 
           if (campaign?.endDate) {
             const campaignEndDate = new Date(campaign.endDate);
-            const oneDayAfterCampaignEnd = new Date(
-              campaignEndDate.getTime() + 24 * 60 * 60 * 1000,
-            );
+            const nextCampaignDay = new Date(campaignEndDate);
+            nextCampaignDay.setDate(nextCampaignDay.getDate() + 1);
+            nextCampaignDay.setHours(0, 0, 0, 0); // Start of next day
 
-            if (
-              campaign?.status !== "ended" &&
-              new Date() > oneDayAfterCampaignEnd
-            ) {
+            if (campaign?.status !== "ended" && new Date() >= nextCampaignDay) {
               await ctx.db.patch(campaign._id, {
                 status: "ended",
               });
