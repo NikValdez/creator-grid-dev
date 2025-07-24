@@ -186,10 +186,7 @@ export const getCustomerSessionClientSecret = action({
 export const createConnectAccountSession = action({
   args: {},
   handler: async (ctx, _): Promise<string> => {
-    console.log("🔵 createConnectAccountSession: Starting...");
-
     const userId = await getAuthUserId(ctx);
-    console.log("🔵 createConnectAccountSession: userId =", userId);
 
     if (!userId) throw new ConvexError("User not authenticated");
 
@@ -199,7 +196,6 @@ export const createConnectAccountSession = action({
         userId: userId,
       },
     );
-    console.log("🔵 createConnectAccountSession: creator =", creator?._id);
 
     if (!creator) throw new ConvexError("Could not find creator");
 
@@ -209,18 +205,9 @@ export const createConnectAccountSession = action({
         creatorId: creator._id,
       },
     );
-    console.log(
-      "🔵 createConnectAccountSession: stripeConnectAccount =",
-      stripeConnectAccount?.accountId,
-    );
 
     if (!stripeConnectAccount)
       throw new ConvexError("Stripe connect account not found");
-
-    console.log(
-      "🔵 createConnectAccountSession: Creating account session for account:",
-      stripeConnectAccount.accountId,
-    );
 
     const accountSession = await stripe.accountSessions.create({
       account: stripeConnectAccount.accountId,
@@ -255,14 +242,6 @@ export const createConnectAccountSession = action({
         },
       },
     });
-
-    console.log(
-      "🔵 createConnectAccountSession: Account session created successfully",
-    );
-    console.log(
-      "🔵 createConnectAccountSession: Client secret exists:",
-      !!accountSession.client_secret,
-    );
 
     return accountSession.client_secret;
   },

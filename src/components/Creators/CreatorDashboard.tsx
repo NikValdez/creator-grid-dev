@@ -12,9 +12,10 @@ import { FileVideo, Link, Loader2, Plus, Target, Upload } from "lucide-react";
 import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
 
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
@@ -32,6 +33,7 @@ import { cn } from "@/utils/misc.js";
 import { format } from "date-fns";
 import { useAccount } from "@/state/useAccount";
 import { useAction } from "convex/react";
+import { useStripeConnectAccount } from "@/hooks";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
@@ -57,6 +59,35 @@ const NewPostDialog = ({
   // Check if user has social accounts connected (same logic as navigation)
   const hasSocials =
     user?.creatorSocials && Object.keys(user.creatorSocials).length > 0;
+
+  // Check if this is the special campaign that allows all countries and manual transfer
+  const SPECIAL_CAMPAIGN_ID = "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg";
+  const isSpecialCampaign = campaign?._id === SPECIAL_CAMPAIGN_ID;
+
+  // Stripe Connect account validation (only for non-special campaigns)
+  const {
+    account,
+    hasAccount,
+    isLoading: isLoadingStripeAccount,
+    isChecked: stripeAccountChecked,
+    checkStripeConnectAccount,
+  } = useStripeConnectAccount();
+
+  // Auto-check Stripe Connect account for non-special campaigns
+  useEffect(() => {
+    if (
+      !isSpecialCampaign &&
+      !stripeAccountChecked &&
+      !isLoadingStripeAccount
+    ) {
+      checkStripeConnectAccount();
+    }
+  }, [
+    isSpecialCampaign,
+    stripeAccountChecked,
+    isLoadingStripeAccount,
+    checkStripeConnectAccount,
+  ]);
 
   const createPost = useAction(api.videos.addPartnershipVideo);
   const [isLoading, setIsLoading] = useState(false);
@@ -176,6 +207,16 @@ const NewPostDialog = ({
     startUpload(files);
   };
 
+  const handleStripeConnectCheck = async () => {
+    try {
+      const result = await checkStripeConnectAccount();
+      return result;
+    } catch (error) {
+      console.error("Error checking Stripe Connect account:", error);
+      return { hasAccount: false, account: null };
+    }
+  };
+
   // Check if campaign is active
   const isCampaignActive = campaign?.status === "active";
   const isInfluencerCampaign = campaign?.type === "influencer";
@@ -266,6 +307,132 @@ const NewPostDialog = ({
         </DialogContent>
       </Dialog>
     );
+  }
+
+  // For non-special campaigns, check Stripe Connect account setup
+  if (!isSpecialCampaign) {
+    // If we haven't checked the Stripe account yet, or if there's an issue, show validation dialog
+    const shouldShowValidation =
+      !stripeAccountChecked ||
+      !hasAccount ||
+      (account &&
+        !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(account.country || ""));
+
+    if (shouldShowValidation) {
+      return (
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              className={cn(
+                buttonVariants({ variant: "default" }),
+                "flex items-center gap-2",
+              )}
+            >
+              <Plus className="h-4 w-4" />
+              Add New Post
+            </button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Stripe Connect Account Required</DialogTitle>
+              <DialogDescription>
+                You need to set up a Stripe Connect account before you can add
+                posts. This ensures you can receive earnings from your content.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="mt-4 flex flex-col gap-4 text-center">
+              <div className="rounded-lg border border-border bg-secondary/20 p-4">
+                <div className="mb-3">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/20">
+                    <svg
+                      className="h-6 w-6 text-orange-600 dark:text-orange-400"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth="1.5"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                      />
+                    </svg>
+                  </div>
+                </div>
+                {!stripeAccountChecked ? (
+                  <>
+                    <h3 className="text-sm font-medium text-primary">
+                      Checking Payment Setup...
+                    </h3>
+                    <p className="mt-1 text-xs text-primary/60">
+                      Please wait while we verify your payment account.
+                    </p>
+                  </>
+                ) : !hasAccount ? (
+                  <>
+                    <h3 className="text-sm font-medium text-primary">
+                      No Payment Account
+                    </h3>
+                    <p className="mt-1 text-xs text-primary/60">
+                      Set up a Stripe Connect account to receive payments for
+                      your content performance.
+                    </p>
+                  </>
+                ) : account &&
+                  !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(
+                    account.country || "",
+                  ) ? (
+                  <>
+                    <h3 className="text-sm font-medium text-primary">
+                      Country Not Supported
+                    </h3>
+                    <p className="mt-1 text-xs text-primary/60">
+                      Your Stripe Connect account is from{" "}
+                      {account.country?.toUpperCase()}, which is not currently
+                      supported for this campaign. Please contact support for
+                      manual payment options.
+                    </p>
+                  </>
+                ) : null}
+              </div>
+            </div>
+
+            <DialogFooter className="mt-4">
+              {!stripeAccountChecked ? (
+                <Button
+                  onClick={handleStripeConnectCheck}
+                  disabled={isLoadingStripeAccount}
+                  className="w-full"
+                >
+                  {isLoadingStripeAccount ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Checking...
+                    </>
+                  ) : (
+                    "Check Payment Setup"
+                  )}
+                </Button>
+              ) : !hasAccount ||
+                (account &&
+                  !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(
+                    account.country || "",
+                  )) ? (
+                <Button
+                  onClick={() => {
+                    navigate({ to: "/dashboard/settings/billing" });
+                  }}
+                  className="w-full"
+                >
+                  Go to Billing Settings
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      );
+    }
   }
 
   return (

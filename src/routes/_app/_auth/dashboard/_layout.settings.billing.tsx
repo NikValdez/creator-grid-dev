@@ -28,9 +28,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Elements } from "@stripe/react-stripe-js";
+import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Stripe from "stripe";
@@ -102,16 +104,6 @@ const STRIPE_CONNECT_COUNTRIES = [
   "US", // United States
 ];
 
-// Convert countries object to array, filter for Stripe supported countries, and sort by name
-const stripeCountryOptions = Object.entries(countries)
-  .filter(([code]) => STRIPE_CONNECT_COUNTRIES.includes(code))
-  .map(([code, country]) => ({
-    code,
-    name: country.name,
-    flag: getUnicodeFlagIcon(code),
-  }))
-  .sort((a, b) => a.name.localeCompare(b.name));
-
 export const Route = createFileRoute(
   "/_app/_auth/dashboard/_layout/settings/billing",
 )({
@@ -133,6 +125,34 @@ export default function BillingSettings() {
   const { data: invoicesAndPayouts } = useQuery(
     convexQuery(api.app.getCreatorInvoicesAndPayouts, {}),
   );
+
+  // Get contract and campaign information for creators
+  const { creatorId, contractId } = useAccount();
+  const { data: partnership } = useQuery({
+    ...convexQuery(api.partnerships.getPartnership, {
+      partnershipId: contractId as Id<"creatorContracts">,
+    }),
+    enabled: !!contractId && !!creatorId,
+  });
+
+  // Check if this is the special campaign that allows all countries and manual transfer
+  const SPECIAL_CAMPAIGN_ID = "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg";
+  const isSpecialCampaign = partnership?.campaign._id === SPECIAL_CAMPAIGN_ID;
+
+  // Determine which countries to show based on campaign
+  const countriesToShow = isSpecialCampaign
+    ? STRIPE_CONNECT_COUNTRIES
+    : APPROVED_STRIPE_CONNECT_COUNTRIES;
+
+  // Convert countries object to array, filter for appropriate countries, and sort by name
+  const stripeCountryOptions = Object.entries(countries)
+    .filter(([code]) => countriesToShow.includes(code))
+    .map(([code, country]) => ({
+      code,
+      name: country.name,
+      flag: getUnicodeFlagIcon(code),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const createStripeCustomer = useAction(api.stripe.createStripeCustomer);
   const getCustomerSessionClientSecret = useAction(
@@ -174,8 +194,6 @@ export default function BillingSettings() {
     accountNumber: "",
     bicOrSwift: "",
   });
-
-  const { creatorId } = useAccount();
 
   const isCreator = !!creatorId;
 
@@ -414,63 +432,69 @@ export default function BillingSettings() {
                       Set Up Payment Account
                     </Button>
 
-                    <div className="relative">
-                      <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t" />
-                      </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-card px-2 text-muted-foreground">
-                          Or
-                        </span>
-                      </div>
-                    </div>
+                    {isSpecialCampaign && (
+                      <>
+                        <div className="relative">
+                          <div className="absolute inset-0 flex items-center">
+                            <span className="w-full border-t" />
+                          </div>
+                          <div className="relative flex justify-center text-xs uppercase">
+                            <span className="bg-card px-2 text-muted-foreground">
+                              Or
+                            </span>
+                          </div>
+                        </div>
 
-                    <Dialog
-                      open={showBankDetailsModal}
-                      onOpenChange={setShowBankDetailsModal}
-                    >
-                      <DialogTrigger asChild>
-                        <Button variant="outline" className="w-full">
-                          I don't see my country
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>Manual Bank Transfer Setup</DialogTitle>
-                          <DialogDescription>
-                            Setting up manual bank transfers may result in:
-                            <br />
-                            • Additional verification requirements
-                            <br />
-                            • Manual processing and potential delays
-                            <br />
-                            • Back-and-forth communication for payment
-                            verification
-                            <br />
-                            <strong>
-                              We highly recommend using Stripe Connect instead
-                              for faster, automated payments.
-                            </strong>
-                          </DialogDescription>
-                        </DialogHeader>
-                        <DialogFooter className="flex-col sm:flex-row gap-2">
-                          <Button
-                            variant="outline"
-                            onClick={() => setShowBankDetailsModal(false)}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            onClick={() => {
-                              setShowBankDetailsModal(false);
-                              setShowBankDetailsForm(true);
-                            }}
-                          >
-                            Continue Anyway
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
+                        <Dialog
+                          open={showBankDetailsModal}
+                          onOpenChange={setShowBankDetailsModal}
+                        >
+                          <DialogTrigger asChild>
+                            <Button variant="outline" className="w-full">
+                              I don't see my country
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>
+                                Manual Bank Transfer Setup
+                              </DialogTitle>
+                              <DialogDescription>
+                                Setting up manual bank transfers may result in:
+                                <br />
+                                • Additional verification requirements
+                                <br />
+                                • Manual processing and potential delays
+                                <br />
+                                • Back-and-forth communication for payment
+                                verification
+                                <br />
+                                <strong>
+                                  We highly recommend using Stripe Connect
+                                  instead for faster, automated payments.
+                                </strong>
+                              </DialogDescription>
+                            </DialogHeader>
+                            <DialogFooter className="flex-col sm:flex-row gap-2">
+                              <Button
+                                variant="outline"
+                                onClick={() => setShowBankDetailsModal(false)}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                onClick={() => {
+                                  setShowBankDetailsModal(false);
+                                  setShowBankDetailsForm(true);
+                                }}
+                              >
+                                Continue Anyway
+                              </Button>
+                            </DialogFooter>
+                          </DialogContent>
+                        </Dialog>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
