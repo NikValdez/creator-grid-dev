@@ -347,6 +347,13 @@ const ManualReviewDialog = ({
     api.videos.manualReviewVideoDecision,
   );
 
+  // Auto-set decision to "rejected" for already approved videos since that's the only option
+  useEffect(() => {
+    if (video.status === "approved" && decision === "") {
+      setDecision("rejected");
+    }
+  }, [video.status, decision]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!decision) {
@@ -442,8 +449,8 @@ const ManualReviewDialog = ({
                 Video Currently Approved
               </h4>
               <p className="text-sm text-primary/80">
-                This video was approved by AI. You can override this decision if
-                you disagree with the approval.
+                This video was approved by AI. You can reject it if you disagree
+                with the approval.
               </p>
             </div>
           )}
@@ -473,19 +480,21 @@ const ManualReviewDialog = ({
                 Decision
               </label>
               <div className="flex gap-2 mt-2">
-                <Button
-                  type="button"
-                  variant={decision === "approved" ? "default" : "outline"}
-                  onClick={() => setDecision("approved")}
-                  className="flex-1"
-                >
-                  Approve
-                </Button>
+                {video.status !== "approved" && (
+                  <Button
+                    type="button"
+                    variant={decision === "approved" ? "default" : "outline"}
+                    onClick={() => setDecision("approved")}
+                    className="flex-1"
+                  >
+                    Approve
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant={decision === "rejected" ? "destructive" : "outline"}
                   onClick={() => setDecision("rejected")}
-                  className="flex-1"
+                  className={video.status === "approved" ? "w-full" : "flex-1"}
                 >
                   Reject
                 </Button>
