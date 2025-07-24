@@ -1053,18 +1053,22 @@ export const manualReviewVideoDecision = mutation({
     }
 
     // Allow manual review for videos that need manual review or are being reviewed by AI
-    if (
-      video.status !== "needs_manual_review" &&
-      video.status !== "ai_reviewing"
-    ) {
-      throw new ConvexError("This video is not awaiting review");
+    if (video.status === "needs_manual_review") {
+      // Update video status and manual review reason (preserve original AI rejection reason)
+      await ctx.db.patch(args.videoId, {
+        status: args.decision,
+        manualReviewReason: args.reason,
+      });
+    } else if (video.status === "ai_reviewing" || video.status === "approved") {
+      await ctx.db.patch(args.videoId, {
+        status: args.decision,
+        rejectionReason: args.reason,
+      });
+    } else {
+      throw new ConvexError(
+        "The video is rejected, please ask the creator to contest the decision instead.",
+      );
     }
-
-    // Update video status and manual review reason (preserve original AI rejection reason)
-    await ctx.db.patch(args.videoId, {
-      status: args.decision,
-      manualReviewReason: args.reason,
-    });
 
     // Notify creator about the manual review decision
     const creator = await ctx.db.get(video.creatorId);
