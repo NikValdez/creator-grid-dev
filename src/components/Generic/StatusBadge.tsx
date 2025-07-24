@@ -36,9 +36,7 @@ export const StatusDialog = ({
           details: [
             { label: "Status", value: "Rejected" },
             {
-              label: video.manualReviewReason
-                ? "AI Rejection Reason"
-                : "Rejection Reason",
+              label: "AI Rejection Reason",
               value: video.rejectionReason || "No reason provided",
             },
             ...(video.contestReason
