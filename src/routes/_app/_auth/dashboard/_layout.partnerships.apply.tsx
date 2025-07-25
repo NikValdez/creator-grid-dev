@@ -175,86 +175,119 @@ function ApplyPartnership() {
 
             <TooltipProvider>
               <div className="space-y-4">
-                {campaignsAvailableForPartnerships
-                  .filter((campaign) =>
+                {campaignsAvailableForPartnerships.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center p-12 text-center">
+                    <div className="rounded-full bg-secondary/80 p-4 mb-4">
+                      <Info className="h-8 w-8 text-primary/60" />
+                    </div>
+                    <h3 className="text-xl font-semibold text-primary mb-2">
+                      No Campaigns Available
+                    </h3>
+                    <p className="text-primary/60 max-w-md">
+                      There are currently no active campaigns available for
+                      partnerships. Please check back later for new
+                      opportunities!
+                    </p>
+                  </div>
+                ) : campaignsAvailableForPartnerships.filter((campaign) =>
                     campaign.name
                       .toLowerCase()
                       .includes(searchQuery.toLowerCase()),
-                  )
-                  .map((campaign) => {
-                    const typeInfo = getCampaignTypeInfo(campaign.type);
-                    return (
-                      <Card
-                        key={campaign._id}
-                        className="cursor-pointer p-4 transition-colors hover:bg-secondary/50"
-                        onClick={() => {
-                          navigate({
-                            search: { selectedCampaignId: campaign._id },
-                            replace: true,
-                          });
-                        }}
-                      >
-                        <div className="flex items-center gap-3">
-                          <img
-                            className="h-8 w-8 rounded-full object-cover"
-                            alt={campaign.app?.name ?? ""}
-                            src={campaign.app.logo ?? ""}
-                          />
-                          <div className="flex-1">
-                            <h3 className="text-lg font-semibold text-primary">
-                              {campaign.name ?? ""}
-                            </h3>
-                            <p className="text-sm text-primary/60">
-                              {campaign.app?.description ?? ""}
-                            </p>
-                            <div className="mt-2 flex gap-3">
-                              {campaign.urls?.map((url) => (
-                                <a
-                                  key={url.url}
-                                  href={url.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
+                  ).length === 0 ? (
+                  <div className="flex flex-col items-center justify-center p-12 text-center">
+                    <div className="rounded-full bg-secondary/80 p-4 mb-4">
+                      <Info className="h-8 w-8 text-primary/60" />
+                    </div>
+                    <h3 className="text-xl font-semibold text-primary mb-2">
+                      No Results Found
+                    </h3>
+                    <p className="text-primary/60 max-w-md">
+                      No campaigns match your search query. Try adjusting your
+                      search terms or browse all available campaigns.
+                    </p>
+                  </div>
+                ) : (
+                  campaignsAvailableForPartnerships
+                    .filter((campaign) =>
+                      campaign.name
+                        .toLowerCase()
+                        .includes(searchQuery.toLowerCase()),
+                    )
+                    .map((campaign) => {
+                      const typeInfo = getCampaignTypeInfo(campaign.type);
+                      return (
+                        <Card
+                          key={campaign._id}
+                          className="cursor-pointer p-4 transition-colors hover:bg-secondary/50"
+                          onClick={() => {
+                            navigate({
+                              search: { selectedCampaignId: campaign._id },
+                              replace: true,
+                            });
+                          }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <img
+                              className="h-8 w-8 rounded-full object-cover"
+                              alt={campaign.app?.name ?? ""}
+                              src={campaign.app.logo ?? ""}
+                            />
+                            <div className="flex-1">
+                              <h3 className="text-lg font-semibold text-primary">
+                                {campaign.name ?? ""}
+                              </h3>
+                              <p className="text-sm text-primary/60">
+                                {campaign.app?.description ?? ""}
+                              </p>
+                              <div className="mt-2 flex gap-3">
+                                {campaign.urls?.map((url) => (
+                                  <a
+                                    key={url.url}
+                                    href={url.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <ExternalLink className="h-3 w-3" />
+                                    {url.title}
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`px-2 py-1 text-xs font-medium rounded-full ${
+                                  campaign.type === "CiR"
+                                    ? "bg-blue-500/10 text-blue-500"
+                                    : campaign.type === "influencer"
+                                      ? "bg-purple-500/10 text-purple-500"
+                                      : "bg-green-500/10 text-green-500"
+                                }`}
+                              >
+                                {typeInfo.label}
+                              </span>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Info
+                                    className="h-4 w-4 text-primary/60 hover:text-primary cursor-help"
+                                    onClick={(e) => e.stopPropagation()}
+                                  />
+                                </TooltipTrigger>
+                                <TooltipContent
+                                  side="left"
+                                  className="max-w-80 p-4"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <ExternalLink className="h-3 w-3" />
-                                  {url.title}
-                                </a>
-                              ))}
+                                  {typeInfo.description}
+                                </TooltipContent>
+                              </Tooltip>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`px-2 py-1 text-xs font-medium rounded-full ${
-                                campaign.type === "CiR"
-                                  ? "bg-blue-500/10 text-blue-500"
-                                  : campaign.type === "influencer"
-                                    ? "bg-purple-500/10 text-purple-500"
-                                    : "bg-green-500/10 text-green-500"
-                              }`}
-                            >
-                              {typeInfo.label}
-                            </span>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Info
-                                  className="h-4 w-4 text-primary/60 hover:text-primary cursor-help"
-                                  onClick={(e) => e.stopPropagation()}
-                                />
-                              </TooltipTrigger>
-                              <TooltipContent
-                                side="left"
-                                className="max-w-80 p-4"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {typeInfo.description}
-                              </TooltipContent>
-                            </Tooltip>
-                          </div>
-                        </div>
-                      </Card>
-                    );
-                  })}
+                        </Card>
+                      );
+                    })
+                )}
               </div>
             </TooltipProvider>
           </div>
