@@ -1219,6 +1219,10 @@ export const joinCampaignWithoutApplication = mutation({
       throw new ConvexError("Campaign not found");
     }
 
+    if (campaign.status !== "active") {
+      throw new ConvexError("Campaign has ended");
+    }
+
     if (!campaign.applicationNotRequired) {
       throw new ConvexError("This campaign requires an application");
     }
