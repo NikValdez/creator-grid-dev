@@ -360,11 +360,13 @@ export const createUpdateVideoStats = internalMutation({
       )
       .first();
 
+    let contractVideoId = video?._id;
+
     if (!video) {
       if (!args.contractId || !args.appId) {
         throw new Error("Contract ID and App ID are required");
       }
-      await ctx.db.insert("contractVideos", {
+      const newVideoId = await ctx.db.insert("contractVideos", {
         contractId: args.contractId,
         creatorId: args.creatorId,
         appId: args.appId,
@@ -381,6 +383,8 @@ export const createUpdateVideoStats = internalMutation({
         earnings: args.earnings,
         lastUpdated: Date.now(),
       });
+
+      contractVideoId = newVideoId;
     } else {
       if (args.status === "rejected" && args.rejectionReason) {
         // send email + notifications to founders
@@ -455,6 +459,11 @@ export const createUpdateVideoStats = internalMutation({
         lastUpdated: Date.now(),
       });
     }
+
+    // Also update analytics data
+    await ctx.runMutation(internal.analytics.updateContractVideoAnalytics, {
+      contractVideoId: contractVideoId as Id<"contractVideos">,
+    });
   },
 });
 
@@ -514,30 +523,7 @@ export const updateVideoStats = internalAction({
       return;
     }
 
-    const flatFee =
-      partnership.flatFee?.perVideo ?? partnership.flatFeePerVideo ?? 0;
-    const cpm = partnership.cpmRate?.rate ?? partnership.cpm ?? 0;
-    const maxPayout =
-      partnership.cpmRate?.maxPayout ??
-      partnership.maximumPaymentCapPerVideo ??
-      false;
-
-    // even though we still show the earnings per video for total view cpm,
-    // in helpers.ts (calculateEarningsForContract) we handle the nullification of earnings per video for total view cpm if the threshold is not reached.
-    const minimumViewsRequired =
-      partnership.cpmRate?.threshold ??
-      partnership.minimumViewsRequiredPerVideo ??
-      0;
-
-    let earnings =
-      partnership.cpmRate?.type === "perVideo" &&
-      stats.views < minimumViewsRequired
-        ? 0
-        : maxPayout
-          ? Math.min(flatFee + (cpm * stats.views) / 1000, maxPayout)
-          : flatFee + (cpm * stats.views) / 1000;
-
-    earnings = isNaN(earnings) ? 0 : earnings;
+    const earnings = calculateVideoEarnings(partnership, stats);
 
     await ctx.runMutation(internal.videos.createUpdateVideoStats, {
       url: video.url,

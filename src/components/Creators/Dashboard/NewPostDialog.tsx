@@ -1,0 +1,581 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Doc, Id } from "@cvx/_generated/dataModel";
+import { Link, Loader2, Plus, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
+import { Button } from "@/components/ui/button";
+import { ConvexError } from "convex/values";
+import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
+import { User } from "~/types";
+import { api } from "@cvx/_generated/api";
+import { buttonVariants } from "@/components/ui/button-util";
+import { cn } from "@/utils/misc.js";
+import { useAction } from "convex/react";
+import { useConvexMutation } from "@convex-dev/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useStripeConnectAccount } from "@/hooks";
+import { useToast } from "@/components/ui/use-toast";
+import { useUploadFiles } from "@xixixao/uploadstuff/react";
+
+interface NewPostDialogProps {
+  campaign: Partial<Doc<"campaigns">> | undefined;
+  contract: Partial<Doc<"creatorContracts">> | undefined;
+  refetchDashboardData: () => void;
+  user: User | null | undefined;
+}
+
+export const NewPostDialog = ({
+  campaign,
+  contract,
+  refetchDashboardData,
+  user,
+}: NewPostDialogProps) => {
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [url, setUrl] = useState("");
+  const [newProjectTitle, setNewProjectTitle] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadMode, setUploadMode] = useState<"url" | "video">("url");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Check if user has social accounts connected (same logic as navigation)
+  const hasSocials =
+    user?.creatorSocials && Object.keys(user.creatorSocials).length > 0;
+
+  // Check if this is the special campaign that allows all countries and manual transfer
+  const SPECIAL_CAMPAIGN_ID = "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg";
+  const isSpecialCampaign = campaign?._id === SPECIAL_CAMPAIGN_ID;
+
+  // Stripe Connect account validation (only for non-special campaigns)
+  const {
+    account,
+    hasAccount,
+    isLoading: isLoadingStripeAccount,
+    isChecked: stripeAccountChecked,
+    checkStripeConnectAccount,
+  } = useStripeConnectAccount();
+
+  // Auto-check Stripe Connect account for non-special campaigns
+  useEffect(() => {
+    if (
+      !isSpecialCampaign &&
+      !stripeAccountChecked &&
+      !isLoadingStripeAccount
+    ) {
+      checkStripeConnectAccount();
+    }
+  }, [
+    isSpecialCampaign,
+    stripeAccountChecked,
+    isLoadingStripeAccount,
+    checkStripeConnectAccount,
+  ]);
+
+  const createPost = useAction(api.videos.addPartnershipVideo);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Video upload functionality
+  const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+  const { mutateAsync: createProject } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creator_internal_videos.createCreatorVideoProject,
+    ),
+  });
+
+  const { startUpload } = useUploadFiles(generateUploadUrl, {
+    onUploadComplete: async (uploaded) => {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      try {
+        const uploadResponse = uploaded[0].response as {
+          storageId: Id<"_storage">;
+        };
+
+        const projectId = await createProject({
+          contractId: contract?._id as Id<"creatorContracts">,
+          accountType: "creator",
+          videoStorageId: uploadResponse.storageId,
+          title: newProjectTitle,
+        });
+
+        toast({
+          title: "Video project created",
+          description: "Your video has been uploaded and is ready for review",
+        });
+
+        // Navigate to the partnership videos tab
+        navigate({
+          to: "/partnerships/$partnershipId",
+          params: { partnershipId: contract?._id as string },
+          search: { tab: "videos", projectId: projectId },
+        });
+
+        // Reset form
+        setNewProjectTitle("");
+        setUploadMode("url");
+        refetchDashboardData();
+      } catch (error) {
+        console.error("Error creating video project:", error);
+        toast({
+          title: "Error creating video project",
+          description: "There was an error creating your video project",
+          variant: "destructive",
+        });
+      } finally {
+        setIsUploading(false);
+      }
+    },
+    onUploadError: () => {
+      toast({
+        title: "Error uploading video",
+        description: "There was an error uploading your video",
+        variant: "destructive",
+      });
+      setIsUploading(false);
+    },
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!url) return;
+
+    try {
+      setIsLoading(true);
+      await createPost({
+        url,
+        contractId: contract?._id as Id<"creatorContracts">,
+      });
+
+      // Reset form
+      setUrl("");
+      setUploadMode("url");
+      refetchDashboardData();
+    } catch (error) {
+      console.error("Failed to create post:", error);
+      toast({
+        title: "Failed to create post",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "An error occurred, please make sure you own this content and check if you've linked the social media account to your profile",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVideoUpload = (files: File[]) => {
+    if (!newProjectTitle.trim()) {
+      toast({
+        title: "Missing title",
+        description: "Please provide a title for your video project",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (files.length === 0) {
+      toast({
+        title: "No video selected",
+        description: "Please select a video file to upload",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    startUpload(files);
+  };
+
+  const handleStripeConnectCheck = async () => {
+    try {
+      const result = await checkStripeConnectAccount();
+      return result;
+    } catch (error) {
+      console.error("Error checking Stripe Connect account:", error);
+      return { hasAccount: false, account: null };
+    }
+  };
+
+  // Check if campaign is active
+  const isCampaignActive = campaign?.status === "active";
+  const isInfluencerCampaign = campaign?.type === "influencer";
+
+  if (!contract || !campaign || !isCampaignActive) {
+    return (
+      <button
+        className={cn(
+          buttonVariants({ variant: "default" }),
+          "flex items-center gap-2 cursor-not-allowed opacity-50",
+        )}
+        disabled
+        title={
+          !contract || !campaign
+            ? "You need to be working on an active campaign to create a post"
+            : "Campaign has ended - cannot add new posts"
+        }
+      >
+        <Plus className="h-4 w-4" />
+        Add New Post
+      </button>
+    );
+  }
+
+  // Check if user has social accounts connected - if not, redirect to settings
+  if (!hasSocials) {
+    return (
+      <Dialog>
+        <DialogTrigger asChild>
+          <button
+            className={cn(
+              buttonVariants({ variant: "default" }),
+              "flex items-center gap-2",
+            )}
+          >
+            <Plus className="h-4 w-4" />
+            Add New Post
+          </button>
+        </DialogTrigger>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Connect Social Media Accounts</DialogTitle>
+            <DialogDescription>
+              You need to connect your social media accounts before you can add
+              posts. This helps us verify your content and track performance.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-4 flex flex-col gap-4 text-center">
+            <div className="rounded-lg border border-border bg-secondary/20 p-4">
+              <div className="mb-3">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
+                  <svg
+                    className="h-6 w-6 text-red-600 dark:text-red-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth="1.5"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <h3 className="text-sm font-medium text-primary">
+                No Social Accounts Connected
+              </h3>
+              <p className="mt-1 text-xs text-primary/60">
+                Connect your social media accounts to start creating posts and
+                tracking performance.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="mt-4">
+            <Button
+              onClick={() => {
+                navigate({ to: SettingsRoute.fullPath });
+              }}
+              className="w-full"
+            >
+              Go to Settings
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  // For non-special campaigns, check Stripe Connect account setup
+  if (!isSpecialCampaign) {
+    // If we haven't checked the Stripe account yet, or if there's an issue, show validation dialog
+    const shouldShowValidation =
+      !stripeAccountChecked ||
+      !hasAccount ||
+      (account &&
+        !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(account.country || ""));
+
+    if (shouldShowValidation) {
+      return (
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              className={cn(
+                buttonVariants({ variant: "default" }),
+                "flex items-center gap-2",
+              )}
+            >
+              <Plus className="h-4 w-4" />
+              Add New Post
+            </button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Stripe Connect Account Required</DialogTitle>
+              <DialogDescription>
+                You need to set up a Stripe Connect account before you can add
+                posts. This ensures you can receive earnings from your content.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="mt-4 flex flex-col gap-4 text-center">
+              <div className="rounded-lg border border-border bg-secondary/20 p-4">
+                <div className="mb-3">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/20">
+                    <svg
+                      className="h-6 w-6 text-orange-600 dark:text-orange-400"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth="1.5"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                      />
+                    </svg>
+                  </div>
+                </div>
+                {!stripeAccountChecked ? (
+                  <>
+                    <h3 className="text-sm font-medium text-primary">
+                      Checking Payment Setup...
+                    </h3>
+                    <p className="mt-1 text-xs text-primary/60">
+                      Please wait while we verify your payment account.
+                    </p>
+                  </>
+                ) : !hasAccount ? (
+                  <>
+                    <h3 className="text-sm font-medium text-primary">
+                      No Payment Account
+                    </h3>
+                    <p className="mt-1 text-xs text-primary/60">
+                      Set up a Stripe Connect account to receive payments for
+                      your content performance.
+                    </p>
+                  </>
+                ) : account &&
+                  !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(
+                    account.country || "",
+                  ) ? (
+                  <>
+                    <h3 className="text-sm font-medium text-primary">
+                      Country Not Supported
+                    </h3>
+                    <p className="mt-1 text-xs text-primary/60">
+                      Your Stripe Connect account is from{" "}
+                      {account.country?.toUpperCase()}, which is not currently
+                      supported for this campaign. Please contact support for
+                      manual payment options.
+                    </p>
+                  </>
+                ) : null}
+              </div>
+            </div>
+
+            <DialogFooter className="mt-4">
+              {!stripeAccountChecked ? (
+                <Button
+                  onClick={handleStripeConnectCheck}
+                  disabled={isLoadingStripeAccount}
+                  className="w-full"
+                >
+                  {isLoadingStripeAccount ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Checking...
+                    </>
+                  ) : (
+                    "Check Payment Setup"
+                  )}
+                </Button>
+              ) : !hasAccount ||
+                (account &&
+                  !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(
+                    account.country || "",
+                  )) ? (
+                <Button
+                  onClick={() => {
+                    navigate({ to: "/dashboard/settings/billing" });
+                  }}
+                  className="w-full"
+                >
+                  Go to Billing Settings
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      );
+    }
+  }
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          className={cn(
+            buttonVariants({ variant: "default" }),
+            "flex items-center gap-2",
+          )}
+        >
+          <Plus className="h-4 w-4" />
+          Add New Post
+        </button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add New Post</DialogTitle>
+          <DialogDescription>
+            {isInfluencerCampaign
+              ? "Add a published post URL or upload a video for approval before posting."
+              : "Add details about your new content post."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* Mode Toggle for Influencer Campaigns */}
+        {isInfluencerCampaign && (
+          <div className="flex rounded-lg border border-input p-1">
+            <button
+              type="button"
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                uploadMode === "url"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => setUploadMode("url")}
+            >
+              <Link className="h-4 w-4 mr-2 inline" />
+              Published Post
+            </button>
+            <button
+              type="button"
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                uploadMode === "video"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => setUploadMode("video")}
+            >
+              <Upload className="h-4 w-4 mr-2 inline" />
+              Upload for Approval
+            </button>
+          </div>
+        )}
+
+        {uploadMode === "url" ? (
+          <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <label htmlFor="url" className="text-sm font-medium text-primary">
+                Post URL
+              </label>
+              <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
+                <Link className="h-4 w-4 text-muted-foreground" />
+                <input
+                  id="url"
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  required
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="mt-4">
+              <Button
+                type="submit"
+                disabled={!url || isLoading}
+                className="flex items-center gap-2"
+              >
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                Add Post
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <div className="mt-4 flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-primary">
+                Project Title
+              </label>
+              <input
+                type="text"
+                value={newProjectTitle}
+                onChange={(e) => setNewProjectTitle(e.target.value)}
+                className="w-full px-3 py-2 border border-input rounded-lg bg-background"
+                placeholder="e.g., App Feature Showcase"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium text-primary">
+                Upload Video
+              </label>
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-input p-6 bg-background">
+                <Upload className="mb-2 h-8 w-8 text-muted-foreground" />
+                <p className="mb-1 text-sm font-medium">Upload your video</p>
+                <p className="mb-4 text-xs text-muted-foreground">
+                  {!newProjectTitle.trim()
+                    ? "Enter a project title to continue"
+                    : "Select a video file to upload for review"}
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="video/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length > 0) {
+                      handleVideoUpload(files);
+                    }
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading || !newProjectTitle.trim()}
+                >
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="mr-2 h-4 w-4" />
+                      Select Video
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

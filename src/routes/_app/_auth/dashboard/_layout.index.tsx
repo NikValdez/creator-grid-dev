@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { Route as ApplyPartnershipRoute } from "../dashboard/_layout.partnerships.apply";
 import CampaignsList from "@/components/Apps/Campaigns/CampaignsList";
-import CreatorDashboard from "@/components/Creators/CreatorDashboard";
+import CreatorDashboard from "@/components/Creators/Dashboard/CreatorDashboard";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useAccount } from "@/state/useAccount";

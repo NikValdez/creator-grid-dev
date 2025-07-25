@@ -13,6 +13,7 @@ import type {
   FilterApi,
   FunctionReference,
 } from "convex/server";
+import type * as analytics from "../analytics.js";
 import type * as app from "../app.js";
 import type * as applications from "../applications.js";
 import type * as apps from "../apps.js";
@@ -57,6 +58,7 @@ import type * as videos from "../videos.js";
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  analytics: typeof analytics;
   app: typeof app;
   applications: typeof applications;
   apps: typeof apps;

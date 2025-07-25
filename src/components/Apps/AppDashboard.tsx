@@ -28,6 +28,7 @@ import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import CampaignAnalytics from "./CampaignAnalytics";
 import { Card } from "@/components/ui/card";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import PlatformIcon from "../Generic/PlatformIcon";
@@ -899,6 +900,7 @@ export default function AppDashboard({
             <TabsList>
               <TabsTrigger value="posts">Posts</TabsTrigger>
               <TabsTrigger value="creators">Creators</TabsTrigger>
+              <TabsTrigger value="analytics">Analytics</TabsTrigger>
             </TabsList>
 
             <div className="flex items-center gap-2">
@@ -1328,6 +1330,10 @@ export default function AppDashboard({
                 )}
               </div>
             </div>
+          </TabsContent>
+
+          <TabsContent value="analytics" className="mt-4">
+            <CampaignAnalytics campaignId={campaignId} />
           </TabsContent>
         </Tabs>
       </div>

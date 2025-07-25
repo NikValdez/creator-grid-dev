@@ -238,20 +238,10 @@ const schema = defineSchema({
 
     currency: currencyValidator,
 
-    // legacy fields
-    requiredVideoCount: v.optional(v.number()),
-    flatFeePerVideo: v.optional(v.number()),
-    cpm: v.optional(v.number()),
-    minimumViewsRequiredPerVideo: v.optional(v.number()),
-    maximumPaymentCapPerVideo: v.optional(v.number()),
-
-    // temporarily optional
-    requiredVideos: v.optional(
-      v.object({
-        count: v.number(),
-        duration: v.number(), // in days
-      }),
-    ),
+    requiredVideos: v.object({
+      count: v.number(),
+      duration: v.number(), // in days
+    }),
 
     flatFee: v.optional(
       v.object({
@@ -421,6 +411,26 @@ const schema = defineSchema({
       "appId",
     ]),
 
+  // Video analytics get updates at least once a day at midnight, but can have
+  // more than 1 update per day if the video state changes.
+  contractVideoAnalytics: defineTable({
+    contractVideoId: v.id("contractVideos"),
+    date: v.number(), // unix timestamp
+    views: v.optional(v.number()),
+    likes: v.optional(v.number()),
+    comments: v.optional(v.number()),
+    shares: v.optional(v.number()),
+    state: v.optional(
+      v.union(
+        v.literal("approved"),
+        v.literal("rejected"),
+        v.literal("needs_revision"),
+        v.literal("ai_reviewing"),
+        v.literal("needs_manual_review"),
+      ),
+    ), // current state at time of snapshot
+  }).index("by_contract_video", ["contractVideoId"]),
+
   // Video Projects for giving feedback on a video that hasn't been published yet
   creatorVideoProjects: defineTable({
     contractId: v.id("creatorContracts"),
@@ -528,20 +538,10 @@ const schema = defineSchema({
     endDate: v.number(),
     currency: currencyValidator,
 
-    // legacy fields
-    requiredVideoCount: v.optional(v.number()),
-    flatFeePerVideo: v.optional(v.number()),
-    cpm: v.optional(v.number()),
-    minimumViewsRequiredPerVideo: v.optional(v.number()),
-    maximumPaymentCapPerVideo: v.optional(v.number()),
-
-    // temporarily optional
-    requiredVideos: v.optional(
-      v.object({
-        count: v.number(),
-        duration: v.number(), // duration in days
-      }),
-    ),
+    requiredVideos: v.object({
+      count: v.number(),
+      duration: v.number(), // duration in days
+    }),
 
     flatFee: v.optional(
       v.object({

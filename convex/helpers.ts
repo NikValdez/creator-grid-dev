@@ -177,6 +177,40 @@ export const isCampaignFounderOrCampaignCreator = query({
   },
 });
 
+export const getCampaignCreatorStats = internalQuery({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    // Get all creator contracts for this campaign
+    const contracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+      .collect();
+
+    const totalContracts = contracts.length;
+
+    // Get all creators who have posted at least one video
+    const creatorsWithVideos = new Set();
+
+    for (const contract of contracts) {
+      const hasVideo = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+        .first();
+
+      if (hasVideo) {
+        creatorsWithVideos.add(contract.creatorId);
+      }
+    }
+
+    return {
+      totalContracts,
+      creatorsWithVideos: creatorsWithVideos.size,
+    };
+  },
+});
+
 export const getAppLogo = internalQuery({
   args: { ...appFields, _id: v.id("apps"), _creationTime: v.number() },
   handler: async (ctx, args) => {
@@ -223,15 +257,6 @@ export const calculateVideoRequirements = (
   contract: Doc<"creatorContracts">,
   videos: Doc<"contractVideos">[],
 ) => {
-  // Use legacy field if available
-  if (contract.requiredVideoCount) {
-    return {
-      totalRequired: contract.requiredVideoCount,
-      postsLeft: Math.max(0, contract.requiredVideoCount - videos.length),
-    };
-  }
-
-  // Use new requiredVideos structure
   if (contract.requiredVideos) {
     const { count, duration } = contract.requiredVideos;
     const contractDurationInDays = Math.ceil(
@@ -253,16 +278,11 @@ export const calculateVideoEarnings = (
   contract: Doc<"creatorContracts">,
   stats: VideoStats,
 ) => {
-  const flatFee = contract.flatFee?.perVideo ?? contract.flatFeePerVideo ?? 0;
-  const cpm =
-    contract.cpmRate?.type === "perVideo"
-      ? contract.cpmRate.rate
-      : (contract.cpm ?? 0);
-  const maxPayout =
-    contract.cpmRate?.maxPayout ?? contract.maximumPaymentCapPerVideo ?? 0;
+  const flatFee = contract.flatFee?.perVideo ?? 0;
+  const cpm = contract.cpmRate?.type === "perVideo" ? contract.cpmRate.rate : 0;
+  const maxPayout = contract.cpmRate?.maxPayout ?? 0;
   const hasAchievedMinimumViewsForVideo =
-    stats.views >=
-    (contract.minimumViewsRequiredPerVideo ?? contract.cpmRate?.threshold ?? 0);
+    stats.views >= (contract.cpmRate?.threshold ?? 0);
 
   if (!hasAchievedMinimumViewsForVideo) {
     return 0;
@@ -302,8 +322,7 @@ export function calculateEarningsForContract(
     : 0;
 
   const earningsPerVideoBonus =
-    (contract.flatFee?.perVideo ?? contract.flatFeePerVideo ?? 0) *
-    videos.length;
+    (contract.flatFee?.perVideo ?? 0) * videos.length;
 
   const viewsSoFarAcrossAllVideos = videos.reduce((acc, video) => {
     if (video.views) {
@@ -313,7 +332,7 @@ export function calculateEarningsForContract(
   }, 0);
 
   const earningsCPM =
-    contract.cpmRate?.type === "perVideo" || contract.cpm
+    contract.cpmRate?.type === "perVideo"
       ? videos.reduce((acc, video) => {
           if (video.earnings) {
             return acc + video.earnings;
