@@ -298,12 +298,10 @@ function PublicCampaignView() {
             <Button
               className="w-full"
               onClick={() => {
-                navigate({
-                  to: ApplyForPartnershipRoute.fullPath,
-                });
+                window.open("https://tally.so/r/wAeB8z", "_blank");
               }}
             >
-              View Other Opportunities
+              Join Waitlist for More Opportunities
             </Button>
           </>
         ) : (
