@@ -1,12 +1,14 @@
 import { ExternalLink, Loader2 } from "lucide-react";
 
 import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
 import { Id } from "@cvx/_generated/dataModel";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Slider } from "@/components/ui/slider";
+import StatusBadge from "@/components/Generic/StatusBadge";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -75,19 +77,38 @@ function PublicCampaignView() {
         </div>
 
         <Card className="p-6">
-          <div className="flex items-center gap-3">
-            <img
-              className="h-8 w-8 rounded-full object-cover"
-              alt={campaign.app.name}
-              src={campaign.app.logo}
-            />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <img
+                className="h-8 w-8 rounded-full object-cover"
+                alt={campaign.app.name}
+                src={campaign.app.logo}
+              />
+              <div>
+                <h3 className="text-xl font-semibold text-primary">
+                  {campaign.app.name}
+                </h3>
+                <p className="text-sm text-primary/60">
+                  {campaign.app.description}
+                </p>
+              </div>
+            </div>
             <div>
-              <h3 className="text-xl font-semibold text-primary">
-                {campaign.app.name}
-              </h3>
-              <p className="text-sm text-primary/60">
-                {campaign.app.description}
-              </p>
+              {campaign.status === "ended" ? (
+                <StatusBadge status="ended" />
+              ) : campaign.endDate &&
+                Math.ceil(
+                  (campaign.endDate - Date.now()) / (1000 * 60 * 60 * 24),
+                ) <= 5 ? (
+                <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400 border-0">
+                  {Math.ceil(
+                    (campaign.endDate - Date.now()) / (1000 * 60 * 60 * 24),
+                  )}{" "}
+                  days left
+                </Badge>
+              ) : (
+                <StatusBadge status="active" />
+              )}
             </div>
           </div>
 
@@ -263,29 +284,55 @@ function PublicCampaignView() {
           </div>
         </Card>
 
-        <Button
-          className="w-full"
-          onClick={() => {
-            // Store the campaign ID for after authentication
-            const { setPendingCampaignId } = useAccount.getState();
-            setPendingCampaignId(campaign._id);
+        {campaign.status === "ended" ? (
+          <>
+            <div className="text-center mb-4 p-4 bg-muted rounded-lg">
+              <p className="text-lg font-semibold text-primary">
+                This campaign has ended
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Thank you for your interest. This opportunity is no longer
+                accepting applications.
+              </p>
+            </div>
+            <Button
+              className="w-full"
+              onClick={() => {
+                navigate({
+                  to: ApplyForPartnershipRoute.fullPath,
+                });
+              }}
+            >
+              View Other Opportunities
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              className="w-full"
+              onClick={() => {
+                // Store the campaign ID for after authentication
+                const { setPendingCampaignId } = useAccount.getState();
+                setPendingCampaignId(campaign._id);
 
-            navigate({
-              to: ApplyForPartnershipRoute.fullPath,
-              search: { selectedCampaignId: campaign._id },
-            });
-          }}
-        >
-          {campaign.type === "challenge"
-            ? "Enroll Now"
-            : "Apply for Partnership"}
-        </Button>
-        <p className="mt-4 text-sm text-muted-foreground text-center">
-          By proceeding, you agree to our{" "}
-          <a href="/terms" className="text-primary hover:underline">
-            Terms and Conditions
-          </a>
-        </p>
+                navigate({
+                  to: ApplyForPartnershipRoute.fullPath,
+                  search: { selectedCampaignId: campaign._id },
+                });
+              }}
+            >
+              {campaign.type === "challenge"
+                ? "Enroll Now"
+                : "Apply for Partnership"}
+            </Button>
+            <p className="mt-4 text-sm text-muted-foreground text-center">
+              By proceeding, you agree to our{" "}
+              <a href="/terms" className="text-primary hover:underline">
+                Terms and Conditions
+              </a>
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
