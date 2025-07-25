@@ -122,15 +122,8 @@ export default function CreatorInvitesSettings() {
                     <div>
                       <span className="font-medium">Required Videos:</span>
                       <div>
-                        {invite.requiredVideos?.count ||
-                          invite.requiredVideoCount ||
-                          1}{" "}
-                        video
-                        {(invite.requiredVideos?.count ||
-                          invite.requiredVideoCount ||
-                          1) !== 1
-                          ? "s"
-                          : ""}
+                        {invite.requiredVideos?.count} video
+                        {invite.requiredVideos?.count !== 1 ? "s" : ""}
                         {invite.requiredVideos?.duration &&
                         Math.abs(
                           (invite.endDate - invite.startDate) /
@@ -147,15 +140,11 @@ export default function CreatorInvitesSettings() {
                     </div>
 
                     {/* Flat Fee Per Video */}
-                    {(invite.flatFee?.perVideo || invite.flatFeePerVideo) && (
+                    {invite.flatFee?.perVideo && (
                       <div>
                         <span className="font-medium">Flat Fee per Video:</span>
                         <div>
-                          {formatCurrency(
-                            invite.flatFee?.perVideo ||
-                              invite.flatFeePerVideo ||
-                              0,
-                          )}
+                          {formatCurrency(invite.flatFee?.perVideo || 0)}
                         </div>
                       </div>
                     )}
@@ -179,7 +168,7 @@ export default function CreatorInvitesSettings() {
                     )}
 
                     {/* CPM Rate */}
-                    {(invite.cpmRate?.rate || invite.cpm) && (
+                    {invite.cpmRate?.rate && (
                       <div>
                         <span className="font-medium">
                           CPM Rate
@@ -190,17 +179,13 @@ export default function CreatorInvitesSettings() {
                           :
                         </span>
                         <div>
-                          {formatCurrency(
-                            invite.cpmRate?.rate || invite.cpm || 0,
-                            3,
-                          )}
+                          {formatCurrency(invite.cpmRate?.rate || 0, 3)}
                         </div>
                       </div>
                     )}
 
                     {/* Minimum Views Required */}
-                    {(invite.cpmRate?.threshold ||
-                      invite.minimumViewsRequiredPerVideo) && (
+                    {invite.cpmRate?.threshold && (
                       <div>
                         <span className="font-medium">
                           Minimum Views Required
@@ -210,19 +195,13 @@ export default function CreatorInvitesSettings() {
                           :
                         </span>
                         <div>
-                          {(
-                            invite.cpmRate?.threshold ||
-                            invite.minimumViewsRequiredPerVideo ||
-                            0
-                          ).toLocaleString()}{" "}
-                          views
+                          {invite.cpmRate?.threshold?.toLocaleString()} views
                         </div>
                       </div>
                     )}
 
                     {/* Maximum Payment Cap */}
-                    {(invite.cpmRate?.maxPayout ||
-                      invite.maximumPaymentCapPerVideo) && (
+                    {invite.cpmRate?.maxPayout && (
                       <div>
                         <span className="font-medium">
                           Maximum Payment Cap
@@ -232,11 +211,7 @@ export default function CreatorInvitesSettings() {
                           :
                         </span>
                         <div>
-                          {formatCurrency(
-                            invite.cpmRate?.maxPayout ||
-                              invite.maximumPaymentCapPerVideo ||
-                              0,
-                          )}
+                          {formatCurrency(invite.cpmRate?.maxPayout || 0)}
                         </div>
                       </div>
                     )}

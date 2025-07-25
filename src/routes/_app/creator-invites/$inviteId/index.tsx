@@ -599,12 +599,11 @@ function CreatorInvitePage() {
             </div>
 
             {/* Required Videos - New structure with fallback */}
-            {((invite.requiredVideos?.count || invite.requiredVideoCount) ??
-              0) > 0 && (
+            {(invite.requiredVideos?.count ?? 0) > 0 && (
               <div className="flex justify-between">
                 <span className="font-medium">Required Videos:</span>
                 <span>
-                  {invite.requiredVideos?.count || invite.requiredVideoCount}
+                  {invite.requiredVideos?.count}
                   {invite.requiredVideos?.duration && (
                     <span className="text-sm text-primary/60 ml-1">
                       (
@@ -622,8 +621,7 @@ function CreatorInvitePage() {
               </div>
             )}
             {/* Clarification about cross-platform requirements */}
-            {((invite.requiredVideos?.count || invite.requiredVideoCount) ??
-              0) > 0 && (
+            {(invite.requiredVideos?.count ?? 0) > 0 && (
               <div className="text-sm text-primary/60 italic">
                 Note: This is the total number of videos you need to publish
                 across all platforms.
@@ -631,12 +629,12 @@ function CreatorInvitePage() {
             )}
 
             {/* Flat Fee Options - New structure with fallback */}
-            {(invite.flatFee?.perVideo || invite.flatFeePerVideo) && (
+            {invite.flatFee?.perVideo && (
               <div className="flex justify-between">
                 <span className="font-medium">Flat Fee per Video:</span>
                 <span>
                   {formatCurrency(
-                    invite.flatFee?.perVideo || invite.flatFeePerVideo || 0,
+                    invite.flatFee?.perVideo || 0,
                     2,
                     invite.currency,
                   )}
@@ -658,7 +656,7 @@ function CreatorInvitePage() {
                 </span>
                 <span>
                   {formatCurrency(
-                    invite.flatFee.timePeriod.amount,
+                    invite.flatFee.timePeriod.amount || 0,
                     2,
                     invite.currency,
                   )}
@@ -667,14 +665,14 @@ function CreatorInvitePage() {
             )}
 
             {/* CPM Rate - New structure with fallback */}
-            {(invite.cpmRate?.rate || invite.cpm) && (
+            {invite.cpmRate?.rate && (
               <div className="flex justify-between">
                 <span className="font-medium">
                   CPM (Cost Per Thousand Views):
                 </span>
                 <span>
                   {formatCurrency(
-                    invite.cpmRate?.rate || invite.cpm || 0,
+                    invite.cpmRate?.rate || 0,
                     2,
                     invite.currency,
                   )}
@@ -683,33 +681,24 @@ function CreatorInvitePage() {
             )}
 
             {/* Minimum Views - New structure with fallback */}
-            {(invite.cpmRate?.threshold ||
-              invite.minimumViewsRequiredPerVideo) && (
+            {invite.cpmRate?.threshold && (
               <div className="flex justify-between">
                 <span className="font-medium">
                   Minimum Views Required
                   {invite.cpmRate?.type === "perVideo" ? " Per Video" : ""}:
                 </span>
-                <span>
-                  {(
-                    invite.cpmRate?.threshold ||
-                    invite.minimumViewsRequiredPerVideo ||
-                    0
-                  ).toLocaleString()}
-                </span>
+                <span>{(invite.cpmRate?.threshold || 0).toLocaleString()}</span>
               </div>
             )}
 
             {/* Explanatory text for total views minimum */}
-            {(invite.cpmRate?.threshold ||
-              invite.minimumViewsRequiredPerVideo) &&
+            {invite.cpmRate?.threshold &&
             invite.cpmRate?.type === "totalViews" ? (
               <div className="text-sm text-primary/60 italic ml-4">
                 You must surpass this minimum cumulative view count across all
                 videos posted during the contract period to receive CPM payouts.
               </div>
-            ) : (invite.cpmRate?.threshold ||
-                invite.minimumViewsRequiredPerVideo) &&
+            ) : invite.cpmRate?.threshold &&
               invite.cpmRate?.type === "perVideo" ? (
               <div className="text-sm text-primary/60 italic ml-4">
                 You must surpass this minimum view count per video to receive
@@ -718,8 +707,7 @@ function CreatorInvitePage() {
             ) : null}
 
             {/* Maximum Payout - New structure with fallback */}
-            {(invite.cpmRate?.maxPayout ||
-              invite.maximumPaymentCapPerVideo) && (
+            {invite.cpmRate?.maxPayout && (
               <div className="flex justify-between">
                 <span className="font-medium">
                   Maximum Payment Cap
@@ -727,9 +715,7 @@ function CreatorInvitePage() {
                 </span>
                 <span>
                   {formatCurrency(
-                    invite.cpmRate?.maxPayout ||
-                      invite.maximumPaymentCapPerVideo ||
-                      0,
+                    invite.cpmRate?.maxPayout || 0,
                     2,
                     invite.currency,
                   )}
@@ -738,14 +724,13 @@ function CreatorInvitePage() {
             )}
 
             {/* Explanatory text for total views maximum payout */}
-            {(invite.cpmRate?.maxPayout || invite.maximumPaymentCapPerVideo) &&
+            {invite.cpmRate?.maxPayout &&
             invite.cpmRate?.type === "totalViews" ? (
               <div className="text-sm text-primary/60 italic ml-4">
                 This is the maximum total amount you can earn during the entire
                 contract period.
               </div>
-            ) : (invite.cpmRate?.maxPayout ||
-                invite.maximumPaymentCapPerVideo) &&
+            ) : invite.cpmRate?.maxPayout &&
               invite.cpmRate?.type === "perVideo" ? (
               <div className="text-sm text-primary/60 italic ml-4">
                 This is the maximum amount you can earn per video during the

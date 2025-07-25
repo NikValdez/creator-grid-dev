@@ -277,24 +277,13 @@ function PartnershipDetails() {
     if (!partnership) return null;
 
     // Priority: use new fields first, fallback to legacy fields
-    const flatFeePerVideo =
-      partnership.partnership.flatFee?.perVideo ??
-      partnership.partnership.flatFeePerVideo ??
-      0;
-    const cpm =
-      partnership.partnership.cpmRate?.rate ?? partnership.partnership.cpm ?? 0;
+    const flatFeePerVideo = partnership.partnership.flatFee?.perVideo ?? 0;
+    const cpm = partnership.partnership.cpmRate?.rate ?? 0;
     const minimumViewsRequired =
-      partnership.partnership.cpmRate?.threshold ??
-      partnership.partnership.minimumViewsRequiredPerVideo ??
-      0;
-    const maximumPaymentCap =
-      partnership.partnership.cpmRate?.maxPayout ??
-      partnership.partnership.maximumPaymentCapPerVideo ??
-      0;
+      partnership.partnership.cpmRate?.threshold ?? 0;
+    const maximumPaymentCap = partnership.partnership.cpmRate?.maxPayout ?? 0;
     const requiredVideoCount =
-      partnership.partnership.requiredVideos?.count ??
-      partnership.partnership.requiredVideoCount ??
-      1;
+      partnership.partnership.requiredVideos?.count ?? 0;
 
     return {
       status: partnership.partnership.status,
@@ -341,41 +330,13 @@ function PartnershipDetails() {
 
   useEffect(() => {
     if (partnership) {
-      // Priority: use new fields first, fallback to legacy fields
-      const requiredVideos = partnership.partnership.requiredVideos || {
-        count: partnership.partnership.requiredVideoCount || 1,
-        duration: 30, // Default to 30 days for legacy data
-      };
-
-      const flatFee =
-        partnership.partnership.flatFee ||
-        (partnership.partnership.flatFeePerVideo
-          ? {
-              perVideo: partnership.partnership.flatFeePerVideo,
-            }
-          : undefined);
-
-      const cpmRate =
-        partnership.partnership.cpmRate ||
-        (partnership.partnership.cpm ||
-        partnership.partnership.minimumViewsRequiredPerVideo
-          ? {
-              type: "perVideo" as const,
-              threshold:
-                partnership.partnership.minimumViewsRequiredPerVideo || 0,
-              rate: partnership.partnership.cpm || 0,
-              maxPayout: partnership.partnership.maximumPaymentCapPerVideo,
-              cutoffPeriod: 10, // Default for legacy data
-            }
-          : undefined);
-
       setContractDetails({
         startDate: partnership.partnership.startDate,
         endDate: partnership.partnership.endDate,
         currency: partnership.partnership.currency,
-        requiredVideos,
-        flatFee,
-        cpmRate,
+        requiredVideos: partnership.partnership.requiredVideos,
+        flatFee: partnership.partnership.flatFee,
+        cpmRate: partnership.partnership.cpmRate,
       });
     }
   }, [partnership]);
