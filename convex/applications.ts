@@ -50,6 +50,10 @@ export const submitApplication = mutation({
       throw new ConvexError("Campaign not found");
     }
 
+    if (campaign.status !== "active") {
+      throw new ConvexError("You cannot apply to a campaign that has ended");
+    }
+
     const app = await ctx.db.get(campaign.appId);
 
     if (!app) {
