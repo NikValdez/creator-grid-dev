@@ -1,20 +1,5 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import {
-  DollarSign,
-  Download,
-  Eye,
-  FileVideo,
-  Filter,
-  Target,
-} from "lucide-react";
+import { DollarSign, Download, Eye, Filter } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -23,18 +8,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  ManualReviewDialog,
+  MedianPerformanceCard,
+  SimpleTotalVideosCard,
+  TotalVideosCard,
+} from "./Dashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import CampaignAnalytics from "./CampaignAnalytics";
-import { Card } from "@/components/ui/card";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import PlatformIcon from "../Generic/PlatformIcon";
 import StatCard from "../Generic/StatCard";
 import StatusBadge from "../Generic/StatusBadge";
-import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
@@ -42,536 +31,11 @@ import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
 import { useAccount } from "@/state/useAccount";
 import { useAction } from "convex/react";
-import { useConvexMutation } from "@convex-dev/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 
 type Video = Doc<"contractVideos">;
-
-// Custom component for the median-based performance stat
-const MedianPerformanceCard = ({ videos }: { videos: Video[] }) => {
-  const calculateMedianAndTopPerformers = (videos: Video[]) => {
-    if (!videos || videos.length === 0) {
-      return {
-        median: 0,
-        topPerformers: [],
-      };
-    }
-
-    // Get all view counts and sort them
-    const viewCounts = videos
-      .map((video) => video.views ?? 0)
-      .filter((views) => views > 0)
-      .sort((a, b) => a - b);
-
-    if (viewCounts.length === 0) {
-      return {
-        median: 0,
-        topPerformers: [],
-      };
-    }
-
-    // Calculate median
-    const median =
-      viewCounts.length % 2 === 0
-        ? (viewCounts[Math.floor(viewCounts.length / 2) - 1] +
-            viewCounts[Math.floor(viewCounts.length / 2)]) /
-          2
-        : viewCounts[Math.floor(viewCounts.length / 2)];
-
-    // Find videos with highest multiples of median
-    const videosWithMultiples = videos
-      .filter((video) => (video.views ?? 0) > 0)
-      .map((video) => ({
-        ...video,
-        multiple: median > 0 ? (video.views ?? 0) / median : 0,
-      }))
-      .sort((a, b) => b.multiple - a.multiple)
-      .slice(0, 5); // Get top 5
-
-    return {
-      median,
-      topPerformers: videosWithMultiples,
-    };
-  };
-
-  const { topPerformers } = calculateMedianAndTopPerformers(videos);
-
-  return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-primary/60">
-          Top Performers vs Median
-        </h3>
-        <Target className="h-5 w-5 text-primary/60" />
-      </div>
-      <div className="mt-2 mb-4">
-        {topPerformers.length > 0 ? (
-          <div className="space-y-2">
-            {topPerformers.map((video) => (
-              <div
-                key={video._id}
-                className="flex items-center justify-between text-sm"
-              >
-                <a
-                  href={video.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline truncate flex-1 mr-2"
-                  title={video.title}
-                >
-                  {video.title}
-                </a>
-                <span className="font-semibold text-primary">
-                  {video.multiple.toFixed(1)}x
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-3xl font-semibold text-primary">No videos</p>
-        )}
-      </div>
-    </Card>
-  );
-};
-
-// Simple component for CiR campaigns - just shows published videos
-const SimpleTotalVideosCard = ({
-  publishedCount,
-}: {
-  publishedCount: number;
-}) => {
-  return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-primary/60">Total Videos</h3>
-        <FileVideo className="h-5 w-5 text-primary/60" />
-      </div>
-      <div className="mt-2">
-        <p className="text-3xl font-semibold text-primary">{publishedCount}</p>
-        <p className="text-sm text-primary/60">published</p>
-      </div>
-    </Card>
-  );
-};
-
-// Custom component for the total videos stat with breakdown (for influencer campaigns)
-const TotalVideosCard = ({
-  publishedCount,
-  videoStatusCounts,
-  onUnpublishedClick,
-}: {
-  publishedCount: number;
-  videoStatusCounts: {
-    draft: number;
-    review: number;
-    approved: number;
-    needs_revision: number;
-  };
-  onUnpublishedClick: (status?: string) => void;
-}) => {
-  const totalUnpublished = Object.values(videoStatusCounts).reduce(
-    (sum, count) => sum + count,
-    0,
-  );
-  const totalVideos = publishedCount + totalUnpublished;
-
-  const formatStatusLabel = (status: string) => {
-    switch (status) {
-      case "draft":
-        return "Drafts";
-      case "review":
-        return "To Review";
-      case "approved":
-        return "Approved";
-      case "needs_revision":
-        return "Needs Revision";
-      default:
-        return status;
-    }
-  };
-
-  // Calculate main categories
-  const draftCount = videoStatusCounts.draft;
-  const pendingCount =
-    videoStatusCounts.review +
-    videoStatusCounts.approved +
-    videoStatusCounts.needs_revision;
-
-  // Calculate percentages for the 3-category stacked bar
-  const getMainStatusData = () => {
-    if (totalVideos === 0) return [];
-
-    const statuses = [
-      {
-        key: "published",
-        count: publishedCount,
-        label: "Published",
-        color: "bg-blue-500",
-      },
-      {
-        key: "draft",
-        count: draftCount,
-        label: "In Draft",
-        color: "bg-slate-400",
-      },
-      {
-        key: "pending",
-        count: pendingCount,
-        label: "Pending",
-        color: "bg-amber-500",
-      },
-    ];
-
-    return statuses
-      .filter((status) => status.count > 0)
-      .map((status) => ({
-        ...status,
-        percentage: (status.count / totalVideos) * 100,
-      }));
-  };
-
-  const mainStatusData = getMainStatusData();
-
-  return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-primary/60">
-          Videos:{" "}
-          <span className="font-semibold text-primary">{totalVideos}</span>{" "}
-          total in project
-        </h3>
-        <FileVideo className="h-5 w-5 text-primary/60" />
-      </div>
-
-      {/* Main Status Categories */}
-      <div className="mt-4 space-y-3">
-        {/* Main categories display */}
-        <div className="grid grid-cols-3 gap-4 text-center">
-          <div>
-            <div className="text-2xl font-semibold text-blue-600">
-              {publishedCount}
-            </div>
-            <div className="text-xs text-primary/60">Published</div>
-          </div>
-          <div>
-            <div className="text-2xl font-semibold text-slate-600">
-              {draftCount}
-            </div>
-            <div className="text-xs text-primary/60">In Draft</div>
-          </div>
-          <div>
-            <div className="text-2xl font-semibold text-amber-600">
-              {pendingCount}
-            </div>
-            <div className="text-xs text-primary/60">Pending</div>
-          </div>
-        </div>
-
-        {/* Horizontal Stacked Bar for main categories */}
-        {totalVideos > 0 && (
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-            {mainStatusData.map((status) => (
-              <div
-                key={status.key}
-                className={`${status.color} transition-all duration-300`}
-                style={{ width: `${status.percentage}%` }}
-                title={`${status.label}: ${status.count} (${status.percentage.toFixed(1)}%)`}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Detailed clickable badges */}
-        {totalUnpublished > 0 && (
-          <div className="flex flex-wrap gap-2 pt-2">
-            {Object.entries(videoStatusCounts)
-              .filter(([_, count]) => count > 0)
-              .map(([status, count]) => {
-                const getButtonColor = (status: string) => {
-                  switch (status) {
-                    case "draft":
-                      return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
-                    case "review":
-                      return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800";
-                    case "approved":
-                      return "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800";
-                    case "needs_revision":
-                      return "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800";
-                    default:
-                      return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700";
-                  }
-                };
-
-                return (
-                  <button
-                    key={status}
-                    onClick={() => onUnpublishedClick(status)}
-                    className={`
-                      inline-flex items-center justify-between px-3 py-2
-                      rounded-lg border text-xs font-medium
-                      transition-all duration-200 ease-in-out
-                      hover:scale-105 hover:shadow-sm
-                      ${getButtonColor(status)}
-                    `}
-                  >
-                    <span className="truncate">
-                      {formatStatusLabel(status)}
-                    </span>
-                    <span className="ml-2 font-semibold">{count}</span>
-                  </button>
-                );
-              })}
-          </div>
-        )}
-      </div>
-    </Card>
-  );
-};
-
-const ManualReviewDialog = ({
-  video,
-  onReviewCompleted,
-}: {
-  video: Video;
-  onReviewCompleted?: () => void;
-}) => {
-  const { toast } = useToast();
-  const [isOpen, setIsOpen] = useState(false);
-  const [decision, setDecision] = useState<"approved" | "rejected" | "">("");
-  const [reason, setReason] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const manualReviewMutation = useConvexMutation(
-    api.videos.manualReviewVideoDecision,
-  );
-
-  // Auto-set decision to "rejected" for already approved videos since that's the only option
-  useEffect(() => {
-    if (video.status === "approved" && decision === "") {
-      setDecision("rejected");
-    }
-  }, [video.status, decision]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!decision) {
-      toast({
-        title: "Decision required",
-        description: "Please select approve or reject",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (decision === "rejected" && !reason.trim()) {
-      toast({
-        title: "Rejection reason required",
-        description: "Please provide a reason for rejection",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      await manualReviewMutation({
-        videoId: video._id,
-        decision: decision as "approved" | "rejected",
-        reason: reason.trim() || undefined,
-      });
-
-      toast({
-        title: `Video ${decision}`,
-        description:
-          video.status === "ai_reviewing"
-            ? `AI review overridden - video has been ${decision}`
-            : `The video has been ${decision}`,
-      });
-
-      setIsOpen(false);
-      setDecision("");
-      setReason("");
-      onReviewCompleted?.();
-    } catch (error) {
-      console.error("Error making manual review decision:", error);
-      toast({
-        title: "Error submitting decision",
-        description:
-          error instanceof Error ? error.message : "An error occurred",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          {video.status === "ai_reviewing"
-            ? "Override AI"
-            : video.status === "approved"
-              ? "Override Approval"
-              : "Review"}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[80vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>
-            {video.status === "ai_reviewing"
-              ? "Override AI Review"
-              : video.status === "approved"
-                ? "Override Video Approval"
-                : "Manual Video Review"}
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto space-y-4">
-          {/* Show different content based on video status */}
-          {video.status === "ai_reviewing" && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 dark:bg-blue-900/20 dark:border-blue-800">
-              <h4 className="font-medium text-primary mb-2">
-                AI Review in Progress
-              </h4>
-              <p className="text-sm text-primary/80">
-                This video is currently being reviewed by AI. You can override
-                the AI review and make a decision now.
-              </p>
-            </div>
-          )}
-
-          {video.status === "approved" && (
-            <div className="bg-green-50 border border-green-200 rounded-lg p-4 dark:bg-green-900/20 dark:border-green-800">
-              <h4 className="font-medium text-primary mb-2">
-                Video Currently Approved
-              </h4>
-              <p className="text-sm text-primary/80">
-                This video was approved by AI. You can reject it if you disagree
-                with the approval.
-              </p>
-            </div>
-          )}
-
-          {/* Show contest reason and original rejection for contested videos */}
-          {video.contestReason && (
-            <div className="bg-secondary border border-border rounded-lg p-4">
-              <h4 className="font-medium text-primary mb-2">
-                Creator's Contest Reason:
-              </h4>
-              <p className="text-sm text-primary/80">{video.contestReason}</p>
-            </div>
-          )}
-
-          {video.rejectionReason && (
-            <div className="bg-secondary border border-border rounded-lg p-4">
-              <h4 className="font-medium text-primary mb-2">
-                Original AI Rejection:
-              </h4>
-              <p className="text-sm text-primary/80">{video.rejectionReason}</p>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-primary">
-                Decision
-              </label>
-              <div className="flex gap-2 mt-2">
-                {video.status !== "approved" && (
-                  <Button
-                    type="button"
-                    variant={decision === "approved" ? "default" : "outline"}
-                    onClick={() => setDecision("approved")}
-                    className="flex-1"
-                  >
-                    Approve
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant={decision === "rejected" ? "destructive" : "outline"}
-                  onClick={() => setDecision("rejected")}
-                  className={video.status === "approved" ? "w-full" : "flex-1"}
-                >
-                  Reject
-                </Button>
-              </div>
-            </div>
-
-            {decision === "rejected" && (
-              <div>
-                <label
-                  htmlFor="reason"
-                  className="text-sm font-medium text-primary"
-                >
-                  Rejection Reason
-                </label>
-                <Textarea
-                  id="reason"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Explain why this video doesn't meet the requirements..."
-                  className="mt-1"
-                  rows={4}
-                />
-              </div>
-            )}
-
-            {decision === "approved" && (
-              <div>
-                <label
-                  htmlFor="approvalNote"
-                  className="text-sm font-medium text-primary"
-                >
-                  Approval Note (Optional)
-                </label>
-                <Textarea
-                  id="approvalNote"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Add any additional comments..."
-                  className="mt-1"
-                  rows={3}
-                />
-              </div>
-            )}
-
-            <DialogFooter className="pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsOpen(false)}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={
-                  !decision ||
-                  (decision === "rejected" && !reason.trim()) ||
-                  isSubmitting
-                }
-              >
-                {isSubmitting
-                  ? "Submitting..."
-                  : video.status === "ai_reviewing"
-                    ? `Override AI & ${decision === "approved" ? "Approve" : "Reject"}`
-                    : video.status === "approved"
-                      ? `Override Approval & ${decision === "approved" ? "Keep Approved" : "Reject"}`
-                      : `${decision === "approved" ? "Approve" : "Reject"} Video`}
-              </Button>
-            </DialogFooter>
-          </form>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-};
 
 // Define the contract status type
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
@@ -593,18 +57,17 @@ export default function AppDashboard({
   const { toast } = useToast();
 
   // State for contract status filter
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([
-    "active",
-  ]);
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   // State for video status filter (for challenge campaigns)
-  const [selectedVideoStatuses, setSelectedVideoStatuses] = useState<string[]>([
-    "approved",
-    "needs_manual_review",
-  ]);
+  const [selectedVideoStatuses, setSelectedVideoStatuses] = useState<string[]>(
+    [],
+  );
   const [hasInitialized, setHasInitialized] = useState(false);
   const [downloadingVideos, setDownloadingVideos] = useState<Set<string>>(
     new Set(),
   );
+  // State for current tab
+  const [currentTab, setCurrentTab] = useState("posts");
 
   const { data: dashboardData, isLoading } = useQuery(
     convexQuery(api.dashboard.getAppFoundersDashboard, {
@@ -634,13 +97,48 @@ export default function AppDashboard({
     ),
   );
 
-  // Initialize selectedStatuses with ["active"] when data loads (only once)
+  // Initialize selectedStatuses intelligently when data loads (only once)
   useEffect(() => {
     if (allStatuses.length > 0 && !hasInitialized) {
-      // Keep the default ["active"] selection
+      // Check if our default "active" status exists in the data
+      if (allStatuses.includes("active")) {
+        // Keep the default ["active"] selection
+        setSelectedStatuses(["active"]);
+      } else if (allStatuses.length === 1) {
+        // If there's only one status available, default to that
+        setSelectedStatuses([allStatuses[0]]);
+      } else {
+        // If multiple statuses but no "active", select all to show something
+        setSelectedStatuses([...allStatuses]);
+      }
       setHasInitialized(true);
     }
   }, [allStatuses.length, hasInitialized]);
+
+  // Initialize video status filters intelligently for challenge campaigns
+  useEffect(() => {
+    if (
+      dashboardData?.campaign?.type === "challenge" &&
+      allVideoStatuses.length > 0
+    ) {
+      // Check if our default statuses exist in the data
+      const defaultVideoStatuses = ["approved", "needs_manual_review"];
+      const availableDefaults = defaultVideoStatuses.filter((status) =>
+        allVideoStatuses.includes(status as VideoStatus),
+      );
+
+      if (availableDefaults.length > 0) {
+        // Use the available default statuses
+        setSelectedVideoStatuses(availableDefaults);
+      } else if (allVideoStatuses.length === 1) {
+        // If there's only one status available, default to that
+        setSelectedVideoStatuses([allVideoStatuses[0]]);
+      } else {
+        // If multiple statuses but none match defaults, select all to show something
+        setSelectedVideoStatuses([...allVideoStatuses]);
+      }
+    }
+  }, [dashboardData?.campaign?.type, allVideoStatuses.length]);
 
   // Filter creators and videos based on selected contract statuses
   const filteredCreatorsAndContracts =
@@ -895,7 +393,11 @@ export default function AppDashboard({
           <MedianPerformanceCard videos={filteredVideos} />
         </div>
 
-        <Tabs defaultValue="posts" className="w-full">
+        <Tabs
+          value={currentTab}
+          onValueChange={setCurrentTab}
+          className="w-full"
+        >
           <div className="flex items-center justify-between">
             <TabsList>
               <TabsTrigger value="posts">Posts</TabsTrigger>
@@ -903,90 +405,28 @@ export default function AppDashboard({
               <TabsTrigger value="analytics">Analytics</TabsTrigger>
             </TabsList>
 
-            <div className="flex items-center gap-2">
-              {/* Contract Status Filter */}
-              {allStatuses.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm">
-                      <Filter className="h-4 w-4 mr-2" />
-                      Contract ({selectedStatuses.length}/{allStatuses.length})
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-64">
-                    <DropdownMenuLabel>
-                      Filter by Contract Status
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-
-                    <div className="flex items-center justify-between px-2 py-1">
-                      <Button
-                        onClick={handleSelectAll}
-                        variant="ghost"
-                        size="sm"
-                        className="text-xs h-6 px-2"
-                      >
-                        All
-                      </Button>
-                      <Button
-                        onClick={handleSelectNone}
-                        variant="ghost"
-                        size="sm"
-                        className="text-xs h-6 px-2"
-                      >
-                        None
-                      </Button>
-                    </div>
-
-                    <DropdownMenuSeparator />
-
-                    {allStatuses.map((status) => (
-                      <DropdownMenuCheckboxItem
-                        key={status}
-                        checked={selectedStatuses.includes(status)}
-                        onCheckedChange={(checked) =>
-                          handleStatusToggle(status, checked)
-                        }
-                      >
-                        <div className="flex items-center space-x-2">
-                          <StatusBadge status={status} />
-                          <span className="sr-only">
-                            {status.replace("_", " ")}
-                          </span>
-                        </div>
-                      </DropdownMenuCheckboxItem>
-                    ))}
-
-                    <DropdownMenuSeparator />
-
-                    <div className="px-2 py-1 text-xs text-muted-foreground">
-                      Showing {filteredCreatorsAndContracts.length} of{" "}
-                      {dashboardData?.allCreators.length || 0} creators
-                    </div>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-
-              {/* Video Status Filter (for challenge campaigns) */}
-              {dashboardData?.campaign?.type === "challenge" &&
-                allVideoStatuses.length > 0 && (
+            {/* Only show filters on posts and creators tabs */}
+            {currentTab !== "analytics" && (
+              <div className="flex items-center gap-2">
+                {/* Contract Status Filter */}
+                {allStatuses.length > 0 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="sm">
                         <Filter className="h-4 w-4 mr-2" />
-                        Video ({selectedVideoStatuses.length}/
-                        {allVideoStatuses.length})
+                        Contract ({selectedStatuses.length}/{allStatuses.length}
+                        )
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-64">
                       <DropdownMenuLabel>
-                        Filter by Video Status
+                        Filter by Contract Status
                       </DropdownMenuLabel>
                       <DropdownMenuSeparator />
 
                       <div className="flex items-center justify-between px-2 py-1">
                         <Button
-                          onClick={handleSelectAllVideoStatuses}
+                          onClick={handleSelectAll}
                           variant="ghost"
                           size="sm"
                           className="text-xs h-6 px-2"
@@ -994,7 +434,7 @@ export default function AppDashboard({
                           All
                         </Button>
                         <Button
-                          onClick={handleSelectNoneVideoStatuses}
+                          onClick={handleSelectNone}
                           variant="ghost"
                           size="sm"
                           className="text-xs h-6 px-2"
@@ -1005,12 +445,12 @@ export default function AppDashboard({
 
                       <DropdownMenuSeparator />
 
-                      {allVideoStatuses.map((status) => (
+                      {allStatuses.map((status) => (
                         <DropdownMenuCheckboxItem
                           key={status}
-                          checked={selectedVideoStatuses.includes(status)}
+                          checked={selectedStatuses.includes(status)}
                           onCheckedChange={(checked) =>
-                            handleVideoStatusToggle(status, checked)
+                            handleStatusToggle(status, checked)
                           }
                         >
                           <div className="flex items-center space-x-2">
@@ -1025,13 +465,79 @@ export default function AppDashboard({
                       <DropdownMenuSeparator />
 
                       <div className="px-2 py-1 text-xs text-muted-foreground">
-                        Showing {filteredVideos.length} of{" "}
-                        {dashboardData?.publishedVideos.length || 0} videos
+                        Showing {filteredCreatorsAndContracts.length} of{" "}
+                        {dashboardData?.allCreators.length || 0} creators
                       </div>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
-            </div>
+
+                {/* Video Status Filter (for challenge campaigns) */}
+                {dashboardData?.campaign?.type === "challenge" &&
+                  allVideoStatuses.length > 0 && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          <Filter className="h-4 w-4 mr-2" />
+                          Video ({selectedVideoStatuses.length}/
+                          {allVideoStatuses.length})
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-64">
+                        <DropdownMenuLabel>
+                          Filter by Video Status
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+
+                        <div className="flex items-center justify-between px-2 py-1">
+                          <Button
+                            onClick={handleSelectAllVideoStatuses}
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs h-6 px-2"
+                          >
+                            All
+                          </Button>
+                          <Button
+                            onClick={handleSelectNoneVideoStatuses}
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs h-6 px-2"
+                          >
+                            None
+                          </Button>
+                        </div>
+
+                        <DropdownMenuSeparator />
+
+                        {allVideoStatuses.map((status) => (
+                          <DropdownMenuCheckboxItem
+                            key={status}
+                            checked={selectedVideoStatuses.includes(status)}
+                            onCheckedChange={(checked) =>
+                              handleVideoStatusToggle(status, checked)
+                            }
+                          >
+                            <div className="flex items-center space-x-2">
+                              <StatusBadge status={status} />
+                              <span className="sr-only">
+                                {status.replace("_", " ")}
+                              </span>
+                            </div>
+                          </DropdownMenuCheckboxItem>
+                        ))}
+
+                        <DropdownMenuSeparator />
+
+                        <div className="px-2 py-1 text-xs text-muted-foreground">
+                          Showing {filteredVideos.length} of{" "}
+                          {dashboardData?.publishedVideos.length || 0} videos
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+              </div>
+            )}
           </div>
 
           <TabsContent value="posts" className="mt-4">
