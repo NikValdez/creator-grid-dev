@@ -355,6 +355,66 @@ export default function BillingSettings() {
     connectAccount.details_submitted &&
     connectAccount.charges_enabled;
 
+  // Manual transfer option component to avoid duplication
+  const manualTransferOption = isSpecialCampaign ? (
+    <>
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center">
+          <span className="w-full border-t" />
+        </div>
+        <div className="relative flex justify-center text-xs uppercase">
+          <span className="bg-card px-2 text-muted-foreground">Or</span>
+        </div>
+      </div>
+
+      <Dialog
+        open={showBankDetailsModal}
+        onOpenChange={setShowBankDetailsModal}
+      >
+        <DialogTrigger asChild>
+          <Button variant="outline" className="w-full">
+            I don't see my country
+          </Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Manual Bank Transfer Setup</DialogTitle>
+            <DialogDescription>
+              Setting up manual bank transfers may result in:
+              <br />
+              • Additional verification requirements
+              <br />
+              • Manual processing and potential delays
+              <br />
+              • Back-and-forth communication for payment verification
+              <br />
+              <strong>
+                We highly recommend using Stripe Connect instead for faster,
+                automated payments.
+              </strong>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowBankDetailsModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setShowBankDetailsModal(false);
+                setShowBankDetailsForm(true);
+              }}
+            >
+              Continue Anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  ) : null;
+
   if (isCreator) {
     return (
       <div className="flex flex-col gap-6 w-full">
@@ -432,69 +492,7 @@ export default function BillingSettings() {
                       Set Up Payment Account
                     </Button>
 
-                    {isSpecialCampaign && (
-                      <>
-                        <div className="relative">
-                          <div className="absolute inset-0 flex items-center">
-                            <span className="w-full border-t" />
-                          </div>
-                          <div className="relative flex justify-center text-xs uppercase">
-                            <span className="bg-card px-2 text-muted-foreground">
-                              Or
-                            </span>
-                          </div>
-                        </div>
-
-                        <Dialog
-                          open={showBankDetailsModal}
-                          onOpenChange={setShowBankDetailsModal}
-                        >
-                          <DialogTrigger asChild>
-                            <Button variant="outline" className="w-full">
-                              I don't see my country
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>
-                                Manual Bank Transfer Setup
-                              </DialogTitle>
-                              <DialogDescription>
-                                Setting up manual bank transfers may result in:
-                                <br />
-                                • Additional verification requirements
-                                <br />
-                                • Manual processing and potential delays
-                                <br />
-                                • Back-and-forth communication for payment
-                                verification
-                                <br />
-                                <strong>
-                                  We highly recommend using Stripe Connect
-                                  instead for faster, automated payments.
-                                </strong>
-                              </DialogDescription>
-                            </DialogHeader>
-                            <DialogFooter className="flex-col sm:flex-row gap-2">
-                              <Button
-                                variant="outline"
-                                onClick={() => setShowBankDetailsModal(false)}
-                              >
-                                Cancel
-                              </Button>
-                              <Button
-                                onClick={() => {
-                                  setShowBankDetailsModal(false);
-                                  setShowBankDetailsForm(true);
-                                }}
-                              >
-                                Continue Anyway
-                              </Button>
-                            </DialogFooter>
-                          </DialogContent>
-                        </Dialog>
-                      </>
-                    )}
+                    {manualTransferOption}
                   </div>
                 </div>
               </div>
@@ -552,6 +550,8 @@ export default function BillingSettings() {
                       )}
                       Complete Setup
                     </Button>
+
+                    {manualTransferOption}
                   </div>
                 </div>
               </div>

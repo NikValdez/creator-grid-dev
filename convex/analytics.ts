@@ -291,9 +291,10 @@ export const getCampaignVideoAnalytics = query({
       },
     );
 
-    // Calculate unique creators who have posted videos
+    // Calculate unique creators who have posted videos (including rejected ones)
     const creatorsWithVideos = new Set<string>();
-    for (const { video } of Array.from(videoAnalytics.values())) {
+    for (const video of allVideos) {
+      // Use allVideos instead of videoAnalytics to include rejected videos
       const contract = contracts.find((c) => c._id === video.contractId);
       if (contract) {
         creatorsWithVideos.add(contract.creatorId);

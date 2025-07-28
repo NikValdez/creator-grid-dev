@@ -592,8 +592,21 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             Manage your connected social media accounts
           </p>
         </div>
+        {/* Disclaimer */}
+        {creator?.tiktokHandles?.length ||
+        creator?.instagramHandles?.length ||
+        creator?.youtubeHandles?.length ? (
+          <div className="flex w-full items-center gap-2 rounded-lg bg-blue-500/5 px-6 py-3 border-b border-border">
+            <div className="flex-1">
+              <p className="text-sm text-blue-600 dark:text-blue-400">
+                <strong>Note:</strong> Disconnecting social media accounts will
+                not remove any videos you've already uploaded to CreatorGrid.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
-        <div className="flex w-full flex-col gap-4 p-6 pt-0">
+        <div className="flex w-full flex-col gap-4 p-6 pt-6">
           <SocialPlatformCard
             platform="tiktok"
             platformName="TikTok"
