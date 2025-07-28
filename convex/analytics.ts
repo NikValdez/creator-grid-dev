@@ -266,28 +266,50 @@ export const getCampaignVideoAnalytics = query({
     }
 
     // Calculate growth metrics (24h change) for each platform
-    const result = Array.from(platformData.values()).map((platformStats) => {
-      const historical = platformStats.historicalData;
-      let growth24h = 0;
+    const platformResults = Array.from(platformData.values()).map(
+      (platformStats) => {
+        const historical = platformStats.historicalData;
+        let growth24h = 0;
 
-      if (historical.length >= 2) {
-        const latest = historical[historical.length - 1];
-        const previous = historical[historical.length - 2];
-        if (previous.views > 0) {
-          growth24h = ((latest.views - previous.views) / previous.views) * 100;
+        if (historical.length >= 2) {
+          const latest = historical[historical.length - 1];
+          const previous = historical[historical.length - 2];
+          if (previous.views > 0) {
+            growth24h =
+              ((latest.views - previous.views) / previous.views) * 100;
+          }
         }
+
+        return {
+          ...platformStats,
+          growth24h: Math.round(growth24h * 100) / 100, // Round to 2 decimal places
+          dateRange: {
+            start: sortedDates[0] || null,
+            end: sortedDates[sortedDates.length - 1] || null,
+          },
+        };
+      },
+    );
+
+    // Calculate unique creators who have posted videos
+    const creatorsWithVideos = new Set<string>();
+    for (const { video } of Array.from(videoAnalytics.values())) {
+      const contract = contracts.find((c) => c._id === video.contractId);
+      if (contract) {
+        creatorsWithVideos.add(contract.creatorId);
       }
+    }
 
-      return {
-        ...platformStats,
-        growth24h: Math.round(growth24h * 100) / 100, // Round to 2 decimal places
-        dateRange: {
-          start: sortedDates[0] || null,
-          end: sortedDates[sortedDates.length - 1] || null,
-        },
-      };
-    });
-
-    return result.sort((a, b) => b.currentViews - a.currentViews); // Sort by total views descending
+    // Return both platform data and campaign summary with accurate creator counts
+    return {
+      platforms: platformResults.sort(
+        (a, b) => b.currentViews - a.currentViews,
+      ), // Sort by total views descending
+      campaignSummary: {
+        totalContracts: contracts.length, // Total creators signed up (440 in your case)
+        creatorsWithVideos: creatorsWithVideos.size, // Creators who have posted videos (76 in your case)
+        totalVideos: validVideos.length,
+      },
+    };
   },
 });

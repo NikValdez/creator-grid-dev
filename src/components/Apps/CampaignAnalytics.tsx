@@ -64,19 +64,6 @@ interface HistoricalDataEntry {
   videosWithData: number;
 }
 
-interface VideoData {
-  _id: string;
-  title: string;
-  url: string;
-  views: number;
-  likes: number;
-  comments: number;
-  shares: number;
-  postDate: number;
-  creatorName: string;
-  hasAnalyticsData: boolean;
-}
-
 // Platform colors matching PlatformIcon.tsx
 const PLATFORM_COLORS = {
   youtube: "#ef4444", // red-500
@@ -249,12 +236,12 @@ export default function CampaignAnalytics({
 
   // Process data for charts
   const chartData = useMemo(() => {
-    if (!analyticsData?.length)
+    if (!analyticsData?.platforms?.length)
       return { viewsChart: [], videosChart: [], pieChart: [] };
 
     // Get all unique dates across all platforms
     const allDates = new Set<string>();
-    analyticsData.forEach((platform) => {
+    analyticsData.platforms.forEach((platform) => {
       platform.historicalData.forEach((entry: HistoricalDataEntry) => {
         allDates.add(entry.date);
       });
@@ -266,7 +253,7 @@ export default function CampaignAnalytics({
     const viewsChart = sortedDates.map((date) => {
       const dataPoint: Record<string, string | number> = { date };
 
-      analyticsData.forEach((platform) => {
+      analyticsData.platforms.forEach((platform) => {
         const entry = platform.historicalData.find(
           (h: HistoricalDataEntry) => h.date === date,
         );
@@ -280,7 +267,7 @@ export default function CampaignAnalytics({
     const videosChart = sortedDates.map((date) => {
       const dataPoint: Record<string, string | number> = { date };
 
-      analyticsData.forEach((platform) => {
+      analyticsData.platforms.forEach((platform) => {
         const entry = platform.historicalData.find(
           (h: HistoricalDataEntry) => h.date === date,
         );
@@ -301,7 +288,7 @@ export default function CampaignAnalytics({
     let totalHistoricalViews = 0;
 
     // Calculate total views from latest historical data for each platform
-    analyticsData.forEach((platform) => {
+    analyticsData.platforms.forEach((platform) => {
       const latestData =
         platform.historicalData[platform.historicalData.length - 1];
       const views = latestData ? latestData.views : 0;
@@ -334,29 +321,18 @@ export default function CampaignAnalytics({
     return { viewsChart, videosChart, pieChart };
   }, [analyticsData]);
 
-  // Calculate creator stats
+  // Use campaign summary for accurate creator stats
   const creatorStats = useMemo(() => {
-    if (!analyticsData?.length) {
+    if (!analyticsData?.campaignSummary) {
       return {
         totalCreators: 0,
         creatorsWithVideos: 0,
       };
     }
 
-    // Get unique creator IDs from videos
-    const allCreatorIds = new Set<string>();
-    const creatorsWithVideos = new Set<string>();
-
-    analyticsData.forEach((platform) => {
-      platform.videos.forEach((video: VideoData) => {
-        allCreatorIds.add(video.creatorName);
-        creatorsWithVideos.add(video.creatorName);
-      });
-    });
-
     return {
-      totalCreators: allCreatorIds.size,
-      creatorsWithVideos: creatorsWithVideos.size,
+      totalCreators: analyticsData.campaignSummary.totalContracts,
+      creatorsWithVideos: analyticsData.campaignSummary.creatorsWithVideos,
     };
   }, [analyticsData]);
 
@@ -406,7 +382,7 @@ export default function CampaignAnalytics({
     );
   }
 
-  if (!analyticsData?.length) {
+  if (!analyticsData?.platforms?.length) {
     return (
       <div className="w-full">
         <Card className="p-6 min-h-[300px]">
@@ -476,7 +452,7 @@ export default function CampaignAnalytics({
                   <Tooltip content={<CustomTooltip />} />
                   <Legend />
 
-                  {analyticsData.map((platform) => (
+                  {analyticsData.platforms.map((platform) => (
                     <Line
                       key={platform.platform}
                       type="monotone"
@@ -584,7 +560,7 @@ export default function CampaignAnalytics({
               <Tooltip content={<CustomTooltip />} />
               <Legend />
 
-              {analyticsData.map((platform) => (
+              {analyticsData.platforms.map((platform) => (
                 <Line
                   key={platform.platform}
                   type="monotone"
