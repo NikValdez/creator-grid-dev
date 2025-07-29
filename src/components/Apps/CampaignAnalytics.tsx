@@ -1,4 +1,15 @@
 import {
+  Calendar,
+  Info,
+  LucideIcon,
+  Percent,
+  TrendingDown,
+  TrendingUp,
+  UserPlus,
+  Users,
+  Video,
+} from "lucide-react";
+import {
   CartesianGrid,
   Cell,
   Legend,
@@ -11,21 +22,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  LucideIcon,
-  TrendingDown,
-  TrendingUp,
-  Users,
-  Video,
-} from "lucide-react";
+import { TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider, Tooltip as UITooltip } from "@/components/ui/tooltip";
+import { useMemo, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Id } from "@cvx/_generated/dataModel";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Link } from "@tanstack/react-router";
 import PlatformIcon from "../Generic/PlatformIcon";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { formatNumber } from "@/utils/format";
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 interface CampaignAnalyticsProps {
@@ -79,6 +89,40 @@ const getTikTokColor = () => {
     return isDark ? "#f5f5dc" : "#374151"; // beige for dark mode, dark grey for light mode
   }
   return "#374151"; // default to dark grey
+};
+
+// Custom tooltip for creator signups (doesn't add values together)
+const CreatorSignupsTooltip = ({
+  active,
+  payload,
+  label,
+}: CustomTooltipProps) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 dark:bg-gray-800 dark:border-gray-700">
+        <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+          {new Date(label || "").toLocaleDateString()}
+        </p>
+
+        {/* Individual values without adding them together */}
+        {payload.map((entry: TooltipPayload, index: number) => (
+          <div key={index} className="flex items-center gap-2 text-sm mb-1">
+            <div
+              className="w-3 h-3 rounded-full"
+              style={{ backgroundColor: entry.color }}
+            />
+            <span className="text-gray-600 dark:text-gray-300">
+              {entry.dataKey === "signups" ? "Daily:" : "Total:"}
+            </span>
+            <span className="font-semibold text-gray-900 dark:text-gray-100">
+              {formatNumber(entry.value)}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return null;
 };
 
 // Custom tooltip component
@@ -221,9 +265,51 @@ const StatCard = ({
   );
 };
 
+// Helper functions for leaderboard
+const getRankingColor = (rank: number) => {
+  if (rank === 1) return "text-yellow-600 font-bold";
+  if (rank === 2) return "text-gray-400 font-bold";
+  if (rank === 3) return "text-amber-600 font-bold";
+  return "text-primary/60";
+};
+
+const getRankingEmoji = (rank: number) => {
+  if (rank === 1) return "🥇";
+  if (rank === 2) return "🥈";
+  if (rank === 3) return "🥉";
+  return `#${rank}`;
+};
+
 export default function CampaignAnalytics({
   campaignId,
 }: CampaignAnalyticsProps) {
+  // Date filter state
+  const [dateFilter, setDateFilter] = useState<{
+    startDate: string;
+    endDate: string;
+  }>({
+    startDate: "",
+    endDate: "",
+  });
+
+  // Convert date filter to timestamps for the query
+  const dateRange = useMemo(() => {
+    if (!dateFilter.startDate || !dateFilter.endDate) {
+      return undefined;
+    }
+
+    const startDate = new Date(dateFilter.startDate);
+    startDate.setHours(0, 0, 0, 0);
+
+    const endDate = new Date(dateFilter.endDate);
+    endDate.setHours(23, 59, 59, 999);
+
+    return {
+      startDate: startDate.getTime(),
+      endDate: endDate.getTime(),
+    };
+  }, [dateFilter]);
+
   const {
     data: analyticsData,
     isLoading,
@@ -231,6 +317,23 @@ export default function CampaignAnalytics({
   } = useQuery(
     convexQuery(api.analytics.getCampaignVideoAnalytics, {
       campaignId,
+      dateRange,
+    }),
+  );
+
+  // Get leaderboard data for the campaign
+  const { data: leaderboardData, isLoading: isLeaderboardLoading } = useQuery(
+    convexQuery(api.analytics.getCampaignLeaderboard, {
+      campaignId,
+      limit: 20, // Top 20 creators
+    }),
+  );
+
+  // Get top videos data for the campaign
+  const { data: topVideosData, isLoading: isTopVideosLoading } = useQuery(
+    convexQuery(api.analytics.getCampaignTopVideos, {
+      campaignId,
+      limit: 5, // Top 5 videos
     }),
   );
 
@@ -327,12 +430,23 @@ export default function CampaignAnalytics({
       return {
         totalCreators: 0,
         creatorsWithVideos: 0,
+        activePercentage: 0,
       };
     }
+
+    const activePercentage =
+      analyticsData.campaignSummary.totalContracts > 0
+        ? Math.round(
+            (analyticsData.campaignSummary.creatorsWithVideos /
+              analyticsData.campaignSummary.totalContracts) *
+              100,
+          )
+        : 0;
 
     return {
       totalCreators: analyticsData.campaignSummary.totalContracts,
       creatorsWithVideos: analyticsData.campaignSummary.creatorsWithVideos,
+      activePercentage,
     };
   }, [analyticsData]);
 
@@ -382,60 +496,377 @@ export default function CampaignAnalytics({
     );
   }
 
-  if (!analyticsData?.platforms?.length) {
-    return (
-      <div className="w-full">
-        <Card className="p-6 min-h-[300px]">
-          <div className="text-center py-12">
-            <Video className="h-12 w-12 text-primary/40 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-primary mb-2">
-              No Analytics Data
-            </h3>
-            <p className="text-sm text-primary/60">
-              No videos have been posted yet or analytics data is still being
-              collected
-            </p>
-          </div>
-        </Card>
-      </div>
-    );
-  }
+  // Check each data source independently
+  const hasVideoAnalytics = (analyticsData?.platforms?.length ?? 0) > 0;
+  const hasCreatorSignups = (analyticsData?.creatorSignups?.length ?? 0) > 0;
+  const hasVideoBreakdown =
+    analyticsData?.videoBreakdown &&
+    (analyticsData.videoBreakdown.all?.count ?? 0) > 0;
 
   return (
-    <div className="w-full space-y-6">
-      {/* Creator Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <StatCard
-          title="Total Creators"
-          value={creatorStats.totalCreators}
-          icon={Users}
-          subtitle="signed up to campaign"
-        />
-        <StatCard
-          title="Active Creators"
-          value={creatorStats.creatorsWithVideos}
-          icon={Video}
-          subtitle="with at least 1 video posted"
-        />
-      </div>
+    <TooltipProvider>
+      <div className="w-full space-y-6">
+        {/* Creator Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <StatCard
+            title="Total Creators"
+            value={creatorStats.totalCreators}
+            icon={Users}
+            subtitle="signed up to campaign"
+          />
+          <StatCard
+            title="Active Creators"
+            value={creatorStats.creatorsWithVideos}
+            icon={Video}
+            subtitle="with at least 1 video posted"
+          />
+          <StatCard
+            title="Active Rate"
+            value={creatorStats.activePercentage}
+            icon={Percent}
+            subtitle="% of creators are active"
+          />
+        </div>
 
-      {/* Main Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Total Views Over Time - Takes 2 columns */}
-        <div className="lg:col-span-2">
-          <Card className="p-6 min-h-[500px] h-full">
-            <div className="mb-6">
-              <h3 className="text-lg font-semibold text-primary mb-2">
-                Total Views Over Time
+        {/* Date Filter Controls - Always show unless loading */}
+        {!isLoading && (
+          <Card className="p-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
+            <div className="flex flex-col space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-full bg-blue-100 dark:bg-blue-900/50">
+                  <Calendar className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-blue-900 dark:text-blue-100">
+                    Date Range Filter
+                  </h3>
+                  <p className="text-sm text-blue-600 dark:text-blue-300">
+                    Filter analytics data by specific date range
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-center">
+                <div className="flex flex-col sm:flex-row gap-4 flex-1">
+                  <div className="flex flex-col gap-2 min-w-[140px]">
+                    <Label
+                      htmlFor="start-date"
+                      className="text-sm font-medium text-blue-700 dark:text-blue-300"
+                    >
+                      Start Date
+                    </Label>
+                    <Input
+                      id="start-date"
+                      type="date"
+                      value={dateFilter.startDate}
+                      onChange={(e) =>
+                        setDateFilter((prev) => ({
+                          ...prev,
+                          startDate: e.target.value,
+                        }))
+                      }
+                      className="border-blue-200 dark:border-blue-700 focus:border-blue-500 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2 min-w-[140px]">
+                    <Label
+                      htmlFor="end-date"
+                      className="text-sm font-medium text-blue-700 dark:text-blue-300"
+                    >
+                      End Date
+                    </Label>
+                    <Input
+                      id="end-date"
+                      type="date"
+                      value={dateFilter.endDate}
+                      onChange={(e) =>
+                        setDateFilter((prev) => ({
+                          ...prev,
+                          endDate: e.target.value,
+                        }))
+                      }
+                      className="border-blue-200 dark:border-blue-700 focus:border-blue-500 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => setDateFilter({ startDate: "", endDate: "" })}
+                  className="sm:self-end border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 dark:border-blue-700 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                >
+                  Clear Filter
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* Video Analytics Charts */}
+        {hasVideoAnalytics ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Total Views Over Time - Takes 2 columns */}
+            <div className="lg:col-span-2">
+              <Card className="p-6 min-h-[500px] h-full">
+                <div className="mb-6">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-lg font-semibold text-primary">
+                      Total Views Over Time
+                    </h3>
+                    <UITooltip>
+                      <TooltipTrigger>
+                        <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p className="max-w-xs">
+                          Shows videos that have analytics data recorded within
+                          the selected date range, regardless of when videos
+                          were originally posted.
+                        </p>
+                      </TooltipContent>
+                    </UITooltip>
+                  </div>
+                  <p className="text-sm text-primary/60">
+                    Track views across different platforms
+                  </p>
+                </div>
+
+                <div className="h-96">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData.viewsChart}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        className="opacity-30"
+                      />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 12 }}
+                        tickFormatter={(value) => {
+                          const date = new Date(value);
+                          return `${date.getMonth() + 1}/${date.getDate()}`;
+                        }}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 12 }}
+                        tickFormatter={(value) => formatNumber(value)}
+                      />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Legend />
+
+                      {analyticsData?.platforms?.map((platform) => (
+                        <Line
+                          key={platform.platform}
+                          type="monotone"
+                          dataKey={platform.platform}
+                          stroke={
+                            platform.platform === "tiktok"
+                              ? getTikTokColor()
+                              : PLATFORM_COLORS[
+                                  platform.platform as keyof typeof PLATFORM_COLORS
+                                ] || PLATFORM_COLORS.unknown
+                          }
+                          strokeWidth={3}
+                          dot={{ r: 4 }}
+                          activeDot={{ r: 6 }}
+                          name={platform.platform.toUpperCase()}
+                        />
+                      ))}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+            </div>
+
+            {/* Views Distribution Pie Chart */}
+            <Card className="p-6 min-h-[500px] h-full">
+              <div className="mb-6">
+                <div className="flex items-center gap-2 mb-2">
+                  <h3 className="text-lg font-semibold text-primary">
+                    Views by Platform
+                  </h3>
+                  <UITooltip>
+                    <TooltipTrigger>
+                      <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p className="max-w-xs">
+                        Shows distribution of views for videos that have
+                        analytics data recorded within the selected date range.
+                      </p>
+                    </TooltipContent>
+                  </UITooltip>
+                </div>
+                <p className="text-sm text-primary/60">
+                  Distribution across platforms
+                </p>
+              </div>
+
+              <div className="h-96">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={chartData.pieChart}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={120}
+                      paddingAngle={2}
+                      dataKey="views"
+                    >
+                      {chartData.pieChart.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<PieTooltip />} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Legend */}
+              <div className="space-y-2 mt-4">
+                {chartData.pieChart.map((entry) => (
+                  <div
+                    key={entry.platform}
+                    className="flex items-center justify-between text-sm"
+                  >
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: entry.color }}
+                      />
+                      <PlatformIcon platform={entry.platform} />
+                      <span className="capitalize">{entry.platform}</span>
+                    </div>
+                    <span className="font-medium">{entry.percentage}%</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        ) : (
+          <Card className="p-6 min-h-[300px]">
+            <div className="text-center py-12">
+              <Video className="h-12 w-12 text-primary/40 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-primary mb-2">
+                No Video Analytics
               </h3>
               <p className="text-sm text-primary/60">
-                Track views across different platforms
+                {dateFilter.startDate || dateFilter.endDate
+                  ? "No video data for selected date range"
+                  : "No video analytics data available yet"}
+              </p>
+            </div>
+          </Card>
+        )}
+
+        {/* Creator Sign-ups Over Time */}
+        {hasCreatorSignups ? (
+          <Card className="p-6 min-h-[500px]">
+            <div className="mb-6">
+              <div className="flex items-center gap-2 mb-2">
+                <UserPlus className="h-5 w-5 text-primary/70" />
+                <h3 className="text-lg font-semibold text-primary">
+                  Creator Sign-ups Over Time
+                </h3>
+                <UITooltip>
+                  <TooltipTrigger>
+                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="max-w-xs">
+                      Shows creators who signed up (joined the campaign) within
+                      the selected date range.
+                    </p>
+                  </TooltipContent>
+                </UITooltip>
+              </div>
+              <p className="text-sm text-primary/60">
+                Track creator registration activity for marketing insights
               </p>
             </div>
 
             <div className="h-96">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData.viewsChart}>
+                <LineChart data={analyticsData?.creatorSignups}>
+                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 12 }}
+                    tickFormatter={(value) => {
+                      const date = new Date(value);
+                      return `${date.getMonth() + 1}/${date.getDate()}`;
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 12 }}
+                    tickFormatter={(value) => formatNumber(value)}
+                  />
+                  <Tooltip content={<CreatorSignupsTooltip />} />
+                  <Legend />
+
+                  <Line
+                    type="monotone"
+                    dataKey="signups"
+                    stroke="#3b82f6"
+                    strokeWidth={3}
+                    dot={{ r: 4 }}
+                    activeDot={{ r: 6 }}
+                    name="DAILY SIGN-UPS"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="cumulativeSignups"
+                    stroke="#10b981"
+                    strokeWidth={3}
+                    dot={{ r: 4 }}
+                    activeDot={{ r: 6 }}
+                    name="TOTAL SIGN-UPS"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        ) : dateFilter.startDate || dateFilter.endDate ? (
+          <Card className="p-6 min-h-[300px]">
+            <div className="text-center py-12">
+              <UserPlus className="h-12 w-12 text-primary/40 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-primary mb-2">
+                No Creator Sign-ups
+              </h3>
+              <p className="text-sm text-primary/60">
+                No creator registrations found for selected date range
+              </p>
+            </div>
+          </Card>
+        ) : null}
+
+        {/* Videos Posted Over Time */}
+        {hasVideoAnalytics && (
+          <Card className="p-6 min-h-[500px]">
+            <div className="mb-6">
+              <div className="flex items-center gap-2 mb-2">
+                <h3 className="text-lg font-semibold text-primary">
+                  Videos Posted Over Time
+                </h3>
+                <UITooltip>
+                  <TooltipTrigger>
+                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="max-w-xs">
+                      Shows video publishing activity for videos that have
+                      analytics data recorded within the selected date range.
+                    </p>
+                  </TooltipContent>
+                </UITooltip>
+              </div>
+              <p className="text-sm text-primary/60">
+                Track video publishing activity across platforms
+              </p>
+            </div>
+
+            <div className="h-96">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData.videosChart}>
                   <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
                   <XAxis
                     dataKey="date"
@@ -452,7 +883,7 @@ export default function CampaignAnalytics({
                   <Tooltip content={<CustomTooltip />} />
                   <Legend />
 
-                  {analyticsData.platforms.map((platform) => (
+                  {analyticsData?.platforms?.map((platform) => (
                     <Line
                       key={platform.platform}
                       type="monotone"
@@ -474,114 +905,320 @@ export default function CampaignAnalytics({
               </ResponsiveContainer>
             </div>
           </Card>
-        </div>
+        )}
 
-        {/* Views Distribution Pie Chart */}
-        <Card className="p-6 min-h-[500px] h-full">
-          <div className="mb-6">
-            <h3 className="text-lg font-semibold text-primary mb-2">
-              Views by Platform
-            </h3>
-            <p className="text-sm text-primary/60">
-              Distribution across platforms
-            </p>
-          </div>
-
-          <div className="h-96">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={chartData.pieChart}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={120}
-                  paddingAngle={2}
-                  dataKey="views"
-                >
-                  {chartData.pieChart.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip content={<PieTooltip />} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          {/* Legend */}
-          <div className="space-y-2 mt-4">
-            {chartData.pieChart.map((entry) => (
-              <div
-                key={entry.platform}
-                className="flex items-center justify-between text-sm"
-              >
-                <div className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-full"
-                    style={{ backgroundColor: entry.color }}
-                  />
-                  <PlatformIcon platform={entry.platform} />
-                  <span className="capitalize">{entry.platform}</span>
-                </div>
-                <span className="font-medium">{entry.percentage}%</span>
+        {/* Video Breakdown Table */}
+        {hasVideoBreakdown ? (
+          <Card className="p-6">
+            <div className="mb-6">
+              <div className="flex items-center gap-2 mb-2">
+                <h3 className="text-lg font-semibold text-primary">
+                  Video Submission Breakdown
+                </h3>
+                <UITooltip>
+                  <TooltipTrigger>
+                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="max-w-xs">
+                      Shows videos that were actually posted/submitted within
+                      the selected date range, regardless of when analytics data
+                      was recorded.
+                    </p>
+                  </TooltipContent>
+                </UITooltip>
               </div>
-            ))}
-          </div>
-        </Card>
-      </div>
+              <p className="text-sm text-primary/60">
+                Overview of all video submissions by status
+              </p>
+            </div>
 
-      {/* Videos Posted Over Time */}
-      <Card className="p-6 min-h-[500px]">
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold text-primary mb-2">
-            Videos Posted Over Time
-          </h3>
-          <p className="text-sm text-primary/60">
-            Track video publishing activity across platforms
-          </p>
-        </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                    <th className="text-left py-3 px-4 font-semibold text-primary">
+                      Status
+                    </th>
+                    <th className="text-right py-3 px-4 font-semibold text-primary">
+                      Count
+                    </th>
+                    <th className="text-right py-3 px-4 font-semibold text-primary">
+                      % of Total
+                    </th>
+                    <th className="text-right py-3 px-4 font-semibold text-primary">
+                      Total Views
+                    </th>
+                    <th className="text-right py-3 px-4 font-semibold text-primary">
+                      Median Views/Video
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    {
+                      key: "all",
+                      label: "All Videos",
+                      bgColor: "bg-gray-50 dark:bg-gray-800",
+                    },
+                    {
+                      key: "approved",
+                      label: "Approved",
+                      bgColor: "bg-green-50 dark:bg-green-900/20",
+                    },
+                    {
+                      key: "rejected",
+                      label: "Rejected",
+                      bgColor: "bg-red-50 dark:bg-red-900/20",
+                    },
+                    {
+                      key: "pending",
+                      label: "Pending Review",
+                      bgColor: "bg-yellow-50 dark:bg-yellow-900/20",
+                    },
+                  ].map(({ key, label, bgColor }) => {
+                    const data =
+                      analyticsData?.videoBreakdown?.[
+                        key as keyof typeof analyticsData.videoBreakdown
+                      ];
+                    return (
+                      <tr
+                        key={key}
+                        className={`border-b border-gray-100 dark:border-gray-700 ${bgColor}`}
+                      >
+                        <td className="py-3 px-4 font-medium text-primary">
+                          {label}
+                        </td>
+                        <td className="py-3 px-4 text-right text-primary">
+                          {formatNumber(data?.count || 0)}
+                        </td>
+                        <td className="py-3 px-4 text-right text-primary">
+                          {data?.percentage || 0}%
+                        </td>
+                        <td className="py-3 px-4 text-right text-primary">
+                          {formatNumber(data?.totalViews || 0)}
+                        </td>
+                        <td className="py-3 px-4 text-right text-primary">
+                          {formatNumber(data?.medianViews || 0)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ) : dateFilter.startDate || dateFilter.endDate ? (
+          <Card className="p-6 min-h-[300px]">
+            <div className="text-center py-12">
+              <Video className="h-12 w-12 text-primary/40 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-primary mb-2">
+                No Video Submissions
+              </h3>
+              <p className="text-sm text-primary/60">
+                No video submissions found for selected date range
+              </p>
+            </div>
+          </Card>
+        ) : null}
 
-        <div className="h-96">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData.videosChart}>
-              <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 12 }}
-                tickFormatter={(value) => {
-                  const date = new Date(value);
-                  return `${date.getMonth() + 1}/${date.getDate()}`;
-                }}
-              />
-              <YAxis
-                tick={{ fontSize: 12 }}
-                tickFormatter={(value) => formatNumber(value)}
-              />
-              <Tooltip content={<CustomTooltip />} />
-              <Legend />
+        {/* Top Videos (Approved) */}
+        {isTopVideosLoading ? (
+          <Card className="p-6 min-h-[300px]">
+            <div className="h-48 bg-gray-100 rounded animate-pulse flex items-center justify-center">
+              <div className="text-primary/60">Loading top videos...</div>
+            </div>
+          </Card>
+        ) : topVideosData?.videos && topVideosData.videos.length > 0 ? (
+          <Card className="p-6">
+            <div className="mb-6">
+              <div className="flex items-center gap-2 mb-2">
+                <Video className="h-5 w-5 text-primary/70" />
+                <h3 className="text-lg font-semibold text-primary">
+                  Top Videos (Approved)
+                </h3>
+                <UITooltip>
+                  <TooltipTrigger>
+                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="max-w-xs">
+                      Shows the best performing approved videos ranked by total
+                      views, with median performance comparison.
+                    </p>
+                  </TooltipContent>
+                </UITooltip>
+              </div>
+              <p className="text-sm text-primary/60">
+                Highest performing videos in the campaign
+              </p>
+            </div>
 
-              {analyticsData.platforms.map((platform) => (
-                <Line
-                  key={platform.platform}
-                  type="monotone"
-                  dataKey={platform.platform}
-                  stroke={
-                    platform.platform === "tiktok"
-                      ? getTikTokColor()
-                      : PLATFORM_COLORS[
-                          platform.platform as keyof typeof PLATFORM_COLORS
-                        ] || PLATFORM_COLORS.unknown
-                  }
-                  strokeWidth={3}
-                  dot={{ r: 4 }}
-                  activeDot={{ r: 6 }}
-                  name={platform.platform.toUpperCase()}
-                />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+              {topVideosData.videos.map((video) => (
+                <div
+                  key={video.videoId}
+                  className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 space-y-3"
+                >
+                  <div className="space-y-1">
+                    <div className="text-lg font-bold text-primary">
+                      #{video.rank} Video = {formatNumber(video.views)} views
+                    </div>
+                    <div className="text-sm font-semibold text-primary/70">
+                      {video.medianMultiplier}x Median
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-sm text-primary/60">
+                      by{" "}
+                      <Link
+                        to="/creators/$creatorId"
+                        params={{ creatorId: video.creatorId }}
+                        className="underline font-medium hover:text-primary"
+                      >
+                        {video.creator.name}
+                      </Link>
+                    </div>
+                    <div className="text-sm text-primary/60">
+                      {video.creator.followers > 0
+                        ? `${formatNumber(video.creator.followers)} followers`
+                        : "Followers: N/A"}
+                    </div>
+                    <div className="text-sm font-medium text-primary/80 capitalize">
+                      {video.platform === "youtube"
+                        ? "YT Short"
+                        : video.platform}
+                    </div>
+                  </div>
+                </div>
               ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
-    </div>
+            </div>
+          </Card>
+        ) : (
+          <Card className="p-6 min-h-[300px]">
+            <div className="text-center py-12">
+              <Video className="h-12 w-12 text-primary/40 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-primary mb-2">
+                No Approved Videos
+              </h3>
+              <p className="text-sm text-primary/60">
+                No approved videos found for this campaign yet.
+              </p>
+            </div>
+          </Card>
+        )}
+
+        {/* Leaderboard */}
+        {isLeaderboardLoading ? (
+          <Card className="p-6 min-h-[500px]">
+            <div className="h-96 bg-gray-100 rounded animate-pulse flex items-center justify-center">
+              <div className="text-primary/60">Loading leaderboard...</div>
+            </div>
+          </Card>
+        ) : leaderboardData && leaderboardData.length > 0 ? (
+          <Card className="p-6 min-h-[500px]">
+            <div className="mb-6">
+              <div className="flex items-center gap-2 mb-2">
+                <h3 className="text-lg font-semibold text-primary">
+                  Top Creators
+                </h3>
+                <UITooltip>
+                  <TooltipTrigger>
+                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="max-w-xs">
+                      Shows the top creators based on their total views and
+                      engagement metrics.
+                    </p>
+                  </TooltipContent>
+                </UITooltip>
+              </div>
+              <p className="text-sm text-primary/60">
+                Overview of the most active creators in the campaign.
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                    <th className="text-left py-3 px-4 font-semibold text-primary">
+                      Rank
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-primary">
+                      Creator
+                    </th>
+                    <th className="text-right py-3 px-4 font-semibold text-primary">
+                      Total Views
+                    </th>
+                    <th className="text-right py-3 px-4 font-semibold text-primary">
+                      Total Likes
+                    </th>
+                    <th className="text-right py-3 px-4 font-semibold text-primary">
+                      Videos
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leaderboardData?.map((creator, index) => (
+                    <tr
+                      key={creator.creatorId}
+                      className="border-b border-gray-100 dark:border-gray-700"
+                    >
+                      <td className="py-3 px-4 text-left text-primary">
+                        <span className={getRankingColor(index + 1)}>
+                          {getRankingEmoji(index + 1)}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-left text-primary">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={creator.avatarUrl}
+                            alt={creator.name}
+                            className="h-8 w-8 rounded-full object-cover"
+                          />
+                          <span className="font-medium">
+                            <Link
+                              to="/creators/$creatorId"
+                              params={{ creatorId: creator.creatorId }}
+                              className="underline hover:text-primary"
+                            >
+                              {creator.name}
+                            </Link>
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right text-primary">
+                        {formatNumber(creator.totalViews)}
+                      </td>
+                      <td className="py-3 px-4 text-right text-primary">
+                        {formatNumber(creator.totalLikes)}
+                      </td>
+                      <td className="py-3 px-4 text-right text-primary">
+                        {formatNumber(creator.totalVideos)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ) : (
+          <Card className="p-6 min-h-[300px]">
+            <div className="text-center py-12">
+              <Users className="h-12 w-12 text-primary/40 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-primary mb-2">
+                No Creators Found
+              </h3>
+              <p className="text-sm text-primary/60">
+                No creators have posted videos in this campaign yet.
+              </p>
+            </div>
+          </Card>
+        )}
+      </div>
+    </TooltipProvider>
   );
 }
