@@ -506,28 +506,6 @@ export default function CampaignAnalytics({
   return (
     <TooltipProvider>
       <div className="w-full space-y-6">
-        {/* Creator Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <StatCard
-            title="Total Creators"
-            value={creatorStats.totalCreators}
-            icon={Users}
-            subtitle="signed up to campaign"
-          />
-          <StatCard
-            title="Active Creators"
-            value={creatorStats.creatorsWithVideos}
-            icon={Video}
-            subtitle="with at least 1 video posted"
-          />
-          <StatCard
-            title="Active Rate"
-            value={creatorStats.activePercentage}
-            icon={Percent}
-            subtitle="% of creators are active"
-          />
-        </div>
-
         {/* Date Filter Controls - Always show unless loading */}
         {!isLoading && (
           <Card className="p-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
@@ -600,6 +578,28 @@ export default function CampaignAnalytics({
             </div>
           </Card>
         )}
+
+        {/* Creator Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <StatCard
+            title="Total Creators"
+            value={creatorStats.totalCreators}
+            icon={Users}
+            subtitle="signed up to campaign"
+          />
+          <StatCard
+            title="Active Creators"
+            value={creatorStats.creatorsWithVideos}
+            icon={Video}
+            subtitle="with at least 1 video posted"
+          />
+          <StatCard
+            title="Active Rate"
+            value={creatorStats.activePercentage}
+            icon={Percent}
+            subtitle="% of creators are active"
+          />
+        </div>
 
         {/* Video Analytics Charts */}
         {hasVideoAnalytics ? (

@@ -529,7 +529,7 @@ export const getCampaignTopVideos = query({
       .collect();
 
     // Get all approved videos for this campaign
-    const allVideos = [];
+    const allVideos: Doc<"contractVideos">[] = [];
     const creatorMap = new Map();
 
     for (const contract of contracts) {
