@@ -296,7 +296,7 @@ export const updateUserBankDetails = mutation({
     firstName: v.string(),
     lastName: v.string(),
     homeAddress: v.string(),
-    iban: v.string(),
+    iban: v.optional(v.string()),
     accountNumber: v.string(),
     bicOrSwift: v.string(),
   },
@@ -311,7 +311,7 @@ export const updateUserBankDetails = mutation({
       firstName: args.firstName, // Keep names unencrypted for display purposes
       lastName: args.lastName,
       homeAddress: encryptSensitiveData(args.homeAddress), // Now encrypted
-      iban: encryptSensitiveData(args.iban),
+      iban: args.iban ? encryptSensitiveData(args.iban) : undefined,
       accountNumber: encryptSensitiveData(args.accountNumber),
       bicOrSwift: encryptSensitiveData(args.bicOrSwift),
     };
@@ -342,7 +342,9 @@ export const getUserBankDetails = query({
       firstName: user.bankDetails.firstName,
       lastName: user.bankDetails.lastName,
       homeAddress: decryptSensitiveData(user.bankDetails.homeAddress), // Now decrypted
-      iban: decryptSensitiveData(user.bankDetails.iban),
+      iban: user.bankDetails.iban
+        ? decryptSensitiveData(user.bankDetails.iban)
+        : undefined,
       accountNumber: decryptSensitiveData(user.bankDetails.accountNumber),
       bicOrSwift: decryptSensitiveData(user.bankDetails.bicOrSwift),
     };
@@ -365,7 +367,9 @@ export const getUserBankDetailsInternal = internalQuery({
       firstName: user.bankDetails.firstName,
       lastName: user.bankDetails.lastName,
       homeAddress: decryptSensitiveData(user.bankDetails.homeAddress),
-      iban: decryptSensitiveData(user.bankDetails.iban),
+      iban: user.bankDetails.iban
+        ? decryptSensitiveData(user.bankDetails.iban)
+        : undefined,
       accountNumber: decryptSensitiveData(user.bankDetails.accountNumber),
       bicOrSwift: decryptSensitiveData(user.bankDetails.bicOrSwift),
     };

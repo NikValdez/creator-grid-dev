@@ -11,7 +11,7 @@ type BankDetails = {
   firstName: string;
   lastName: string;
   homeAddress: string;
-  iban: string;
+  iban?: string;
   accountNumber: string;
   bicOrSwift: string;
 } | null;

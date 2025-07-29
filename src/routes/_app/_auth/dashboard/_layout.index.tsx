@@ -12,6 +12,7 @@ import { z } from "zod";
 
 const dashboardSearchSchema = z.object({
   campaignId: z.string().optional(),
+  create: z.coerce.boolean().optional(),
 });
 
 export const Route = createFileRoute("/_app/_auth/dashboard/_layout/")({
@@ -24,7 +25,7 @@ export default function Dashboard() {
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const navigate = useNavigate();
 
-  const { campaignId: companyDashboardCampaignId } = Route.useSearch();
+  const { campaignId: companyDashboardCampaignId, create } = Route.useSearch();
 
   useEffect(() => {
     if (creatorId && user) {
@@ -35,7 +36,7 @@ export default function Dashboard() {
   }, [user, creatorId]);
 
   return creatorId && contractId ? (
-    <CreatorDashboard user={user} />
+    <CreatorDashboard user={user} showCreate={create} />
   ) : appId ? (
     <CampaignsList
       appId={appId}

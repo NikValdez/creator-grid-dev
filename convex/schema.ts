@@ -38,7 +38,7 @@ export const userFields = {
       firstName: v.string(),
       lastName: v.string(),
       homeAddress: v.string(),
-      iban: v.string(),
+      iban: v.optional(v.string()),
       accountNumber: v.string(),
       bicOrSwift: v.string(),
     }),
@@ -118,6 +118,15 @@ const schema = defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_isPublic", ["isPublic"]),
+
+  creatorHooks: defineTable({
+    creatorId: v.id("creators"),
+    campaignId: v.optional(v.id("campaigns")),
+    scriptContent: v.string(),
+  })
+    .index("by_creator", ["creatorId"])
+    .index("by_campaign", ["campaignId"])
+    .index("by_creator_and_campaign", ["creatorId", "campaignId"]),
 
   creatorAuthTokens: defineTable({
     creatorId: v.id("creators"),

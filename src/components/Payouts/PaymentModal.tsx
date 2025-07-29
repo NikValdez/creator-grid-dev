@@ -40,7 +40,7 @@ export interface PaymentModalData {
     firstName: string;
     lastName: string;
     homeAddress: string;
-    iban: string;
+    iban?: string;
     accountNumber: string;
     bicOrSwift: string;
   } | null;
@@ -488,10 +488,16 @@ export function PaymentModal({
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted-foreground text-xs">IBAN</p>
-                          <p className="font-mono text-sm">
-                            {selectedContract.creatorBankDetails.iban}
-                          </p>
+                          {selectedContract.creatorBankDetails.iban && (
+                            <>
+                              <p className="text-muted-foreground text-xs">
+                                IBAN
+                              </p>
+                              <p className="font-mono text-sm">
+                                {selectedContract.creatorBankDetails.iban}
+                              </p>
+                            </>
+                          )}
                         </div>
                         <div>
                           <p className="text-muted-foreground text-xs">

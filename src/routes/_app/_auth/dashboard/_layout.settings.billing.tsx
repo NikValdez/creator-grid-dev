@@ -200,7 +200,10 @@ export default function BillingSettings() {
   // Populate form when bank details are loaded
   useEffect(() => {
     if (bankDetails) {
-      setBankDetailsForm(bankDetails);
+      setBankDetailsForm({
+        ...bankDetails,
+        iban: bankDetails.iban || "",
+      });
     }
   }, [bankDetails]);
 
@@ -313,7 +316,6 @@ export default function BillingSettings() {
       !bankDetailsForm.firstName.trim() ||
       !bankDetailsForm.lastName.trim() ||
       !bankDetailsForm.homeAddress.trim() ||
-      !bankDetailsForm.iban.trim() ||
       !bankDetailsForm.accountNumber.trim() ||
       !bankDetailsForm.bicOrSwift.trim()
     ) {
@@ -642,7 +644,7 @@ export default function BillingSettings() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="iban">IBAN *</Label>
+                <Label htmlFor="iban">IBAN</Label>
                 <Input
                   id="iban"
                   type="text"
@@ -653,8 +655,7 @@ export default function BillingSettings() {
                       iban: e.target.value,
                     }))
                   }
-                  placeholder="Enter your IBAN"
-                  required
+                  placeholder="Enter your IBAN (optional)"
                 />
               </div>
 
@@ -751,10 +752,12 @@ export default function BillingSettings() {
                 <Label className="text-muted-foreground">Address</Label>
                 <p className="font-medium">{bankDetails.homeAddress}</p>
               </div>
-              <div>
-                <Label className="text-muted-foreground">IBAN</Label>
-                <p className="font-mono">{bankDetails.iban}</p>
-              </div>
+              {bankDetails.iban && (
+                <div>
+                  <Label className="text-muted-foreground">IBAN</Label>
+                  <p className="font-mono">{bankDetails.iban}</p>
+                </div>
+              )}
               <div>
                 <Label className="text-muted-foreground">Account Number</Label>
                 <p className="font-mono">{bankDetails.accountNumber}</p>
