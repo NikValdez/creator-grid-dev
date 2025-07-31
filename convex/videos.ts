@@ -120,6 +120,29 @@ export const addPartnershipVideo = action({
       throw new ConvexError("Campaign not found");
     }
 
+    // If campaign has a prizePool (budget cap), check if budget is exhausted
+    if (campaign.prizePool) {
+      // Get all approved videos for this campaign
+      const allCampaignVideos = await ctx.runQuery(
+        internal.videos.getVideosByCampaignId,
+        {
+          campaignId: partnership.campaignId,
+        },
+      );
+
+      // Calculate total earnings from approved videos
+      const totalEarnings = allCampaignVideos
+        .filter((v) => v.status === "approved")
+        .reduce((sum, v) => sum + (v.earnings || 0), 0);
+
+      // If total earnings have reached or exceeded the budget cap, prevent new videos
+      if (totalEarnings >= campaign.prizePool) {
+        throw new ConvexError(
+          `Campaign budget cap of $${campaign.prizePool.toLocaleString()} has been reached. No new videos can be added to this campaign.`,
+        );
+      }
+    }
+
     const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
       creatorId: partnership.creatorId,
     });
@@ -189,10 +212,10 @@ export const addPartnershipVideo = action({
       title: stats.title,
       postDate: stats.postDate,
       status:
-        campaign.type === "challenge"
-          ? process.env.NODE_ENVIRONMENT === "production"
-            ? "ai_reviewing"
-            : "approved"
+        campaign.type === "challenge" || campaign.manualVideoReviewRequired
+          ? campaign.manualVideoReviewRequired
+            ? "needs_manual_review"
+            : "ai_reviewing"
           : undefined,
       platform: stats.platform,
       views: stats.views,
@@ -251,6 +274,29 @@ export const addPartnershipVideoInternal = internalAction({
 
     if (!campaign) {
       throw new ConvexError("Campaign not found");
+    }
+
+    // If campaign has a prizePool (budget cap), check if budget is exhausted
+    if (campaign.prizePool) {
+      // Get all approved videos for this campaign
+      const allCampaignVideos = await ctx.runQuery(
+        internal.videos.getVideosByCampaignId,
+        {
+          campaignId: partnership.campaignId,
+        },
+      );
+
+      // Calculate total earnings from approved videos
+      const totalEarnings = allCampaignVideos
+        .filter((v) => v.status === "approved")
+        .reduce((sum, v) => sum + (v.earnings || 0), 0);
+
+      // If total earnings have reached or exceeded the budget cap, prevent new videos
+      if (totalEarnings >= campaign.prizePool) {
+        throw new ConvexError(
+          `Campaign budget cap of $${campaign.prizePool.toLocaleString()} has been reached. No new videos can be added to this campaign.`,
+        );
+      }
     }
 
     const creator = await ctx.runQuery(api.creators.getCreatorByCreatorId, {
@@ -489,6 +535,42 @@ export const updateVideoStats = internalAction({
 
     if (!partnership) {
       throw new Error("Partnership not found");
+    }
+
+    // Check if the campaign has a budget cap (prizePool)
+    const campaign = await ctx.runQuery(
+      internal.campaigns.getCampaignInternal,
+      {
+        campaignId: partnership.campaignId,
+      },
+    );
+
+    if (!campaign) {
+      throw new Error("Campaign not found");
+    }
+
+    // If campaign has a prizePool (budget cap), check if budget is exhausted
+    if (campaign.prizePool) {
+      // Get all approved videos for this campaign
+      const allCampaignVideos = await ctx.runQuery(
+        internal.videos.getVideosByCampaignId,
+        {
+          campaignId: partnership.campaignId,
+        },
+      );
+
+      // Calculate total earnings from approved videos
+      const totalEarnings = allCampaignVideos
+        .filter((v) => v.status === "approved")
+        .reduce((sum, v) => sum + (v.earnings || 0), 0);
+
+      // If total earnings have reached or exceeded the budget cap, freeze updates
+      if (totalEarnings >= campaign.prizePool) {
+        console.log(
+          `Campaign budget cap of $${campaign.prizePool} has been reached (total earnings: $${totalEarnings}). Video stats updates are frozen.`,
+        );
+        return;
+      }
     }
 
     const stats = await ctx.runAction(internal.socials.getVideoStats, {

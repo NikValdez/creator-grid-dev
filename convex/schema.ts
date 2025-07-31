@@ -3,8 +3,6 @@ import { defineSchema, defineTable } from "convex/server";
 
 import { authTables } from "@convex-dev/auth/server";
 
-//TODO: add a little badge after applying to an app while the application is pending
-
 export const CURRENCIES = {
   USD: "usd",
   EUR: "eur",
@@ -58,6 +56,8 @@ const schema = defineSchema({
     name: v.string(),
     appId: v.id("apps"),
     status: v.union(v.literal("active"), v.literal("ended")),
+
+    // To be deprecated
     type: v.union(
       v.literal("CiR"),
       v.literal("influencer"),
@@ -65,8 +65,11 @@ const schema = defineSchema({
     ), // CiR = Creator in Residence, Influencer = Influencer campaign, Challenge = Challenge campaign
 
     isPublic: v.boolean(), // if true, the campaign is public and can be seen by all creators & can be applied to by all creators
-
     applicationNotRequired: v.optional(v.boolean()), // if true, creators will automatically get added to the campaign
+
+    manualVideoReviewRequired: v.optional(v.boolean()), // if true, the campaign will require manual review of videos by the founder
+    prizePool: v.optional(v.number()), // budget set by the founder of the campaign
+
     allowedChannels: v.optional(
       v.array(
         v.union(
@@ -89,7 +92,7 @@ const schema = defineSchema({
       ),
     ),
 
-    videos: v.optional(v.array(v.union(v.id("_storage"), v.string()))), // url or storage id of videos
+    videos: v.optional(v.array(v.union(v.id("_storage"), v.string()))), // url or storage id of marketing videos
     urls: v.optional(
       v.array(
         v.object({
@@ -97,15 +100,15 @@ const schema = defineSchema({
           title: v.string(),
         }),
       ),
-    ), // urls of videos
+    ), // urls to other marketing content (e.g. blog posts, social media posts, etc.)
 
-    // legacy fields
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),
     predefinedCpm: v.optional(v.number()), // for challenge campaigns, this is the cpm that will be used for all creators
     budgetFlatFeeMin: v.optional(v.number()),
     budgetFlatFeeMax: v.optional(v.number()),
+
     endDate: v.optional(v.number()),
   })
     .index("by_app", ["appId"])

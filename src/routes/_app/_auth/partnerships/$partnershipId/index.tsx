@@ -1361,7 +1361,8 @@ function PartnershipDetails() {
               <TabsTrigger value="performance">Performance</TabsTrigger>
             )}
             {contract.status !== "pendingApproval" &&
-              contract.campaign.type === "influencer" && (
+              (contract.campaign.type === "influencer" ||
+                contract.campaign.manualVideoReviewRequired) && (
                 <TabsTrigger value="videos">Videos</TabsTrigger>
               )}
           </TabsList>

@@ -150,7 +150,7 @@ export default function CreatorDashboard({
                 />
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-3">
               <p className="text-3xl font-semibold text-primary">
                 {formatCurrency(
                   (dashboardData?.earningsFlatFee ?? 0) +
@@ -158,6 +158,41 @@ export default function CreatorDashboard({
                     (dashboardData?.earningsCPM ?? 0),
                 )}
               </p>
+
+              {/* Budget Progress Bar - only show if campaign has a prizePool */}
+              {dashboardData?.campaign?.prizePool && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-primary/60">Campaign Budget</span>
+                    <span className="text-primary/60">
+                      {formatCurrency(dashboardData.remainingBudget ?? 0)} left
+                    </span>
+                  </div>
+                  <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                    <div
+                      className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          ((dashboardData.totalCampaignEarnings ?? 0) /
+                            dashboardData.campaign.prizePool) *
+                            100,
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-primary/60">
+                    <span>
+                      {formatCurrency(dashboardData.totalCampaignEarnings ?? 0)}{" "}
+                      earned
+                    </span>
+                    <span>
+                      {formatCurrency(dashboardData.campaign.prizePool)} total
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {dashboardData?.videos.some(
                 (video) => video.status === "rejected",
               ) && (

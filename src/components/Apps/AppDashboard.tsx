@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import CampaignAnalytics from "./CampaignAnalytics";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import PlatformIcon from "../Generic/PlatformIcon";
-import StatCard from "../Generic/StatCard";
 import StatusBadge from "../Generic/StatusBadge";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@cvx/_generated/api";
@@ -325,14 +324,76 @@ export default function AppDashboard({
             onClick={() => navigate({ to: "/dashboard/payouts" })}
             className="cursor-pointer transition-all duration-200 hover:scale-105 hover:shadow-md"
           >
-            <StatCard
-              title="Total Cost"
-              value={formatCurrency(
-                dashboardData?.unpaidCreatorContractsToPay ?? 0,
-              )}
-              subtitle={`Pending creator payments ${dashboardData?.campaign?.type === "challenge" ? "(approved videos only)" : ""}`}
-              icon={<DollarSign className="h-5 w-5 text-primary/60" />}
-            />
+            <div className="rounded-lg border border-border bg-card p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-medium text-primary/60">
+                  Total Cost
+                </h3>
+                <DollarSign className="h-5 w-5 text-primary/60" />
+              </div>
+              <div className="space-y-3">
+                <p className="text-3xl font-semibold text-primary">
+                  {formatCurrency(
+                    dashboardData?.unpaidCreatorContractsToPay ?? 0,
+                  )}
+                </p>
+
+                {/* Budget Progress Bar - only show if campaign has a prizePool */}
+                {dashboardData?.campaign?.prizePool && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-primary/60">Budget Used</span>
+                      <span className="text-primary/60">
+                        {formatCurrency(dashboardData.remainingBudget ?? 0)}{" "}
+                        left
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                      <div
+                        className={`h-2 rounded-full transition-all duration-300 ${
+                          (dashboardData.totalCampaignEarnings ?? 0) /
+                            dashboardData.campaign.prizePool >
+                          0.8
+                            ? "bg-red-500"
+                            : (dashboardData.totalCampaignEarnings ?? 0) /
+                                  dashboardData.campaign.prizePool >
+                                0.6
+                              ? "bg-yellow-500"
+                              : "bg-green-500"
+                        }`}
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            ((dashboardData.totalCampaignEarnings ?? 0) /
+                              dashboardData.campaign.prizePool) *
+                              100,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-primary/60">
+                      <span>
+                        {formatCurrency(
+                          dashboardData.totalCampaignEarnings ?? 0,
+                        )}{" "}
+                        spent
+                      </span>
+                      <span>
+                        {formatCurrency(dashboardData.campaign.prizePool)}{" "}
+                        budget
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-xs text-primary/60">
+                  Pending creator payments{" "}
+                  {dashboardData?.campaign?.type === "challenge"
+                    ? "(approved videos only)"
+                    : ""}
+                </p>
+              </div>
+            </div>
           </div>
           {dashboardData?.campaign?.type === "CiR" ||
           dashboardData?.campaign?.type === "challenge" ? (

@@ -1,5 +1,6 @@
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink, Info, Loader2 } from "lucide-react";
 
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,9 @@ import { Slider } from "@/components/ui/slider";
 import StatusBadge from "@/components/Generic/StatusBadge";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
+import { countries } from "countries-list";
 import { createFileRoute } from "@tanstack/react-router";
+import getUnicodeFlagIcon from "country-flag-icons/unicode";
 import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -232,12 +235,37 @@ function PublicCampaignView() {
               </div>
             )}
 
+            {/* Campaign Budget */}
+            {campaign.prizePool && (
+              <div>
+                <h4 className="font-semibold text-primary text-base">
+                  Campaign Budget
+                </h4>
+                <div className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                      Total Budget Cap
+                    </span>
+                    <span className="text-lg font-semibold text-amber-900 dark:text-amber-200">
+                      ${campaign.prizePool.toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+                    Once approved video earnings reach this amount, new posts
+                    will be disabled and views will be frozen.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {(campaign.budgetCpmMin ||
               campaign.budgetCpmMax ||
               campaign.budgetFlatFeeMin ||
               campaign.budgetFlatFeeMax) && (
               <div>
-                <h4 className="font-semibold text-primary text-base">Budget</h4>
+                <h4 className="font-semibold text-primary text-base">
+                  Budget Ranges
+                </h4>
                 <div className="mt-2 space-y-2">
                   {(campaign.budgetCpmMin || campaign.budgetCpmMax) && (
                     <p className="text-sm text-primary/60">
@@ -281,6 +309,51 @@ function PublicCampaignView() {
             {campaign.videos && campaign.videos.length > 0 && (
               <CampaignVideos videos={campaign.videos} title="Walkthroughs" />
             )}
+          </div>
+        </Card>
+
+        {/* Eligible Countries Section */}
+        <Card className="p-6">
+          <div className="space-y-4">
+            <div>
+              <h4 className="font-semibold text-primary text-base">
+                Eligible Countries
+              </h4>
+              <p className="text-sm text-primary/60">
+                This campaign is available to creators located in the following
+                countries:
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {Object.entries(countries as { [code: string]: { name: string } })
+                .filter(([code]) =>
+                  APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code),
+                )
+                .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+                .map(([code, country]) => (
+                  <div
+                    key={code}
+                    className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
+                  >
+                    <span className="text-lg">{getUnicodeFlagIcon(code)}</span>
+                    <span className="text-sm font-medium">{country.name}</span>
+                  </div>
+                ))}
+            </div>
+
+            <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+              <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <div className="text-xs text-blue-700 dark:text-blue-300">
+                <p className="font-medium mb-1">Payment Requirements:</p>
+                <p>
+                  To receive payments, you must be located in one of these
+                  countries and have valid banking information. This ensures we
+                  can process payments securely and comply with international
+                  regulations.
+                </p>
+              </div>
+            </div>
           </div>
         </Card>
 

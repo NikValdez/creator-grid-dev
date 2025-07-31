@@ -135,6 +135,26 @@ export const getCreatorDashboard = query({
     // Get campaign info
     const campaign = await ctx.db.get(contract.campaignId as Id<"campaigns">);
 
+    // Calculate total campaign earnings if campaign has a prizePool
+    let totalCampaignEarnings = 0;
+    let remainingBudget = 0;
+
+    if (campaign?.prizePool) {
+      // Get all approved videos for this campaign
+      const allCampaignVideos = await ctx.runQuery(
+        internal.videos.getVideosByCampaignId,
+        {
+          campaignId: campaign._id,
+        },
+      );
+
+      totalCampaignEarnings = allCampaignVideos
+        .filter((v) => v.status === "approved")
+        .reduce((sum, v) => sum + (v.earnings || 0), 0);
+
+      remainingBudget = Math.max(0, campaign.prizePool - totalCampaignEarnings);
+    }
+
     return {
       videos,
       earningsFlatFee,
@@ -146,6 +166,8 @@ export const getCreatorDashboard = query({
       medianViews,
       videoStatusCounts,
       campaign,
+      totalCampaignEarnings,
+      remainingBudget,
     };
   },
 });
@@ -289,6 +311,18 @@ export const getAppFoundersDashboard = query({
 
     const campaign = await ctx.db.get(args.campaignId);
 
+    // Calculate total campaign earnings if campaign has a prizePool
+    let totalCampaignEarnings = 0;
+    let remainingBudget = 0;
+
+    if (campaign?.prizePool) {
+      totalCampaignEarnings = publishedVideos
+        .filter((v) => v.status === "approved")
+        .reduce((sum, v) => sum + (v.earnings || 0), 0);
+
+      remainingBudget = Math.max(0, campaign.prizePool - totalCampaignEarnings);
+    }
+
     return {
       publishedVideos,
       videoStatusCountsByContractStatus,
@@ -296,6 +330,8 @@ export const getAppFoundersDashboard = query({
       allCreators,
       campaign,
       appCreatorContracts,
+      totalCampaignEarnings,
+      remainingBudget,
     };
   },
 });

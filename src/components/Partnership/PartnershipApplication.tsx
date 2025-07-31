@@ -4,6 +4,7 @@ import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import ApplicationVideoLink from "./ApplicationVideoLink";
 import { Button } from "@/components/ui/button";
 import CampaignVideos from "@/components/Apps/CampaignVideos";
@@ -16,6 +17,8 @@ import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
+import { countries } from "countries-list";
+import getUnicodeFlagIcon from "country-flag-icons/unicode";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { useToast } from "@/components/ui/use-toast";
@@ -57,6 +60,18 @@ export default function PartnershipApplication({
   const productDemoInputRef = useRef<HTMLInputElement>(null);
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+
+  // Create eligible countries list with proper typing
+  const eligibleCountries = Object.entries(
+    countries as unknown as Record<string, { name: string }>,
+  )
+    .filter(([code]) => APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code))
+    .map(([code, country]) => ({
+      code,
+      name: country.name,
+      flag: getUnicodeFlagIcon(code),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const { data: applicationData } = useQuery(
     convexQuery(api.applications.getApplicationAndContractForCampaign, {
@@ -389,12 +404,37 @@ export default function PartnershipApplication({
             </div>
           )}
 
+          {/* Campaign Budget */}
+          {selectedCampaign.prizePool && (
+            <div>
+              <h4 className="font-semibold text-primary text-base">
+                Campaign Budget
+              </h4>
+              <div className="mt-2 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                    Total Budget Cap
+                  </span>
+                  <span className="text-lg font-semibold text-amber-900 dark:text-amber-200">
+                    ${selectedCampaign.prizePool.toLocaleString()}
+                  </span>
+                </div>
+                <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+                  Once approved video earnings reach this amount, new posts will
+                  be disabled and views will be frozen.
+                </p>
+              </div>
+            </div>
+          )}
+
           {(selectedCampaign.budgetCpmMin ||
             selectedCampaign.budgetCpmMax ||
             selectedCampaign.budgetFlatFeeMin ||
             selectedCampaign.budgetFlatFeeMax) && (
             <div>
-              <h4 className="font-semibold text-primary text-base">Budget</h4>
+              <h4 className="font-semibold text-primary text-base">
+                Budget Ranges
+              </h4>
               <div className="mt-2 space-y-2">
                 {(selectedCampaign.budgetCpmMin ||
                   selectedCampaign.budgetCpmMax) && (
@@ -474,6 +514,46 @@ export default function PartnershipApplication({
                 </div>
               </div>
             )}
+        </div>
+      </Card>
+
+      {/* Eligible Countries Section */}
+      <Card className="p-6">
+        <div className="space-y-4">
+          <div>
+            <h4 className="font-semibold text-primary text-base">
+              Eligible Countries
+            </h4>
+            <p className="text-sm text-primary/60">
+              This campaign is available to creators located in the following
+              countries:
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {eligibleCountries.map((country) => (
+              <div
+                key={country.code}
+                className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
+              >
+                <span className="text-lg">{country.flag}</span>
+                <span className="text-sm font-medium">{country.name}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+            <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+            <div className="text-xs text-blue-700 dark:text-blue-300">
+              <p className="font-medium mb-1">Payment Requirements:</p>
+              <p>
+                To receive payments, you must be located in one of these
+                countries and have valid banking information. This ensures we
+                can process payments securely and comply with international
+                regulations.
+              </p>
+            </div>
+          </div>
         </div>
       </Card>
 

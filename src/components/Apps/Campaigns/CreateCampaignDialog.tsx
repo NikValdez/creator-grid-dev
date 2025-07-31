@@ -26,13 +26,17 @@ import {
 import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
 import { useRef, useState } from "react";
 
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
+import { countries } from "countries-list";
+import getUnicodeFlagIcon from "country-flag-icons/unicode";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
@@ -48,7 +52,15 @@ export default function CreateCampaignDialog({
     type: "CiR",
     isPublic: true,
     allowedChannels: ["tiktok", "youtube", "instagram"],
+    budget: undefined, // Add budget field
+    manualVideoReviewRequired: false,
   });
+
+  // Separate state for campaign type to avoid conflicts
+  const [campaignType, setCampaignType] = useState<
+    "CiR" | "influencer" | "challenge"
+  >("CiR");
+
   const [endDateInput, setEndDateInput] = useState("");
   const [showCpmCalculator, setShowCpmCalculator] = useState(false);
   const { toast } = useToast();
@@ -194,7 +206,7 @@ export default function CreateCampaignDialog({
 
   // Helper function to determine if applications are required
   const requiresApplications = () => {
-    if (formData.type === "challenge") {
+    if (campaignType === "challenge") {
       return formData.isPublic && !formData.applicationNotRequired;
     }
     return formData.isPublic; // For CiR and influencer campaigns, public means applications are accepted
@@ -249,7 +261,10 @@ export default function CreateCampaignDialog({
       type: "CiR",
       isPublic: true,
       allowedChannels: ["tiktok", "youtube", "instagram"],
+      budget: undefined, // Reset budget field
+      manualVideoReviewRequired: false,
     });
+    setCampaignType("CiR");
     setEndDateInput("");
     setShowCpmCalculator(false);
     setCpmCalculator({
@@ -275,7 +290,7 @@ export default function CreateCampaignDialog({
     }
 
     // Challenge campaign specific validations
-    if (formData.type === "challenge") {
+    if (campaignType === "challenge") {
       if (!formData.predefinedCpm || formData.predefinedCpm <= 0) {
         toast({
           title: "Error",
@@ -313,6 +328,16 @@ export default function CreateCampaignDialog({
       }
     }
 
+    // Validate budget if provided
+    if (formData.budget !== undefined && formData.budget <= 0) {
+      toast({
+        title: "Error",
+        description: "Campaign budget must be greater than 0.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Validate budget ranges if provided
     if (
       formData.budgetCpmMin !== undefined &&
@@ -346,15 +371,17 @@ export default function CreateCampaignDialog({
       const campaignData = {
         appId,
         name: formData.name.trim(),
-        type: formData.type,
+        type: campaignType,
         isPublic: formData.isPublic,
         applicationNotRequired: formData.applicationNotRequired,
+        manualVideoReviewRequired: formData.manualVideoReviewRequired,
         allowedChannels: formData.allowedChannels,
         validationRequirements:
           formData.validationRequirements?.trim() || undefined,
         creatorBrief: formData.creatorBrief?.trim() || undefined,
         creatorCriteria: formData.creatorCriteria || undefined,
         endDate: endDateInput ? new Date(endDateInput).getTime() : undefined,
+        prizePool: formData.budget, // Map budget to prizePool
         budgetCpmMin: formData.budgetCpmMin,
         budgetCpmMax: formData.budgetCpmMax,
         budgetFlatFeeMin: formData.budgetFlatFeeMin,
@@ -636,10 +663,11 @@ export default function CreateCampaignDialog({
           <div className="space-y-3">
             <Label className="text-sm font-medium">Campaign Type *</Label>
             <Select
-              value={formData.type}
-              onValueChange={(value: "CiR" | "influencer" | "challenge") =>
-                setFormData({ ...formData, type: value })
-              }
+              value={campaignType}
+              onValueChange={(value: "CiR" | "influencer" | "challenge") => {
+                setCampaignType(value);
+                setFormData((prev) => ({ ...prev, type: value }));
+              }}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select campaign type" />
@@ -717,8 +745,117 @@ export default function CreateCampaignDialog({
             </div>
           </div>
 
+          {/* Manual Video Review */}
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">
+                Video Review Process
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Enable manual review to allow creators to submit videos for
+                feedback and require manual approval for each video.
+              </p>
+            </div>
+            <div className="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <div className="space-y-1">
+                <div className="flex items-center space-x-2">
+                  <Label
+                    htmlFor="manualVideoReview"
+                    className="text-sm font-medium text-blue-800 dark:text-blue-300"
+                  >
+                    Enable Manual Video Review
+                  </Label>
+                </div>
+              </div>
+              <Switch
+                id="manualVideoReview"
+                checked={formData.manualVideoReviewRequired}
+                onCheckedChange={(checked) =>
+                  setFormData({
+                    ...formData,
+                    manualVideoReviewRequired: checked,
+                  })
+                }
+              />
+            </div>
+            {formData.manualVideoReviewRequired && (
+              <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
+                <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-amber-700 dark:text-amber-300">
+                  <p className="font-medium mb-1">Manual Review Process:</p>
+                  <ul className="space-y-0.5">
+                    <li>
+                      • Creators upload videos for your review and feedback
+                    </li>
+                    <li>• You can request changes or approve for publishing</li>
+                    <li>• Only approved videos will be tracked for earnings</li>
+                    <li>
+                      • Perfect for maintaining brand quality and messaging
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Campaign Budget */}
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="budget" className="text-sm font-medium">
+                Campaign Budget (Optional)
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Set a total budget cap for your campaign. Once approved video
+                earnings reach this amount, creators will no longer be able to
+                post new content and video views will be frozen.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-primary/60">
+                  $
+                </span>
+                <Input
+                  id="budget"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.budget || ""}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      budget: e.target.value
+                        ? parseFloat(e.target.value)
+                        : undefined,
+                    })
+                  }
+                  placeholder="1000.00"
+                  className="w-full pl-8"
+                />
+              </div>
+            </div>
+            <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
+              <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+              <div className="text-xs text-amber-700 dark:text-amber-300">
+                <p className="font-medium mb-1">How Budget Works:</p>
+                <ul className="space-y-0.5">
+                  <li>• Creators can see your total campaign budget</li>
+                  <li>
+                    • Each approved video's earnings count toward this budget
+                  </li>
+                  <li>
+                    • When earnings reach the budget limit, new posts are
+                    disabled
+                  </li>
+                  <li>• Video views are frozen to prevent further earnings</li>
+                  <li>• Leave empty for unlimited campaign budget</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
           {/* Challenge-specific fields */}
-          {formData.type === "challenge" && (
+          {campaignType === "challenge" && (
             <>
               {/* CPM Reward */}
               <div className="space-y-4">
@@ -932,7 +1069,7 @@ export default function CreateCampaignDialog({
                 onClick={() =>
                   setFormData({
                     ...formData,
-                    creatorBrief: getTemplateBrief(formData.type),
+                    creatorBrief: getTemplateBrief(campaignType),
                   })
                 }
                 className="text-xs"
@@ -1091,7 +1228,7 @@ export default function CreateCampaignDialog({
           {/* Campaign Visibility */}
           <div className="space-y-3">
             <Label className="text-sm font-medium">Campaign Visibility</Label>
-            {formData.type === "challenge" ? (
+            {campaignType === "challenge" ? (
               <Select
                 value={
                   formData.isPublic
@@ -1150,7 +1287,7 @@ export default function CreateCampaignDialog({
               </Select>
             )}
             <div className="space-y-1 text-xs text-muted-foreground">
-              {formData.type === "challenge" ? (
+              {campaignType === "challenge" ? (
                 <>
                   <p>
                     <strong>Public (Open to All):</strong> Anyone can
@@ -1246,7 +1383,7 @@ export default function CreateCampaignDialog({
           </div>
 
           {/* Budget Range - Only for non-challenge campaigns */}
-          {formData.type !== "challenge" && (
+          {campaignType !== "challenge" && (
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label className="text-sm font-medium">
@@ -1393,6 +1530,58 @@ export default function CreateCampaignDialog({
               </div>
             </div>
           )}
+
+          {/* Eligible Countries Information */}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Creator Eligibility</Label>
+              <p className="text-xs text-muted-foreground">
+                Creators from the following countries will be eligible to
+                participate in this campaign:
+              </p>
+            </div>
+
+            <div className="p-4 border border-border rounded-lg bg-muted/20">
+              <div className="space-y-3">
+                <h5 className="text-sm font-medium text-primary">
+                  Eligible Countries ({APPROVED_STRIPE_CONNECT_COUNTRIES.length}
+                  )
+                </h5>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-32 overflow-y-auto">
+                  {Object.entries(
+                    countries as { [code: string]: { name: string } },
+                  )
+                    .filter(([code]) =>
+                      APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code),
+                    )
+                    .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+                    .map(([code, country]) => (
+                      <div
+                        key={code}
+                        className="flex items-center gap-1.5 px-2 py-1 bg-background rounded text-xs"
+                      >
+                        <span className="text-sm">
+                          {getUnicodeFlagIcon(code)}
+                        </span>
+                        <span className="font-medium truncate">
+                          {country.name}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+
+                <div className="flex items-start space-x-2 p-2 bg-blue-50 dark:bg-blue-950/20 rounded">
+                  <Info className="h-3 w-3 text-blue-500 mt-0.5 flex-shrink-0" />
+                  <p className="text-xs text-blue-700 dark:text-blue-300">
+                    Only creators located in these countries can receive
+                    payments through our platform due to banking and regulatory
+                    requirements.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <div className="flex justify-end gap-3 pt-4">
             <Button

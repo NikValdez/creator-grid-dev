@@ -211,7 +211,8 @@ export const NewPostDialog = ({
 
   // Check if campaign is active
   const isCampaignActive = campaign?.status === "active";
-  const isInfluencerCampaign = campaign?.type === "influencer";
+  const isInfluencerCampaign =
+    campaign?.type === "influencer" || campaign?.manualVideoReviewRequired;
 
   if (!contract || !campaign || !isCampaignActive) {
     return (

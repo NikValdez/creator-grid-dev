@@ -16,11 +16,13 @@ export interface CreateCampaignData {
   type: "CiR" | "influencer" | "challenge";
   isPublic: boolean;
   applicationNotRequired?: boolean;
+  manualVideoReviewRequired?: boolean;
   allowedChannels?: ("tiktok" | "youtube" | "instagram")[];
   validationRequirements?: string;
   creatorBrief?: string;
   creatorCriteria?: CreatorCriterion[];
   endDate?: number;
+  budget?: number;
   budgetCpmMin?: number;
   budgetCpmMax?: number;
   budgetFlatFeeMin?: number;

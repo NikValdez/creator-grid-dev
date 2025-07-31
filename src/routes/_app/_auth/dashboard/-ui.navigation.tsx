@@ -218,7 +218,9 @@ export function Navigation({ user }: { user: User }) {
                             "text-xs px-2 py-0.5 rounded-full font-medium",
                             selectedContract?.status === "active"
                               ? "bg-green-100 text-green-800"
-                              : "bg-red-100 text-red-800",
+                              : selectedContract?.status === "completed"
+                                ? "bg-blue-100 text-blue-800"
+                                : "bg-red-100 text-red-800",
                           )}
                         >
                           {selectedContract?.status}

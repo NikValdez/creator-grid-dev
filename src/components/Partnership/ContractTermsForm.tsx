@@ -475,8 +475,8 @@ export function ContractTermsForm({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="usd">USD ($)</SelectItem>
-                <SelectItem value="eur">EUR (€)</SelectItem>
-                <SelectItem value="gbp">GBP (£)</SelectItem>
+                {/* <SelectItem value="eur">EUR (€)</SelectItem>
+                <SelectItem value="gbp">GBP (£)</SelectItem> */}
               </SelectContent>
             </Select>
           </div>
