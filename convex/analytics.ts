@@ -71,6 +71,7 @@ export const getCampaignVideoAnalytics = query({
         endDate: v.number(),
       }),
     ),
+    statusFilter: v.optional(v.array(v.string())), // Array of statuses to include
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -133,11 +134,30 @@ export const getCampaignVideoAnalytics = query({
       });
     }
 
-    // Filter videos that aren't rejected (from all videos, not filtered videos)
-    // We want to include all videos for analytics, then filter analytics by date
-    const validVideos = allVideos.filter(
-      (video) => video.status !== "rejected",
-    );
+    // Filter videos by status if statusFilter is provided
+    let validVideos = allVideos;
+    if (args.statusFilter && args.statusFilter.length > 0) {
+      validVideos = allVideos.filter((video) => {
+        // Map video status to our filter categories
+        let videoCategory = "";
+        if (video.status === "approved") {
+          videoCategory = "approved";
+        } else if (video.status === "rejected") {
+          videoCategory = "rejected";
+        } else if (
+          video.status === "needs_manual_review" ||
+          video.status === "ai_reviewing" ||
+          !video.status
+        ) {
+          videoCategory = "pending";
+        }
+
+        return args.statusFilter?.includes(videoCategory) ?? false;
+      });
+    } else {
+      // Default behavior: exclude rejected videos if no filter is specified
+      validVideos = allVideos.filter((video) => video.status !== "rejected");
+    }
 
     // Get analytics data for all videos
     const videoAnalytics = new Map();
@@ -419,6 +439,7 @@ export const getCampaignLeaderboard = query({
   args: {
     campaignId: v.id("campaigns"),
     limit: v.optional(v.number()),
+    statusFilter: v.optional(v.array(v.string())), // Array of statuses to include
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -455,11 +476,34 @@ export const getCampaignLeaderboard = query({
 
     for (const contract of contracts) {
       // Get videos for this contract
-      const videos = await ctx.db
+      let videos = await ctx.db
         .query("contractVideos")
         .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
-        .filter((q) => q.neq(q.field("status"), "rejected"))
         .collect();
+
+      // Apply status filter if provided
+      if (args.statusFilter && args.statusFilter.length > 0) {
+        videos = videos.filter((video) => {
+          // Map video status to our filter categories
+          let videoCategory = "";
+          if (video.status === "approved") {
+            videoCategory = "approved";
+          } else if (video.status === "rejected") {
+            videoCategory = "rejected";
+          } else if (
+            video.status === "needs_manual_review" ||
+            video.status === "ai_reviewing" ||
+            !video.status
+          ) {
+            videoCategory = "pending";
+          }
+
+          return args.statusFilter?.includes(videoCategory) ?? false;
+        });
+      } else {
+        // Default behavior: exclude rejected videos if no filter is specified
+        videos = videos.filter((video) => video.status !== "rejected");
+      }
 
       if (videos.length === 0) continue; // Skip creators with no videos
 
@@ -497,6 +541,7 @@ export const getCampaignTopVideos = query({
   args: {
     campaignId: v.id("campaigns"),
     limit: v.optional(v.number()),
+    statusFilter: v.optional(v.array(v.string())), // Array of statuses to include
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -528,16 +573,39 @@ export const getCampaignTopVideos = query({
       .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
       .collect();
 
-    // Get all approved videos for this campaign
+    // Get all videos for this campaign based on status filter
     const allVideos: Doc<"contractVideos">[] = [];
     const creatorMap = new Map();
 
     for (const contract of contracts) {
-      const videos = await ctx.db
+      let videos = await ctx.db
         .query("contractVideos")
         .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
-        .filter((q) => q.eq(q.field("status"), "approved"))
         .collect();
+
+      // Apply status filter if provided
+      if (args.statusFilter && args.statusFilter.length > 0) {
+        videos = videos.filter((video) => {
+          // Map video status to our filter categories
+          let videoCategory = "";
+          if (video.status === "approved") {
+            videoCategory = "approved";
+          } else if (video.status === "rejected") {
+            videoCategory = "rejected";
+          } else if (
+            video.status === "needs_manual_review" ||
+            video.status === "ai_reviewing" ||
+            !video.status
+          ) {
+            videoCategory = "pending";
+          }
+
+          return args.statusFilter?.includes(videoCategory) ?? false;
+        });
+      } else {
+        // Default behavior: only show approved videos if no filter is specified
+        videos = videos.filter((video) => video.status === "approved");
+      }
 
       // Get creator info
       const creator = await ctx.db.get(contract.creatorId);
