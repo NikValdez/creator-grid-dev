@@ -63,6 +63,16 @@ export default function EditCampaignDialog({
     predefinedCpm: campaign.predefinedCpm,
     videos: campaign.videos || [], // Add existing videos
     urls: campaign.urls || [], // Add existing URLs
+    problemsSolved:
+      campaign.additionalInfo?.find((info) => info.type === "usps")
+        ?.description || "",
+    customerTestimonials:
+      campaign.additionalInfo
+        ?.filter((info) => info.type === "testimonial")
+        .map((info) => ({
+          testimonial: info.title,
+          customerName: info.description,
+        })) || [],
   });
   const [endDateInput, setEndDateInput] = useState(
     campaign.endDate
@@ -139,6 +149,16 @@ export default function EditCampaignDialog({
       predefinedCpm: campaign.predefinedCpm,
       videos: campaign.videos || [],
       urls: campaign.urls || [],
+      problemsSolved:
+        campaign.additionalInfo?.find((info) => info.type === "usps")
+          ?.description || "",
+      customerTestimonials:
+        campaign.additionalInfo
+          ?.filter((info) => info.type === "testimonial")
+          .map((info) => ({
+            testimonial: info.title,
+            customerName: info.description,
+          })) || [],
     });
 
     setEndDateInput(
@@ -284,6 +304,41 @@ export default function EditCampaignDialog({
     setCampaignUrls((prev) =>
       prev.map((url) => (url.id === urlId ? { ...url, [field]: value } : url)),
     );
+  };
+
+  // Testimonial management functions
+  const addTestimonial = () => {
+    setFormData({
+      ...formData,
+      customerTestimonials: [
+        ...(formData.customerTestimonials || []),
+        { testimonial: "", customerName: "" },
+      ],
+    });
+  };
+
+  const removeTestimonial = (index: number) => {
+    const updatedTestimonials = formData.customerTestimonials?.filter(
+      (_, i) => i !== index,
+    );
+    setFormData({
+      ...formData,
+      customerTestimonials: updatedTestimonials,
+    });
+  };
+
+  const updateTestimonial = (
+    index: number,
+    field: "testimonial" | "customerName",
+    value: string,
+  ) => {
+    const updatedTestimonials = formData.customerTestimonials?.map((item, i) =>
+      i === index ? { ...item, [field]: value } : item,
+    );
+    setFormData({
+      ...formData,
+      customerTestimonials: updatedTestimonials,
+    });
   };
 
   const { mutateAsync: updateCampaign, isPending: isUpdating } = useMutation({
@@ -482,6 +537,34 @@ export default function EditCampaignDialog({
     }
 
     try {
+      // Build additionalInfo array from the form fields
+      const additionalInfo = [];
+      if (formData.problemsSolved?.trim()) {
+        additionalInfo.push({
+          title: "What Problems Does Your Product Solve",
+          description: formData.problemsSolved.trim(),
+          type: "usps" as const,
+        });
+      }
+      // Add each testimonial as a separate entry
+      if (
+        formData.customerTestimonials &&
+        formData.customerTestimonials.length > 0
+      ) {
+        formData.customerTestimonials.forEach((testimonial) => {
+          if (
+            testimonial.testimonial.trim() &&
+            testimonial.customerName.trim()
+          ) {
+            additionalInfo.push({
+              title: testimonial.testimonial.trim(),
+              description: testimonial.customerName.trim(),
+              type: "testimonial" as const,
+            });
+          }
+        });
+      }
+
       const campaignData = {
         campaignId: formData.campaignId,
         appId: campaign.appId,
@@ -504,6 +587,7 @@ export default function EditCampaignDialog({
           url: url.url,
           title: url.title,
         })),
+        additionalInfo: additionalInfo.length > 0 ? additionalInfo : undefined,
       };
 
       console.log(campaignData);
@@ -726,7 +810,8 @@ export default function EditCampaignDialog({
                 </Label>
                 <p className="text-xs text-muted-foreground">
                   Add helpful links that creators can access - TestFlight links,
-                  demo pages, documentation, etc.
+                  demo pages, documentation, link to drive with b-roll footage,
+                  etc.
                 </p>
               </div>
 
@@ -849,6 +934,136 @@ export default function EditCampaignDialog({
                 placeholder="Describe what you're looking for in creators and content..."
                 className="min-h-[150px] font-mono text-sm"
               />
+            </div>
+
+            {/* What Problems Does Your Product Solve */}
+            <div className="space-y-2">
+              <Label htmlFor="problemsSolved" className="text-sm font-medium">
+                What Problems Does Your Product Solve (Optional)
+              </Label>
+              <Textarea
+                id="problemsSolved"
+                value={formData.problemsSolved || ""}
+                onChange={(e) =>
+                  setFormData({ ...formData, problemsSolved: e.target.value })
+                }
+                placeholder="Describe the key problems your product solves for users..."
+                className="min-h-[100px]"
+                rows={4}
+              />
+              <p className="text-xs text-muted-foreground">
+                Help creators understand the value proposition of your product
+                and what pain points it addresses for users.
+              </p>
+            </div>
+
+            {/* Customer Testimonials */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Customer Testimonials (Optional)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Add customer testimonials to provide social proof. Each
+                  testimonial should include the customer's feedback and their
+                  name.
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addTestimonial}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Testimonial
+                </Button>
+              </div>
+
+              {formData.customerTestimonials &&
+                formData.customerTestimonials.length > 0 && (
+                  <div className="space-y-3">
+                    {formData.customerTestimonials.map((testimonial, index) => (
+                      <div
+                        key={index}
+                        className="p-4 border rounded-lg space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <Label className="text-sm font-medium">
+                            Testimonial {index + 1}
+                          </Label>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeTestimonial(index)}
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-xs text-muted-foreground">
+                            Customer Feedback *
+                          </Label>
+                          <Textarea
+                            value={testimonial.testimonial}
+                            onChange={(e) =>
+                              updateTestimonial(
+                                index,
+                                "testimonial",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="e.g., 'This app completely transformed how I manage my daily tasks. I can't imagine working without it!'"
+                            className="w-full min-h-[80px]"
+                            rows={3}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-xs text-muted-foreground">
+                            Customer Name *
+                          </Label>
+                          <Input
+                            type="text"
+                            value={testimonial.customerName}
+                            onChange={(e) =>
+                              updateTestimonial(
+                                index,
+                                "customerName",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="e.g., Sarah Johnson, Marketing Manager"
+                            className="w-full"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              <div className="flex items-start space-x-2 p-3 bg-green-50 dark:bg-green-950/20 rounded-lg">
+                <Info className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-green-700 dark:text-green-300">
+                  <p className="font-medium mb-1">Testimonial Tips:</p>
+                  <ul className="space-y-0.5">
+                    <li>
+                      • Include specific benefits or results customers
+                      experienced
+                    </li>
+                    <li>• Use authentic, conversational language</li>
+                    <li>
+                      • Include customer's name and role/title if possible
+                    </li>
+                    <li>• Keep testimonials concise but impactful</li>
+                  </ul>
+                </div>
+              </div>
             </div>
 
             {/* Post Validation Requirements - Only for challenge campaigns */}

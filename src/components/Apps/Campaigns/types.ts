@@ -33,6 +33,11 @@ export interface CreateCampaignData {
     url: string;
     title: string;
   }>;
+  problemsSolved?: string;
+  customerTestimonials?: Array<{
+    testimonial: string;
+    customerName: string;
+  }>;
 }
 
 export interface EditCampaignData extends CreateCampaignData {
@@ -68,6 +73,11 @@ export interface Campaign {
   urls?: Array<{
     url: string;
     title: string;
+  }>;
+  additionalInfo?: Array<{
+    title: string;
+    description: string;
+    type: "usps" | "testimonial";
   }>;
   creatorContracts: { _id: Id<"creatorContracts"> }[];
 }

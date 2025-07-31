@@ -67,9 +67,9 @@ export const getCreatorDashboard = query({
       .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
       .collect();
 
-    // Filter out rejected videos for earnings calculations
+    // Only include approved videos for earnings calculations
     const validVideosForEarnings = videos.filter(
-      (video) => video.status !== "rejected",
+      (video) => !video.status || video.status === "approved",
     );
 
     const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
@@ -80,13 +80,13 @@ export const getCreatorDashboard = query({
       validVideosForEarnings,
     );
 
-    // Calculate total views (excluding rejected videos)
+    // Calculate total views (only approved videos)
     const totalViews = validVideosForEarnings.reduce(
       (sum, video) => sum + (video.views || 0),
       0,
     );
 
-    // Calculate median views per video (excluding rejected videos)
+    // Calculate median views per video (only approved videos)
     const viewCounts = validVideosForEarnings
       .map((video) => video.views || 0)
       .sort((a, b) => a - b);

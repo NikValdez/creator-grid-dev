@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { countries } from "countries-list";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
+import { useAccount } from "@/state/useAccount";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { useToast } from "@/components/ui/use-toast";
@@ -53,6 +54,7 @@ export default function PartnershipApplication({
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { setContractId } = useAccount();
 
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -188,7 +190,7 @@ export default function PartnershipApplication({
     if (!selectedCampaign) return;
 
     try {
-      await joinCampaign({
+      const contractId = await joinCampaign({
         campaignId: selectedCampaign._id,
       });
 
@@ -208,6 +210,7 @@ export default function PartnershipApplication({
       });
 
       // Redirect to dashboard
+      setContractId(contractId);
       await navigate({ to: DashboardRoute.fullPath });
     } catch (error) {
       console.error("Join campaign error:", error);

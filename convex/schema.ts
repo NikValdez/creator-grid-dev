@@ -102,6 +102,16 @@ const schema = defineSchema({
       ),
     ), // urls to other marketing content (e.g. blog posts, social media posts, etc.)
 
+    additionalInfo: v.optional(
+      v.array(
+        v.object({
+          title: v.string(),
+          description: v.string(),
+          type: v.union(v.literal("usps"), v.literal("testimonial")),
+        }),
+      ),
+    ),
+
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),

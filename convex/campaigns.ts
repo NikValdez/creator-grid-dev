@@ -204,6 +204,15 @@ export const createUpdateCampaign = mutation({
         }),
       ),
     ),
+    additionalInfo: v.optional(
+      v.array(
+        v.object({
+          title: v.string(),
+          description: v.string(),
+          type: v.union(v.literal("usps"), v.literal("testimonial")),
+        }),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -280,6 +289,7 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm ?? campaign.predefinedCpm,
         videos: args.videos ?? campaign.videos,
         urls: args.urls ?? campaign.urls,
+        additionalInfo: args.additionalInfo ?? campaign.additionalInfo,
       });
 
       return campaign;
@@ -305,6 +315,7 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm,
         videos: args.videos,
         urls: args.urls,
+        additionalInfo: args.additionalInfo,
       });
 
       return campaign;

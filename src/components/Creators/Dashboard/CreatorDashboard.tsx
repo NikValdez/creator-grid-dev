@@ -194,10 +194,10 @@ export default function CreatorDashboard({
               )}
 
               {dashboardData?.videos.some(
-                (video) => video.status === "rejected",
+                (video) => video.status && video.status !== "approved",
               ) && (
                 <p className="text-xs text-primary/50">
-                  Earnings of rejected videos are not counted
+                  Only earnings from approved videos are counted
                 </p>
               )}
             </div>
@@ -254,10 +254,10 @@ export default function CreatorDashboard({
                 </span>
               </div>
               {dashboardData?.videos.some(
-                (video) => video.status === "rejected",
+                (video) => video.status && video.status !== "approved",
               ) && (
                 <p className="text-xs text-primary/50 mt-2">
-                  Views of rejected videos are not counted
+                  Only views from approved videos are counted
                 </p>
               )}
             </div>
