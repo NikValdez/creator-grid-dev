@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConvexError } from "convex/values";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { User } from "~/types";
@@ -46,6 +47,7 @@ export const NewPostDialog = ({
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadMode, setUploadMode] = useState<"url" | "video">("url");
+  const [organicViewsConfirmed, setOrganicViewsConfirmed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Check if user has social accounts connected (same logic as navigation)
@@ -150,6 +152,16 @@ export const NewPostDialog = ({
     e.preventDefault();
     if (!url) return;
 
+    if (!organicViewsConfirmed) {
+      toast({
+        title: "Confirmation required",
+        description:
+          "Please confirm that your post will not be ads boosted and all views will be organic",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       setIsLoading(true);
       await createPost({
@@ -160,6 +172,7 @@ export const NewPostDialog = ({
       // Reset form
       setUrl("");
       setUploadMode("url");
+      setOrganicViewsConfirmed(false);
       refetchDashboardData();
     } catch (error) {
       console.error("Failed to create post:", error);
@@ -501,10 +514,40 @@ export const NewPostDialog = ({
               </div>
             </div>
 
+            {/* Organic Views Confirmation */}
+            <div className="flex items-start space-x-2">
+              <Checkbox
+                id="organic-views-url"
+                checked={organicViewsConfirmed}
+                onCheckedChange={(checked) =>
+                  setOrganicViewsConfirmed(checked === true)
+                }
+              />
+              <div className="grid gap-1.5 leading-none">
+                <label
+                  htmlFor="organic-views-url"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
+                  I confirm that this post will not be ads boosted. All views
+                  must be organic. Any form of ad boosting, fake views or bot
+                  activity will disqualify my entry.{" "}
+                  <a
+                    href="https://creatorgrid.io/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary underline hover:no-underline"
+                  >
+                    (See https://creatorgrid.io/terms for more information about
+                    our T&Cs)
+                  </a>
+                </label>
+              </div>
+            </div>
+
             <DialogFooter className="mt-4">
               <Button
                 type="submit"
-                disabled={!url || isLoading}
+                disabled={!url || isLoading || !organicViewsConfirmed}
                 className="flex items-center gap-2"
               >
                 {isLoading ? (
