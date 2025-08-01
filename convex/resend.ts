@@ -105,20 +105,20 @@ export const addFirstCampaignAudiencePayoutUnderAbove100USD = internalAction({
   args: {},
   handler: async (ctx) => {
     const under10 = await resend.audiences.create({
-      name: "Voicepal Creator Challenge - Under $10",
+      name: "Voicepal Creator Challenge - Under $10, Greater than $0",
     });
-    const above10 = await resend.audiences.create({
-      name: "Voicepal Creator Challenge - Above $10",
-    });
+    // const above10 = await resend.audiences.create({
+    //   name: "Voicepal Creator Challenge - Above $10",
+    // });
 
-    if (!under10.data?.id || !above10.data?.id) {
+    if (!under10.data?.id) {
       throw new Error("Failed to create audiences");
     }
 
     const under10AudienceId = under10.data.id;
-    const above10AudienceId = above10.data.id;
+    // const above10AudienceId = above10.data.id;
 
-    console.log("Created audiences", under10AudienceId, above10AudienceId);
+    console.log("Created audiences", under10AudienceId);
 
     const contracts = await ctx.runQuery(
       internal.resend.getCampaignContractsWithVideos,
@@ -134,7 +134,7 @@ export const addFirstCampaignAudiencePayoutUnderAbove100USD = internalAction({
         earnings.earningsPerVideoBonus +
         earnings.earningsCPM;
 
-      if (totalEarnings <= 10) {
+      if (totalEarnings <= 10 && totalEarnings > 0) {
         await ctx.runAction(internal.resend.addUserEmailToAudience, {
           user: contract.user._id,
           audienceId: under10AudienceId,
@@ -143,15 +143,20 @@ export const addFirstCampaignAudiencePayoutUnderAbove100USD = internalAction({
           `User ${contract.user.name} (${contract.user.email}) earned $${totalEarnings.toFixed(2)}`,
         );
         await new Promise((resolve) => setTimeout(resolve, 1000));
+        //   } else if (totalEarnings > 10) {
+        //     await ctx.runAction(internal.resend.addUserEmailToAudience, {
+        //       user: contract.user._id,
+        //       audienceId: above10AudienceId,
+        //     });
+        //     console.log(
+        //       `User ${contract.user.name} (${contract.user.email}) earned $${totalEarnings.toFixed(2)}`,
+        //     );
+        //     await new Promise((resolve) => setTimeout(resolve, 1000));
       } else {
-        await ctx.runAction(internal.resend.addUserEmailToAudience, {
-          user: contract.user._id,
-          audienceId: above10AudienceId,
-        });
+        // do nothing if earnings are 0
         console.log(
-          `User ${contract.user.name} (${contract.user.email}) earned $${totalEarnings.toFixed(2)}`,
+          `User ${contract.user.name} (${contract.user.email}) earned $0. Skipping...`,
         );
-        await new Promise((resolve) => setTimeout(resolve, 1000));
       }
     }
   },
