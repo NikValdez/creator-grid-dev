@@ -46,6 +46,9 @@ type VideoStatus =
   | "approved"
   | "rejected";
 
+// Define the video project status type
+type VideoProjectStatus = "draft" | "review" | "approved" | "needs_revision";
+
 export default function AppDashboard({
   campaignId,
 }: {
@@ -61,6 +64,9 @@ export default function AppDashboard({
   const [selectedVideoStatuses, setSelectedVideoStatuses] = useState<string[]>(
     [],
   );
+  // State for video project status filter (for video drafts tab)
+  const [selectedVideoProjectStatuses, setSelectedVideoProjectStatuses] =
+    useState<string[]>([]);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [downloadingVideos, setDownloadingVideos] = useState<Set<string>>(
     new Set(),
@@ -94,6 +100,27 @@ export default function AppDashboard({
         .map((video) => video.status)
         .filter((status): status is VideoStatus => status !== undefined) || [],
     ),
+  );
+
+  // Get all unique video project statuses
+  const allVideoProjectStatuses: VideoProjectStatus[] = Array.from(
+    new Set(
+      dashboardData?.videoProjectsDetails
+        ?.map((project) => project.status)
+        .filter(
+          (status): status is VideoProjectStatus => status !== undefined,
+        ) || [],
+    ),
+  );
+
+  // Check if Video Drafts tab should be shown
+  const shouldShowVideoDraftsTab = Boolean(
+    dashboardData?.campaign?.manualVideoReviewRequired &&
+      dashboardData?.videoProjectsDetails &&
+      dashboardData.videoProjectsDetails.length > 0 &&
+      dashboardData.videoProjectsDetails.some(
+        (project) => project.status !== "draft",
+      ),
   );
 
   // Initialize selectedStatuses intelligently when data loads (only once)
@@ -139,6 +166,34 @@ export default function AppDashboard({
     }
   }, [dashboardData?.campaign?.type, allVideoStatuses.length]);
 
+  // Initialize video project status filters for Video Drafts tab
+  useEffect(() => {
+    if (shouldShowVideoDraftsTab && allVideoProjectStatuses.length > 0) {
+      // Check if our default statuses exist in the data
+      const defaultVideoProjectStatuses = [
+        "review",
+        "approved",
+        "needs_revision",
+      ];
+      const availableDefaults = defaultVideoProjectStatuses.filter((status) =>
+        allVideoProjectStatuses.includes(status as VideoProjectStatus),
+      );
+
+      if (availableDefaults.length > 0) {
+        // Use the available default statuses (exclude draft by default)
+        setSelectedVideoProjectStatuses(availableDefaults);
+      } else if (allVideoProjectStatuses.length === 1) {
+        // If there's only one status available, default to that
+        setSelectedVideoProjectStatuses([allVideoProjectStatuses[0]]);
+      } else {
+        // If multiple statuses but none match defaults, select all non-draft statuses
+        setSelectedVideoProjectStatuses(
+          allVideoProjectStatuses.filter((status) => status !== "draft"),
+        );
+      }
+    }
+  }, [shouldShowVideoDraftsTab, allVideoProjectStatuses.length]);
+
   // Filter creators and videos based on selected contract statuses
   const filteredCreatorsAndContracts =
     dashboardData?.appCreatorContracts
@@ -172,6 +227,18 @@ export default function AppDashboard({
       }
 
       return true;
+    }) || [];
+
+  // Filter video projects based on selected contract statuses and video project statuses
+  const filteredVideoProjects =
+    dashboardData?.videoProjectsDetails?.filter((project) => {
+      // Filter by contract status
+      if (!selectedStatuses.includes(project.contractStatus)) {
+        return false;
+      }
+
+      // Filter by video project status
+      return selectedVideoProjectStatuses.includes(project.status);
     }) || [];
 
   // Calculate filtered video status counts based on selected contract statuses
@@ -224,6 +291,24 @@ export default function AppDashboard({
 
   const handleSelectNoneVideoStatuses = () => {
     setSelectedVideoStatuses([]);
+  };
+
+  const handleVideoProjectStatusToggle = (status: string, checked: boolean) => {
+    if (checked) {
+      setSelectedVideoProjectStatuses((prev) => [...prev, status]);
+    } else {
+      setSelectedVideoProjectStatuses((prev) =>
+        prev.filter((s) => s !== status),
+      );
+    }
+  };
+
+  const handleSelectAllVideoProjectStatuses = () => {
+    setSelectedVideoProjectStatuses([...allVideoProjectStatuses]);
+  };
+
+  const handleSelectNoneVideoProjectStatuses = () => {
+    setSelectedVideoProjectStatuses([]);
   };
 
   const handleCreatorClick = (creatorId: Id<"creators">) => {
@@ -461,12 +546,15 @@ export default function AppDashboard({
         >
           <div className="flex items-center justify-between">
             <TabsList>
-              <TabsTrigger value="posts">Posts</TabsTrigger>
+              <TabsTrigger value="posts">Published Posts</TabsTrigger>
+              {shouldShowVideoDraftsTab && (
+                <TabsTrigger value="video-drafts">Video Drafts</TabsTrigger>
+              )}
               <TabsTrigger value="creators">Creators</TabsTrigger>
               <TabsTrigger value="analytics">Analytics</TabsTrigger>
             </TabsList>
 
-            {/* Only show filters on posts and creators tabs */}
+            {/* Only show filters on posts, creators, and video-drafts tabs */}
             {currentTab !== "analytics" && (
               <div className="flex items-center gap-2">
                 {/* Contract Status Filter */}
@@ -593,6 +681,74 @@ export default function AppDashboard({
                         <div className="px-2 py-1 text-xs text-muted-foreground">
                           Showing {filteredVideos.length} of{" "}
                           {dashboardData?.publishedVideos.length || 0} videos
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+
+                {/* Video Project Status Filter (for video drafts tab) */}
+                {currentTab === "video-drafts" &&
+                  allVideoProjectStatuses.length > 0 && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          <Filter className="h-4 w-4 mr-2" />
+                          Status ({selectedVideoProjectStatuses.length}/
+                          {allVideoProjectStatuses.length})
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-64">
+                        <DropdownMenuLabel>
+                          Filter by Video Project Status
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+
+                        <div className="flex items-center justify-between px-2 py-1">
+                          <Button
+                            onClick={handleSelectAllVideoProjectStatuses}
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs h-6 px-2"
+                          >
+                            All
+                          </Button>
+                          <Button
+                            onClick={handleSelectNoneVideoProjectStatuses}
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs h-6 px-2"
+                          >
+                            None
+                          </Button>
+                        </div>
+
+                        <DropdownMenuSeparator />
+
+                        {allVideoProjectStatuses.map((status) => (
+                          <DropdownMenuCheckboxItem
+                            key={status}
+                            checked={selectedVideoProjectStatuses.includes(
+                              status,
+                            )}
+                            onCheckedChange={(checked) =>
+                              handleVideoProjectStatusToggle(status, checked)
+                            }
+                          >
+                            <div className="flex items-center space-x-2">
+                              <StatusBadge status={status} />
+                              <span className="sr-only">
+                                {status.replace("_", " ")}
+                              </span>
+                            </div>
+                          </DropdownMenuCheckboxItem>
+                        ))}
+
+                        <DropdownMenuSeparator />
+
+                        <div className="px-2 py-1 text-xs text-muted-foreground">
+                          Showing {filteredVideoProjects.length} of{" "}
+                          {dashboardData?.videoProjectsDetails?.length || 0}{" "}
+                          projects
                         </div>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -790,6 +946,101 @@ export default function AppDashboard({
                           </TooltipProvider>
                         );
                       })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="video-drafts" className="mt-4">
+            <div className="rounded-lg border border-border bg-card">
+              <div className="overflow-x-auto">
+                {!filteredVideoProjects ||
+                filteredVideoProjects.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <p className="mb-4 text-lg text-primary/60">
+                      {selectedStatuses.length === 0
+                        ? "No contract status selected"
+                        : selectedVideoProjectStatuses.length === 0
+                          ? "No video project status selected"
+                          : "No video projects found"}
+                    </p>
+                    <p className="text-sm text-primary/60">
+                      {selectedStatuses.length === 0
+                        ? "Please select at least one contract status to view video projects"
+                        : selectedVideoProjectStatuses.length === 0
+                          ? "Please select at least one video project status to view projects"
+                          : "Video projects from your creators will appear here"}
+                    </p>
+                  </div>
+                ) : (
+                  <table className="w-full">
+                    <thead className="border-b border-border bg-secondary">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Project Title
+                        </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Creator
+                        </th>
+                        <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                          Status
+                        </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Linked Video
+                        </th>
+                        <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                          Created
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredVideoProjects.map((project) => (
+                        <tr
+                          key={project.projectId}
+                          className="cursor-pointer hover:bg-secondary/50"
+                          onClick={() =>
+                            navigate({
+                              to: `/partnerships/${project.contractId}`,
+                              search: {
+                                tab: "videos",
+                                projectId: project.projectId,
+                              },
+                            })
+                          }
+                        >
+                          <td className="px-6 py-4">
+                            <span className="text-sm font-medium text-primary">
+                              {project.projectTitle}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className="text-sm text-primary">
+                              {project.creatorName}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex justify-center">
+                              <StatusBadge status={project.status} />
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className="text-sm text-primary">
+                              {project.linkedVideoTitle ? (
+                                truncateText(project.linkedVideoTitle, 40)
+                              ) : (
+                                <span className="text-primary/60 italic">
+                                  Not published
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm text-primary">
+                            {format(new Date(project.createdAt), "dd/MM/yy")}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 )}

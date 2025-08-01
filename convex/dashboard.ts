@@ -323,6 +323,66 @@ export const getAppFoundersDashboard = query({
       remainingBudget = Math.max(0, campaign.prizePool - totalCampaignEarnings);
     }
 
+    // Get video projects details if campaign requires manual video review
+    const videoProjectsDetails: Array<{
+      creatorName: string;
+      projectTitle: string;
+      status: string;
+      contractStatus: string;
+      projectId: string;
+      creatorId: string;
+      contractId: string;
+      createdAt: number;
+      linkedVideoTitle: string | null;
+    }> = [];
+
+    if (campaign?.manualVideoReviewRequired) {
+      for (const contract of appCreatorContracts) {
+        // Get creator information
+        const creator = await ctx.db.get(contract.creatorId);
+        const creatorProfile = creator
+          ? await ctx.db.get(creator.userId)
+          : null;
+        const creatorName =
+          creatorProfile?.name || creatorProfile?.email || "Unknown Creator";
+
+        const videoProjects = await ctx.db
+          .query("creatorVideoProjects")
+          .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+          .collect();
+
+        for (const project of videoProjects) {
+          const latestVersion = await ctx.db
+            .query("creatorVideoVersion")
+            .withIndex("by_project", (q) => q.eq("projectId", project._id))
+            .order("desc")
+            .first();
+
+          const status = latestVersion?.status || "draft";
+
+          // Get linked contract video info if it exists
+          let linkedVideoTitle = null;
+          if (project.contractVideoId) {
+            const linkedVideo = await ctx.db.get(project.contractVideoId);
+            linkedVideoTitle = linkedVideo?.title || null;
+          }
+
+          // Add to detailed list
+          videoProjectsDetails.push({
+            creatorName,
+            projectTitle: project.title,
+            status,
+            contractStatus: contract.status,
+            projectId: project._id,
+            creatorId: contract.creatorId,
+            contractId: contract._id,
+            createdAt: project._creationTime,
+            linkedVideoTitle,
+          });
+        }
+      }
+    }
+
     return {
       publishedVideos,
       videoStatusCountsByContractStatus,
@@ -332,6 +392,7 @@ export const getAppFoundersDashboard = query({
       appCreatorContracts,
       totalCampaignEarnings,
       remainingBudget,
+      videoProjectsDetails,
     };
   },
 });

@@ -79,12 +79,45 @@ export const addPartnershipVideo = action({
   args: {
     contractId: v.id("creatorContracts"),
     url: v.string(),
+    videoProjectId: v.optional(v.id("creatorVideoProjects")),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
       throw new ConvexError("User not found");
+    }
+
+    // If videoProjectId is provided, validate the project
+    if (args.videoProjectId) {
+      const project = await ctx.runQuery(
+        internal.creator_internal_videos.getVideoProjectInternal,
+        {
+          projectId: args.videoProjectId,
+        },
+      );
+
+      if (!project || project.contractId !== args.contractId) {
+        throw new ConvexError(
+          "Project not found or doesn't belong to this contract",
+        );
+      }
+
+      if (project.contractVideoId) {
+        throw new ConvexError("Project is already linked to a published video");
+      }
+
+      // Verify the project has an approved version
+      const latestVersion = await ctx.runQuery(
+        internal.creator_internal_videos.getLatestVideoVersionInternal,
+        {
+          projectId: args.videoProjectId,
+        },
+      );
+
+      if (!latestVersion || latestVersion.status !== "approved") {
+        throw new ConvexError("Project doesn't have an approved version");
+      }
     }
 
     // First resolve any URL redirects (especially for TikTok short URLs)
@@ -204,27 +237,41 @@ export const addPartnershipVideo = action({
     // since this is per video, we handle the total views cpm + base monthly fee in another function
     const earnings = calculateVideoEarnings(partnership, stats);
 
-    await ctx.runMutation(internal.videos.createUpdateVideoStats, {
-      contractId: args.contractId,
-      appId: partnership.appId,
-      url: normalizedUrl,
-      creatorId: creator.id,
-      title: stats.title,
-      postDate: stats.postDate,
-      status:
-        campaign.type === "challenge" || campaign.manualVideoReviewRequired
-          ? campaign.manualVideoReviewRequired
-            ? "needs_manual_review"
-            : "ai_reviewing"
-          : undefined,
-      platform: stats.platform,
-      views: stats.views,
-      likes: stats.likes,
-      shares: stats.shares,
-      bookmarks: stats.bookmarks,
-      comments: stats.comments,
-      earnings: earnings,
-    });
+    const contractVideoId: Id<"contractVideos"> = await ctx.runMutation(
+      internal.videos.createUpdateVideoStats,
+      {
+        contractId: args.contractId,
+        appId: partnership.appId,
+        url: normalizedUrl,
+        creatorId: creator.id,
+        title: stats.title,
+        postDate: stats.postDate,
+        status:
+          campaign.type === "challenge" || campaign.manualVideoReviewRequired
+            ? campaign.manualVideoReviewRequired
+              ? "needs_manual_review"
+              : "ai_reviewing"
+            : undefined,
+        platform: stats.platform,
+        views: stats.views,
+        likes: stats.likes,
+        shares: stats.shares,
+        bookmarks: stats.bookmarks,
+        comments: stats.comments,
+        earnings: earnings,
+      },
+    );
+
+    // Link the project to the newly created contract video if videoProjectId is provided
+    if (args.videoProjectId) {
+      await ctx.runMutation(
+        internal.creator_internal_videos.linkProjectToContractVideoInternal,
+        {
+          projectId: args.videoProjectId,
+          contractVideoId: contractVideoId,
+        },
+      );
+    }
 
     if (campaign.type === "challenge") {
       if (process.env.NODE_ENVIRONMENT === "production") {
@@ -234,6 +281,8 @@ export const addPartnershipVideo = action({
         });
       }
     }
+
+    return contractVideoId;
   },
 });
 
@@ -354,21 +403,26 @@ export const addPartnershipVideoInternal = internalAction({
     // since this is per video, we handle the total views cpm + base monthly fee in another function
     const earnings = calculateVideoEarnings(partnership, stats);
 
-    await ctx.runMutation(internal.videos.createUpdateVideoStats, {
-      contractId: args.contractId,
-      appId: partnership.appId,
-      url: normalizedUrl,
-      creatorId: creator.id,
-      title: stats.title,
-      postDate: stats.postDate,
-      platform: stats.platform,
-      views: stats.views,
-      likes: stats.likes,
-      shares: stats.shares,
-      bookmarks: stats.bookmarks,
-      comments: stats.comments,
-      earnings: earnings,
-    });
+    const contractVideoId: Id<"contractVideos"> = await ctx.runMutation(
+      internal.videos.createUpdateVideoStats,
+      {
+        contractId: args.contractId,
+        appId: partnership.appId,
+        url: normalizedUrl,
+        creatorId: creator.id,
+        title: stats.title,
+        postDate: stats.postDate,
+        platform: stats.platform,
+        views: stats.views,
+        likes: stats.likes,
+        shares: stats.shares,
+        bookmarks: stats.bookmarks,
+        comments: stats.comments,
+        earnings: earnings,
+      },
+    );
+
+    return contractVideoId;
   },
 });
 
@@ -510,6 +564,8 @@ export const createUpdateVideoStats = internalMutation({
     await ctx.runMutation(internal.analytics.updateContractVideoAnalytics, {
       contractVideoId: contractVideoId as Id<"contractVideos">,
     });
+
+    return contractVideoId as Id<"contractVideos">;
   },
 });
 
@@ -933,6 +989,59 @@ export const getCreatorPublishedVideosByContract = query({
 
     // Filter out rejected videos for earnings calculations
     return videos.filter((video) => video.status !== "rejected");
+  },
+});
+
+export const getApprovedUnlinkedVideoProjects = query({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    // Check if user is creator for this contract
+    const creator = await ctx.db.get(contract.creatorId);
+    if (!creator || creator.userId !== user) {
+      throw new ConvexError("Unauthorized - not the creator for this contract");
+    }
+
+    // Get video projects for this contract that don't have a contractVideoId
+    const videoProjects = await ctx.db
+      .query("creatorVideoProjects")
+      .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
+      .filter((q) => q.eq(q.field("contractVideoId"), undefined))
+      .collect();
+
+    const approvedUnlinkedProjects = [];
+
+    for (const project of videoProjects) {
+      // Get the latest version for each project
+      const latestVersion = await ctx.db
+        .query("creatorVideoVersion")
+        .withIndex("by_project", (q) => q.eq("projectId", project._id))
+        .order("desc")
+        .first();
+
+      // Only include projects with approved latest version
+      if (latestVersion && latestVersion.status === "approved") {
+        approvedUnlinkedProjects.push({
+          _id: project._id,
+          title: project.title,
+          latestVersionId: latestVersion._id,
+          _creationTime: project._creationTime,
+        });
+      }
+    }
+
+    return approvedUnlinkedProjects;
   },
 });
 

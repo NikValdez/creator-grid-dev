@@ -1,6 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
-import { mutation, query } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
 
 import { getAuthUserId } from "@convex-dev/auth/server";
 
@@ -896,5 +901,40 @@ export const getAttachmentUrl = query({
   handler: async (ctx, args) => {
     const url = await ctx.storage.getUrl(args.storageId);
     return url;
+  },
+});
+
+export const getVideoProjectInternal = internalQuery({
+  args: {
+    projectId: v.id("creatorVideoProjects"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.projectId);
+  },
+});
+
+export const getLatestVideoVersionInternal = internalQuery({
+  args: {
+    projectId: v.id("creatorVideoProjects"),
+  },
+  handler: async (ctx, args) => {
+    const latestVersion = await ctx.db
+      .query("creatorVideoVersion")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .order("desc")
+      .first();
+    return latestVersion;
+  },
+});
+
+export const linkProjectToContractVideoInternal = internalMutation({
+  args: {
+    projectId: v.id("creatorVideoProjects"),
+    contractVideoId: v.id("contractVideos"),
+  },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.projectId, {
+      contractVideoId: args.contractVideoId,
+    });
   },
 });

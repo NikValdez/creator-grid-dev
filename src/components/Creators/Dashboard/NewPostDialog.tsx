@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { Link, Loader2, Plus, Upload } from "lucide-react";
+import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
@@ -20,7 +21,6 @@ import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
-import { useAction } from "convex/react";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -85,6 +85,33 @@ export const NewPostDialog = ({
 
   const createPost = useAction(api.videos.addPartnershipVideo);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Query for approved unlinked video projects (only if campaign has manual review)
+  const approvedUnlinkedProjects = useQuery(
+    api.videos.getApprovedUnlinkedVideoProjects,
+    contract?._id && campaign?.manualVideoReviewRequired
+      ? { contractId: contract._id }
+      : "skip",
+  );
+
+  const [selectedProjectId, setSelectedProjectId] = useState<
+    Id<"creatorVideoProjects"> | undefined
+  >(undefined);
+
+  // Set upload mode to video when URL mode shouldn't be shown
+  useEffect(() => {
+    const shouldShowUrlMode =
+      !campaign?.manualVideoReviewRequired ||
+      (approvedUnlinkedProjects && approvedUnlinkedProjects.length > 0);
+
+    if (!shouldShowUrlMode && uploadMode === "url") {
+      setUploadMode("video");
+    }
+  }, [
+    campaign?.manualVideoReviewRequired,
+    approvedUnlinkedProjects,
+    uploadMode,
+  ]);
 
   // Video upload functionality
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
@@ -164,20 +191,34 @@ export const NewPostDialog = ({
 
     try {
       setIsLoading(true);
+
+      // Use createPost with optional videoProjectId parameter
       await createPost({
         url,
         contractId: contract?._id as Id<"creatorContracts">,
+        ...(selectedProjectId && { videoProjectId: selectedProjectId }),
       });
+
+      if (selectedProjectId) {
+        toast({
+          title: "Project linked successfully",
+          description:
+            "Your approved video project has been linked to the published video",
+        });
+      }
 
       // Reset form
       setUrl("");
       setUploadMode("url");
       setOrganicViewsConfirmed(false);
+      setSelectedProjectId(undefined);
       refetchDashboardData();
     } catch (error) {
       console.error("Failed to create post:", error);
       toast({
-        title: "Failed to create post",
+        title: selectedProjectId
+          ? "Failed to link project"
+          : "Failed to create post",
         description:
           error instanceof ConvexError
             ? error.data
@@ -226,6 +267,16 @@ export const NewPostDialog = ({
   const isCampaignActive = campaign?.status === "active";
   const isInfluencerCampaign =
     campaign?.type === "influencer" || campaign?.manualVideoReviewRequired;
+
+  // Determine if we should show URL input for linking to approved projects
+  const hasApprovedUnlinkedProjects =
+    campaign?.manualVideoReviewRequired &&
+    approvedUnlinkedProjects &&
+    approvedUnlinkedProjects.length > 0;
+
+  // For manual review campaigns, show URL input only if there are approved unlinked projects
+  const shouldShowUrlMode =
+    !campaign?.manualVideoReviewRequired || hasApprovedUnlinkedProjects;
 
   if (!contract || !campaign || !isCampaignActive) {
     return (
@@ -458,14 +509,16 @@ export const NewPostDialog = ({
         <DialogHeader>
           <DialogTitle>Add New Post</DialogTitle>
           <DialogDescription>
-            {isInfluencerCampaign
-              ? "Add a published post URL or upload a video for approval before posting."
-              : "Add details about your new content post."}
+            {hasApprovedUnlinkedProjects
+              ? "Link a published post URL to your approved video project, or upload a new video for approval."
+              : isInfluencerCampaign
+                ? "Upload a video for approval before posting."
+                : "Add details about your new content post."}
           </DialogDescription>
         </DialogHeader>
 
         {/* Mode Toggle for Influencer Campaigns */}
-        {isInfluencerCampaign && (
+        {isInfluencerCampaign && shouldShowUrlMode && (
           <div className="flex rounded-lg border border-input p-1">
             <button
               type="button"
@@ -477,28 +530,53 @@ export const NewPostDialog = ({
               onClick={() => setUploadMode("url")}
             >
               <Link className="h-4 w-4 mr-2 inline" />
-              Published Post
-            </button>
-            <button
-              type="button"
-              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                uploadMode === "video"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-              onClick={() => setUploadMode("video")}
-            >
-              <Upload className="h-4 w-4 mr-2 inline" />
-              Upload for Approval
+              {hasApprovedUnlinkedProjects
+                ? "Link to Project"
+                : "Published Post"}
             </button>
           </div>
         )}
 
         {uploadMode === "url" ? (
           <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
+            {/* Project Selection for Approved Unlinked Projects */}
+            {hasApprovedUnlinkedProjects && (
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="project"
+                  className="text-sm font-medium text-primary"
+                >
+                  Select Approved Video to Link
+                </label>
+                <select
+                  id="project"
+                  value={selectedProjectId || ""}
+                  onChange={(e) =>
+                    setSelectedProjectId(
+                      e.target.value as Id<"creatorVideoProjects"> | undefined,
+                    )
+                  }
+                  className="w-full px-3 py-2 border border-input rounded-lg bg-background"
+                  required
+                >
+                  <option value="">Choose a video...</option>
+                  {approvedUnlinkedProjects.map(
+                    (project: {
+                      _id: Id<"creatorVideoProjects">;
+                      title: string;
+                    }) => (
+                      <option key={project._id} value={project._id}>
+                        {project.title}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+            )}
+
             <div className="flex flex-col gap-2">
               <label htmlFor="url" className="text-sm font-medium text-primary">
-                Post URL
+                Published Post URL
               </label>
               <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
                 <Link className="h-4 w-4 text-muted-foreground" />
@@ -547,7 +625,12 @@ export const NewPostDialog = ({
             <DialogFooter className="mt-4">
               <Button
                 type="submit"
-                disabled={!url || isLoading || !organicViewsConfirmed}
+                disabled={
+                  !url ||
+                  isLoading ||
+                  !organicViewsConfirmed ||
+                  (hasApprovedUnlinkedProjects && !selectedProjectId)
+                }
                 className="flex items-center gap-2"
               >
                 {isLoading ? (
