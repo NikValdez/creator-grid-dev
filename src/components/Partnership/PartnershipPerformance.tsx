@@ -92,7 +92,7 @@ export function PartnershipPerformance({
   // Calculate earnings breakdown using the helper function
   // Filter out rejected videos only for earnings calculations
   const validVideosForEarnings = partnershipData.videos.filter(
-    (video) => video.status !== "rejected",
+    (video) => video.status === "approved" || !video.status,
   );
 
   const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =

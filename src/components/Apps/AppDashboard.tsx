@@ -1094,7 +1094,8 @@ export default function AppDashboard({
 
                         // Filter out rejected videos for earnings calculations
                         const validCreatorVideos = creatorVideos.filter(
-                          (video: Video) => video.status !== "rejected",
+                          (video: Video) =>
+                            video.status === "approved" || !video.status,
                         );
 
                         const totalViews = validCreatorVideos.reduce(

@@ -321,10 +321,14 @@ export function calculateEarningsForContract(
       : 0
     : 0;
 
-  const earningsPerVideoBonus =
-    (contract.flatFee?.perVideo ?? 0) * videos.length;
+  const approvedVideos = videos.filter(
+    (video) => video.status === "approved" || !video.status,
+  );
 
-  const viewsSoFarAcrossAllVideos = videos.reduce((acc, video) => {
+  const earningsPerVideoBonus =
+    (contract.flatFee?.perVideo ?? 0) * approvedVideos.length;
+
+  const viewsSoFarAcrossAllVideos = approvedVideos.reduce((acc, video) => {
     if (video.views) {
       return acc + video.views;
     }
@@ -333,7 +337,7 @@ export function calculateEarningsForContract(
 
   const earningsCPM =
     contract.cpmRate?.type === "perVideo"
-      ? videos.reduce((acc, video) => {
+      ? approvedVideos.reduce((acc, video) => {
           if (video.earnings) {
             return acc + video.earnings;
           }

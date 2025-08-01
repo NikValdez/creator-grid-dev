@@ -988,7 +988,9 @@ export const getCreatorPublishedVideosByContract = query({
       .collect();
 
     // Filter out rejected videos for earnings calculations
-    return videos.filter((video) => video.status !== "rejected");
+    return videos.filter(
+      (video) => video.status === "approved" || !video.status,
+    );
   },
 });
 

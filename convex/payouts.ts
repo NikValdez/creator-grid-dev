@@ -87,7 +87,7 @@ export const getEndedContracts = query({
 
           // Filter out rejected videos for earnings calculations
           const validVideos = videos.filter(
-            (video) => video.status !== "rejected",
+            (video) => video.status === "approved" || !video.status,
           );
           const earnings = calculateEarningsForContract(contract, validVideos);
           let campaign;
@@ -385,7 +385,9 @@ export const uploadCreatorInvoice = mutation({
       .collect();
 
     // Filter out rejected videos for earnings calculations
-    const validVideos = videos.filter((video) => video.status !== "rejected");
+    const validVideos = videos.filter(
+      (video) => video.status === "approved" || !video.status,
+    );
     const earnings = calculateEarningsForContract(contract, validVideos);
     const totalEarnings =
       earnings.earningsFlatFee +
@@ -518,7 +520,11 @@ export const payCreatorContract = mutation({
       .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
       .collect();
 
-    const earnings = calculateEarningsForContract(contract, videos);
+    const validVideos = videos.filter(
+      (video) => video.status === "approved" || !video.status,
+    );
+
+    const earnings = calculateEarningsForContract(contract, validVideos);
 
     const amountToSendCreator =
       earnings.earningsCPM +
