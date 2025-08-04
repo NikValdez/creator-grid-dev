@@ -1,103 +1,131 @@
-export const templateBrief = `# Content Goals
-We're looking for creators to:
-- Create engaging content showcasing our app's key features
-- Share authentic experiences using our app
-- Help build brand awareness and drive app installs
+export const templateBrief = `<h1>Content Goals</h1>
+<p>We're looking for creators to:</p>
+<ul>
+<li>Create engaging content showcasing our app's key features</li>
+<li>Share authentic experiences using our app</li>
+<li>Help build brand awareness and drive app installs</li>
+</ul>
 
-# Content Guidelines
+<h1>Content Guidelines</h1>
 
-## What Works Well
-- Tutorial-style content showing how to use specific features
-- Before/after transformations or results
-- Day-in-the-life content incorporating our app
-- Authentic testimonials and user experiences
-- Quick tips and tricks for getting the most out of the app
+<h2>What Works Well</h2>
+<ul>
+<li>Tutorial-style content showing how to use specific features</li>
+<li>Before/after transformations or results</li>
+<li>Day-in-the-life content incorporating our app</li>
+<li>Authentic testimonials and user experiences</li>
+<li>Quick tips and tricks for getting the most out of the app</li>
+</ul>
 
-## Content Examples
-1. [INSERT LINK]
-2. [INSERT LINK]
-3. [INSERT LINK]
+<h2>Content Examples</h2>
+<ol>
+<li>[INSERT LINK]</li>
+<li>[INSERT LINK]</li>
+<li>[INSERT LINK]</li>
+</ol>
 
-## Tone & Style
-- Authentic and relatable
-- Educational but entertaining
-- Professional yet approachable
-- Positive and solution-focused
+<h2>Tone & Style</h2>
+<ul>
+<li>Authentic and relatable</li>
+<li>Educational but entertaining</li>
+<li>Professional yet approachable</li>
+<li>Positive and solution-focused</li>
+</ul>
 
-## Do's
-- Demonstrate actual app features and functionality
-- Share personal experiences and results
-- Include clear call-to-actions for app installation
-- Maintain high production quality
-- Show app interface clearly when relevant
+<h2>Do's</h2>
+<ul>
+<li>Demonstrate actual app features and functionality</li>
+<li>Share personal experiences and results</li>
+<li>Include clear call-to-actions for app installation</li>
+<li>Maintain high production quality</li>
+<li>Show app interface clearly when relevant</li>
+</ul>
 
-## Don'ts
-- No misleading claims or false promises
-- Avoid negative comparisons with competitors
-- Don't share sensitive user information
-- No inappropriate or offensive content
-- Don't make medical/financial claims unless verified
+<h2>Don'ts</h2>
+<ul>
+<li>No misleading claims or false promises</li>
+<li>Avoid negative comparisons with competitors</li>
+<li>Don't share sensitive user information</li>
+<li>No inappropriate or offensive content</li>
+<li>Don't make medical/financial claims unless verified</li>
+</ul>
 
-# Posting Guidelines
-- Tag our official accounts
-- Use the following hashtags: [INSERT HASHTAGS]
-- Post during peak engagement hours (specific to your timezone)
+<h1>Posting Guidelines</h1>
+<ul>
+<li>Tag our official accounts</li>
+<li>Use the following hashtags: [INSERT HASHTAGS]</li>
+<li>Post during peak engagement hours (specific to your timezone)</li>
+</ul>
 
-# Key Messaging Points
-- Main value proposition: [Your app's main benefit]
-- Target audience: [Who benefits most from your app]
-- Key differentiators: [What makes your app unique]
-- Current user testimonials: [If available]
+<h1>Key Messaging Points</h1>
+<ul>
+<li><strong>Main value proposition:</strong> [Your app's main benefit]</li>
+<li><strong>Target audience:</strong> [Who benefits most from your app]</li>
+<li><strong>Key differentiators:</strong> [What makes your app unique]</li>
+<li><strong>Current user testimonials:</strong> [If available]</li>
+</ul>
 
-We're excited to see what you create!`;
+<p><strong>We're excited to see what you create!</strong></p>`;
 
-export const challengeTemplateBrief = `# Challenge Campaign Brief
+export const challengeTemplateBrief = `<h1>Challenge Campaign Brief</h1>
 
-## Challenge Overview
-Create content that showcases our app in a creative and engaging way! This is an open challenge where creators earn based on their video performance.
+<h2>Challenge Overview</h2>
+<p>Create content that showcases our app in a creative and engaging way! This is an open challenge where creators earn based on their video performance.</p>
 
-## Challenge Requirements
-To be eligible for payment, your content must:
-- Include at least one clear app screenshot with our logo visible
-- Show actual usage of our app in action
-- Be posted on approved platforms only
-- Include required hashtags and mentions
+<h2>Challenge Requirements</h2>
+<p>To be eligible for payment, your content must:</p>
+<ul>
+<li>Include at least one clear app screenshot with our logo visible</li>
+<li>Show actual usage of our app in action</li>
+<li>Be posted on approved platforms only</li>
+<li>Include required hashtags and mentions</li>
+</ul>
 
-## Content Ideas That Perform Well
-- App transformation videos (before/after)
-- Feature tutorials with your own twist
-- Day-in-the-life content featuring our app
-- Creative challenges using our app's features
-- User experience stories and testimonials
+<h2>Content Ideas That Perform Well</h2>
+<ul>
+<li>App transformation videos (before/after)</li>
+<li>Feature tutorials with your own twist</li>
+<li>Day-in-the-life content featuring our app</li>
+<li>Creative challenges using our app's features</li>
+<li>User experience stories and testimonials</li>
+</ul>
 
-## Payment Structure
-- You earn $[X] CPM (per 1,000 views) for eligible content
-- AI automatically verifies posts against requirements
-- Payments processed monthly based on verified views
-- You can challenge AI decisions for manual review
+<h2>Payment Structure</h2>
+<ul>
+<li>You earn $[X] CPM (per 1,000 views) for eligible content</li>
+<li>AI automatically verifies posts against requirements</li>
+<li>Payments processed monthly based on verified views</li>
+<li>You can challenge AI decisions for manual review</li>
+</ul>
 
-## Posting Guidelines
-### Required Elements:
-- Tag our official accounts: [INSERT HANDLES]
-- Use hashtags: [INSERT HASHTAGS]
-- Include app screenshots or interface footage
-- Mention key benefit: [INSERT MAIN VALUE PROP]
+<h2>Posting Guidelines</h2>
+<h3>Required Elements:</h3>
+<ul>
+<li>Tag our official accounts: [INSERT HANDLES]</li>
+<li>Use hashtags: [INSERT HASHTAGS]</li>
+<li>Include app screenshots or interface footage</li>
+<li>Mention key benefit: [INSERT MAIN VALUE PROP]</li>
+</ul>
 
-### Content Standards:
-- High production quality
-- Authentic and genuine tone
-- No misleading claims
-- Professional presentation
-- Clear audio and visuals
+<h3>Content Standards:</h3>
+<ul>
+<li>High production quality</li>
+<li>Authentic and genuine tone</li>
+<li>No misleading claims</li>
+<li>Professional presentation</li>
+<li>Clear audio and visuals</li>
+</ul>
 
-## Success Tips
-1. Post during peak hours for your audience
-2. Engage with comments to boost performance
-3. Create content that encourages shares
-4. Focus on educational value while entertaining
-5. Show real results and experiences
+<h2>Success Tips</h2>
+<ol>
+<li>Post during peak hours for your audience</li>
+<li>Engage with comments to boost performance</li>
+<li>Create content that encourages shares</li>
+<li>Focus on educational value while entertaining</li>
+<li>Show real results and experiences</li>
+</ol>
 
-Ready to take on the challenge? Let's create something amazing together!`;
+<p><strong>Ready to take on the challenge? Let's create something amazing together!</strong></p>`;
 
 export const getTemplateBrief = (
   campaignType: "CiR" | "influencer" | "challenge",

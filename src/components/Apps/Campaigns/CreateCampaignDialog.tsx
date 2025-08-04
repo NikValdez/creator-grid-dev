@@ -513,8 +513,8 @@ export default function CreateCampaignDialog({
               required
             />
             <p className="text-xs text-muted-foreground">
-              Choose a descriptive name that helps you identify this campaign
-              easily.
+              Choose a descriptive name that helps you identify this campaign.
+              This will be seen by creators and be publicly visible.
             </p>
           </div>
 
@@ -903,6 +903,130 @@ export default function CreateCampaignDialog({
                 />
               </div>
             </div>
+            {/* Budget Estimation */}
+            {formData.budget &&
+              formData.budget > 0 &&
+              (() => {
+                // Check if we have specific CPM values set
+                const hasPredefinedCpm =
+                  formData.predefinedCpm && formData.predefinedCpm > 0;
+                const hasCpmRange =
+                  (formData.budgetCpmMin && formData.budgetCpmMin > 0) ||
+                  (formData.budgetCpmMax && formData.budgetCpmMax > 0);
+
+                return (
+                  <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <h5 className="text-sm font-medium text-blue-800 dark:text-blue-300 mb-3">
+                      Budget Estimation - Views Coverage
+                    </h5>
+
+                    {hasPredefinedCpm ? (
+                      // Show estimation based on predefined CPM (challenge campaigns)
+                      <div>
+                        <p className="text-xs text-blue-700 dark:text-blue-400 mb-3">
+                          With a ${formData.budget.toLocaleString()} budget at $
+                          {formData.predefinedCpm} CPM:
+                        </p>
+                        <div className="p-3 bg-white dark:bg-gray-800 rounded border">
+                          <div className="text-lg font-semibold text-blue-800 dark:text-blue-300">
+                            ~
+                            {Math.floor(
+                              ((formData.budget || 0) * 1000) /
+                                (formData.predefinedCpm || 1),
+                            ).toLocaleString()}{" "}
+                            total views
+                          </div>
+                          <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                            This is how many views your entire budget will cover
+                            across all creators
+                          </div>
+                        </div>
+                      </div>
+                    ) : hasCpmRange ? (
+                      // Show estimation based on CPM range
+                      <div>
+                        <p className="text-xs text-blue-700 dark:text-blue-400 mb-3">
+                          With a ${formData.budget.toLocaleString()} budget
+                          using your CPM range:
+                        </p>
+                        <div className="grid grid-cols-1 gap-2">
+                          {formData.budgetCpmMin &&
+                            formData.budgetCpmMin > 0 && (
+                              <div className="p-2 bg-white dark:bg-gray-800 rounded border">
+                                <div className="font-medium text-blue-800 dark:text-blue-300">
+                                  At Min CPM (${formData.budgetCpmMin})
+                                </div>
+                                <div className="text-blue-600 dark:text-blue-400">
+                                  ~
+                                  {Math.floor(
+                                    ((formData.budget || 0) * 1000) /
+                                      formData.budgetCpmMin,
+                                  ).toLocaleString()}{" "}
+                                  views
+                                </div>
+                              </div>
+                            )}
+                          {formData.budgetCpmMax &&
+                            formData.budgetCpmMax > 0 && (
+                              <div className="p-2 bg-white dark:bg-gray-800 rounded border">
+                                <div className="font-medium text-blue-800 dark:text-blue-300">
+                                  At Max CPM (${formData.budgetCpmMax})
+                                </div>
+                                <div className="text-blue-600 dark:text-blue-400">
+                                  ~
+                                  {Math.floor(
+                                    ((formData.budget || 0) * 1000) /
+                                      formData.budgetCpmMax,
+                                  ).toLocaleString()}{" "}
+                                  views
+                                </div>
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    ) : (
+                      // Show multiple CPM scenarios when no specific CPM is set
+                      <div>
+                        <p className="text-xs text-blue-700 dark:text-blue-400 mb-3">
+                          With a ${formData.budget.toLocaleString()} budget,
+                          here's approximately how many total views you could
+                          get:
+                        </p>
+                        <div className="grid grid-cols-2 gap-3">
+                          {[
+                            { cpm: 0.5, label: "Low CPM ($0.50)" },
+                            { cpm: 1.0, label: "Average CPM ($1.00)" },
+                            { cpm: 2.0, label: "Good CPM ($2.00)" },
+                            { cpm: 4.0, label: "High CPM ($4.00)" },
+                          ].map(({ cpm, label }) => {
+                            const totalViews = Math.floor(
+                              ((formData.budget || 0) * 1000) / cpm,
+                            );
+                            return (
+                              <div
+                                key={cpm}
+                                className="p-2 bg-white dark:bg-gray-800 rounded border text-xs"
+                              >
+                                <div className="font-medium text-blue-800 dark:text-blue-300">
+                                  {label}
+                                </div>
+                                <div className="text-blue-600 dark:text-blue-400">
+                                  ~{totalViews.toLocaleString()} views
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
+                          💡 Higher CPM = fewer total views but potentially
+                          better targeting/quality
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
             <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
               <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
               <div className="text-xs text-amber-700 dark:text-amber-300">
