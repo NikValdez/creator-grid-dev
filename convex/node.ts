@@ -7,6 +7,7 @@ import {
 } from "@google/genai";
 import { api, internal } from "./_generated/api";
 
+import { ApifyClient } from "apify-client";
 import { ConvexError } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { v } from "convex/values";
@@ -32,6 +33,128 @@ export const rerun_ai_review_for_campaign_videos = internalAction({
     }
   },
 });
+
+// Helper function to get video comments content
+const getVideoComments = async (url: string, creatorId: string) => {
+  const platform = url.includes("instagram")
+    ? "instagram"
+    : url.includes("tiktok")
+      ? "tiktok"
+      : url.includes("youtube")
+        ? "youtube"
+        : null;
+
+  if (!platform) return null;
+
+  const APIFY_API_KEY = process.env.APIFY_API_KEY;
+  if (!APIFY_API_KEY) {
+    console.warn("APIFY_API_KEY is not set, cannot fetch comments");
+    return null;
+  }
+
+  const client = new ApifyClient({
+    token: APIFY_API_KEY,
+  });
+
+  try {
+    if (platform === "youtube") {
+      // Extract video ID from YouTube URL
+      const videoId = url.match(
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/,
+      )?.[1];
+      if (!videoId) return null;
+
+      const commentsResponse = await fetch(
+        `https://www.googleapis.com/youtube/v3/commentThreads?key=${process.env.YOUTUBE_API_KEY}&videoId=${videoId}&part=snippet,id&maxResults=50`,
+      );
+
+      if (!commentsResponse.ok) {
+        console.warn("Failed to fetch YouTube comments");
+        return null;
+      }
+
+      const commentsData = await commentsResponse.json();
+      return commentsData.items.map(
+        (item: {
+          snippet: {
+            topLevelComment: {
+              snippet: {
+                textDisplay: string;
+                authorDisplayName: string;
+                likeCount?: number;
+              };
+            };
+            totalReplyCount?: number;
+          };
+        }) => ({
+          text: item.snippet.topLevelComment.snippet.textDisplay,
+          author: item.snippet.topLevelComment.snippet.authorDisplayName,
+          likeCount: item.snippet.topLevelComment.snippet.likeCount || 0,
+          replyCount: item.snippet.totalReplyCount || 0,
+        }),
+      );
+    } else if (platform === "instagram") {
+      // Extract post ID from Instagram URL - format: https://www.instagram.com/p/POST_ID/
+      const postId = url.match(/\/p\/([^/]+)/)?.[1];
+      if (!postId) {
+        console.warn("Could not extract post ID from Instagram URL");
+        return null;
+      }
+
+      const input = {
+        startUrls: [url],
+        postIds: [postId],
+        maxItems: 200,
+        customMapFunction: (object: Record<string, unknown>) => ({ ...object }),
+      };
+
+      const run = await client.actor("RA9pXL2RPtBbFamco").call(input);
+      const { items } = await client.dataset(run.defaultDatasetId).listItems();
+
+      return items.map(
+        (item: {
+          text?: string;
+          ownerUsername?: string;
+          likesCount?: number;
+        }) => ({
+          text: item.text || "",
+          author: item.ownerUsername || "Unknown",
+          likeCount: item.likesCount || 0,
+          replyCount: 0, // Instagram API through Apify doesn't provide reply counts
+        }),
+      );
+    } else if (platform === "tiktok") {
+      const input = {
+        startUrls: [url],
+        includeReplies: false,
+        maxItems: 200,
+        customMapFunction: (object: Record<string, unknown>) => ({ ...object }),
+      };
+
+      const run = await client.actor("XomSRf7d0qf3mVj1y").call(input);
+      const { items } = await client.dataset(run.defaultDatasetId).listItems();
+
+      return items.map(
+        (item: {
+          text?: string;
+          authorName?: string;
+          diggCount?: number;
+          replyCount?: number;
+        }) => ({
+          text: item.text || "",
+          author: item.authorName || "Unknown",
+          likeCount: item.diggCount || 0,
+          replyCount: item.replyCount || 0,
+        }),
+      );
+    }
+  } catch (error) {
+    console.warn(`Error fetching ${platform} comments:`, error);
+    return null;
+  }
+
+  return null;
+};
 
 export const ai_reviewVideo = internalAction({
   args: {
@@ -61,6 +184,15 @@ export const ai_reviewVideo = internalAction({
     if (!campaign) {
       throw new ConvexError("Campaign not found");
     }
+
+    // Get video stats for engagement analysis
+    const videoStats = await ctx.runAction(internal.socials.getVideoStats, {
+      url: args.url,
+      creatorId: args.creatorId,
+    });
+
+    // Get video comments content (works for YouTube, Instagram, and TikTok)
+    const videoComments = await getVideoComments(args.url, args.creatorId);
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY || "",
@@ -120,14 +252,71 @@ export const ai_reviewVideo = internalAction({
         throw new ConvexError("File processing timed out");
       }
 
+      // Build engagement analysis section
+      let engagementAnalysis = "";
+      if (videoStats) {
+        engagementAnalysis = `
+
+ENGAGEMENT ANALYSIS:
+Video Stats:
+- Views: ${videoStats.views}
+- Likes: ${videoStats.likes}
+- Comments: ${videoStats.comments}
+- Platform: ${videoStats.platform}
+${videoStats.shares ? `- Shares: ${videoStats.shares}` : ""}
+${videoStats.bookmarks ? `- Bookmarks: ${videoStats.bookmarks}` : ""}
+
+Engagement Ratios:
+- Like-to-view ratio: ${((videoStats.likes / videoStats.views) * 100).toFixed(2)}%
+- Comment-to-view ratio: ${((videoStats.comments / videoStats.views) * 100).toFixed(2)}%
+- Like-to-comment ratio: ${videoStats.comments > 0 ? (videoStats.likes / videoStats.comments).toFixed(1) : "N/A"}:1
+
+${
+  videoComments && videoComments.length > 0
+    ? `
+Comments Analysis (showing ${videoComments.length} comments):
+${videoComments.map((comment: { text: string; author: string; likeCount: number; replyCount: number }, i: number) => `${i + 1}. "${comment.text}" (by ${comment.author}, ${comment.likeCount} likes, ${comment.replyCount} replies)`).join("\n")}
+`
+    : "No comments retrieved or comments could not be fetched for analysis."
+}
+
+PLEASE ANALYZE THE ENGAGEMENT PATTERNS:
+Look for signs of fake engagement such as:
+- Unusually high like-to-view ratios (>10% is suspicious, >20% is very suspicious)
+- Very low comment-to-view ratios with high likes (e.g., 50k views, 40k likes, but only 5 comments)
+- Comments that are unrelated to the video content (generic phrases like "god is good", random emojis, etc.)
+- Comments with very few or no replies (legitimate discussions usually have back-and-forth conversations)
+- Comments that don't discuss the app or content shown in the video
+
+Legitimate engagement typically shows:
+- Balanced ratios (like-to-view usually 2-8%, comment-to-view 0.1-2%)
+- Comments discussing the actual content, app features, or asking relevant questions
+- Natural conversation threads with replies and discussions
+- Comments that reference specific parts of the video or app functionality`;
+      }
+
       const genResponse = await ai.models.generateContent({
         model: "gemini-2.0-flash",
         contents: createUserContent([
           createPartFromUri(myfile.uri, myfile.mimeType),
           `This video has been submitted by a creator for ${campaign.app.name} marketing campaign. ${campaign.app.name} is an app which describes itself as ${campaign.app.description}
-The creator was given these instructions for what they must include in the video in order to get paid: ${campaign.validationRequirements}\n
-Based on these instructions, please review the video and determine if the creator has met the requirements.
-If they have, please return "APPROVED". If they have not, please return "REJECTED" and provide a reason why AND what they need to do to fix it.`,
+
+The creator was given these instructions for what they must include in the video in order to get paid: ${campaign.validationRequirements}
+${engagementAnalysis}
+
+Based on these instructions AND the engagement analysis, please review the video and determine if the creator has met the requirements and if the engagement appears legitimate.
+
+EVALUATION CRITERIA:
+1. Content Requirements: Does the video meet all the specified requirements in the campaign instructions?
+2. Engagement Legitimacy: Does the engagement pattern suggest authentic audience interaction or potential fake/botted engagement?
+
+If both criteria are met, return "APPROVED".
+If either fails, return "REJECTED" and provide a detailed reason explaining:
+- Which content requirements were not met (if any)
+- Whether the engagement patterns suggest fake/botted activity (if applicable)
+- What the creator needs to do to fix the issues
+
+Be thorough in your analysis of both the video content and engagement patterns.`,
         ]),
       });
 
