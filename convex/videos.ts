@@ -279,6 +279,15 @@ export const addPartnershipVideo = action({
           url: normalizedUrl,
           creatorId: creator.id,
         });
+
+        await ctx.scheduler.runAfter(
+          5 * 24 * 60 * 60 * 1000,
+          internal.node.ai_reviewVideo,
+          {
+            url: normalizedUrl,
+            creatorId: creator.id,
+          },
+        );
       }
     }
 

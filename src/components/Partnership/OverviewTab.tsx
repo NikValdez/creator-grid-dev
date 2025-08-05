@@ -4,6 +4,7 @@ import {
   CheckCircle,
   Clock,
   DollarSign,
+  Eye,
   FileText,
   Link as LinkIcon,
   Loader2,
@@ -15,13 +16,14 @@ import {
 } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { formatCurrency, formatDate } from "@/utils/format";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@cvx/_generated/api";
-import { convexQuery } from "@convex-dev/react-query";
-import { useQuery } from "@tanstack/react-query";
+import exampleTemplateImage from "@/assets/example_template.png";
 import { useStripeConnectAccount } from "@/hooks";
 
 interface OverviewTabProps {
@@ -141,6 +143,42 @@ export default function OverviewTab({
   const { data: bankDetails } = useQuery(
     convexQuery(api.app.getUserBankDetails, {}),
   );
+
+  // Delete invoice mutation
+  const deleteInvoiceMutation = useMutation({
+    mutationFn: useConvexMutation(api.payouts.deleteCreatorInvoice),
+    onSuccess: () => {
+      toast({
+        title: "Invoice deleted",
+        description: "Your invoice has been deleted successfully",
+      });
+    },
+    onError: (error) => {
+      console.error("Error deleting invoice:", error);
+      toast({
+        title: "Error deleting invoice",
+        description:
+          error instanceof Error
+            ? error.message
+            : "There was an error deleting your invoice. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleDeleteInvoice = () => {
+    if (!partnership?.partnership._id) return;
+
+    if (
+      confirm(
+        "Are you sure you want to delete your invoice? This action cannot be undone.",
+      )
+    ) {
+      deleteInvoiceMutation.mutate({
+        contractId: partnership.partnership._id,
+      });
+    }
+  };
 
   const handleInvoiceUploadClick = async () => {
     if (!user?._id) {
@@ -437,25 +475,45 @@ export default function OverviewTab({
                         <p className="text-sm text-primary/60">
                           Creator Invoice
                         </p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="mt-2"
-                          asChild
-                        >
-                          <Link
-                            to={
-                              typeof partnership.partnership.creatorInvoice ===
-                              "string"
-                                ? partnership.partnership.creatorInvoice
-                                : `/api/storage/${partnership.partnership.creatorInvoice}`
-                            }
-                            target="_blank"
+                        <div className="flex gap-2 mt-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1"
+                            asChild
                           >
-                            <Receipt className="h-4 w-4 mr-2" />
-                            View Invoice
-                          </Link>
-                        </Button>
+                            <Link
+                              to={
+                                typeof partnership.partnership
+                                  .creatorInvoice === "string"
+                                  ? partnership.partnership.creatorInvoice
+                                  : `/api/storage/${partnership.partnership.creatorInvoice}`
+                              }
+                              target="_blank"
+                            >
+                              <Receipt className="h-4 w-4 mr-2" />
+                              View Invoice
+                            </Link>
+                          </Button>
+                          {/* Show delete button only for creators and if not paid yet */}
+                          {creatorId &&
+                            !partnership?.partnership.paidAmount &&
+                            !partnership?.partnership.paymentDate && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleDeleteInvoice}
+                                disabled={deleteInvoiceMutation.isPending}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                {deleteInvoiceMutation.isPending ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-4 w-4" />
+                                )}
+                              </Button>
+                            )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -505,25 +563,45 @@ export default function OverviewTab({
                   {partnership?.partnership.creatorInvoice && (
                     <div className="rounded-lg bg-secondary p-4">
                       <p className="text-sm text-primary/60">Creator Invoice</p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mt-2"
-                        asChild
-                      >
-                        <Link
-                          to={
-                            typeof partnership.partnership.creatorInvoice ===
-                            "string"
-                              ? partnership.partnership.creatorInvoice
-                              : `/api/storage/${partnership.partnership.creatorInvoice}`
-                          }
-                          target="_blank"
+                      <div className="flex gap-2 mt-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          asChild
                         >
-                          <Receipt className="h-4 w-4 mr-2" />
-                          View Invoice
-                        </Link>
-                      </Button>
+                          <Link
+                            to={
+                              typeof partnership.partnership.creatorInvoice ===
+                              "string"
+                                ? partnership.partnership.creatorInvoice
+                                : `/api/storage/${partnership.partnership.creatorInvoice}`
+                            }
+                            target="_blank"
+                          >
+                            <Receipt className="h-4 w-4 mr-2" />
+                            View Invoice
+                          </Link>
+                        </Button>
+                        {/* Show delete button only for creators and if not paid yet */}
+                        {creatorId &&
+                          !partnership?.partnership.paidAmount &&
+                          !partnership?.partnership.paymentDate && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={handleDeleteInvoice}
+                              disabled={deleteInvoiceMutation.isPending}
+                              className="text-destructive hover:text-destructive"
+                            >
+                              {deleteInvoiceMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                          )}
+                      </div>
                     </div>
                   )}
 
@@ -549,6 +627,36 @@ export default function OverviewTab({
                             request payment. Once uploaded, the company will be
                             notified and can process your payment.
                           </p>
+
+                          {/* Example template button */}
+                          <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-md">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="text-xs font-medium text-blue-800 dark:text-blue-200 mb-1">
+                                  Need help with your invoice?
+                                </p>
+                                <p className="text-xs text-blue-700 dark:text-blue-300">
+                                  View our example template to see the required
+                                  format
+                                </p>
+                              </div>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-blue-600 border-blue-200 hover:bg-blue-100 dark:text-blue-400 dark:border-blue-800 dark:hover:bg-blue-900"
+                                asChild
+                              >
+                                <Link
+                                  to={exampleTemplateImage}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View Template
+                                </Link>
+                              </Button>
+                            </div>
+                          </div>
 
                           {/* Show payment method info if checked and has methods */}
                           {stripeAccountChecked &&
@@ -669,12 +777,33 @@ export default function OverviewTab({
                         )}
                       </p>
                     ) : !partnership?.partnership.creatorInvoice ? (
-                      <p className="text-sm text-blue-800 dark:text-blue-200">
-                        <strong>Invoice Required:</strong>{" "}
-                        {creatorId
-                          ? "You need to upload your invoice with payment details before payment can be processed. Make sure you have a Stripe Connect account set up in your billing settings so the founder can pay you directly."
-                          : "The creator needs to upload their invoice with payment details before you can process payment."}
-                      </p>
+                      <div className="space-y-3">
+                        <p className="text-sm text-blue-800 dark:text-blue-200">
+                          <strong>Invoice Required:</strong>{" "}
+                          {creatorId
+                            ? "You need to upload your invoice with payment details before payment can be processed. Make sure you have a Stripe Connect account set up in your billing settings so the founder can pay you directly."
+                            : "The creator needs to upload their invoice with payment details before you can process payment."}
+                        </p>
+                        {creatorId && (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-blue-600 border-blue-200 hover:bg-blue-100 dark:text-blue-400 dark:border-blue-800 dark:hover:bg-blue-900"
+                              asChild
+                            >
+                              <Link
+                                to={exampleTemplateImage}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <Eye className="h-4 w-4 mr-2" />
+                                View Example Template
+                              </Link>
+                            </Button>
+                          </div>
+                        )}
+                      </div>
                     ) : creatorId ? (
                       <p className="text-sm text-blue-800 dark:text-blue-200">
                         <strong>Next steps:</strong> The company will review

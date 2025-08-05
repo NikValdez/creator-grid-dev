@@ -457,6 +457,62 @@ export const uploadCreatorInvoice = mutation({
   },
 });
 
+export const deleteCreatorInvoice = mutation({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    const contract = await ctx.db.get(args.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    // Check if user is the creator of this contract
+    const creator = await ctx.db.get(contract.creatorId);
+    if (!creator || creator.userId !== userId) {
+      throw new ConvexError(
+        "You are not authorized to delete invoice for this contract",
+      );
+    }
+
+    // Check if contract is completed or terminated
+    if (contract.status !== "completed" && contract.status !== "terminated") {
+      throw new ConvexError(
+        "Contract must be completed or terminated to delete invoice",
+      );
+    }
+
+    // Check if invoice exists
+    if (!contract.creatorInvoice) {
+      throw new ConvexError("No invoice found to delete");
+    }
+
+    // Check if contract has been paid - if so, cannot delete invoice
+    if (contract.paidAmount || contract.paymentDate) {
+      throw new ConvexError(
+        "Cannot delete invoice - payment has already been processed",
+      );
+    }
+
+    // Remove the invoice from the contract
+    await ctx.db.patch(args.contractId, {
+      creatorInvoice: undefined,
+    });
+
+    // Delete the invoice from storage
+    if (isValidStorageId(contract.creatorInvoice)) {
+      await ctx.storage.delete(contract.creatorInvoice as Id<"_storage">);
+    }
+
+    return { success: true };
+  },
+});
+
 export const payCreatorContract = mutation({
   args: {
     contractId: v.id("creatorContracts"),
