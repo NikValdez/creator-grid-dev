@@ -122,10 +122,10 @@ function PublicCampaignView() {
                   ? "About the Challenge"
                   : "What We're Looking For"}
               </h4>
-              {campaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" && (
+              {campaign.videos && campaign.videos.length > 0 && (
                 <div className="mt-4 aspect-video w-full">
                   <iframe
-                    src="https://www.loom.com/embed/73a649cbc32a460cadfcaf18027941da?sid=311d2c82-34d4-47bc-ba49-9df8fa6bf86b"
+                    src={campaign.videos[0]}
                     frameBorder="0"
                     allowFullScreen
                     className="h-full w-full rounded-lg"
@@ -306,8 +306,11 @@ function PublicCampaignView() {
             )}
 
             {/* Campaign Marketing Videos */}
-            {campaign.videos && campaign.videos.length > 0 && (
-              <CampaignVideos videos={campaign.videos} title="Walkthroughs" />
+            {campaign.videos && campaign.videos.length > 1 && (
+              <CampaignVideos
+                videos={campaign.videos.slice(1)}
+                title="Walkthroughs"
+              />
             )}
           </div>
         </Card>

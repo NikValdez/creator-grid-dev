@@ -30,7 +30,7 @@ export const Route = createFileRoute("/")({
     if (import.meta.env.PROD) {
       // Redirect to the specified URL without adding to browser history
       window.location.replace(
-        "https://creatorgrid.io/campaigns?campaignId=nd7f46a8fdvef2b71s7m4tpgkn7kr5cg",
+        "https://creatorgrid.io/campaigns?campaignId=nd7er550em78r0sx5xz1emfkxh7n0yt7",
       );
     }
   },
