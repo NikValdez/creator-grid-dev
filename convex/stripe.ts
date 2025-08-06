@@ -1325,9 +1325,60 @@ export const makePayment = action({
       }
 
       console.log("Payment complete! ✅");
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Error creating payment intent:", error);
-      throw new ConvexError("Error creating payment intent");
+
+      // Handle specific Stripe errors with more helpful messages
+      if (error && typeof error === "object" && "type" in error) {
+        const stripeError = error as {
+          type: string;
+          code?: string;
+          decline_code?: string;
+          message?: string;
+        };
+
+        if (stripeError.type === "StripeCardError") {
+          if (stripeError.code === "card_declined") {
+            const declineCode = stripeError.decline_code;
+            switch (declineCode) {
+              case "insufficient_funds":
+                throw new ConvexError(
+                  "Payment failed: Insufficient funds on the card.",
+                );
+              case "try_again_later":
+                throw new ConvexError(
+                  "Payment failed: Card was declined. Please try again later or contact your bank.",
+                );
+              case "do_not_honor":
+                throw new ConvexError(
+                  "Payment failed: Card was declined by your bank. Please contact your bank or try a different card.",
+                );
+              case "fraudulent":
+                throw new ConvexError(
+                  "Payment failed: Transaction was flagged as potentially fraudulent. Please contact your bank.",
+                );
+              default:
+                throw new ConvexError(
+                  `Payment failed: Your card was declined (${declineCode}). Please try a different card or contact your bank.`,
+                );
+            }
+          }
+          throw new ConvexError(
+            `Payment failed: ${stripeError.message || "Card error"}`,
+          );
+        }
+
+        if (stripeError.type === "StripeInvalidRequestError") {
+          throw new ConvexError(
+            `Payment setup error: ${stripeError.message || "Invalid request"}`,
+          );
+        }
+      }
+
+      // Generic error for other cases
+      throw new ConvexError(
+        "Payment failed. Please try again or contact support.",
+      );
     }
   },
 });
@@ -1408,8 +1459,56 @@ export const chargeFounderPlatformFee = internalAction({
       } else {
         throw new ConvexError("Platform fee payment failed");
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Error charging platform fee:", error);
+
+      // Handle specific Stripe errors with more helpful messages
+      if (error && typeof error === "object" && "type" in error) {
+        const stripeError = error as {
+          type: string;
+          code?: string;
+          decline_code?: string;
+          message?: string;
+        };
+
+        if (stripeError.type === "StripeCardError") {
+          if (stripeError.code === "card_declined") {
+            const declineCode = stripeError.decline_code;
+            switch (declineCode) {
+              case "insufficient_funds":
+                throw new ConvexError(
+                  "Platform fee payment failed: Insufficient funds on the card.",
+                );
+              case "try_again_later":
+                throw new ConvexError(
+                  "Platform fee payment failed: Card was declined. Please try again later or contact your bank.",
+                );
+              case "do_not_honor":
+                throw new ConvexError(
+                  "Platform fee payment failed: Card was declined by your bank. Please contact your bank or try a different card.",
+                );
+              case "fraudulent":
+                throw new ConvexError(
+                  "Platform fee payment failed: Transaction was flagged as potentially fraudulent. Please contact your bank.",
+                );
+              default:
+                throw new ConvexError(
+                  `Platform fee payment failed: Your card was declined (${declineCode}). Please try a different card or contact your bank.`,
+                );
+            }
+          }
+          throw new ConvexError(
+            `Platform fee payment failed: ${stripeError.message || "Card error"}`,
+          );
+        }
+
+        if (stripeError.type === "StripeInvalidRequestError") {
+          throw new ConvexError(
+            `Platform fee setup error: ${stripeError.message || "Invalid request"}`,
+          );
+        }
+      }
+
       const errorMessage =
         error instanceof Error ? error.message : "Unknown error";
       throw new ConvexError(`Platform fee charge failed: ${errorMessage}`);
