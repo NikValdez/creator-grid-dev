@@ -35,7 +35,7 @@ export const rerun_ai_review_for_campaign_videos = internalAction({
 });
 
 // Helper function to get video comments content
-const getVideoComments = async (url: string, creatorId: string) => {
+const getVideoComments = async (url: string) => {
   const platform = url.includes("instagram")
     ? "instagram"
     : url.includes("tiktok")
@@ -192,7 +192,7 @@ export const ai_reviewVideo = internalAction({
     });
 
     // Get video comments content (works for YouTube, Instagram, and TikTok)
-    const videoComments = await getVideoComments(args.url, args.creatorId);
+    const videoComments = await getVideoComments(args.url);
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY || "",

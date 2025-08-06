@@ -1286,12 +1286,12 @@ export const makePayment = action({
         earnings.earningsFlatFee;
 
       const intent = await stripe.paymentIntents.create({
-        amount: amountToChargeFounder * 100,
+        amount: Math.round(amountToChargeFounder * 100),
         currency: contract.currency,
         customer: user.customerId,
         payment_method: paymentMethods.paymentMethods[0].id,
         transfer_data: {
-          amount: amountToSendCreator * 100,
+          amount: Math.round(amountToSendCreator * 100),
           destination: stripeConnectAccount.accountId,
         },
         on_behalf_of: stripeConnectAccount.accountId,
@@ -1376,7 +1376,7 @@ export const chargeFounderPlatformFee = internalAction({
     try {
       // Charge the platform fee
       const intent = await stripe.paymentIntents.create({
-        amount: args.platformFeeAmount * 100, // Convert to cents
+        amount: Math.round(args.platformFeeAmount * 100), // Convert to cents
         currency: args.currency,
         customer: founderUser.customerId,
         payment_method: paymentMethods.paymentMethods[0].id,
