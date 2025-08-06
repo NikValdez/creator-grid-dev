@@ -79,16 +79,48 @@ function VideoItem({ video, index }: VideoItemProps) {
   if (displayUrl) {
     return (
       <div className="relative rounded-lg overflow-hidden bg-black group flex items-center justify-center min-h-[300px] max-h-[70vh] w-full">
-        <video
-          className="w-full h-full object-contain rounded-lg"
-          controls
-          preload="metadata"
-        >
-          <source src={displayUrl} type="video/mp4" />
-          <source src={displayUrl} type="video/webm" />
-          <source src={displayUrl} type="video/ogg" />
-          Your browser does not support the video tag.
-        </video>
+        <iframe
+          src={displayUrl}
+          className="w-full h-full rounded-lg"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          title={`Campaign Video ${index + 1}`}
+          onError={() => {
+            // Fallback to video element if iframe fails
+            const iframe = document.querySelector(
+              `iframe[title="Campaign Video ${index + 1}"]`,
+            );
+            if (iframe) {
+              const video = document.createElement("video");
+              video.className = "w-full h-full object-contain rounded-lg";
+              video.controls = true;
+              video.preload = "metadata";
+
+              const source1 = document.createElement("source");
+              source1.src = displayUrl;
+              source1.type = "video/mp4";
+
+              const source2 = document.createElement("source");
+              source2.src = displayUrl;
+              source2.type = "video/webm";
+
+              const source3 = document.createElement("source");
+              source3.src = displayUrl;
+              source3.type = "video/ogg";
+
+              video.appendChild(source1);
+              video.appendChild(source2);
+              video.appendChild(source3);
+              video.appendChild(
+                document.createTextNode(
+                  "Your browser does not support the video tag.",
+                ),
+              );
+
+              iframe.parentNode?.replaceChild(video, iframe);
+            }
+          }}
+        />
       </div>
     );
   }

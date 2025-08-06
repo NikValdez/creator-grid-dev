@@ -23,6 +23,7 @@ import { ConvexError } from "convex/values";
 import CreatorScriptGeneration from "./CreatorScriptGeneration";
 import { NewPostDialog } from "./NewPostDialog";
 import PreviousScriptsModal from "./PreviousScriptsModal";
+import { RichTextDisplay } from "@/components/ui/rich-text-editor";
 import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
@@ -624,15 +625,14 @@ export default function CreatorGetStarted({
                                   {info.type === "usps" ? "✨ " : "💬 "}
                                   {info.title}
                                 </h5>
-                                <p
+                                <RichTextDisplay
+                                  content={info.description}
                                   className={`text-sm mt-1 ${
                                     info.type === "usps"
                                       ? "text-green-800 dark:text-green-300"
                                       : "text-yellow-800 dark:text-yellow-300"
                                   }`}
-                                >
-                                  {info.description}
-                                </p>
+                                />
                               </div>
                             ))}
                           </div>

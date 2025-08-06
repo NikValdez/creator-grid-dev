@@ -103,7 +103,7 @@ function PublicCampaignView() {
                 Math.ceil(
                   (campaign.endDate - Date.now()) / (1000 * 60 * 60 * 24),
                 ) <= 5 ? (
-                <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400 border-0">
+                <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400 border-0 min-w-[90px] text-center whitespace-nowrap">
                   {Math.ceil(
                     (campaign.endDate - Date.now()) / (1000 * 60 * 60 * 24),
                   )}{" "}

@@ -24,8 +24,8 @@ export const Route = createFileRoute(
   component: ApplyPartnership,
   beforeLoad: () => ({
     title: `${siteConfig.siteTitle} - Apply for Partnership`,
-    headerTitle: "Apply for Partnership",
-    headerDescription: "Apply to partner with an app",
+    headerTitle: "Partnership Application",
+    headerDescription: "Apply to partner with a brand",
   }),
   validateSearch: (search: Record<string, unknown>) => {
     return {

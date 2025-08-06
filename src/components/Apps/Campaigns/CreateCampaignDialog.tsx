@@ -42,6 +42,14 @@ import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
+// Helper function to check if rich text content is empty
+const isRichTextEmpty = (content: string): boolean => {
+  if (!content) return true;
+  // Remove HTML tags and check if there's actual text content
+  const textContent = content.replace(/<[^>]*>/g, "").trim();
+  return textContent === "";
+};
+
 export default function CreateCampaignDialog({
   open,
   onOpenChange,
@@ -409,10 +417,13 @@ export default function CreateCampaignDialog({
     try {
       // Build additionalInfo array from the form fields
       const additionalInfo = [];
-      if (formData.problemsSolved?.trim()) {
+      if (
+        formData.problemsSolved &&
+        !isRichTextEmpty(formData.problemsSolved)
+      ) {
         additionalInfo.push({
           title: "What Problems Does Your Product Solve",
-          description: formData.problemsSolved.trim(),
+          description: formData.problemsSolved,
           type: "usps" as const,
         });
       }
@@ -423,11 +434,11 @@ export default function CreateCampaignDialog({
       ) {
         formData.customerTestimonials.forEach((testimonial) => {
           if (
-            testimonial.testimonial.trim() &&
+            !isRichTextEmpty(testimonial.testimonial) &&
             testimonial.customerName.trim()
           ) {
             additionalInfo.push({
-              title: testimonial.testimonial.trim(),
+              title: testimonial.testimonial,
               description: testimonial.customerName.trim(),
               type: "testimonial" as const,
             });
@@ -1290,15 +1301,13 @@ export default function CreateCampaignDialog({
             <Label htmlFor="problemsSolved" className="text-sm font-medium">
               What Problems Does Your Product Solve (Optional)
             </Label>
-            <Textarea
-              id="problemsSolved"
+            <RichTextEditor
               value={formData.problemsSolved || ""}
-              onChange={(e) =>
-                setFormData({ ...formData, problemsSolved: e.target.value })
+              onChange={(value) =>
+                setFormData({ ...formData, problemsSolved: value })
               }
               placeholder="Describe the key problems your product solves for users..."
               className="min-h-[100px]"
-              rows={4}
             />
             <p className="text-xs text-muted-foreground">
               Help creators understand the value proposition of your product and
@@ -1358,18 +1367,13 @@ export default function CreateCampaignDialog({
                         <Label className="text-xs text-muted-foreground">
                           Customer Feedback *
                         </Label>
-                        <Textarea
+                        <RichTextEditor
                           value={testimonial.testimonial}
-                          onChange={(e) =>
-                            updateTestimonial(
-                              index,
-                              "testimonial",
-                              e.target.value,
-                            )
+                          onChange={(value) =>
+                            updateTestimonial(index, "testimonial", value)
                           }
                           placeholder="e.g., 'This app completely transformed how I manage my daily tasks. I can't imagine working without it!'"
                           className="w-full min-h-[80px]"
-                          rows={3}
                         />
                       </div>
 
