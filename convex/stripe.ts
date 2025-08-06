@@ -1281,7 +1281,7 @@ export const makePayment = action({
           amount: Math.round(amountToSendCreator * 100),
           destination: stripeConnectAccount.accountId,
         },
-        on_behalf_of: stripeConnectAccount.accountId,
+        // on_behalf_of: stripeConnectAccount.accountId,
         off_session: true,
         confirm: true,
       });
