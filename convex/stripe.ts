@@ -1246,19 +1246,6 @@ export const makePayment = action({
     if (contract.paymentDate)
       throw new ConvexError("Contract has already been paid");
 
-    const videosBeforeUpdate = await ctx.runQuery(
-      internal.videos.getVideosByContractId,
-      {
-        contractId: args.contractId,
-      },
-    );
-
-    for (const video of videosBeforeUpdate) {
-      await ctx.runAction(internal.videos.updateVideoStats, {
-        contractVideoId: video._id,
-      });
-    }
-
     const videosAfterUpdate = await ctx.runQuery(
       internal.videos.getVideosByContractId,
       {
