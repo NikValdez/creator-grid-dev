@@ -125,6 +125,8 @@ export default function CreatorDashboard({
             selectedContract={selectedContract}
             dashboardData={dashboardData}
             showCreate={showCreate}
+            user={user}
+            refetchDashboardData={refetchDashboardData}
           />
         </div>
       </div>

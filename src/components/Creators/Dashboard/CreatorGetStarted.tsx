@@ -1,4 +1,18 @@
-import { ArrowLeft, FileText, Loader2 } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Eye,
+  FileText,
+  Loader2,
+  Play,
+} from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
@@ -7,7 +21,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
 import CreatorScriptGeneration from "./CreatorScriptGeneration";
+import { NewPostDialog } from "./NewPostDialog";
 import PreviousScriptsModal from "./PreviousScriptsModal";
+import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
@@ -19,6 +35,21 @@ interface Campaign {
   type: string;
   creatorBrief?: string;
   validationRequirements?: string;
+  videos?: string[];
+  urls?: Array<{
+    url: string;
+    title: string;
+  }>;
+  additionalInfo?: Array<{
+    title: string;
+    description: string;
+    type: "usps" | "testimonial";
+  }>;
+  creatorCriteria?: Array<{
+    title: string;
+    description: string;
+    weight?: number;
+  }>;
 }
 
 interface App {
@@ -45,6 +76,8 @@ interface CreatorGetStartedProps {
   selectedContract?: CreatorContract;
   dashboardData?: DashboardData;
   showCreate?: boolean;
+  user?: User | null | undefined;
+  refetchDashboardData?: () => void;
 }
 
 interface SavedHook {
@@ -54,12 +87,19 @@ interface SavedHook {
   scriptContent: string;
 }
 
+interface OnboardingState {
+  learnCampaign: boolean;
+  watchContent: boolean;
+}
+
 export default function CreatorGetStarted({
   campaign,
   app,
   selectedContract,
   dashboardData,
   showCreate,
+  user,
+  refetchDashboardData,
 }: CreatorGetStartedProps) {
   const [hooks, setHooks] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -69,6 +109,11 @@ export default function CreatorGetStarted({
   const [generatingScriptForHook, setGeneratingScriptForHook] = useState<
     string | null
   >(null);
+  const [onboardingState, setOnboardingState] = useState<OnboardingState>({
+    learnCampaign: false,
+    watchContent: false,
+  });
+  const [showOnboarding, setShowOnboarding] = useState(true);
 
   const { creatorId } = useAccount();
   const navigate = useNavigate();
@@ -127,6 +172,64 @@ export default function CreatorGetStarted({
   const getCacheKey = (campaignId: string, appId: string) => {
     const key = `hooks_${campaignId}_${appId}`;
     return key;
+  };
+
+  // Onboarding local storage management
+  const getOnboardingCacheKey = (campaignId: string, creatorId: string) => {
+    return `onboarding_${campaignId}_${creatorId}`;
+  };
+
+  const loadOnboardingState = (
+    campaignId: string,
+    creatorId: string,
+  ): OnboardingState | null => {
+    try {
+      const cacheKey = getOnboardingCacheKey(campaignId, creatorId);
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch (error) {
+      console.error("Error loading onboarding state:", error);
+    }
+    return null;
+  };
+
+  const saveOnboardingState = (
+    campaignId: string,
+    creatorId: string,
+    state: OnboardingState,
+  ) => {
+    try {
+      const cacheKey = getOnboardingCacheKey(campaignId, creatorId);
+      localStorage.setItem(cacheKey, JSON.stringify(state));
+    } catch (error) {
+      console.error("Error saving onboarding state:", error);
+    }
+  };
+
+  const isOnboardingComplete = (
+    state: OnboardingState,
+    hasVideos: boolean,
+  ): boolean => {
+    return state.learnCampaign && state.watchContent && hasVideos;
+  };
+
+  // Mark an onboarding step as complete
+  const markStepComplete = (stepId: keyof OnboardingState) => {
+    if (!campaign?._id || !creatorId) return;
+
+    const newState = { ...onboardingState, [stepId]: true };
+    setOnboardingState(newState);
+    saveOnboardingState(campaign._id, creatorId, newState);
+  };
+
+  // Handle navigation to Get Inspired page
+  const handleWatchContent = () => {
+    navigate({
+      to: "/dashboard/getInspired",
+    });
+    markStepComplete("watchContent");
   };
 
   // Load hooks from localStorage
@@ -310,6 +413,21 @@ export default function CreatorGetStarted({
     setShowPreviousScripts(false);
   };
 
+  // Load onboarding state from localStorage and check if onboarding should be shown
+  useEffect(() => {
+    if (campaign?._id && creatorId) {
+      const savedState = loadOnboardingState(campaign._id, creatorId);
+      if (savedState) {
+        setOnboardingState(savedState);
+      }
+
+      // Check if onboarding is complete based on saved state and video count
+      const hasVideos = (dashboardData?.videos?.length ?? 0) > 0;
+      const currentState = savedState || onboardingState;
+      setShowOnboarding(!isOnboardingComplete(currentState, hasVideos));
+    }
+  }, [campaign?._id, creatorId, dashboardData?.videos?.length]);
+
   // Check cache first, only generate if no cached hooks
   useEffect(() => {
     const errorState = shouldShowErrorState();
@@ -317,7 +435,8 @@ export default function CreatorGetStarted({
       return; // Don't try to load hooks if there's an error
     }
 
-    if (campaign?._id && app?._id) {
+    // Only load hooks if onboarding is complete or showCreate is true
+    if (campaign?._id && app?._id && (!showOnboarding || showCreate)) {
       // Try to load from cache first
       const cachedHooks = loadCachedHooks(campaign._id, app._id);
 
@@ -329,7 +448,7 @@ export default function CreatorGetStarted({
         handleGenerateNewHooks();
       }
     }
-  }, [campaign?._id, app?._id]);
+  }, [campaign?._id, app?._id, showOnboarding, showCreate]);
 
   // Show script generation if a hook is selected
   if (showScriptGeneration && selectedHook) {
@@ -358,6 +477,407 @@ export default function CreatorGetStarted({
                 Refresh Page
               </Button>
             )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show onboarding checklist if not completed and not forced to show create
+  if (showOnboarding && !showCreate) {
+    return (
+      <div className="flex flex-col items-center justify-center px-6">
+        <div className="w-full max-w-4xl space-y-8">
+          {/* Header */}
+          <div className="text-center space-y-4">
+            <h1 className="text-4xl font-bold text-primary">
+              Welcome to {campaign?.name}!
+            </h1>
+            <p className="text-lg text-primary/70 max-w-2xl mx-auto">
+              Let's get you set up for success. Complete these steps to start
+              creating amazing content.
+            </p>
+          </div>
+
+          {/* Onboarding Accordion */}
+          <Card className="p-6">
+            <Accordion type="single" collapsible className="w-full">
+              {/* Step 1: Learn about the campaign */}
+              <AccordionItem value="learn-campaign">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        onboardingState.learnCampaign
+                          ? "bg-green-500 text-white"
+                          : "bg-gray-200 text-gray-600"
+                      }`}
+                    >
+                      {onboardingState.learnCampaign ? (
+                        <Check className="w-4 h-4" />
+                      ) : (
+                        <BookOpen className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">
+                        Learn about the campaign & product
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        Understand what you'll be promoting and how to do it
+                        effectively
+                      </p>
+                    </div>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <div className="pl-11 space-y-4">
+                    {/* Campaign Brief */}
+                    {campaign?.creatorBrief && (
+                      <div className="space-y-2">
+                        <h4 className="font-medium text-primary">
+                          Campaign Brief
+                        </h4>
+                        <div
+                          className="text-sm text-primary/80 prose prose-sm max-w-none"
+                          dangerouslySetInnerHTML={{
+                            __html: campaign.creatorBrief,
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {/* App Info */}
+                    {app && (
+                      <div className="space-y-2">
+                        <h4 className="font-medium text-primary">
+                          About {app.name}
+                        </h4>
+                        <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
+                          {app.logo && (
+                            <img
+                              src={app.logo}
+                              alt={app.name}
+                              className="w-12 h-12 rounded-lg object-cover"
+                            />
+                          )}
+                          <div>
+                            <h5 className="font-medium">{app.name}</h5>
+                            <p className="text-sm text-muted-foreground">
+                              {app.description}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Campaign Videos */}
+                    {campaign?.videos && campaign.videos.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="font-medium text-primary">
+                          Campaign Videos
+                        </h4>
+                        <div className="grid gap-4">
+                          {campaign.videos.map(
+                            (video: string, index: number) => (
+                              <div
+                                key={index}
+                                className="aspect-video rounded-lg overflow-hidden"
+                              >
+                                <iframe
+                                  src={video}
+                                  frameBorder="0"
+                                  allowFullScreen
+                                  className="w-full h-full"
+                                />
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Additional Info (USPs & Testimonials) */}
+                    {campaign?.additionalInfo &&
+                      campaign.additionalInfo.length > 0 && (
+                        <div className="space-y-2">
+                          <h4 className="font-medium text-primary">
+                            Key Information
+                          </h4>
+                          <div className="space-y-3">
+                            {campaign.additionalInfo.map((info, index) => (
+                              <div
+                                key={index}
+                                className={`p-3 rounded-lg ${
+                                  info.type === "usps"
+                                    ? "bg-green-50 dark:bg-green-950/20"
+                                    : "bg-yellow-50 dark:bg-yellow-950/20"
+                                }`}
+                              >
+                                <h5
+                                  className={`font-medium ${
+                                    info.type === "usps"
+                                      ? "text-green-900 dark:text-green-100"
+                                      : "text-yellow-900 dark:text-yellow-100"
+                                  }`}
+                                >
+                                  {info.type === "usps" ? "✨ " : "💬 "}
+                                  {info.title}
+                                </h5>
+                                <p
+                                  className={`text-sm mt-1 ${
+                                    info.type === "usps"
+                                      ? "text-green-800 dark:text-green-300"
+                                      : "text-yellow-800 dark:text-yellow-300"
+                                  }`}
+                                >
+                                  {info.description}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                    {/* Marketing URLs */}
+                    {campaign?.urls && campaign.urls.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="font-medium text-primary">
+                          Additional Resources
+                        </h4>
+                        <div className="space-y-2">
+                          {campaign.urls.map((urlItem, index) => (
+                            <a
+                              key={index}
+                              href={urlItem.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-2 p-3 bg-muted rounded-lg hover:bg-muted/80 transition-colors"
+                            >
+                              <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                                <ArrowLeft className="w-4 h-4 text-primary rotate-45" />
+                              </div>
+                              <div>
+                                <h5 className="font-medium text-primary">
+                                  {urlItem.title}
+                                </h5>
+                                <p className="text-xs text-muted-foreground">
+                                  {urlItem.url}
+                                </p>
+                              </div>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Validation Requirements */}
+                    {campaign?.validationRequirements && (
+                      <div className="space-y-2">
+                        <h4 className="font-medium text-primary">
+                          Content Requirements
+                        </h4>
+                        <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                          <p className="text-sm text-blue-800 dark:text-blue-300">
+                            {campaign.validationRequirements}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-4">
+                      <Button
+                        onClick={() => markStepComplete("learnCampaign")}
+                        disabled={onboardingState.learnCampaign}
+                        className="w-full"
+                      >
+                        {onboardingState.learnCampaign ? (
+                          <>
+                            <Check className="w-4 h-4 mr-2" />
+                            Completed
+                          </>
+                        ) : (
+                          "Mark as Complete"
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              {/* Step 2: Watch recommended content */}
+              <AccordionItem value="watch-content">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        onboardingState.watchContent
+                          ? "bg-green-500 text-white"
+                          : "bg-gray-200 text-gray-600"
+                      }`}
+                    >
+                      {onboardingState.watchContent ? (
+                        <Check className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">
+                        Watch recommended content
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        Get inspired by content from other creators and founder
+                        picks
+                      </p>
+                    </div>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <div className="pl-11 space-y-4">
+                    <p className="text-sm text-primary/80">
+                      Check out videos from other creators working on this
+                      campaign and handpicked content from the founder. This
+                      will give you ideas and inspiration for your own content.
+                    </p>
+
+                    <Button
+                      onClick={handleWatchContent}
+                      className="w-full"
+                      variant={
+                        onboardingState.watchContent ? "secondary" : "default"
+                      }
+                    >
+                      {onboardingState.watchContent ? (
+                        <>
+                          <Check className="w-4 h-4 mr-2" />
+                          Completed
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-4 h-4 mr-2" />
+                          Watch Content & Mark Complete
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              {/* Step 3: Post your first video */}
+              <AccordionItem value="post-video">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        (dashboardData?.videos?.length ?? 0) > 0
+                          ? "bg-green-500 text-white"
+                          : onboardingState.learnCampaign &&
+                              onboardingState.watchContent
+                            ? "bg-orange-500 text-white"
+                            : "bg-gray-200 text-gray-600"
+                      }`}
+                    >
+                      {(dashboardData?.videos?.length ?? 0) > 0 ? (
+                        <Check className="w-4 h-4" />
+                      ) : (
+                        "📹"
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">Post your first video</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Create and post your first video to complete onboarding
+                      </p>
+                    </div>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <div className="pl-11 space-y-4">
+                    <p className="text-sm text-primary/80">
+                      Now that you understand the campaign and have seen
+                      examples, it's time to create and post your first video!
+                      Use our AI tools to generate engaging content.
+                    </p>
+
+                    <div className="space-y-3 w-full justify-center items-center flex flex-col">
+                      <Button
+                        onClick={() => {
+                          navigate({
+                            to: "/dashboard",
+                            search: (prev: Record<string, unknown>) => ({
+                              ...prev,
+                              create: true,
+                            }),
+                          });
+                        }}
+                        disabled={
+                          !onboardingState.learnCampaign ||
+                          !onboardingState.watchContent
+                        }
+                        className=" bg-orange-500 hover:bg-orange-600"
+                      >
+                        ✨ Find a viral hook
+                      </Button>
+
+                      <NewPostDialog
+                        campaign={selectedContract?.campaign}
+                        contract={selectedContract}
+                        refetchDashboardData={
+                          refetchDashboardData || (() => {})
+                        }
+                        user={user}
+                      />
+                    </div>
+
+                    {(!onboardingState.learnCampaign ||
+                      !onboardingState.watchContent) && (
+                      <p className="text-xs text-muted-foreground">
+                        Complete the previous steps first to unlock video
+                        creation
+                      </p>
+                    )}
+
+                    {(dashboardData?.videos?.length ?? 0) > 0 && (
+                      <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg">
+                        <p className="text-sm text-green-800 dark:text-green-300 font-medium">
+                          🎉 Great job! You've posted your first video. You can
+                          now access all creator tools and features.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </Card>
+
+          {/* Progress indicator */}
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-2 mb-2">
+              {[
+                onboardingState.learnCampaign,
+                onboardingState.watchContent,
+                (dashboardData?.videos?.length ?? 0) > 0,
+              ].map((completed, index) => (
+                <div
+                  key={index}
+                  className={`w-2 h-2 rounded-full ${
+                    completed ? "bg-green-500" : "bg-gray-300"
+                  }`}
+                />
+              ))}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {
+                [
+                  onboardingState.learnCampaign,
+                  onboardingState.watchContent,
+                  (dashboardData?.videos?.length ?? 0) > 0,
+                ].filter(Boolean).length
+              }{" "}
+              of 3 steps completed
+            </p>
           </div>
         </div>
       </div>
