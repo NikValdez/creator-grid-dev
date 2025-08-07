@@ -310,7 +310,9 @@ EVALUATION CRITERIA:
 1. Content Requirements: Does the video meet all the specified requirements in the campaign instructions?
 2. Engagement Legitimacy: Does the engagement pattern suggest authentic audience interaction or potential fake/botted engagement?
 
-If both criteria are met, return "APPROVED".
+Additionally, analyze if the video contains any AI-generated elements (such as AI voices, faces, backgrounds, or other content). If you detect AI-generated content, include "Tag: 512" in your response. Note that the presence of AI-generated content should not affect the approval/rejection decision.
+
+If criteria 1 and 2 are met, return "APPROVED".
 If either fails, return "REJECTED" and provide a detailed reason explaining:
 - Which content requirements were not met (if any)
 - Whether the engagement patterns suggest fake/botted activity (if applicable)
@@ -322,6 +324,62 @@ Be thorough in your analysis of both the video content and engagement patterns.`
 
       if (!genResponse.text) {
         throw new ConvexError("Failed to generate content");
+      }
+
+      try {
+        const creator = await ctx.runQuery(
+          internal.creators.getCreatorInternalByCreatorId,
+          {
+            creatorId: existingVideo.creatorId,
+          },
+        );
+
+        if (!creator) {
+          throw new ConvexError("Creator not found");
+        }
+
+        const creatorUser = await ctx.runQuery(internal.hooks.getUserById, {
+          userId: creator.userId,
+        });
+
+        if (!creatorUser) {
+          throw new ConvexError("Creator user not found");
+        }
+
+        const founders = await ctx.runQuery(
+          internal.campaigns.getCampaignFoundersByCampaignId,
+          {
+            campaignId: campaign._id,
+          },
+        );
+
+        if (!founders) {
+          throw new ConvexError("Founders not found");
+        }
+
+        // Check if response contains tag 512 indicating AI content
+        if (genResponse.text.includes("512")) {
+          // Send email to founder about AI content detection
+          await ctx.runAction(
+            internal.email.templates.founderEmail.sendGenericEmail,
+            {
+              to: founders
+                .map((founder) => founder.user.email)
+                .filter((email): email is string => email !== undefined),
+              subject: `AI Content Detected - Video Review for ${campaign.app.name}`,
+              text: `A video submission for ${campaign.app.name} campaign has been flagged as containing AI-generated content.
+
+			Video URL: ${existingVideo.url}
+			Creator: ${creatorUser.name}
+
+			The AI review system detected potential use of AI-generated elements in this video submission. Please review the content manually to verify.
+
+			`,
+            },
+          );
+        }
+      } catch (error) {
+        console.error("Error sending email:", error);
       }
 
       await ctx.runMutation(internal.videos.createUpdateVideoStats, {

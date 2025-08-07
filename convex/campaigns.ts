@@ -6,6 +6,40 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { paginationOptsValidator } from "convex/server";
 
+export const getCampaignFoundersByCampaignId = internalQuery({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const founders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", app._id))
+      .collect();
+
+    const foudersWithUserInfo = await Promise.all(
+      founders.map(async (founder) => {
+        const user = await ctx.db.get(founder.userId);
+        if (!user) {
+          throw new ConvexError("User not found");
+        }
+        return { ...founder, user };
+      }),
+    );
+
+    return foudersWithUserInfo;
+  },
+});
+
 export const getCampaign = query({
   args: {
     campaignId: v.id("campaigns"),

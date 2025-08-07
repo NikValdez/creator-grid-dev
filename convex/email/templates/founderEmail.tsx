@@ -1966,3 +1966,63 @@ export const sendVideoContestEmail = internalAction({
     }
   },
 });
+
+/**
+ * Generic Send Email Action
+ *
+ * This action can be used to send any email with custom subject and content.
+ * It supports both HTML and plain text content.
+ *
+ * Usage example:
+ * await ctx.runAction(internal.email.templates.founderEmail.sendGenericEmail, {
+ *   to: "user@example.com",
+ *   subject: "Your Subject Here",
+ *   text: "Plain text content here",
+ *   html: "<p>HTML content here</p>" // optional
+ * });
+ */
+export const sendGenericEmail = internalAction({
+  args: {
+    to: v.union(v.string(), v.array(v.string())),
+    subject: v.string(),
+    text: v.optional(v.string()),
+    html: v.optional(v.string()),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          filename: v.string(),
+          content: v.string(), // base64 encoded content
+          contentType: v.string(),
+        }),
+      ),
+    ),
+  },
+  handler: async (_, args) => {
+    const { to, subject, text, html, attachments } = args;
+
+    // If no HTML is provided but text is provided, create simple HTML from text
+    const emailHtml =
+      html ||
+      (text
+        ? `<p style="white-space: pre-wrap;">${text.replace(/\n/g, "<br>")}</p>`
+        : "");
+
+    // Handle both single email and array of emails
+    const emailList = Array.isArray(to) ? to : [to];
+
+    for (const email of emailList) {
+      await sendEmail({
+        to: email,
+        subject,
+        html: emailHtml,
+        text,
+        attachments,
+      });
+
+      // Add delay between emails to avoid rate limiting
+      if (emailList.length > 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait 1 second
+      }
+    }
+  },
+});
