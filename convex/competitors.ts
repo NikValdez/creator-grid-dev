@@ -217,49 +217,32 @@ export const getCompetitorVideos = query({
 });
 
 export const getCompetitorVideosForCreator = query({
-  args: {},
-  handler: async (ctx, _) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      throw new ConvexError("Unauthorized");
+  args: {
+    campaignId: v.optional(v.id("campaigns")),
+  },
+  handler: async (ctx, args) => {
+    if (!args.campaignId) {
+      return false;
     }
 
-    // Get the creator
-    const creator = await ctx.db
-      .query("creators")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .first();
-
-    if (!creator) {
-      throw new ConvexError("Creator not found");
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
     }
 
-    // Get all active creator contracts with campaigns
-    const activeContracts = await ctx.db
-      .query("creatorContracts")
-      .withIndex("by_creator_and_status", (q) =>
-        q.eq("creatorId", creator._id).eq("status", "active"),
-      )
+    const appCompetitorVideos = await ctx.db
+      .query("appCompetitorVideos")
+      .withIndex("by_app", (q) => q.eq("appId", campaign.appId))
       .collect();
 
-    if (activeContracts.length === 0) {
-      return [];
+    const filteredVideos = appCompetitorVideos.filter((video) =>
+      video.campaignIds.includes(args.campaignId as Id<"campaigns">),
+    );
+
+    if (filteredVideos.length === 0) {
+      return false;
     }
 
-    let hasCompetitorVideos = false;
-
-    for (const contract of activeContracts) {
-      const competitorVideo = await ctx.db
-        .query("appCompetitorVideos")
-        .withIndex("by_app", (q) => q.eq("appId", contract.appId))
-        .first();
-
-      if (competitorVideo) {
-        hasCompetitorVideos = true;
-        break;
-      }
-    }
-
-    return hasCompetitorVideos;
+    return true;
   },
 });

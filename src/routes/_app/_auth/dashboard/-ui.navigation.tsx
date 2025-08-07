@@ -604,38 +604,45 @@ export function Navigation({ user }: { user: User }) {
               </Link>
             </div>
           )}
-          {contractId && creatorId && selectedContract?.status === "active" && (
+          {contractId && creatorId && (
             <>
-              <div
-                className={cn(
-                  `flex h-12 items-center border-b-2`,
-                  isGetInspiredPath ? "border-primary" : "border-transparent",
-                )}
-              >
-                <Link
-                  to={GetInspiredRoute.fullPath}
+              {selectedContract?.status === "active" && (
+                <div
                   className={cn(
-                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                    `flex h-12 items-center border-b-2`,
+                    isGetInspiredPath ? "border-primary" : "border-transparent",
                   )}
                 >
-                  Get Inspired
-                </Link>
-              </div>
-              <div
-                className={cn(
-                  `flex h-12 items-center border-b-2`,
-                  isLeaderboardPath ? "border-primary" : "border-transparent",
-                )}
-              >
-                <Link
-                  to={LeaderboardRoute.fullPath}
-                  className={cn(
-                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-                  )}
-                >
-                  Leaderboard
-                </Link>
-              </div>
+                  <Link
+                    to={GetInspiredRoute.fullPath}
+                    className={cn(
+                      `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                    )}
+                  >
+                    Get Inspired
+                  </Link>
+                </div>
+              )}
+              {selectedContract?.status === "active" ||
+                (selectedContract?.status === "completed" && (
+                  <div
+                    className={cn(
+                      `flex h-12 items-center border-b-2`,
+                      isLeaderboardPath
+                        ? "border-primary"
+                        : "border-transparent",
+                    )}
+                  >
+                    <Link
+                      to={LeaderboardRoute.fullPath}
+                      className={cn(
+                        `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                      )}
+                    >
+                      Leaderboard
+                    </Link>
+                  </div>
+                ))}
             </>
           )}
 

@@ -40,9 +40,14 @@ export default function GetInspired() {
   }, [contract, isContractLoading]);
 
   // Check if there are competitor videos to show the tab
-  const { data: hasCompetitorVideos } = useQuery(
-    convexQuery(api.competitors.getCompetitorVideosForCreator, {}),
-  );
+  const { data: hasCompetitorVideos } = useQuery({
+    ...convexQuery(api.competitors.getCompetitorVideosForCreator, {
+      campaignId: contract?.campaign._id as Id<"campaigns">,
+    }),
+    enabled: !!contract?.campaign._id,
+  });
+
+  console.log("hasCompetitorVideos -", hasCompetitorVideos);
 
   if (!contract) {
     return null;
@@ -56,15 +61,35 @@ export default function GetInspired() {
           className="w-full"
         >
           <TabsList
-            className={`grid w-full ${hasCompetitorVideos ? "grid-cols-3" : "grid-cols-2"}`}
+            className={`grid w-full ${
+              hasCompetitorVideos
+                ? "grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-0"
+                : "grid-cols-1 sm:grid-cols-2 gap-1 sm:gap-0"
+            } h-auto sm:h-10 p-1`}
           >
             {hasCompetitorVideos && (
-              <TabsTrigger value="competitors">
-                Similar Apps' Viral Content
+              <TabsTrigger
+                value="competitors"
+                className="text-xs sm:text-sm px-2 py-2 sm:px-3 sm:py-1.5 text-center"
+              >
+                <span className="block sm:inline">Similar Apps' </span>
+                <span className="block sm:inline sm:ml-1">Viral Content</span>
               </TabsTrigger>
             )}
-            <TabsTrigger value="creators">Other Creators' Videos</TabsTrigger>
-            <TabsTrigger value="trending">Find Trending Content</TabsTrigger>
+            <TabsTrigger
+              value="creators"
+              className="text-xs sm:text-sm px-2 py-2 sm:px-3 sm:py-1.5 text-center"
+            >
+              <span className="block sm:inline">Other Creators'</span>
+              <span className="block sm:inline sm:ml-1">Videos</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="trending"
+              className="text-xs sm:text-sm px-2 py-2 sm:px-3 sm:py-1.5 text-center"
+            >
+              <span className="block sm:inline">Find Trending</span>
+              <span className="block sm:inline sm:ml-1">Content</span>
+            </TabsTrigger>
           </TabsList>
 
           {hasCompetitorVideos && (
