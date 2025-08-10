@@ -65,6 +65,11 @@ interface OverviewTabProps {
       paymentReceipt?: string | Id<"_storage">;
       creatorInvoice?: string | Id<"_storage">;
     };
+    app?: {
+      name: string;
+      legalCompanyName?: string;
+      legalCompanyAddress?: string;
+    };
   };
   contractRevisions:
     | Array<{
@@ -628,6 +633,28 @@ export default function OverviewTab({
                             notified and can process your payment.
                           </p>
 
+                          {/* Legal company information for invoice */}
+                          {(partnership?.app?.legalCompanyName ||
+                            partnership?.app?.legalCompanyAddress) && (
+                            <div className="bg-emerald-50 dark:bg-emerald-950/20 p-3 rounded-md">
+                              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200 mb-2">
+                                Invoice To:
+                              </p>
+                              <div className="space-y-1">
+                                {partnership?.app?.legalCompanyName && (
+                                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                                    {partnership.app.legalCompanyName}
+                                  </p>
+                                )}
+                                {partnership?.app?.legalCompanyAddress && (
+                                  <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                                    {partnership.app.legalCompanyAddress}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
                           {/* Example template button */}
                           <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-md">
                             <div className="flex items-center justify-between">
@@ -784,6 +811,27 @@ export default function OverviewTab({
                             ? "You need to upload your invoice with payment details before payment can be processed. Make sure you have a Stripe Connect account set up in your billing settings so the founder can pay you directly."
                             : "The creator needs to upload their invoice with payment details before you can process payment."}
                         </p>
+                        {creatorId &&
+                          (partnership?.app?.legalCompanyName ||
+                            partnership?.app?.legalCompanyAddress) && (
+                            <div className="bg-white/10 p-2 rounded border border-blue-300/20">
+                              <p className="text-xs font-medium text-blue-800 dark:text-blue-200 mb-1">
+                                Address your invoice to:
+                              </p>
+                              <div className="space-y-1">
+                                {partnership?.app?.legalCompanyName && (
+                                  <p className="text-xs text-blue-700 dark:text-blue-300 font-medium">
+                                    {partnership.app.legalCompanyName}
+                                  </p>
+                                )}
+                                {partnership?.app?.legalCompanyAddress && (
+                                  <p className="text-xs text-blue-700 dark:text-blue-300">
+                                    {partnership.app.legalCompanyAddress}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
                         {creatorId && (
                           <div className="flex items-center gap-2">
                             <Button

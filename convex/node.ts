@@ -672,3 +672,82 @@ Please be thorough and constructive in your evaluation.`;
     return { score, notes };
   },
 });
+
+// export const scrape_website = internalAction({
+//   args: {
+//     websiteUrl: v.string(),
+//     type: v.union(v.literal("usps"), v.literal("testimonials")),
+//   },
+//   handler: async (ctx, args) => {
+//     const websiteUrl = args.websiteUrl;
+//     const app = new FirecrawlApp({ apiKey: process.env.FIRECRAWL_API_KEY });
+
+//     // Scrape a website:
+//     const scrapeResult = (await app.scrapeUrl(websiteUrl, {
+//       formats: ["markdown"],
+//     })) as ScrapeResponse;
+
+//     if (!scrapeResult.success) {
+//       throw new Error(`Failed to scrape: ${scrapeResult.error}`);
+//     }
+
+//     console.log(scrapeResult);
+
+//     const ai = new GoogleGenAI({
+//       apiKey: process.env.GEMINI_API_KEY || "",
+//     });
+
+//     let prompt;
+//     if (args.type === "usps") {
+//       prompt = `Extract all the key pain points and problems that this product/app is trying to solve from the following website content. Format the response as an array of objects with 'title' and 'description' fields. Website content: ${scrapeResult.markdown}`;
+//     } else {
+//       prompt = `Extract positive testimonials from the following website content. Format the response as an array of objects with 'title' and 'description' fields, where title is a short summary and description is the full testimonial. Website content: ${scrapeResult.markdown}`;
+//     }
+
+//     const genResponse = await ai.models.generateContent({
+//       model: "gemini-2.0-flash",
+//       contents: createUserContent([prompt]),
+//     });
+
+//     if (!genResponse.text) {
+//       throw new Error("Failed to generate content");
+//     }
+
+//     const text = genResponse.text;
+
+//     let additionalInfo;
+//     try {
+//       additionalInfo = JSON.parse(text);
+//     } catch (e) {
+//       console.error("Failed to parse AI response as JSON:", e);
+//       throw new Error("Invalid AI response format");
+//     }
+
+//     // Validate the format matches our schema
+//     if (
+//       !Array.isArray(additionalInfo) ||
+//       !additionalInfo.every(
+//         (item) =>
+//           typeof item === "object" &&
+//           typeof item.title === "string" &&
+//           typeof item.description === "string",
+//       )
+//     ) {
+//       throw new Error("AI response does not match expected format");
+//     }
+
+//     // Add the type field to each item
+//     const formattedInfo = additionalInfo.map((item) => ({
+//       ...item,
+//       type: args.type,
+//     }));
+
+//     // Update the campaign with the extracted information
+//     await ctx.runMutation(api.campaigns.updateCampaignAdditionalInfo, {
+//       campaignId: args.campaignId,
+//       additionalInfo: formattedInfo,
+//     });
+
+//     return formattedInfo;
+//   },
+// });

@@ -20,8 +20,8 @@ export const appFields = {
   description: v.string(),
   logo: v.optional(v.union(v.string(), v.id("_storage"))),
   website: v.optional(v.string()),
-  //   legalCompanyName: v.optional(v.string()),
-  //   legalCompanyAddress: v.optional(v.string()),
+  legalCompanyName: v.optional(v.string()),
+  legalCompanyAddress: v.optional(v.string()),
   status: v.optional(v.union(v.literal("active"), v.literal("inactive"))), // To be removed
 };
 
