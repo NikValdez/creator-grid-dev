@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { VideoEmbed } from "../ui/video-embed";
 import { api } from "@cvx/_generated/api";
+import { getDemoLeaderboard } from "@/mock/demo";
 import { useAccount } from "@/state/useAccount";
 import { useQuery } from "convex/react";
 
@@ -47,9 +48,19 @@ export function CreatorLeaderboard() {
   );
   const { contractId } = useAccount();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+
+  // Demo mode is only for founders, not creators - disable this component in demo mode
+  const isDemo = false; // Creator leaderboard not available in founder demo mode
+
   const leaderboardData = useQuery(api.videos.getLeaderboardData, {
     contractId: contractId,
   });
+
+  // Use demo data when in demo mode
+  const effectiveLeaderboardData = isDemo
+    ? getDemoLeaderboard()
+    : leaderboardData;
+
   const { creatorId } = useAccount();
   const currentUserRef = useRef<HTMLDivElement>(null);
 
@@ -68,13 +79,13 @@ export function CreatorLeaderboard() {
   };
 
   // Find current user's position in leaderboard
-  const currentUserPosition = leaderboardData?.findIndex(
+  const currentUserPosition = effectiveLeaderboardData?.findIndex(
     (creator) => creator.creatorId === creatorId,
   );
   const isCurrentUserOnLeaderboard =
     currentUserPosition !== undefined && currentUserPosition >= 0;
 
-  if (!leaderboardData || !contractId) {
+  if (!effectiveLeaderboardData || !contractId) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
@@ -112,7 +123,7 @@ export function CreatorLeaderboard() {
         </div>
 
         <div className="grid grid-cols-1 gap-4">
-          {leaderboardData.map((creator, index) => {
+          {effectiveLeaderboardData.map((creator, index) => {
             const rank = index + 1;
             const isCurrentUser = creator.creatorId === creatorId;
 

@@ -1,5 +1,13 @@
+import {
+  ChevronDown,
+  ChevronUp,
+  DollarSign,
+  Download,
+  Eye,
+  Filter,
+} from "lucide-react";
+import { DEMO_IDS, getDemoAppFounderDashboard } from "@/mock/demo";
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { DollarSign, Download, Eye, Filter } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -55,8 +63,13 @@ export default function AppDashboard({
   campaignId: Id<"campaigns">;
 }) {
   const navigate = useNavigate();
-  const { appId } = useAccount();
+  const { appId, demoModeEnabled, demoAppName } = useAccount();
   const { toast } = useToast();
+
+  // Check if we're in demo mode (founder demo only)
+  const isDemo =
+    demoModeEnabled &&
+    (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
 
   // State for contract status filter
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
@@ -73,20 +86,29 @@ export default function AppDashboard({
   );
   // State for current tab
   const [currentTab, setCurrentTab] = useState("posts");
+  // State for sorting
+  const [sortBy, setSortBy] = useState<"earnings" | null>("earnings");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
-  const { data: dashboardData, isLoading } = useQuery(
-    convexQuery(api.dashboard.getAppFoundersDashboard, {
+  const { data: dashboardData, isLoading } = useQuery({
+    ...convexQuery(api.dashboard.getAppFoundersDashboard, {
       appId: appId as Id<"apps">,
       campaignId,
     }),
-  );
+    enabled: !isDemo,
+  });
+
+  // Use demo data when in demo mode
+  const effectiveDashboardData = isDemo
+    ? getDemoAppFounderDashboard(demoAppName)
+    : dashboardData;
 
   const getDownloadUrlMutation = useAction(api.socials.getDownloadUrl);
 
   // Get all unique contract statuses
   const allStatuses: ContractStatus[] = Array.from(
     new Set(
-      dashboardData?.allCreators
+      effectiveDashboardData?.allCreators
         .map((creator) => creator.contract?.status)
         .filter((status): status is ContractStatus => status !== undefined) ||
         [],
@@ -96,7 +118,7 @@ export default function AppDashboard({
   // Get all unique video statuses from all videos (publishedVideos contains all videos, not just published ones)
   const allVideoStatuses: VideoStatus[] = Array.from(
     new Set(
-      dashboardData?.publishedVideos
+      effectiveDashboardData?.publishedVideos
         .map((video) => video.status)
         .filter((status): status is VideoStatus => status !== undefined) || [],
     ),
@@ -105,7 +127,7 @@ export default function AppDashboard({
   // Get all unique video project statuses
   const allVideoProjectStatuses: VideoProjectStatus[] = Array.from(
     new Set(
-      dashboardData?.videoProjectsDetails
+      effectiveDashboardData?.videoProjectsDetails
         ?.map((project) => project.status)
         .filter(
           (status): status is VideoProjectStatus => status !== undefined,
@@ -115,10 +137,10 @@ export default function AppDashboard({
 
   // Check if Video Drafts tab should be shown
   const shouldShowVideoDraftsTab = Boolean(
-    dashboardData?.campaign?.manualVideoReviewRequired &&
-      dashboardData?.videoProjectsDetails &&
-      dashboardData.videoProjectsDetails.length > 0 &&
-      dashboardData.videoProjectsDetails.some(
+    effectiveDashboardData?.campaign?.manualVideoReviewRequired &&
+      effectiveDashboardData?.videoProjectsDetails &&
+      effectiveDashboardData.videoProjectsDetails.length > 0 &&
+      effectiveDashboardData.videoProjectsDetails.some(
         (project) => project.status !== "draft",
       ),
   );
@@ -144,7 +166,7 @@ export default function AppDashboard({
   // Initialize video status filters intelligently for challenge campaigns
   useEffect(() => {
     if (
-      dashboardData?.campaign?.type === "challenge" &&
+      effectiveDashboardData?.campaign?.type === "challenge" &&
       allVideoStatuses.length > 0
     ) {
       // Check if our default statuses exist in the data
@@ -164,7 +186,7 @@ export default function AppDashboard({
         setSelectedVideoStatuses([...allVideoStatuses]);
       }
     }
-  }, [dashboardData?.campaign?.type, allVideoStatuses.length]);
+  }, [effectiveDashboardData?.campaign?.type, allVideoStatuses.length]);
 
   // Initialize video project status filters for Video Drafts tab
   useEffect(() => {
@@ -196,10 +218,10 @@ export default function AppDashboard({
 
   // Filter creators and videos based on selected contract statuses
   const filteredCreatorsAndContracts =
-    dashboardData?.appCreatorContracts
+    effectiveDashboardData?.appCreatorContracts
       .filter((contract) => selectedStatuses.includes(contract.status))
       .map((contract) => {
-        const creator = dashboardData?.allCreators.find(
+        const creator = effectiveDashboardData?.allCreators.find(
           (c) => c._id === contract.creatorId,
         );
         if (!creator) return null;
@@ -215,14 +237,14 @@ export default function AppDashboard({
   );
 
   const filteredVideos =
-    dashboardData?.publishedVideos.filter((video) => {
+    effectiveDashboardData?.publishedVideos.filter((video) => {
       // Filter by contract status (creator must be in filtered list)
       if (!filteredCreatorIds.has(video.creatorId)) {
         return false;
       }
 
       // For challenge campaigns, also filter by video status
-      if (dashboardData?.campaign?.type === "challenge") {
+      if (effectiveDashboardData?.campaign?.type === "challenge") {
         return selectedVideoStatuses.includes(video.status || "");
       }
 
@@ -231,7 +253,7 @@ export default function AppDashboard({
 
   // Filter video projects based on selected contract statuses and video project statuses
   const filteredVideoProjects =
-    dashboardData?.videoProjectsDetails?.filter((project) => {
+    effectiveDashboardData?.videoProjectsDetails?.filter((project) => {
       // Filter by contract status
       if (!selectedStatuses.includes(project.contractStatus)) {
         return false;
@@ -249,9 +271,10 @@ export default function AppDashboard({
     needs_revision: 0,
   };
 
-  if (dashboardData?.videoStatusCountsByContractStatus) {
+  if (effectiveDashboardData?.videoStatusCountsByContractStatus) {
     selectedStatuses.forEach((status) => {
-      const counts = dashboardData.videoStatusCountsByContractStatus[status];
+      const counts =
+        effectiveDashboardData.videoStatusCountsByContractStatus[status];
       if (counts) {
         filteredVideoStatusCounts.draft += counts.draft;
         filteredVideoStatusCounts.review += counts.review;
@@ -388,6 +411,17 @@ export default function AppDashboard({
     });
   };
 
+  const handleEarningsSort = () => {
+    if (sortBy === "earnings") {
+      // Toggle sort order if already sorting by earnings
+      setSortOrder(sortOrder === "desc" ? "asc" : "desc");
+    } else {
+      // Set to sort by earnings, default to descending (highest first)
+      setSortBy("earnings");
+      setSortOrder("desc");
+    }
+  };
+
   // Show loading state
   if (isLoading) {
     return (
@@ -419,29 +453,32 @@ export default function AppDashboard({
               <div className="space-y-3">
                 <p className="text-3xl font-semibold text-primary">
                   {formatCurrency(
-                    dashboardData?.unpaidCreatorContractsToPay ?? 0,
+                    effectiveDashboardData?.unpaidCreatorContractsToPay ?? 0,
                   )}
                 </p>
 
                 {/* Budget Progress Bar - only show if campaign has a prizePool */}
-                {dashboardData?.campaign?.prizePool && (
+                {effectiveDashboardData?.campaign?.prizePool && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-primary/60">Budget Used</span>
                       <span className="text-primary/60">
-                        {formatCurrency(dashboardData.remainingBudget ?? 0)}{" "}
+                        {formatCurrency(
+                          effectiveDashboardData.remainingBudget ?? 0,
+                        )}{" "}
                         left
                       </span>
                     </div>
                     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                       <div
                         className={`h-2 rounded-full transition-all duration-300 ${
-                          (dashboardData.totalCampaignEarnings ?? 0) /
-                            dashboardData.campaign.prizePool >
+                          (effectiveDashboardData.totalCampaignEarnings ?? 0) /
+                            effectiveDashboardData.campaign.prizePool >
                           0.8
                             ? "bg-red-500"
-                            : (dashboardData.totalCampaignEarnings ?? 0) /
-                                  dashboardData.campaign.prizePool >
+                            : (effectiveDashboardData.totalCampaignEarnings ??
+                                  0) /
+                                  effectiveDashboardData.campaign.prizePool >
                                 0.6
                               ? "bg-yellow-500"
                               : "bg-green-500"
@@ -449,8 +486,9 @@ export default function AppDashboard({
                         style={{
                           width: `${Math.min(
                             100,
-                            ((dashboardData.totalCampaignEarnings ?? 0) /
-                              dashboardData.campaign.prizePool) *
+                            ((effectiveDashboardData.totalCampaignEarnings ??
+                              0) /
+                              effectiveDashboardData.campaign.prizePool) *
                               100,
                           )}%`,
                         }}
@@ -459,12 +497,14 @@ export default function AppDashboard({
                     <div className="flex items-center justify-between text-xs text-primary/60">
                       <span>
                         {formatCurrency(
-                          dashboardData.totalCampaignEarnings ?? 0,
+                          effectiveDashboardData.totalCampaignEarnings ?? 0,
                         )}{" "}
                         spent
                       </span>
                       <span>
-                        {formatCurrency(dashboardData.campaign.prizePool)}{" "}
+                        {formatCurrency(
+                          effectiveDashboardData.campaign.prizePool,
+                        )}{" "}
                         budget
                       </span>
                     </div>
@@ -473,15 +513,15 @@ export default function AppDashboard({
 
                 <p className="text-xs text-primary/60">
                   Pending creator payments{" "}
-                  {dashboardData?.campaign?.type === "challenge"
+                  {effectiveDashboardData?.campaign?.type === "challenge"
                     ? "(approved videos only)"
                     : ""}
                 </p>
               </div>
             </div>
           </div>
-          {dashboardData?.campaign?.type === "CiR" ||
-          dashboardData?.campaign?.type === "challenge" ? (
+          {effectiveDashboardData?.campaign?.type === "CiR" ||
+          effectiveDashboardData?.campaign?.type === "challenge" ? (
             <SimpleTotalVideosCard publishedCount={filteredVideos.length} />
           ) : (
             <TotalVideosCard
@@ -531,6 +571,27 @@ export default function AppDashboard({
                         : viewCounts[Math.floor(viewCounts.length / 2)];
 
                     return formatNumber(Math.round(median));
+                  })()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-primary/60">
+                  Cost Per 1K Views (CPM)
+                </span>
+                <span className="text-xl font-bold text-primary">
+                  {(() => {
+                    const totalViews = filteredVideos.reduce(
+                      (sum: number, video: Video) => sum + (video.views ?? 0),
+                      0,
+                    );
+                    const totalCost =
+                      effectiveDashboardData?.unpaidCreatorContractsToPay ?? 0;
+
+                    if (totalViews === 0 || totalCost === 0)
+                      return formatCurrency(0);
+
+                    const cpm = (totalCost / totalViews) * 1000;
+                    return formatCurrency(cpm);
                   })()}
                 </span>
               </div>
@@ -615,14 +676,15 @@ export default function AppDashboard({
 
                       <div className="px-2 py-1 text-xs text-muted-foreground">
                         Showing {filteredCreatorsAndContracts.length} of{" "}
-                        {dashboardData?.allCreators.length || 0} creators
+                        {effectiveDashboardData?.allCreators.length || 0}{" "}
+                        creators
                       </div>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
 
                 {/* Video Status Filter (for challenge campaigns) */}
-                {dashboardData?.campaign?.type === "challenge" &&
+                {effectiveDashboardData?.campaign?.type === "challenge" &&
                   allVideoStatuses.length > 0 && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -680,7 +742,8 @@ export default function AppDashboard({
 
                         <div className="px-2 py-1 text-xs text-muted-foreground">
                           Showing {filteredVideos.length} of{" "}
-                          {dashboardData?.publishedVideos.length || 0} videos
+                          {effectiveDashboardData?.publishedVideos.length || 0}{" "}
+                          videos
                         </div>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -747,7 +810,8 @@ export default function AppDashboard({
 
                         <div className="px-2 py-1 text-xs text-muted-foreground">
                           Showing {filteredVideoProjects.length} of{" "}
-                          {dashboardData?.videoProjectsDetails?.length || 0}{" "}
+                          {effectiveDashboardData?.videoProjectsDetails
+                            ?.length || 0}{" "}
                           projects
                         </div>
                       </DropdownMenuContent>
@@ -786,7 +850,8 @@ export default function AppDashboard({
                         <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
                           Platform
                         </th>
-                        {dashboardData?.campaign?.type === "challenge" && (
+                        {effectiveDashboardData?.campaign?.type ===
+                          "challenge" && (
                           <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
                             Status
                           </th>
@@ -856,7 +921,7 @@ export default function AppDashboard({
                                   />
                                 </div>
                               </td>
-                              {dashboardData?.campaign?.type ===
+                              {effectiveDashboardData?.campaign?.type ===
                                 "challenge" && (
                                 <td className="px-6 py-4">
                                   <div className="flex items-center justify-center gap-2">
@@ -865,7 +930,7 @@ export default function AppDashboard({
                                       clickable={true}
                                       video={post}
                                       campaignType={
-                                        dashboardData?.campaign?.type
+                                        effectiveDashboardData?.campaign?.type
                                       }
                                     />
                                     {(post.status === "needs_manual_review" ||
@@ -1000,15 +1065,24 @@ export default function AppDashboard({
                         <tr
                           key={project.projectId}
                           className="cursor-pointer hover:bg-secondary/50"
-                          onClick={() =>
+                          onClick={() => {
+                            if (isDemo) {
+                              toast({
+                                title: "Demo Mode",
+                                description:
+                                  "Video project editing is not available in demo mode",
+                                variant: "destructive",
+                              });
+                              return;
+                            }
                             navigate({
                               to: `/partnerships/${project.contractId}`,
                               search: {
                                 tab: "videos",
                                 projectId: project.projectId,
                               },
-                            })
-                          }
+                            });
+                          }}
                         >
                           <td className="px-6 py-4">
                             <span className="text-sm font-medium text-primary">
@@ -1082,68 +1156,110 @@ export default function AppDashboard({
                           Total Posts
                         </th>
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
-                          Total Earnings
+                          <button
+                            onClick={handleEarningsSort}
+                            className="flex items-center justify-end gap-1 hover:text-primary transition-colors"
+                          >
+                            Total Earnings
+                            {sortOrder === "desc" ? (
+                              <ChevronDown className="h-4 w-4" />
+                            ) : (
+                              <ChevronUp className="h-4 w-4" />
+                            )}
+                          </button>
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {filteredCreatorsAndContracts.map((creator) => {
-                        const creatorVideos = filteredVideos.filter(
-                          (video: Video) => video.creatorId === creator._id,
-                        );
+                      {(() => {
+                        // Calculate earnings for each creator and prepare data for sorting
+                        const creatorsWithEarnings =
+                          filteredCreatorsAndContracts.map((creator) => {
+                            const creatorVideos = filteredVideos.filter(
+                              (video: Video) => video.creatorId === creator._id,
+                            );
 
-                        // Filter out rejected videos for earnings calculations
-                        const validCreatorVideos = creatorVideos.filter(
-                          (video: Video) =>
-                            video.status === "approved" || !video.status,
-                        );
+                            // Filter out rejected videos for earnings calculations
+                            const validCreatorVideos = creatorVideos.filter(
+                              (video: Video) =>
+                                video.status === "approved" || !video.status,
+                            );
 
-                        const totalViews = validCreatorVideos.reduce(
-                          (sum: number, video: Video) =>
-                            sum + (video.views ?? 0),
-                          0,
-                        );
-                        const {
-                          earningsFlatFee,
-                          earningsPerVideoBonus,
-                          earningsCPM,
-                        } = calculateEarningsForContract(
-                          creator.contract as Doc<"creatorContracts">,
-                          validCreatorVideos,
-                        );
+                            const totalViews = validCreatorVideos.reduce(
+                              (sum: number, video: Video) =>
+                                sum + (video.views ?? 0),
+                              0,
+                            );
+                            const {
+                              earningsFlatFee,
+                              earningsPerVideoBonus,
+                              earningsCPM,
+                            } = calculateEarningsForContract(
+                              creator.contract as Doc<"creatorContracts">,
+                              validCreatorVideos,
+                            );
 
-                        return (
-                          <tr
-                            key={creator._id}
-                            className="cursor-pointer hover:bg-secondary/50"
-                            onClick={() => handleCreatorClick(creator._id)}
-                          >
-                            <td className="px-6 py-4">
-                              <span className="text-sm font-medium text-primary">
-                                {creator.name ?? "Unnamed Creator"}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4">
-                              {creator.contract?.status && (
-                                <StatusBadge status={creator.contract.status} />
-                              )}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {formatNumber(totalViews)}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {validCreatorVideos.length}
-                            </td>
-                            <td className="px-6 py-4 text-right text-sm text-primary">
-                              {formatCurrency(
-                                earningsFlatFee +
-                                  earningsPerVideoBonus +
-                                  earningsCPM,
-                              )}
-                            </td>
-                          </tr>
+                            const totalEarnings =
+                              earningsFlatFee +
+                              earningsPerVideoBonus +
+                              earningsCPM;
+
+                            return {
+                              creator,
+                              creatorVideos,
+                              validCreatorVideos,
+                              totalViews,
+                              totalEarnings,
+                            };
+                          });
+
+                        // Sort creators if sorting is enabled
+                        const sortedCreators =
+                          sortBy === "earnings"
+                            ? [...creatorsWithEarnings].sort((a, b) => {
+                                return sortOrder === "desc"
+                                  ? b.totalEarnings - a.totalEarnings
+                                  : a.totalEarnings - b.totalEarnings;
+                              })
+                            : creatorsWithEarnings;
+
+                        return sortedCreators.map(
+                          ({
+                            creator,
+                            validCreatorVideos,
+                            totalViews,
+                            totalEarnings,
+                          }) => (
+                            <tr
+                              key={creator._id}
+                              className="cursor-pointer hover:bg-secondary/50"
+                              onClick={() => handleCreatorClick(creator._id)}
+                            >
+                              <td className="px-6 py-4">
+                                <span className="text-sm font-medium text-primary">
+                                  {creator.name ?? "Unnamed Creator"}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4">
+                                {creator.contract?.status && (
+                                  <StatusBadge
+                                    status={creator.contract.status}
+                                  />
+                                )}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {formatNumber(totalViews)}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {validCreatorVideos.length}
+                              </td>
+                              <td className="px-6 py-4 text-right text-sm text-primary">
+                                {formatCurrency(totalEarnings)}
+                              </td>
+                            </tr>
+                          ),
                         );
-                      })}
+                      })()}
                     </tbody>
                   </table>
                 )}

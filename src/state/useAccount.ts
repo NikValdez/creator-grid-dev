@@ -21,6 +21,16 @@ interface AccountState {
   setPendingCampaignId: (id: Id<"campaigns"> | undefined) => void;
   clearPendingCampaignId: () => void;
 
+  // Frontend-only demo mode flag
+  demoModeEnabled: boolean;
+  setDemoModeEnabled: (enabled: boolean) => void;
+
+  // Custom demo app settings
+  demoAppName: string;
+  demoAppLogo: string;
+  setDemoAppName: (name: string) => void;
+  setDemoAppLogo: (logo: string) => void;
+
   clearAccount: () => void;
 }
 
@@ -31,18 +41,29 @@ export const useAccount = create<AccountState>()(
       appId: undefined,
       contractId: undefined,
       pendingCampaignId: undefined,
+      demoModeEnabled: false,
+      demoAppName: "TechFlow Pro",
+      demoAppLogo:
+        "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center",
       setCreatorId: (id) => set({ creatorId: id, appId: undefined }),
       setAppId: (id) =>
         set({ appId: id, creatorId: undefined, contractId: undefined }),
       setContractId: (id) => set({ contractId: id, appId: undefined }),
       setPendingCampaignId: (id) => set({ pendingCampaignId: id }),
       clearPendingCampaignId: () => set({ pendingCampaignId: undefined }),
+      setDemoModeEnabled: (enabled) => set({ demoModeEnabled: enabled }),
+      setDemoAppName: (name) => set({ demoAppName: name }),
+      setDemoAppLogo: (logo) => set({ demoAppLogo: logo }),
       clearAccount: () =>
         set({
           creatorId: undefined,
           appId: undefined,
           contractId: undefined,
           pendingCampaignId: undefined,
+          demoModeEnabled: false,
+          demoAppName: "TechFlow Pro",
+          demoAppLogo:
+            "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center",
         }),
     }),
     {
@@ -52,6 +73,9 @@ export const useAccount = create<AccountState>()(
         creatorId: state.creatorId,
         appId: state.appId,
         pendingCampaignId: state.pendingCampaignId,
+        demoModeEnabled: state.demoModeEnabled,
+        demoAppName: state.demoAppName,
+        demoAppLogo: state.demoAppLogo,
       }),
     },
   ),

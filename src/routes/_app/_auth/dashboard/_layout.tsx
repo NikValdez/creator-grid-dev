@@ -1,5 +1,6 @@
 import { Outlet, createFileRoute } from "@tanstack/react-router";
 
+import { DEMO_IDS } from "@/mock/demo";
 import { Header } from "@/components/ui/header";
 import { Navigation } from "./-ui.navigation";
 import { api } from "@cvx/_generated/api";
@@ -14,13 +15,22 @@ export const Route = createFileRoute("/_app/_auth/dashboard/_layout")({
 
 function DashboardLayout() {
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
-  const { appId, setAppId } = useAccount();
+  const { appId, setAppId, demoModeEnabled } = useAccount();
 
   useEffect(() => {
-    if (appId && !user?.appsList.some((app) => app._id === appId)) {
+    // Don't reset appId if we're in demo mode with the demo app
+    const isDemoApp =
+      demoModeEnabled &&
+      (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
+
+    if (
+      appId &&
+      !isDemoApp &&
+      !user?.appsList.some((app) => app._id === appId)
+    ) {
       setAppId(user?.appsList[0]._id);
     }
-  }, [user, appId, setAppId]);
+  }, [user, appId, setAppId, demoModeEnabled]);
 
   if (!user) {
     return null;

@@ -1,13 +1,21 @@
-import { Doc } from "@cvx/_generated/dataModel";
+import { Id } from "@cvx/_generated/dataModel";
 import { Target } from "lucide-react";
 import { truncateText } from "@/utils/format";
 
+type AnyVideo = {
+  _id: string | Id<"contractVideos">;
+  url?: string;
+  title?: string;
+  views?: number;
+  multiple?: number;
+};
+
 interface TopPerformersCardProps {
-  videos: Doc<"contractVideos">[];
+  videos: AnyVideo[];
 }
 
 export const TopPerformersCard = ({ videos }: TopPerformersCardProps) => {
-  const calculateMedianAndTopPerformers = (videos: Doc<"contractVideos">[]) => {
+  const calculateMedianAndTopPerformers = (videos: AnyVideo[]) => {
     if (!videos || videos.length === 0) {
       return {
         median: 0,
@@ -17,7 +25,7 @@ export const TopPerformersCard = ({ videos }: TopPerformersCardProps) => {
 
     // Get all view counts and sort them
     const viewCounts = videos
-      .map((video) => video.views ?? 0)
+      .map((video) => (video.views as number) ?? 0)
       .filter((views) => views > 0)
       .sort((a, b) => a - b);
 
@@ -38,10 +46,10 @@ export const TopPerformersCard = ({ videos }: TopPerformersCardProps) => {
 
     // Find videos with highest multiples of median
     const videosWithMultiples = videos
-      .filter((video) => (video.views ?? 0) > 0)
+      .filter((video) => ((video.views as number) ?? 0) > 0)
       .map((video) => ({
         ...video,
-        multiple: median > 0 ? (video.views ?? 0) / median : 0,
+        multiple: median > 0 ? ((video.views as number) ?? 0) / median : 0,
       }))
       .sort((a, b) => b.multiple - a.multiple)
       .slice(0, 5); // Get top 5

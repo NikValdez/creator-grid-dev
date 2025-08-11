@@ -13,6 +13,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { DEMO_IDS, getDemoCompetitorVideos } from "@/mock/demo";
 import {
   Dialog,
   DialogContent,
@@ -50,7 +51,12 @@ interface CompetitorVideo {
 }
 
 export default function CompetitorAnalysis() {
-  const { appId } = useAccount();
+  const { appId, demoModeEnabled } = useAccount();
+
+  // Check if we're in demo mode (founder demo only)
+  const isDemo =
+    demoModeEnabled &&
+    (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
   const { toast } = useToast();
   const [userHandle, setUserHandle] = useState("");
   const [videos, setVideos] = useState<CompetitorVideo[]>([]);
@@ -70,14 +76,19 @@ export default function CompetitorAnalysis() {
   // Fetch saved competitor videos
   const savedVideos = useConvexQuery(
     api.competitors.getSavedCompetitorVideoUrls,
-    appId ? { appId: appId as Id<"apps"> } : "skip",
+    appId && !isDemo ? { appId: appId as Id<"apps"> } : "skip",
   );
 
   // Fetch all saved competitor videos with campaign grouping
   const allSavedVideos = useConvexQuery(
     api.competitors.getCompetitorVideos,
-    appId ? { appId: appId as Id<"apps"> } : "skip",
+    appId && !isDemo ? { appId: appId as Id<"apps"> } : "skip",
   );
+
+  // Use demo data when in demo mode
+  const effectiveAllSavedVideos = isDemo
+    ? getDemoCompetitorVideos()
+    : allSavedVideos;
 
   // Actions
   const retrieveTTProfileVideos = useConvexAction(
@@ -293,13 +304,13 @@ export default function CompetitorAnalysis() {
 
   // Group saved videos by campaign
   const groupVideosByCampaign = () => {
-    if (!allSavedVideos || !campaigns) return {};
+    if (!effectiveAllSavedVideos || !campaigns) return {};
 
     const groupedVideos: Record<
       string,
       {
         campaign: NonNullable<typeof campaigns>[0];
-        videos: NonNullable<typeof allSavedVideos>[0][];
+        videos: any[];
       }
     > = {};
 
@@ -312,13 +323,15 @@ export default function CompetitorAnalysis() {
     });
 
     // Group videos by their campaigns
-    allSavedVideos.forEach((video) => {
-      video.campaignIds.forEach((campaignId) => {
-        if (groupedVideos[campaignId]) {
-          groupedVideos[campaignId].videos.push(video);
-        }
+    if (Array.isArray(effectiveAllSavedVideos)) {
+      effectiveAllSavedVideos.forEach((video) => {
+        video.campaignIds.forEach((campaignId) => {
+          if (groupedVideos[campaignId]) {
+            groupedVideos[campaignId].videos.push(video);
+          }
+        });
       });
-    });
+    }
 
     // Remove empty campaigns
     return Object.fromEntries(

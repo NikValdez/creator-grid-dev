@@ -1,26 +1,26 @@
 import {
-  AlertCircle,
-  Bell,
-  Bug,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  FileText,
-  Loader2,
-  LogOut,
-  MessageCircle,
-  Settings,
-  Slash,
-  Video,
-  X,
+	AlertCircle,
+	Bell,
+	Bug,
+	Check,
+	ChevronDown,
+	ChevronUp,
+	FileText,
+	Loader2,
+	LogOut,
+	MessageCircle,
+	Settings,
+	Slash,
+	Video,
+	X,
 } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import { cn, useSignOut } from "@/utils/misc";
@@ -30,6 +30,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
 import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout.competitors";
+import { DEMO_IDS } from "@/mock/demo";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
@@ -57,6 +58,9 @@ export function Navigation({ user }: { user: User }) {
     setContractId,
     setCreatorId,
     clearAccount,
+    demoModeEnabled,
+    demoAppName,
+    demoAppLogo,
   } = useAccount();
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
@@ -67,16 +71,23 @@ export function Navigation({ user }: { user: User }) {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsContentRef = useRef<HTMLDivElement>(null);
 
+  // Check if we're in demo mode (founder demo only)
+  const isDemo =
+    demoModeEnabled &&
+    (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
+
   const {
     results: notifications,
     loadMore: loadMoreNotifications,
     status: notificationsStatus,
   } = usePaginatedQuery(
     api.notifications.getPaginatedNotifications,
-    {
-      appId: appId,
-      creatorId: creatorId,
-    },
+    !isDemo
+      ? {
+          appId: appId,
+          creatorId: creatorId,
+        }
+      : "skip",
     {
       initialNumItems: 10,
     },
@@ -145,19 +156,31 @@ export function Navigation({ user }: { user: User }) {
     (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
 
   // Get the active account name
-  const activeAccountName = appId
-    ? user.appsList.find((app) => app._id === appId)?.name
-    : contractId
-      ? user.creatorPartnerships.find((p) => p._id === contractId)?.campaign
-          .name
-      : user.creator && user.creatorPartnerships.length > 0
-        ? user.creatorPartnerships.sort(
-            (a, b) => b.campaign._creationTime - a.campaign._creationTime,
-          )[0]?.campaign.name
-        : user.name;
+  const activeAccountName = isDemo
+    ? demoAppName
+    : appId
+      ? user.appsList.find((app) => app._id === appId)?.name
+      : contractId
+        ? user.creatorPartnerships.find((p) => p._id === contractId)?.campaign
+            .name
+        : user.creator && user.creatorPartnerships.length > 0
+          ? user.creatorPartnerships.sort(
+              (a, b) => b.campaign._creationTime - a.campaign._creationTime,
+            )[0]?.campaign.name
+          : user.name;
 
   // Get the active account avatar
-  const activeAccountAvatar = appId ? (
+  const activeAccountAvatar = isDemo ? (
+    <img
+      className="h-8 w-8 rounded-full object-cover"
+      alt={`${demoAppName} (Demo)`}
+      src={demoAppLogo}
+      onError={(e) => {
+        (e.target as HTMLImageElement).src =
+          "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
+      }}
+    />
+  ) : appId ? (
     <img
       className="h-8 w-8 rounded-full object-cover"
       alt={user.appsList.find((app) => app._id === appId)?.name}
@@ -336,6 +359,37 @@ export function Navigation({ user }: { user: User }) {
                     </div>
                   </DropdownMenuItem>
                 ))}
+
+                {/* Demo campaign entry */}
+                {demoModeEnabled && (
+                  <DropdownMenuItem
+                    className={cn(
+                      "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
+                    )}
+                    onClick={() => {
+                      setAppId(DEMO_IDS.appId);
+                      navigate({ to: DashboardRoute.fullPath });
+                    }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <img
+                        className="h-6 w-6 rounded-full object-cover"
+                        alt={`${demoAppName} (Demo)`}
+                        src={demoAppLogo}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
+                        }}
+                      />
+                      <p className="text-sm font-medium text-primary/80">
+                        {demoAppName}
+                      </p>
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
+                        Demo
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                )}
 
                 {/* {user.creator && (
                   <DropdownMenuItem

@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Id } from "~/convex/_generated/dataModel";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Route as OnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { User } from "~/types";
@@ -35,7 +37,16 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
   const { mutateAsync: deleteApp } = useMutation({
     mutationFn: useConvexMutation(api.apps.deleteApp),
   });
-  const { setAppId, setCreatorId } = useAccount();
+  const {
+    setAppId,
+    setCreatorId,
+    demoModeEnabled,
+    setDemoModeEnabled,
+    demoAppName,
+    demoAppLogo,
+    setDemoAppName,
+    setDemoAppLogo,
+  } = useAccount();
   const { toast } = useToast();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
   const navigate = useNavigate();
@@ -348,6 +359,110 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
               </Button>
             )}
           </div>
+        </div>
+
+        {/* Demo Mode Section */}
+        <div className="flex w-full flex-col gap-4 border-t border-border p-6">
+          <div className="flex flex-col gap-2">
+            <h3 className="text-lg font-medium text-primary">Demo Mode</h3>
+            <p className="text-sm font-normal text-primary/60">
+              Enable a sandbox demo campaign for prospects. This is
+              frontend-only and uses mock data.
+            </p>
+          </div>
+
+          {/* Enable Demo Mode Toggle */}
+          <div className="flex items-center justify-between rounded-md border border-border bg-secondary p-4">
+            <div className="flex flex-col">
+              <span className="text-sm font-medium text-primary">
+                Enable Demo Mode
+              </span>
+              <span className="text-xs text-primary/60">
+                Adds a Demo Campaign in your account switcher. Clicking it will
+                render dashboards, analytics and contracts from mock data.
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant={demoModeEnabled ? "secondary" : "outline"}
+              onClick={() => setDemoModeEnabled(!demoModeEnabled)}
+            >
+              {demoModeEnabled ? "On" : "Off"}
+            </Button>
+          </div>
+
+          {/* Demo App Customization - Only show when demo mode is enabled */}
+          {demoModeEnabled && (
+            <div className="flex flex-col gap-4 rounded-md border border-border bg-secondary/50 p-4">
+              <div className="flex flex-col gap-2">
+                <h4 className="text-sm font-medium text-primary">
+                  Customize Demo App
+                </h4>
+                <p className="text-xs text-primary/60">
+                  Customize the app name and logo for your demo presentation.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Demo App Name */}
+                <div className="flex flex-col gap-2">
+                  <Label
+                    htmlFor="demo-app-name"
+                    className="text-sm font-medium text-primary"
+                  >
+                    App Name
+                  </Label>
+                  <Input
+                    id="demo-app-name"
+                    type="text"
+                    value={demoAppName}
+                    onChange={(e) => setDemoAppName(e.target.value)}
+                    placeholder="Enter app name"
+                    className="text-sm"
+                  />
+                </div>
+
+                {/* Demo App Logo URL */}
+                <div className="flex flex-col gap-2">
+                  <Label
+                    htmlFor="demo-app-logo"
+                    className="text-sm font-medium text-primary"
+                  >
+                    Logo URL
+                  </Label>
+                  <Input
+                    id="demo-app-logo"
+                    type="url"
+                    value={demoAppLogo}
+                    onChange={(e) => setDemoAppLogo(e.target.value)}
+                    placeholder="Enter logo URL"
+                    className="text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* Preview */}
+              <div className="flex items-center gap-3 p-3 rounded-md border border-border bg-background">
+                <img
+                  src={demoAppLogo}
+                  alt={demoAppName}
+                  className="w-8 h-8 rounded-md object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src =
+                      "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
+                  }}
+                />
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-primary">
+                    {demoAppName}
+                  </span>
+                  <span className="text-xs text-primary/60">
+                    Demo Campaign Preview
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Delete App Section */}

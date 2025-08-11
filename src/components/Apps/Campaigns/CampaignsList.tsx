@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Plus, Send, Settings } from "lucide-react";
 import { Campaign, CampaignsListProps } from "./types";
+import { DEMO_IDS, generateDemoCampaign } from "@/mock/demo";
 
 import AppDashboard from "../AppDashboard";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Id } from "@cvx/_generated/dataModel";
 import StatusBadge from "../../Generic/StatusBadge";
 import { api } from "@cvx/_generated/api";
 import { formatDate } from "@/utils/format";
+import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
 import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
@@ -23,6 +25,12 @@ export default function CampaignsList({
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const { toast } = useToast();
+  const { demoModeEnabled, demoAppName } = useAccount();
+
+  // Check if we're in demo mode (founder demo only)
+  const isDemo =
+    demoModeEnabled &&
+    (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
 
   const {
     results: campaigns,
@@ -31,11 +39,26 @@ export default function CampaignsList({
     isLoading: isLoadingCampaigns,
   } = usePaginatedQuery(
     api.campaigns.getCampaigns,
-    { appId },
+    !isDemo ? { appId } : "skip",
     { initialNumItems: 10 },
   );
 
+  // Use demo data when in demo mode
+  const effectiveCampaigns = isDemo
+    ? [generateDemoCampaign(demoAppName)]
+    : campaigns;
+  const effectiveIsLoading = isDemo ? false : isLoadingCampaigns;
+  const effectiveStatus = isDemo ? "Exhausted" : campaignsStatus;
+
   const handleCreateCampaign = () => {
+    if (isDemo) {
+      toast({
+        title: "Demo Mode",
+        description: "Campaign creation is not available in demo mode",
+        variant: "destructive",
+      });
+      return;
+    }
     setShowCreateDialog(true);
   };
 
@@ -55,6 +78,14 @@ export default function CampaignsList({
 
   const handleEditCampaign = (e: React.MouseEvent, campaign: Campaign) => {
     e.stopPropagation(); // Prevent the row click from firing
+    if (isDemo) {
+      toast({
+        title: "Demo Mode",
+        description: "Campaign editing is not available in demo mode",
+        variant: "destructive",
+      });
+      return;
+    }
     setEditingCampaign(campaign);
     setShowEditDialog(true);
   };
@@ -70,7 +101,7 @@ export default function CampaignsList({
 
   // Show AppDashboard if a campaign is selected
   if (selectedCampaignId) {
-    const selectedCampaign = campaigns?.find(
+    const selectedCampaign = effectiveCampaigns?.find(
       (c) => c._id === selectedCampaignId,
     );
 
@@ -144,11 +175,11 @@ export default function CampaignsList({
 
         <div className="rounded-lg border border-border bg-card">
           <div className="overflow-x-auto">
-            {isLoadingCampaigns ? (
+            {effectiveIsLoading ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <Loader2 className="animate-spin mx-auto" />
               </div>
-            ) : !campaigns || campaigns.length === 0 ? (
+            ) : !effectiveCampaigns || effectiveCampaigns.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <p className="mb-4 text-lg text-primary/60">
                   No campaigns found
@@ -192,7 +223,7 @@ export default function CampaignsList({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {campaigns.map((campaign) => (
+                  {effectiveCampaigns.map((campaign) => (
                     <tr
                       key={campaign._id}
                       className="cursor-pointer hover:bg-secondary/50"
@@ -266,9 +297,9 @@ export default function CampaignsList({
               </table>
             )}
           </div>
-          {campaigns &&
-            campaigns.length > 0 &&
-            campaignsStatus === "CanLoadMore" && (
+          {effectiveCampaigns &&
+            effectiveCampaigns.length > 0 &&
+            effectiveStatus === "CanLoadMore" && (
               <div className="flex justify-center p-4 border-t border-border">
                 <Button variant="outline" onClick={() => loadMoreCampaigns(10)}>
                   Load More

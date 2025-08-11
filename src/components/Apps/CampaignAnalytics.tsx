@@ -22,6 +22,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  DEMO_IDS,
+  getDemoCampaignAnalytics,
+  getDemoLeaderboard,
+} from "@/mock/demo";
 import { TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TooltipProvider, Tooltip as UITooltip } from "@/components/ui/tooltip";
 import { useMemo, useState } from "react";
@@ -37,6 +42,7 @@ import PlatformIcon from "../Generic/PlatformIcon";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { formatNumber } from "@/utils/format";
+import { useAccount } from "@/state/useAccount";
 import { useQuery } from "@tanstack/react-query";
 
 interface CampaignAnalyticsProps {
@@ -360,6 +366,14 @@ const getRankingEmoji = (rank: number) => {
 export default function CampaignAnalytics({
   campaignId,
 }: CampaignAnalyticsProps) {
+  const { demoModeEnabled, demoAppName } = useAccount();
+
+  // Check if we're in demo mode (founder demo only)
+  const isDemo =
+    demoModeEnabled &&
+    (campaignId as unknown as string) ===
+      (DEMO_IDS.campaignId as unknown as string);
+
   // Date filter state
   const [dateFilter, setDateFilter] = useState<{
     startDate: string;
@@ -398,12 +412,9 @@ export default function CampaignAnalytics({
     };
   }, [dateFilter]);
 
-  const {
-    data: analyticsData,
-    isLoading,
-    error,
-  } = useQuery(
-    convexQuery(api.analytics.getCampaignVideoAnalytics, {
+  // Analytics data query - disabled in demo mode
+  const analyticsQuery = useQuery({
+    ...convexQuery(api.analytics.getCampaignVideoAnalytics, {
       campaignId,
       dateRange,
       statusFilter:
@@ -411,11 +422,12 @@ export default function CampaignAnalytics({
           ? videoAnalyticsStatusFilter
           : undefined,
     }),
-  );
+    enabled: !isDemo,
+  });
 
-  // Get leaderboard data for the campaign
-  const { data: leaderboardData, isLoading: isLeaderboardLoading } = useQuery(
-    convexQuery(api.analytics.getCampaignLeaderboard, {
+  // Leaderboard data query - disabled in demo mode
+  const leaderboardQuery = useQuery({
+    ...convexQuery(api.analytics.getCampaignLeaderboard, {
       campaignId,
       limit: 20, // Top 20 creators
       statusFilter:
@@ -423,26 +435,63 @@ export default function CampaignAnalytics({
           ? leaderboardStatusFilter
           : undefined,
     }),
-  );
+    enabled: !isDemo,
+  });
 
-  // Get top videos data for the campaign
-  const { data: topVideosData, isLoading: isTopVideosLoading } = useQuery(
-    convexQuery(api.analytics.getCampaignTopVideos, {
+  // Top videos data query - disabled in demo mode
+  const topVideosQuery = useQuery({
+    ...convexQuery(api.analytics.getCampaignTopVideos, {
       campaignId,
       limit: 5, // Top 5 videos
       statusFilter:
         topVideosStatusFilter.length > 0 ? topVideosStatusFilter : undefined,
     }),
-  );
+    enabled: !isDemo,
+  });
+
+  // Extract data and loading states
+  const analyticsData = analyticsQuery.data;
+  const isLoading = analyticsQuery.isLoading;
+  const error = analyticsQuery.error;
+  const leaderboardData = leaderboardQuery.data;
+  const isLeaderboardLoading = leaderboardQuery.isLoading;
+  const topVideosData = topVideosQuery.data;
+  const isTopVideosLoading = topVideosQuery.isLoading;
+
+  // Use demo data when in demo mode
+  const effectiveAnalyticsData = isDemo
+    ? getDemoCampaignAnalytics(demoAppName)
+    : analyticsData;
+  const effectiveLeaderboardData = isDemo
+    ? getDemoLeaderboard(demoAppName)
+    : leaderboardData;
+  const effectiveTopVideosData = isDemo
+    ? {
+        videos: getDemoCampaignAnalytics(demoAppName)
+          .platforms.flatMap((p) => p.videos)
+          .sort((a, b) => b.views - a.views) // Sort by views descending
+          .slice(0, 5)
+          .map((video, index) => ({
+            ...video,
+            rank: index + 1, // Set correct rank based on sorted position
+          })),
+      }
+    : topVideosData;
+
+  // Override loading states for demo mode
+  const effectiveIsLoading = isDemo ? false : isLoading;
+  const effectiveIsLeaderboardLoading = isDemo ? false : isLeaderboardLoading;
+  const effectiveIsTopVideosLoading = isDemo ? false : isTopVideosLoading;
+  const effectiveError = isDemo ? null : error;
 
   // Process data for charts
   const chartData = useMemo(() => {
-    if (!analyticsData?.platforms?.length)
+    if (!effectiveAnalyticsData?.platforms?.length)
       return { viewsChart: [], videosChart: [], pieChart: [] };
 
     // Get all unique dates across all platforms
     const allDates = new Set<string>();
-    analyticsData.platforms.forEach((platform) => {
+    effectiveAnalyticsData.platforms.forEach((platform) => {
       platform.historicalData.forEach((entry: HistoricalDataEntry) => {
         allDates.add(entry.date);
       });
@@ -454,7 +503,7 @@ export default function CampaignAnalytics({
     const viewsChart = sortedDates.map((date) => {
       const dataPoint: Record<string, string | number> = { date };
 
-      analyticsData.platforms.forEach((platform) => {
+      effectiveAnalyticsData.platforms.forEach((platform) => {
         const entry = platform.historicalData.find(
           (h: HistoricalDataEntry) => h.date === date,
         );
@@ -468,7 +517,7 @@ export default function CampaignAnalytics({
     const videosChart = sortedDates.map((date) => {
       const dataPoint: Record<string, string | number> = { date };
 
-      analyticsData.platforms.forEach((platform) => {
+      effectiveAnalyticsData.platforms.forEach((platform) => {
         const entry = platform.historicalData.find(
           (h: HistoricalDataEntry) => h.date === date,
         );
@@ -489,7 +538,7 @@ export default function CampaignAnalytics({
     let totalHistoricalViews = 0;
 
     // Calculate total views from latest historical data for each platform
-    analyticsData.platforms.forEach((platform) => {
+    effectiveAnalyticsData.platforms.forEach((platform) => {
       const latestData =
         platform.historicalData[platform.historicalData.length - 1];
       const views = latestData ? latestData.views : 0;
@@ -520,11 +569,11 @@ export default function CampaignAnalytics({
     }));
 
     return { viewsChart, videosChart, pieChart };
-  }, [analyticsData]);
+  }, [effectiveAnalyticsData]);
 
   // Use campaign summary for accurate creator stats
   const creatorStats = useMemo(() => {
-    if (!analyticsData?.campaignSummary) {
+    if (!effectiveAnalyticsData?.campaignSummary) {
       return {
         totalCreators: 0,
         creatorsWithVideos: 0,
@@ -533,22 +582,23 @@ export default function CampaignAnalytics({
     }
 
     const activePercentage =
-      analyticsData.campaignSummary.totalContracts > 0
+      effectiveAnalyticsData.campaignSummary.totalContracts > 0
         ? Math.round(
-            (analyticsData.campaignSummary.creatorsWithVideos /
-              analyticsData.campaignSummary.totalContracts) *
+            (effectiveAnalyticsData.campaignSummary.creatorsWithVideos /
+              effectiveAnalyticsData.campaignSummary.totalContracts) *
               100,
           )
         : 0;
 
     return {
-      totalCreators: analyticsData.campaignSummary.totalContracts,
-      creatorsWithVideos: analyticsData.campaignSummary.creatorsWithVideos,
+      totalCreators: effectiveAnalyticsData.campaignSummary.totalContracts,
+      creatorsWithVideos:
+        effectiveAnalyticsData.campaignSummary.creatorsWithVideos,
       activePercentage,
     };
-  }, [analyticsData]);
+  }, [effectiveAnalyticsData]);
 
-  if (isLoading) {
+  if (effectiveIsLoading) {
     return (
       <div className="w-full">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
@@ -579,7 +629,7 @@ export default function CampaignAnalytics({
     );
   }
 
-  if (error) {
+  if (effectiveError) {
     return (
       <div className="w-full">
         <Card className="p-6 min-h-[300px]">
@@ -595,17 +645,19 @@ export default function CampaignAnalytics({
   }
 
   // Check each data source independently
-  const hasVideoAnalytics = (analyticsData?.platforms?.length ?? 0) > 0;
-  const hasCreatorSignups = (analyticsData?.creatorSignups?.length ?? 0) > 0;
+  const hasVideoAnalytics =
+    (effectiveAnalyticsData?.platforms?.length ?? 0) > 0;
+  const hasCreatorSignups =
+    (effectiveAnalyticsData?.creatorSignups?.length ?? 0) > 0;
   const hasVideoBreakdown =
-    analyticsData?.videoBreakdown &&
-    (analyticsData.videoBreakdown.all?.count ?? 0) > 0;
+    effectiveAnalyticsData?.videoBreakdown &&
+    (effectiveAnalyticsData.videoBreakdown.all?.count ?? 0) > 0;
 
   return (
     <TooltipProvider>
       <div className="w-full space-y-6">
         {/* Date Filter Controls - Always show unless loading */}
-        {!isLoading && (
+        {!effectiveIsLoading && (
           <Card className="p-6 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
             <div className="flex flex-col space-y-4">
               <div className="flex items-center gap-3">
@@ -762,7 +814,7 @@ export default function CampaignAnalytics({
                       <Tooltip content={<CustomTooltip />} />
                       <Legend />
 
-                      {analyticsData?.platforms?.map((platform) => (
+                      {effectiveAnalyticsData?.platforms?.map((platform) => (
                         <Line
                           key={platform.platform}
                           type="monotone"
@@ -926,7 +978,7 @@ export default function CampaignAnalytics({
 
             <div className="h-96">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={analyticsData?.creatorSignups}>
+                <LineChart data={effectiveAnalyticsData?.creatorSignups}>
                   <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
                   <XAxis
                     dataKey="date"
@@ -1035,7 +1087,7 @@ export default function CampaignAnalytics({
                   <Tooltip content={<CustomTooltip />} />
                   <Legend />
 
-                  {analyticsData?.platforms?.map((platform) => (
+                  {effectiveAnalyticsData?.platforms?.map((platform) => (
                     <Line
                       key={platform.platform}
                       type="monotone"
@@ -1144,8 +1196,8 @@ export default function CampaignAnalytics({
                     },
                   ].map(({ key, label, bgColor }) => {
                     const data =
-                      analyticsData?.videoBreakdown?.[
-                        key as keyof typeof analyticsData.videoBreakdown
+                      effectiveAnalyticsData?.videoBreakdown?.[
+                        key as keyof typeof effectiveAnalyticsData.videoBreakdown
                       ];
                     return (
                       <tr
@@ -1238,36 +1290,56 @@ export default function CampaignAnalytics({
             </div>
           </div>
 
-          {isTopVideosLoading ? (
+          {effectiveIsTopVideosLoading ? (
             <div className="h-48 bg-gray-100 rounded animate-pulse flex items-center justify-center">
               <div className="text-primary/60">Loading top videos...</div>
             </div>
-          ) : topVideosData?.videos && topVideosData.videos.length > 0 ? (
+          ) : effectiveTopVideosData?.videos &&
+            effectiveTopVideosData.videos.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-              {topVideosData.videos.map((video) => (
+              {effectiveTopVideosData.videos.map((video) => (
                 <div
                   key={video.videoId}
                   className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 space-y-3"
                 >
                   <div className="space-y-1">
                     <div className="text-lg font-bold text-primary">
-                      #{video.rank} Video = {formatNumber(video.views)} views
+                      #{video.rank} = {formatNumber(video.views)} views
                     </div>
                     <div className="text-sm font-semibold text-primary/70">
                       {video.medianMultiplier}x Median
                     </div>
+                    <a
+                      href={video.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline truncate"
+                      title={video.title || "Video"}
+                    >
+                      {video.title
+                        ? video.title.length > 40
+                          ? `${video.title.substring(0, 40)}...`
+                          : video.title
+                        : "Untitled Video"}
+                    </a>
                   </div>
 
                   <div className="space-y-1">
                     <div className="text-sm text-primary/60">
                       by{" "}
-                      <Link
-                        to="/creators/$creatorId"
-                        params={{ creatorId: video.creatorId }}
-                        className="underline font-medium hover:text-primary"
-                      >
-                        {video.creator.name}
-                      </Link>
+                      {isDemo ? (
+                        <span className="font-medium">
+                          {video.creator.name}
+                        </span>
+                      ) : (
+                        <Link
+                          to="/creators/$creatorId"
+                          params={{ creatorId: video.creatorId }}
+                          className="underline font-medium hover:text-primary"
+                        >
+                          {video.creator.name}
+                        </Link>
+                      )}
                     </div>
                     <div className="text-sm text-primary/60">
                       {video.creator.followers > 0
@@ -1332,11 +1404,12 @@ export default function CampaignAnalytics({
             </div>
           </div>
 
-          {isLeaderboardLoading ? (
+          {effectiveIsLeaderboardLoading ? (
             <div className="h-96 bg-gray-100 rounded animate-pulse flex items-center justify-center">
               <div className="text-primary/60">Loading leaderboard...</div>
             </div>
-          ) : leaderboardData && leaderboardData.length > 0 ? (
+          ) : effectiveLeaderboardData &&
+            effectiveLeaderboardData.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
@@ -1359,7 +1432,7 @@ export default function CampaignAnalytics({
                   </tr>
                 </thead>
                 <tbody>
-                  {leaderboardData?.map((creator, index) => (
+                  {effectiveLeaderboardData?.map((creator, index) => (
                     <tr
                       key={creator.creatorId}
                       className="border-b border-gray-100 dark:border-gray-700"
@@ -1377,13 +1450,17 @@ export default function CampaignAnalytics({
                             className="h-8 w-8 rounded-full object-cover"
                           />
                           <span className="font-medium">
-                            <Link
-                              to="/creators/$creatorId"
-                              params={{ creatorId: creator.creatorId }}
-                              className="underline hover:text-primary"
-                            >
-                              {creator.name}
-                            </Link>
+                            {isDemo ? (
+                              creator.name
+                            ) : (
+                              <Link
+                                to="/creators/$creatorId"
+                                params={{ creatorId: creator.creatorId }}
+                                className="underline hover:text-primary"
+                              >
+                                {creator.name}
+                              </Link>
+                            )}
                           </span>
                         </div>
                       </td>
