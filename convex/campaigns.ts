@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { internalQuery, mutation, query } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
 
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
@@ -238,15 +243,6 @@ export const createUpdateCampaign = mutation({
         }),
       ),
     ),
-    additionalInfo: v.optional(
-      v.array(
-        v.object({
-          title: v.string(),
-          description: v.string(),
-          type: v.union(v.literal("usps"), v.literal("testimonial")),
-        }),
-      ),
-    ),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -323,7 +319,6 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm ?? campaign.predefinedCpm,
         videos: args.videos ?? campaign.videos,
         urls: args.urls ?? campaign.urls,
-        additionalInfo: args.additionalInfo ?? campaign.additionalInfo,
       });
 
       return campaign;
@@ -349,7 +344,6 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm,
         videos: args.videos,
         urls: args.urls,
-        additionalInfo: args.additionalInfo,
       });
 
       return campaign;
@@ -519,5 +513,245 @@ export const getCampaignByContractId = internalQuery({
         logo,
       },
     };
+  },
+});
+
+export const updateAppAdditionalInfo = internalMutation({
+  args: {
+    appId: v.id("apps"),
+    additionalInfo: v.array(
+      v.object({
+        title: v.string(),
+        description: v.string(),
+        type: v.union(v.literal("usps"), v.literal("testimonial")),
+      }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const app = await ctx.db.get(args.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Merge the new additionalInfo with existing ones, avoiding duplicates
+    const existingInfo = app.additionalInfo || [];
+    const newInfo = args.additionalInfo;
+
+    // Create a map of existing items by title and type to avoid duplicates
+    const existingMap = new Map();
+    existingInfo.forEach((item) => {
+      existingMap.set(`${item.title}-${item.type}`, item);
+    });
+
+    // Add new items, overwriting existing ones with the same title and type
+    newInfo.forEach((item) => {
+      existingMap.set(`${item.title}-${item.type}`, item);
+    });
+
+    // Convert back to array
+    const mergedInfo = Array.from(existingMap.values());
+
+    await ctx.db.patch(args.appId, {
+      additionalInfo: mergedInfo,
+    });
+
+    return { success: true };
+  },
+});
+
+export const scrapeWebsiteForApp = mutation({
+  args: {
+    websiteUrl: v.string(),
+    type: v.union(v.literal("usps"), v.literal("testimonial")),
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Verify user is authorized to modify this app
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("You are not authorized to modify this app");
+    }
+
+    // Call the internal action to scrape the website
+    await ctx.scheduler.runAfter(0, internal.node.scrape_website, {
+      websiteUrl: args.websiteUrl,
+      type: args.type,
+      appId: args.appId,
+    });
+
+    return { success: true };
+  },
+});
+
+export const processFileForApp = mutation({
+  args: {
+    fileId: v.id("_storage"),
+    type: v.union(v.literal("usps"), v.literal("testimonial")),
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Verify user is authorized to modify this app
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("You are not authorized to modify this app");
+    }
+
+    // Call the internal action to process the file
+    await ctx.scheduler.runAfter(0, internal.node.process_file, {
+      fileId: args.fileId,
+      type: args.type,
+      appId: args.appId,
+    });
+
+    return { success: true };
+  },
+});
+
+export const getAppAdditionalInfo = query({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const app = await ctx.db.get(args.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Verify user is authorized to view this app
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("You are not authorized to view this app");
+    }
+
+    return app.additionalInfo || [];
+  },
+});
+
+export const updateAppAdditionalInfoFromForm = mutation({
+  args: {
+    appId: v.id("apps"),
+    problemsSolved: v.optional(v.string()),
+    customerTestimonials: v.optional(
+      v.array(
+        v.object({
+          testimonial: v.string(),
+          customerName: v.string(),
+        }),
+      ),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const app = await ctx.db.get(args.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Verify user is authorized to modify this app
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("You are not authorized to modify this app");
+    }
+
+    // Helper function to check if rich text content is empty
+    const isRichTextEmpty = (content: string): boolean => {
+      if (!content) return true;
+      const textContent = content.replace(/<[^>]*>/g, "").trim();
+      return textContent === "";
+    };
+
+    // Get existing additionalInfo
+    const existingInfo = app.additionalInfo || [];
+
+    // Start with existing info, then selectively update
+    let updatedInfo = [...existingInfo];
+
+    // Update USPs if provided
+    if (args.problemsSolved !== undefined) {
+      // Remove existing USPs
+      updatedInfo = updatedInfo.filter((item) => item.type !== "usps");
+
+      // Add new USPs if not empty
+      if (args.problemsSolved && !isRichTextEmpty(args.problemsSolved)) {
+        updatedInfo.push({
+          title: "What Problems Does Your Product Solve",
+          description: args.problemsSolved,
+          type: "usps" as const,
+        });
+      }
+    }
+
+    // Update testimonials if provided
+    if (args.customerTestimonials !== undefined) {
+      // Remove existing testimonials
+      updatedInfo = updatedInfo.filter((item) => item.type !== "testimonial");
+
+      // Add new testimonials if any exist
+      if (args.customerTestimonials && args.customerTestimonials.length > 0) {
+        args.customerTestimonials.forEach((testimonial) => {
+          if (
+            !isRichTextEmpty(testimonial.testimonial) &&
+            testimonial.customerName.trim()
+          ) {
+            updatedInfo.push({
+              title: testimonial.customerName.trim(),
+              description: testimonial.testimonial,
+              type: "testimonial" as const,
+            });
+          }
+        });
+      }
+    }
+
+    const mergedInfo = updatedInfo;
+
+    await ctx.db.patch(args.appId, {
+      additionalInfo: mergedInfo.length > 0 ? mergedInfo : undefined,
+    });
+
+    return { success: true };
   },
 });

@@ -1,7 +1,9 @@
 "use node";
 
+import FirecrawlApp, { ScrapeResponse } from "@mendable/firecrawl-js";
 import {
   GoogleGenAI,
+  Type,
   createPartFromUri,
   createUserContent,
 } from "@google/genai";
@@ -673,81 +675,391 @@ Please be thorough and constructive in your evaluation.`;
   },
 });
 
-// export const scrape_website = internalAction({
-//   args: {
-//     websiteUrl: v.string(),
-//     type: v.union(v.literal("usps"), v.literal("testimonials")),
-//   },
-//   handler: async (ctx, args) => {
-//     const websiteUrl = args.websiteUrl;
-//     const app = new FirecrawlApp({ apiKey: process.env.FIRECRAWL_API_KEY });
+export const scrape_website = internalAction({
+  args: {
+    websiteUrl: v.string(),
+    type: v.union(v.literal("usps"), v.literal("testimonial")),
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const websiteUrl = args.websiteUrl;
+    const app = new FirecrawlApp({ apiKey: process.env.FIRECRAWL_API_KEY });
 
-//     // Scrape a website:
-//     const scrapeResult = (await app.scrapeUrl(websiteUrl, {
-//       formats: ["markdown"],
-//     })) as ScrapeResponse;
+    // Scrape a website:
+    const scrapeResult = (await app.scrapeUrl(websiteUrl, {
+      formats: ["markdown"],
+    })) as ScrapeResponse;
 
-//     if (!scrapeResult.success) {
-//       throw new Error(`Failed to scrape: ${scrapeResult.error}`);
-//     }
+    if (!scrapeResult.success) {
+      throw new Error(`Failed to scrape: ${scrapeResult.error}`);
+    }
 
-//     console.log(scrapeResult);
+    console.log(scrapeResult.markdown);
 
-//     const ai = new GoogleGenAI({
-//       apiKey: process.env.GEMINI_API_KEY || "",
-//     });
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
 
-//     let prompt;
-//     if (args.type === "usps") {
-//       prompt = `Extract all the key pain points and problems that this product/app is trying to solve from the following website content. Format the response as an array of objects with 'title' and 'description' fields. Website content: ${scrapeResult.markdown}`;
-//     } else {
-//       prompt = `Extract positive testimonials from the following website content. Format the response as an array of objects with 'title' and 'description' fields, where title is a short summary and description is the full testimonial. Website content: ${scrapeResult.markdown}`;
-//     }
+    let prompt;
+    if (args.type === "usps") {
+      prompt = `Extract all the key pain points and problems that this product/app is trying to solve from the following website content.
 
-//     const genResponse = await ai.models.generateContent({
-//       model: "gemini-2.0-flash",
-//       contents: createUserContent([prompt]),
-//     });
+Format the 'description' field as rich HTML following this example structure:
 
-//     if (!genResponse.text) {
-//       throw new Error("Failed to generate content");
-//     }
+<h3>✅ Productivity & Motivation Problems</h3>
+<ul>
+<li>Feeling unmotivated or relying too much on willpower to get things done</li>
+<li>Struggling with procrastination and task avoidance</li>
+<li>Losing momentum after starting a project</li>
+<li>Burning out from trying to do too much too fast</li>
+<li>Starting habits but not sticking to them</li>
+<li>Feeling overwhelmed by to-do lists and endless productivity hacks</li>
+<li>Feeling guilty when you're not being "productive enough"</li>
+<li>Not knowing where to start when faced with a big or unclear task</li>
+<li>Pushing through tasks that feel joyless or meaningless</li>
+</ul>
 
-//     const text = genResponse.text;
+<h3>😩 Mindset & Emotional Barriers</h3>
+<ul>
+<li>Perfectionism: stopping you from taking action</li>
+<li>Fear of failure or fear of not being "good enough"</li>
+<li>Comparing yourself to others and feeling behind</li>
+<li>Feeling disconnected from your purpose or why you're doing something</li>
+<li>Negative self-talk around productivity ("I'm lazy," "I'm not disciplined")</li>
+<li>Associating productivity with stress or self-punishment</li>
+</ul>
 
-//     let additionalInfo;
-//     try {
-//       additionalInfo = JSON.parse(text);
-//     } catch (e) {
-//       console.error("Failed to parse AI response as JSON:", e);
-//       throw new Error("Invalid AI response format");
-//     }
+<h3>🧠 Sustainability & Consistency</h3>
+<ul>
+<li>Finding it hard to keep going with good habits over time</li>
+<li>Having bursts of energy followed by crashes or burnout</li>
+<li>Not knowing how to bounce back when life gets busy or messy</li>
+<li>Lacking emotional tools to handle dips in motivation or setbacks</li>
+<li>Not enjoying the journey — just fixating on end results</li>
+</ul>
 
-//     // Validate the format matches our schema
-//     if (
-//       !Array.isArray(additionalInfo) ||
-//       !additionalInfo.every(
-//         (item) =>
-//           typeof item === "object" &&
-//           typeof item.title === "string" &&
-//           typeof item.description === "string",
-//       )
-//     ) {
-//       throw new Error("AI response does not match expected format");
-//     }
+<h3>💡 Creativity & Fulfillment</h3>
+<ul>
+<li>Losing the spark or joy in your creative or work life</li>
+<li>Feeling like you should be doing something, but not wanting to</li>
+<li>Working in a way that feels draining instead of energizing</li>
+<li>Wanting more play, joy, and flow in your everyday routines</li>
+</ul>
 
-//     // Add the type field to each item
-//     const formattedInfo = additionalInfo.map((item) => ({
-//       ...item,
-//       type: args.type,
-//     }));
+Use emojis in the h3 headings, group related problems together, and present each specific pain point as a clear, relatable bullet point.
 
-//     // Update the campaign with the extracted information
-//     await ctx.runMutation(api.campaigns.updateCampaignAdditionalInfo, {
-//       campaignId: args.campaignId,
-//       additionalInfo: formattedInfo,
-//     });
+Website content: ${scrapeResult.markdown}`;
+    } else {
+      prompt = `Extract positive testimonials from the following website content. For each testimonial, extract the person's name as the title and their full testimonial as the description.
 
-//     return formattedInfo;
-//   },
-// });
+Website content: ${scrapeResult.markdown}`;
+    }
+
+    const genResponse = await ai.models.generateContent({
+      model: "gemini-2.0-flash",
+      contents: createUserContent([prompt]),
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: {
+                type: Type.STRING,
+                description: "The title or name for this item",
+              },
+              description: {
+                type: Type.STRING,
+                description:
+                  "The detailed description formatted as rich HTML with proper tags for headings, paragraphs, lists, and emphasis",
+              },
+            },
+            required: ["title", "description"],
+          },
+        },
+      },
+    });
+
+    console.log(genResponse.text);
+
+    if (!genResponse.text) {
+      throw new Error("Failed to generate content");
+    }
+
+    let additionalInfo;
+    try {
+      additionalInfo = JSON.parse(genResponse.text);
+    } catch (e) {
+      console.error("Failed to parse AI response as JSON:", e);
+      throw new Error("Invalid AI response format");
+    }
+
+    // Validate the format matches our schema
+    if (
+      !Array.isArray(additionalInfo) ||
+      !additionalInfo.every(
+        (item) =>
+          typeof item === "object" &&
+          typeof item.title === "string" &&
+          typeof item.description === "string",
+      )
+    ) {
+      throw new Error("AI response does not match expected format");
+    }
+
+    // Add the type field to each item
+    const formattedInfo = additionalInfo.map((item) => ({
+      ...item,
+      type: args.type,
+    }));
+
+    // Update the app with the extracted information
+    await ctx.runMutation(internal.campaigns.updateAppAdditionalInfo, {
+      appId: args.appId,
+      additionalInfo: formattedInfo,
+    });
+
+    return formattedInfo;
+  },
+});
+
+export const process_file = internalAction({
+  args: {
+    fileId: v.id("_storage"),
+    type: v.union(v.literal("usps"), v.literal("testimonial")),
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
+    // Get the file URL from Convex storage
+    const fileUrl = await ctx.storage.getUrl(args.fileId);
+    if (!fileUrl) {
+      throw new Error("File not found");
+    }
+
+    // Download the file
+    const response = await fetch(fileUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to download file: ${response.status}`);
+    }
+
+    const fileBuffer = await response.arrayBuffer();
+    const fileBlob = new Blob([fileBuffer]);
+
+    // Determine the correct MIME type
+    const contentType = response.headers.get("content-type");
+    let mimeType = contentType || "application/octet-stream";
+
+    // For common file extensions, ensure correct MIME type
+    if (!contentType) {
+      // Try to infer from common patterns in the URL or default to octet-stream
+      if (fileUrl.includes(".pdf")) mimeType = "application/pdf";
+      else if (fileUrl.includes(".doc")) mimeType = "application/msword";
+      else if (fileUrl.includes(".docx"))
+        mimeType =
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      else if (fileUrl.includes(".txt")) mimeType = "text/plain";
+      else if (fileUrl.includes(".jpg") || fileUrl.includes(".jpeg"))
+        mimeType = "image/jpeg";
+      else if (fileUrl.includes(".png")) mimeType = "image/png";
+      else if (fileUrl.includes(".gif")) mimeType = "image/gif";
+      else if (fileUrl.includes(".webp")) mimeType = "image/webp";
+      else if (fileUrl.includes(".mp4")) mimeType = "video/mp4";
+      else if (fileUrl.includes(".mov")) mimeType = "video/quicktime";
+      else if (fileUrl.includes(".avi")) mimeType = "video/x-msvideo";
+      else if (fileUrl.includes(".mkv")) mimeType = "video/x-matroska";
+    }
+
+    // Upload file to Gemini
+    const uploadedFile = await ai.files.upload({
+      file: fileBlob,
+      config: { mimeType },
+    });
+
+    if (!uploadedFile.uri || !uploadedFile.mimeType || !uploadedFile.name) {
+      throw new Error("Failed to upload file to Gemini");
+    }
+
+    // Wait for file processing
+    let fileStatus = uploadedFile;
+    let attempts = 0;
+    const maxAttempts = 30;
+
+    while (fileStatus.state !== "ACTIVE" && attempts < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      fileStatus = await ai.files.get({ name: uploadedFile.name });
+      attempts++;
+
+      if (fileStatus.state === "FAILED") {
+        throw new Error("File processing failed");
+      }
+    }
+
+    if (fileStatus.state !== "ACTIVE") {
+      throw new Error("File processing timed out");
+    }
+
+    // Determine content type for better prompts
+    const isImage = mimeType.startsWith("image/");
+    const isVideo = mimeType.startsWith("video/");
+
+    let prompt;
+    if (args.type === "usps") {
+      const exampleFormat = `Format the 'description' field as rich HTML following this example structure:
+
+<h3>✅ Productivity & Motivation Problems</h3>
+<ul>
+<li>Feeling unmotivated or relying too much on willpower to get things done</li>
+<li>Struggling with procrastination and task avoidance</li>
+<li>Losing momentum after starting a project</li>
+<li>Burning out from trying to do too much too fast</li>
+<li>Starting habits but not sticking to them</li>
+<li>Feeling overwhelmed by to-do lists and endless productivity hacks</li>
+<li>Feeling guilty when you're not being "productive enough"</li>
+<li>Not knowing where to start when faced with a big or unclear task</li>
+<li>Pushing through tasks that feel joyless or meaningless</li>
+</ul>
+
+<h3>😩 Mindset & Emotional Barriers</h3>
+<ul>
+<li>Perfectionism: stopping you from taking action</li>
+<li>Fear of failure or fear of not being "good enough"</li>
+<li>Comparing yourself to others and feeling behind</li>
+<li>Feeling disconnected from your purpose or why you're doing something</li>
+<li>Negative self-talk around productivity ("I'm lazy," "I'm not disciplined")</li>
+<li>Associating productivity with stress or self-punishment</li>
+</ul>
+
+<h3>🧠 Sustainability & Consistency</h3>
+<ul>
+<li>Finding it hard to keep going with good habits over time</li>
+<li>Having bursts of energy followed by crashes or burnout</li>
+<li>Not knowing how to bounce back when life gets busy or messy</li>
+<li>Lacking emotional tools to handle dips in motivation or setbacks</li>
+<li>Not enjoying the journey — just fixating on end results</li>
+</ul>
+
+<h3>💡 Creativity & Fulfillment</h3>
+<ul>
+<li>Losing the spark or joy in your creative or work life</li>
+<li>Feeling like you should be doing something, but not wanting to</li>
+<li>Working in a way that feels draining instead of energizing</li>
+<li>Wanting more play, joy, and flow in your everyday routines</li>
+</ul>
+
+Use emojis in the h3 headings, group related problems together, and present each specific pain point as a clear, relatable bullet point.`;
+
+      if (isImage) {
+        prompt = `Analyze this image and extract all the key pain points and problems that this product/app is trying to solve. Look for text, screenshots, graphics, or visual elements that indicate what problems the product addresses.
+
+${exampleFormat}`;
+      } else if (isVideo) {
+        prompt = `Watch this video and extract all the key pain points and problems that this product/app is trying to solve. Listen to narration, read any text overlays, and observe demonstrations that show what problems the product addresses.
+
+${exampleFormat}`;
+      } else {
+        prompt = `Extract all the key pain points and problems that this product/app is trying to solve from the following document content.
+
+${exampleFormat}`;
+      }
+    } else {
+      if (isImage) {
+        prompt = `Analyze this image and extract positive testimonials or customer feedback. Look for testimonial quotes, review text, customer names, ratings, or any positive feedback about the product. For each testimonial found, extract the person's name as the title and their full testimonial as the description.`;
+      } else if (isVideo) {
+        prompt = `Watch this video and extract positive testimonials or customer feedback. Listen for customer quotes, testimonials, reviews, or positive feedback about the product. For each testimonial found, extract the person's name as the title and their full testimonial as the description.`;
+      } else {
+        prompt = `Extract positive testimonials from the following document content. For each testimonial, extract the person's name as the title and their full testimonial as the description.`;
+      }
+    }
+
+    const genResponse = await ai.models.generateContent({
+      model: "gemini-2.0-flash",
+      contents: createUserContent([
+        createPartFromUri(uploadedFile.uri, uploadedFile.mimeType),
+        "\n\n",
+        prompt,
+      ]),
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              title: {
+                type: Type.STRING,
+                description: "The title or name for this item",
+              },
+              description: {
+                type: Type.STRING,
+                description:
+                  "The detailed description formatted as rich HTML with proper tags for headings, paragraphs, lists, and emphasis",
+              },
+            },
+            required: ["title", "description"],
+          },
+        },
+      },
+    });
+
+    console.log(genResponse.text);
+
+    if (!genResponse.text) {
+      throw new Error("Failed to generate content");
+    }
+
+    let additionalInfo;
+    try {
+      additionalInfo = JSON.parse(genResponse.text);
+    } catch (e) {
+      console.error("Failed to parse AI response as JSON:", e);
+      throw new Error("Invalid AI response format");
+    }
+
+    // Validate the format matches our schema
+    if (
+      !Array.isArray(additionalInfo) ||
+      !additionalInfo.every(
+        (item) =>
+          typeof item === "object" &&
+          typeof item.title === "string" &&
+          typeof item.description === "string",
+      )
+    ) {
+      throw new Error("AI response does not match expected format");
+    }
+
+    // Add the type field to each item
+    const formattedInfo = additionalInfo.map((item) => ({
+      ...item,
+      type: args.type,
+    }));
+
+    // Clean up the uploaded files
+    try {
+      // Delete from Gemini
+      await ai.files.delete({ name: uploadedFile.name });
+    } catch (error) {
+      console.warn("Failed to delete uploaded file from Gemini:", error);
+    }
+
+    try {
+      // Delete from Convex storage
+      await ctx.storage.delete(args.fileId);
+    } catch (error) {
+      console.warn("Failed to delete file from Convex storage:", error);
+    }
+
+    // Update the app with the extracted information
+    await ctx.runMutation(internal.campaigns.updateAppAdditionalInfo, {
+      appId: args.appId,
+      additionalInfo: formattedInfo,
+    });
+
+    return formattedInfo;
+  },
+});

@@ -14,7 +14,7 @@ import {
   Play,
 } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { useAction, useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -118,6 +118,13 @@ export default function CreatorGetStarted({
 
   const { creatorId } = useAccount();
   const navigate = useNavigate();
+
+  // Query app's additionalInfo instead of using campaign's
+  const appAdditionalInfo = useQuery(
+    api.campaigns.getAppAdditionalInfo,
+    app?._id ? { appId: app._id } : "skip",
+  );
+
   const generateHooks = useAction(api.hooks.generateHooksForCampaign);
   const saveHook = useMutation(api.hooks.saveCreatorHook);
   const generateScript = useAction(api.hooks.generateCompleteScript);
@@ -599,45 +606,44 @@ export default function CreatorGetStarted({
                     )}
 
                     {/* Additional Info (USPs & Testimonials) */}
-                    {campaign?.additionalInfo &&
-                      campaign.additionalInfo.length > 0 && (
-                        <div className="space-y-2">
-                          <h4 className="font-medium text-primary">
-                            Key Information
-                          </h4>
-                          <div className="space-y-3">
-                            {campaign.additionalInfo.map((info, index) => (
-                              <div
-                                key={index}
-                                className={`p-3 rounded-lg ${
+                    {appAdditionalInfo && appAdditionalInfo.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="font-medium text-primary">
+                          Key Information
+                        </h4>
+                        <div className="space-y-3">
+                          {appAdditionalInfo.map((info, index) => (
+                            <div
+                              key={index}
+                              className={`p-3 rounded-lg ${
+                                info.type === "usps"
+                                  ? "bg-green-50 dark:bg-green-950/20"
+                                  : "bg-yellow-50 dark:bg-yellow-950/20"
+                              }`}
+                            >
+                              <h5
+                                className={`font-medium ${
                                   info.type === "usps"
-                                    ? "bg-green-50 dark:bg-green-950/20"
-                                    : "bg-yellow-50 dark:bg-yellow-950/20"
+                                    ? "text-green-900 dark:text-green-100"
+                                    : "text-yellow-900 dark:text-yellow-100"
                                 }`}
                               >
-                                <h5
-                                  className={`font-medium ${
-                                    info.type === "usps"
-                                      ? "text-green-900 dark:text-green-100"
-                                      : "text-yellow-900 dark:text-yellow-100"
-                                  }`}
-                                >
-                                  {info.type === "usps" ? "✨ " : "💬 "}
-                                  {info.title}
-                                </h5>
-                                <RichTextDisplay
-                                  content={info.description}
-                                  className={`text-sm mt-1 ${
-                                    info.type === "usps"
-                                      ? "text-green-800 dark:text-green-300"
-                                      : "text-yellow-800 dark:text-yellow-300"
-                                  }`}
-                                />
-                              </div>
-                            ))}
-                          </div>
+                                {info.type === "usps" ? "✨ " : "💬 "}
+                                {info.title}
+                              </h5>
+                              <RichTextDisplay
+                                content={info.description}
+                                className={`text-sm mt-1 ${
+                                  info.type === "usps"
+                                    ? "text-green-800 dark:text-green-300"
+                                    : "text-yellow-800 dark:text-yellow-300"
+                                }`}
+                              />
+                            </div>
+                          ))}
                         </div>
-                      )}
+                      </div>
+                    )}
 
                     {/* Marketing URLs */}
                     {campaign?.urls && campaign.urls.length > 0 && (

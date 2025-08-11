@@ -24,10 +24,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useConvexMutation, useConvexQuery } from "@convex-dev/react-query";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
+import AiScrapingDialog from "./AiScrapingDialog";
 import { Button } from "@/components/ui/button";
+import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
@@ -37,7 +40,6 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
 import { countries } from "countries-list";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
-import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
@@ -100,6 +102,13 @@ export default function CreateCampaignDialog({
       title: string;
     }>
   >([]);
+
+  // AI scraping state
+  const [isAiScraping, setIsAiScraping] = useState(false);
+  const [aiScrapingDialogOpen, setAiScrapingDialogOpen] = useState(false);
+  const [aiScrapingDialogType, setAiScrapingDialogType] = useState<
+    "usps" | "testimonials"
+  >("usps");
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
 
@@ -214,6 +223,182 @@ export default function CreateCampaignDialog({
     mutationFn: useConvexMutation(api.campaigns.createUpdateCampaign),
   });
 
+  const scrapeWebsite = useConvexMutation(api.campaigns.scrapeWebsiteForApp);
+  const processFile = useConvexMutation(api.campaigns.processFileForApp);
+  const appAdditionalInfo = useConvexQuery(api.campaigns.getAppAdditionalInfo, {
+    appId,
+  });
+
+  const updateAppAdditionalInfo = useConvexMutation(
+    api.campaigns.updateAppAdditionalInfoFromForm,
+  );
+
+  // Separate debounced auto-save for USPs and testimonials
+  const uspsDebounceTimeoutRef = useRef<NodeJS.Timeout>();
+  const testimonialsDebounceTimeoutRef = useRef<NodeJS.Timeout>();
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
+
+  const debouncedSaveUSPs = useCallback(
+    async (problemsSolved: string | undefined) => {
+      if (uspsDebounceTimeoutRef.current) {
+        clearTimeout(uspsDebounceTimeoutRef.current);
+      }
+
+      uspsDebounceTimeoutRef.current = setTimeout(async () => {
+        try {
+          setIsAutoSaving(true);
+          await updateAppAdditionalInfo({
+            appId,
+            problemsSolved: problemsSolved || undefined,
+            // Don't include testimonials - only save USPs
+          });
+        } catch (error) {
+          console.warn("USPs auto-save failed:", error);
+        } finally {
+          setIsAutoSaving(false);
+        }
+      }, 2000); // 2 second debounce
+    },
+    [updateAppAdditionalInfo, appId],
+  );
+
+  const debouncedSaveTestimonials = useCallback(
+    async (testimonials: typeof formData.customerTestimonials) => {
+      if (testimonialsDebounceTimeoutRef.current) {
+        clearTimeout(testimonialsDebounceTimeoutRef.current);
+      }
+
+      testimonialsDebounceTimeoutRef.current = setTimeout(async () => {
+        try {
+          setIsAutoSaving(true);
+          await updateAppAdditionalInfo({
+            appId,
+            // Don't include problemsSolved - only save testimonials
+            customerTestimonials:
+              testimonials && testimonials.length > 0
+                ? testimonials
+                : undefined,
+          });
+        } catch (error) {
+          console.warn("Testimonials auto-save failed:", error);
+        } finally {
+          setIsAutoSaving(false);
+        }
+      }, 2000); // 2 second debounce
+    },
+    [updateAppAdditionalInfo, appId],
+  );
+
+  // Auto-save USPs when problemsSolved changes
+  useEffect(() => {
+    if (formData.problemsSolved !== "") {
+      debouncedSaveUSPs(formData.problemsSolved);
+    }
+  }, [formData.problemsSolved, debouncedSaveUSPs]);
+
+  // Auto-save testimonials when customerTestimonials change
+  useEffect(() => {
+    if (
+      formData.customerTestimonials &&
+      formData.customerTestimonials.length > 0
+    ) {
+      debouncedSaveTestimonials(formData.customerTestimonials);
+    }
+  }, [formData.customerTestimonials, debouncedSaveTestimonials]);
+
+  // Cleanup timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (uspsDebounceTimeoutRef.current) {
+        clearTimeout(uspsDebounceTimeoutRef.current);
+      }
+      if (testimonialsDebounceTimeoutRef.current) {
+        clearTimeout(testimonialsDebounceTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Track the last known appAdditionalInfo to detect changes
+  const lastAdditionalInfoRef = useRef<Array<{
+    title: string;
+    description: string;
+    type: "usps" | "testimonial";
+  }> | null>(null);
+
+  // Auto-populate form fields with app additionalInfo
+  useEffect(() => {
+    if (appAdditionalInfo && appAdditionalInfo.length > 0) {
+      // Check if appAdditionalInfo has actually changed (not just a re-render)
+      const hasChanged =
+        JSON.stringify(lastAdditionalInfoRef.current) !==
+        JSON.stringify(appAdditionalInfo);
+
+      // Find USPs and populate the problemsSolved field
+      const uspsItems = appAdditionalInfo.filter(
+        (item) => item.type === "usps",
+      );
+
+      // Update USPs if: no existing content OR appAdditionalInfo changed
+      if (uspsItems.length > 0 && (!formData.problemsSolved || hasChanged)) {
+        const uspsContent = uspsItems
+          .map((item) => {
+            // Check if description already contains HTML formatting
+            if (
+              item.description.includes("<") &&
+              item.description.includes(">")
+            ) {
+              return item.description; // Already formatted as HTML
+            } else {
+              // Fallback to simple HTML formatting if not already formatted
+              return `<h3>${item.title}</h3><p>${item.description}</p>`;
+            }
+          })
+          .join("");
+
+        // Only update if the content is actually different
+        if (uspsContent !== formData.problemsSolved) {
+          setFormData((prev) => ({ ...prev, problemsSolved: uspsContent }));
+        }
+      }
+
+      // Find testimonials and populate the customerTestimonials field
+      const testimonialItems = appAdditionalInfo.filter(
+        (item) => item.type === "testimonial",
+      );
+
+      // Update testimonials if: no existing content OR appAdditionalInfo changed
+      if (
+        testimonialItems.length > 0 &&
+        (!formData.customerTestimonials ||
+          formData.customerTestimonials.length === 0 ||
+          hasChanged)
+      ) {
+        const testimonials = testimonialItems.map((item) => ({
+          testimonial: item.description,
+          customerName: item.title,
+        }));
+
+        // Only update if the testimonials are actually different
+        const testimonialsChanged =
+          JSON.stringify(testimonials) !==
+          JSON.stringify(formData.customerTestimonials);
+        if (testimonialsChanged) {
+          setFormData((prev) => ({
+            ...prev,
+            customerTestimonials: testimonials,
+          }));
+        }
+      }
+
+      // Update the ref to track current data
+      lastAdditionalInfoRef.current = appAdditionalInfo;
+    }
+  }, [
+    appAdditionalInfo,
+    formData.problemsSolved,
+    formData.customerTestimonials,
+  ]);
+
   // Helper function to determine if applications are required
   const requiresApplications = () => {
     if (campaignType === "challenge") {
@@ -267,13 +452,17 @@ export default function CreateCampaignDialog({
 
   // Testimonial management functions
   const addTestimonial = () => {
+    const updatedTestimonials = [
+      ...(formData.customerTestimonials || []),
+      { testimonial: "", customerName: "" },
+    ];
     setFormData({
       ...formData,
-      customerTestimonials: [
-        ...(formData.customerTestimonials || []),
-        { testimonial: "", customerName: "" },
-      ],
+      customerTestimonials: updatedTestimonials,
     });
+
+    // Trigger immediate auto-save when testimonial is added
+    debouncedSaveTestimonials(updatedTestimonials);
   };
 
   const removeTestimonial = (index: number) => {
@@ -284,6 +473,9 @@ export default function CreateCampaignDialog({
       ...formData,
       customerTestimonials: updatedTestimonials,
     });
+
+    // Trigger immediate auto-save when testimonial is removed
+    debouncedSaveTestimonials(updatedTestimonials);
   };
 
   const updateTestimonial = (
@@ -298,6 +490,66 @@ export default function CreateCampaignDialog({
       ...formData,
       customerTestimonials: updatedTestimonials,
     });
+  };
+
+  // AI scraping function
+  const handleAiScraping = async (data: { url?: string; file?: File }) => {
+    if (!appId) {
+      toast({
+        title: "Error",
+        description: "App ID is required for processing.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsAiScraping(true);
+    try {
+      if (data.url) {
+        // Handle URL scraping
+        await scrapeWebsite({
+          websiteUrl: data.url.trim(),
+          type:
+            aiScrapingDialogType === "testimonials" ? "testimonial" : "usps",
+          appId,
+        });
+
+        toast({
+          title: "AI Analysis Started",
+          description: `AI is analyzing your website for ${aiScrapingDialogType}. This may take a few minutes.`,
+        });
+      } else if (data.file) {
+        // Handle file upload and processing
+        const uploadedFiles = await startUpload([data.file]);
+        if (uploadedFiles.length > 0) {
+          const uploadResponse = uploadedFiles[0].response as {
+            storageId: string;
+          };
+
+          await processFile({
+            fileId: uploadResponse.storageId as Id<"_storage">,
+            type:
+              aiScrapingDialogType === "testimonials" ? "testimonial" : "usps",
+            appId,
+          });
+
+          toast({
+            title: "AI Analysis Started",
+            description: `AI is analyzing your document for ${aiScrapingDialogType}. This may take a few minutes.`,
+          });
+        }
+      }
+
+      setAiScrapingDialogOpen(false);
+    } catch (error) {
+      toast({
+        title: "Processing Failed",
+        description: "Failed to start AI analysis. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAiScraping(false);
+    }
   };
 
   const resetForm = () => {
@@ -1298,9 +1550,17 @@ export default function CreateCampaignDialog({
 
           {/* What Problems Does Your Product Solve */}
           <div className="space-y-2">
-            <Label htmlFor="problemsSolved" className="text-sm font-medium">
-              What Problems Does Your Product Solve (Optional)
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="problemsSolved" className="text-sm font-medium">
+                What Problems Does Your Product Solve (Optional)
+              </Label>
+              {isAutoSaving && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Auto-saving...
+                </div>
+              )}
+            </div>
             <RichTextEditor
               value={formData.problemsSolved || ""}
               onChange={(value) =>
@@ -1309,18 +1569,48 @@ export default function CreateCampaignDialog({
               placeholder="Describe the key problems your product solves for users..."
               className="min-h-[100px]"
             />
-            <p className="text-xs text-muted-foreground">
-              Help creators understand the value proposition of your product and
-              what pain points it addresses for users.
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">
+                Help creators understand the value proposition of your product
+                and what pain points it addresses for users.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setAiScrapingDialogType("usps");
+                  setAiScrapingDialogOpen(true);
+                }}
+                disabled={isAiScraping}
+                className="text-xs"
+              >
+                {isAiScraping ? (
+                  <>
+                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                    Analyzing...
+                  </>
+                ) : (
+                  "Let AI help"
+                )}
+              </Button>
+            </div>
           </div>
 
           {/* Customer Testimonials */}
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-sm font-medium">
-                Customer Testimonials (Optional)
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-medium">
+                  Customer Testimonials (Optional)
+                </Label>
+                {isAutoSaving && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Auto-saving...
+                  </div>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground">
                 Add customer testimonials to provide social proof. Each
                 testimonial should include the customer's feedback and their
@@ -1337,6 +1627,26 @@ export default function CreateCampaignDialog({
               >
                 <Plus className="w-4 h-4 mr-2" />
                 Add Testimonial
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setAiScrapingDialogType("testimonials");
+                  setAiScrapingDialogOpen(true);
+                }}
+                disabled={isAiScraping}
+                className="text-xs"
+              >
+                {isAiScraping ? (
+                  <>
+                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                    Analyzing...
+                  </>
+                ) : (
+                  "Let AI help"
+                )}
               </Button>
             </div>
 
@@ -1927,6 +2237,14 @@ export default function CreateCampaignDialog({
             </Button>
           </div>
         </form>
+
+        <AiScrapingDialog
+          open={aiScrapingDialogOpen}
+          onOpenChange={setAiScrapingDialogOpen}
+          type={aiScrapingDialogType}
+          onSubmit={handleAiScraping}
+          isLoading={isAiScraping}
+        />
       </DialogContent>
     </Dialog>
   );

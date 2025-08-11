@@ -22,6 +22,15 @@ export const appFields = {
   website: v.optional(v.string()),
   legalCompanyName: v.optional(v.string()),
   legalCompanyAddress: v.optional(v.string()),
+  additionalInfo: v.optional(
+    v.array(
+      v.object({
+        title: v.string(),
+        description: v.string(),
+        type: v.union(v.literal("usps"), v.literal("testimonial")),
+      }),
+    ),
+  ),
   status: v.optional(v.union(v.literal("active"), v.literal("inactive"))), // To be removed
 };
 
@@ -104,16 +113,6 @@ const schema = defineSchema({
         }),
       ),
     ), // urls to other marketing content (e.g. blog posts, social media posts, etc.)
-
-    additionalInfo: v.optional(
-      v.array(
-        v.object({
-          title: v.string(),
-          description: v.string(),
-          type: v.union(v.literal("usps"), v.literal("testimonial")),
-        }),
-      ),
-    ),
 
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
