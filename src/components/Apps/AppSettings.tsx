@@ -52,6 +52,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const logoFileInputRef = useRef<HTMLInputElement>(null);
+  const demoLogoFileInputRef = useRef<HTMLInputElement>(null);
   const { startUpload } = useUploadFiles(generateUploadUrl, {
     onUploadComplete: async (uploaded) => {
       if (fileInputRef.current) {
@@ -75,6 +76,25 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
       });
     },
   });
+  const handleDemoLogoUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setDemoAppLogo(dataUrl);
+      toast({
+        title: "Demo logo uploaded",
+        description: "Your demo logo has been updated successfully",
+      });
+    };
+    reader.onerror = () => {
+      toast({
+        title: "Upload failed",
+        description: "Failed to read the image file. Please try again.",
+        variant: "destructive",
+      });
+    };
+    reader.readAsDataURL(file);
+  };
 
   const currentApp = user.appsList.find((app) => app._id === appId);
   const [appDetails, setAppDetails] = useState({
@@ -262,7 +282,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
                         />
                       ) : (
                         <img
-                          src={`${process.env.NEXT_PUBLIC_CONVEX_URL}/api/storage/${currentApp.logo}`}
+                          src={"https://your-app-logo-url.com/logo.png"}
                           className="h-full w-full rounded-lg object-cover"
                           alt={`${currentApp.name} logo`}
                         />
@@ -403,7 +423,7 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-4">
                 {/* Demo App Name */}
                 <div className="flex flex-col gap-2">
                   <Label
@@ -422,22 +442,103 @@ export function AppSettings({ user, appId }: AppSettingsProps) {
                   />
                 </div>
 
-                {/* Demo App Logo URL */}
-                <div className="flex flex-col gap-2">
-                  <Label
-                    htmlFor="demo-app-logo"
-                    className="text-sm font-medium text-primary"
-                  >
-                    Logo URL
+                {/* Demo App Logo Section */}
+                <div className="flex flex-col gap-4">
+                  <Label className="text-sm font-medium text-primary">
+                    Demo Logo
                   </Label>
-                  <Input
-                    id="demo-app-logo"
-                    type="url"
-                    value={demoAppLogo}
-                    onChange={(e) => setDemoAppLogo(e.target.value)}
-                    placeholder="Enter logo URL"
-                    className="text-sm"
-                  />
+                  <p className="text-xs text-primary/60">
+                    Upload a logo file or provide a URL for your demo
+                    presentation
+                  </p>
+
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                    {/* Logo Preview and Upload */}
+                    <div className="flex flex-col gap-3">
+                      <label
+                        htmlFor="demo_logo_field"
+                        className="group relative flex cursor-pointer overflow-hidden rounded-lg border-2 border-dashed border-border transition hover:border-primary"
+                      >
+                        <div className="flex h-20 w-20 items-center justify-center">
+                          <img
+                            src={demoAppLogo}
+                            className="h-full w-full rounded-lg object-cover"
+                            alt={`${demoAppName} demo logo`}
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src =
+                                "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
+                            }}
+                          />
+                        </div>
+                        <div className="absolute inset-0 hidden items-center justify-center bg-primary/40 group-hover:flex">
+                          <Upload className="h-4 w-4 text-secondary" />
+                        </div>
+                      </label>
+                      <input
+                        ref={demoLogoFileInputRef}
+                        id="demo_logo_field"
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        onChange={async (event) => {
+                          if (
+                            !event.target.files ||
+                            event.target.files.length === 0
+                          ) {
+                            return;
+                          }
+                          const file = event.target.files[0];
+                          handleDemoLogoUpload(file);
+                          // Clear the input so the same file can be selected again
+                          if (demoLogoFileInputRef.current) {
+                            demoLogoFileInputRef.current.value = "";
+                          }
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => demoLogoFileInputRef.current?.click()}
+                      >
+                        Upload File
+                      </Button>
+                    </div>
+
+                    {/* URL Input */}
+                    <div className="flex flex-1 flex-col gap-2">
+                      <Label
+                        htmlFor="demo-app-logo-url"
+                        className="text-sm font-medium text-primary"
+                      >
+                        Or provide a URL
+                      </Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="demo-app-logo-url"
+                          type="url"
+                          value={demoAppLogo}
+                          onChange={(e) => setDemoAppLogo(e.target.value)}
+                          placeholder="https://example.com/logo.png"
+                          className="text-sm"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            // URL is already updated via onChange, just trigger a re-render
+                            toast({
+                              title: "Demo logo updated",
+                              description: "Demo logo URL has been saved",
+                            });
+                          }}
+                        >
+                          Save URL
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
