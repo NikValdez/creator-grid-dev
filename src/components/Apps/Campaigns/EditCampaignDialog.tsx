@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useConvexMutation, useConvexQuery } from "@convex-dev/react-query";
 
 import { Button } from "@/components/ui/button";
+import { DEMO_IDS } from "@/mock/demo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,7 @@ import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { getTemplateBrief } from "./constants";
+import { useAccount } from "@/state/useAccount";
 import { useConvex } from "convex/react";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
@@ -43,6 +45,14 @@ export default function EditCampaignDialog({
   onOpenChange,
   campaign,
 }: EditCampaignDialogProps) {
+  const { demoModeEnabled } = useAccount();
+
+  // Check if we're in demo mode
+  const isDemo =
+    demoModeEnabled &&
+    (campaign.appId as unknown as string) ===
+      (DEMO_IDS.appId as unknown as string);
+
   const [formData, setFormData] = useState<EditCampaignData>({
     campaignId: campaign._id,
     name: campaign.name,
@@ -186,9 +196,10 @@ export default function EditCampaignDialog({
 
   const { toast } = useToast();
 
-  const appAdditionalInfo = useConvexQuery(api.campaigns.getAppAdditionalInfo, {
-    appId: campaign.appId,
-  });
+  const appAdditionalInfo = useConvexQuery(
+    api.campaigns.getAppAdditionalInfo,
+    isDemo ? "skip" : { appId: campaign.appId },
+  );
 
   const updateAppAdditionalInfo = useConvexMutation(
     api.campaigns.updateAppAdditionalInfoFromForm,

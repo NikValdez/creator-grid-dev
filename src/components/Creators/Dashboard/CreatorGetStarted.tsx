@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
 import CreatorScriptGeneration from "./CreatorScriptGeneration";
+import { DEMO_IDS } from "@/mock/demo";
 import { NewPostDialog } from "./NewPostDialog";
 import PreviousScriptsModal from "./PreviousScriptsModal";
 import { RichTextDisplay } from "@/components/ui/rich-text-editor";
@@ -119,10 +120,15 @@ export default function CreatorGetStarted({
   const { creatorId } = useAccount();
   const navigate = useNavigate();
 
+  // Check if we're in demo mode
+  const isDemo =
+    app?._id &&
+    (app._id as unknown as string) === (DEMO_IDS.appId as unknown as string);
+
   // Query app's additionalInfo instead of using campaign's
   const appAdditionalInfo = useQuery(
     api.campaigns.getAppAdditionalInfo,
-    app?._id ? { appId: app._id } : "skip",
+    app?._id && !isDemo ? { appId: app._id } : "skip",
   );
 
   const generateHooks = useAction(api.hooks.generateHooksForCampaign);

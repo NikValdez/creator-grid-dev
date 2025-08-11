@@ -7,6 +7,7 @@ import {
 
 import { Route as BillingSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.billing";
 import { Route as CreatorInvitesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.creator-invites";
+import { DEMO_IDS } from "@/mock/demo";
 import { Route as InvitesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.invites";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { Route as TeamSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.team";
@@ -23,7 +24,13 @@ export const Route = createFileRoute("/_app/_auth/dashboard/_layout/settings")({
 
 export default function DashboardSettingsLayout() {
   const matchRoute = useMatchRoute();
-  const { appId } = useAccount();
+  const { appId, demoModeEnabled } = useAccount();
+
+  // Check if we're in demo mode
+  const isDemo =
+    demoModeEnabled &&
+    (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
+
   const isSettingsPath = matchRoute({ to: SettingsRoute.fullPath });
   const isTeamPath = matchRoute({ to: TeamSettingsRoute.fullPath });
   const isInvitesPath = matchRoute({ to: InvitesSettingsRoute.fullPath });
@@ -40,11 +47,14 @@ export default function DashboardSettingsLayout() {
     convexQuery(api.invites.getCreatorInvites, { appId }),
   );
 
+  // If in demo mode, use empty array for creator invites
+  const effectiveCreatorInvites = isDemo ? [] : creatorInvites;
+
   const hasPendingInvites = pendingInvites?.some(
     (invite) => invite.status === "pending",
   );
 
-  const hasPendingCreatorInvites = creatorInvites?.some(
+  const hasPendingCreatorInvites = effectiveCreatorInvites?.some(
     (invite) => invite.status === "pending",
   );
 

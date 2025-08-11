@@ -30,6 +30,7 @@ import { useConvexMutation, useConvexQuery } from "@convex-dev/react-query";
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import AiScrapingDialog from "./AiScrapingDialog";
 import { Button } from "@/components/ui/button";
+import { DEMO_IDS } from "@/mock/demo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,7 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
 import { countries } from "countries-list";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
+import { useAccount } from "@/state/useAccount";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
@@ -57,6 +59,13 @@ export default function CreateCampaignDialog({
   onOpenChange,
   appId,
 }: CreateCampaignDialogProps) {
+  const { demoModeEnabled } = useAccount();
+
+  // Check if we're in demo mode
+  const isDemo =
+    demoModeEnabled &&
+    (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
+
   const [formData, setFormData] = useState<CreateCampaignData>({
     name: "",
     type: "CiR",
@@ -225,9 +234,10 @@ export default function CreateCampaignDialog({
 
   const scrapeWebsite = useConvexMutation(api.campaigns.scrapeWebsiteForApp);
   const processFile = useConvexMutation(api.campaigns.processFileForApp);
-  const appAdditionalInfo = useConvexQuery(api.campaigns.getAppAdditionalInfo, {
-    appId,
-  });
+  const appAdditionalInfo = useConvexQuery(
+    api.campaigns.getAppAdditionalInfo,
+    isDemo ? "skip" : { appId },
+  );
 
   const updateAppAdditionalInfo = useConvexMutation(
     api.campaigns.updateAppAdditionalInfoFromForm,

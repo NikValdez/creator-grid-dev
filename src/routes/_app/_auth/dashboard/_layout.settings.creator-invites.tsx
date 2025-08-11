@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
+import { DEMO_IDS } from "@/mock/demo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Trash2 } from "lucide-react";
 import { api } from "~/convex/_generated/api";
@@ -23,12 +24,28 @@ export const Route = createFileRoute(
 });
 
 export default function CreatorInvitesSettings() {
-  const { appId } = useAccount();
+  const { appId, demoModeEnabled } = useAccount();
   const { toast } = useToast();
+
+  // Check if we're in demo mode
+  const isDemo =
+    demoModeEnabled &&
+    (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
 
   const { data: invites } = useQuery(
     convexQuery(api.invites.getCreatorInvites, { appId }),
   );
+
+  // If in demo mode, return early with demo message
+  if (isDemo) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <p className="text-sm text-primary/60">
+          Demo mode - no creator invitations to display
+        </p>
+      </div>
+    );
+  }
 
   const { mutateAsync: deleteInvite, isPending: isDeleting } = useMutation({
     mutationFn: useConvexMutation(api.invites.deleteCreatorInvite),
