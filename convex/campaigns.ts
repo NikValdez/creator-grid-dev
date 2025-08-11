@@ -644,18 +644,6 @@ export const getAppAdditionalInfo = query({
       throw new ConvexError("App not found");
     }
 
-    // Verify user is authorized to view this app
-    const appFounder = await ctx.db
-      .query("appFounders")
-      .withIndex("by_user_and_app", (q) =>
-        q.eq("userId", userId).eq("appId", args.appId),
-      )
-      .first();
-
-    if (!appFounder) {
-      throw new ConvexError("You are not authorized to view this app");
-    }
-
     return app.additionalInfo || [];
   },
 });
