@@ -216,8 +216,17 @@ export default function EditCampaignDialog({
         clearTimeout(uspsDebounceTimeoutRef.current);
       }
 
+      const currentCampaignId = campaign._id; // Capture current campaign ID at the time of calling
       uspsDebounceTimeoutRef.current = setTimeout(async () => {
         try {
+          // Safety check: only save if campaign hasn't changed
+          if (currentCampaignId !== campaign._id) {
+            console.warn(
+              "USPs auto-save cancelled: campaign changed during debounce",
+            );
+            return;
+          }
+
           setIsAutoSaving(true);
           await updateAppAdditionalInfo({
             appId: campaign.appId,
@@ -231,7 +240,7 @@ export default function EditCampaignDialog({
         }
       }, 2000); // 2 second debounce
     },
-    [updateAppAdditionalInfo, campaign.appId],
+    [updateAppAdditionalInfo, campaign.appId, campaign._id],
   );
 
   const debouncedSaveTestimonials = useCallback(
@@ -240,8 +249,17 @@ export default function EditCampaignDialog({
         clearTimeout(testimonialsDebounceTimeoutRef.current);
       }
 
+      const currentCampaignId = campaign._id; // Capture current campaign ID at the time of calling
       testimonialsDebounceTimeoutRef.current = setTimeout(async () => {
         try {
+          // Safety check: only save if campaign hasn't changed
+          if (currentCampaignId !== campaign._id) {
+            console.warn(
+              "Testimonials auto-save cancelled: campaign changed during debounce",
+            );
+            return;
+          }
+
           setIsAutoSaving(true);
           await updateAppAdditionalInfo({
             appId: campaign.appId,
@@ -258,7 +276,7 @@ export default function EditCampaignDialog({
         }
       }, 2000); // 2 second debounce
     },
-    [updateAppAdditionalInfo, campaign.appId],
+    [updateAppAdditionalInfo, campaign.appId, campaign._id],
   );
 
   // Auto-save USPs when problemsSolved changes
@@ -290,12 +308,61 @@ export default function EditCampaignDialog({
     };
   }, []);
 
-  // Track the last known appAdditionalInfo to detect changes
+  // Track the last known appAdditionalInfo and campaign to detect changes
   const lastAdditionalInfoRef = useRef<Array<{
     title: string;
     description: string;
     type: "usps" | "testimonial";
   }> | null>(null);
+  const lastCampaignIdRef = useRef<string | null>(null);
+
+  // Reset form data when campaign changes (switching campaigns)
+  useEffect(() => {
+    const currentCampaignId = campaign._id as unknown as string;
+
+    // If campaign has changed, clear the additional info fields
+    if (
+      lastCampaignIdRef.current !== null &&
+      lastCampaignIdRef.current !== currentCampaignId
+    ) {
+      // CRITICAL: Clear any pending auto-save timeouts to prevent saving old data to new campaign
+      if (uspsDebounceTimeoutRef.current) {
+        clearTimeout(uspsDebounceTimeoutRef.current);
+        uspsDebounceTimeoutRef.current = undefined;
+      }
+      if (testimonialsDebounceTimeoutRef.current) {
+        clearTimeout(testimonialsDebounceTimeoutRef.current);
+        testimonialsDebounceTimeoutRef.current = undefined;
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        problemsSolved: "",
+        customerTestimonials: [],
+      }));
+
+      // Clear the refs to ensure fresh data loading
+      lastAdditionalInfoRef.current = null;
+    }
+
+    // Update the ref to track current campaign
+    lastCampaignIdRef.current = currentCampaignId;
+  }, [campaign._id]);
+
+  // Reset additional info fields when dialog opens to ensure clean state
+  useEffect(() => {
+    if (open) {
+      // Clear the additional info fields when dialog opens
+      setFormData((prev) => ({
+        ...prev,
+        problemsSolved: "",
+        customerTestimonials: [],
+      }));
+
+      // Clear the refs to ensure fresh data loading
+      lastAdditionalInfoRef.current = null;
+    }
+  }, [open]);
 
   // Auto-populate form fields with app additionalInfo
   useEffect(() => {
@@ -364,6 +431,20 @@ export default function EditCampaignDialog({
 
       // Update the ref to track current data
       lastAdditionalInfoRef.current = appAdditionalInfo;
+    } else if (appAdditionalInfo && appAdditionalInfo.length === 0) {
+      // If appAdditionalInfo is empty array, clear the form fields
+      const hasChanged =
+        JSON.stringify(lastAdditionalInfoRef.current) !==
+        JSON.stringify(appAdditionalInfo);
+
+      if (hasChanged) {
+        setFormData((prev) => ({
+          ...prev,
+          problemsSolved: "",
+          customerTestimonials: [],
+        }));
+        lastAdditionalInfoRef.current = appAdditionalInfo;
+      }
     }
   }, [
     appAdditionalInfo,

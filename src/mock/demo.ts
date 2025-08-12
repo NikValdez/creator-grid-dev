@@ -85,6 +85,70 @@ const DEMO_CREATORS = [
     followers: 178000,
     contractId: "demo_contract_008",
   },
+  {
+    id: "demo_creator_009",
+    name: "Marcus Johnson",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop&crop=face",
+    followers: 234000,
+    contractId: "demo_contract_009",
+  },
+  {
+    id: "demo_creator_010",
+    name: "Rachel Chen",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&h=150&fit=crop&crop=face",
+    followers: 87000,
+    contractId: "demo_contract_010",
+  },
+  {
+    id: "demo_creator_011",
+    name: "David Rodriguez",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&h=150&fit=crop&crop=face",
+    followers: 312000,
+    contractId: "demo_contract_011",
+  },
+  {
+    id: "demo_creator_012",
+    name: "Olivia Parker",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&h=150&fit=crop&crop=face",
+    followers: 145000,
+    contractId: "demo_contract_012",
+  },
+  {
+    id: "demo_creator_013",
+    name: "Ryan Kim",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face",
+    followers: 76000,
+    contractId: "demo_contract_013",
+  },
+  {
+    id: "demo_creator_014",
+    name: "Maya Patel",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1508186225823-0963cf9ab0de?w=150&h=150&fit=crop&crop=face",
+    followers: 198000,
+    contractId: "demo_contract_014",
+  },
+  {
+    id: "demo_creator_015",
+    name: "Tyler Brooks",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?w=150&h=150&fit=crop&crop=face",
+    followers: 123000,
+    contractId: "demo_contract_015",
+  },
+  {
+    id: "demo_creator_016",
+    name: "Zoe Martinez",
+    avatarUrl:
+      "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=150&h=150&fit=crop&crop=face",
+    followers: 267000,
+    contractId: "demo_contract_016",
+  },
 ];
 
 // Function to generate demo campaign with custom app name
@@ -289,6 +353,65 @@ const GENERIC_VIDEO_TITLES = [
   { title: "1 Month Results & ROI Analysis", platform: "youtube" },
   { title: "Scaling Team Efficiency", platform: "tiktok" },
 
+  // Marcus Johnson's videos (demo_creator_009) - 6 videos
+  {
+    title: "Enterprise User Reviews New Productivity App",
+    platform: "youtube",
+  },
+  { title: "Corporate Workflow Transformation", platform: "tiktok" },
+  { title: "Leadership Perspective: Why We Switched", platform: "youtube" },
+  { title: "Team Adoption Success Story", platform: "instagram" },
+  { title: "ROI Analysis After 6 Months", platform: "youtube" },
+  { title: "Scaling Across Multiple Departments", platform: "tiktok" },
+
+  // Rachel Chen's videos (demo_creator_010) - 4 videos
+  { title: "Student Life Made Easier", platform: "tiktok" },
+  { title: "Study Organization Revolution", platform: "youtube" },
+  { title: "Academic Productivity Boost", platform: "instagram" },
+  { title: "Campus Life Integration Tips", platform: "tiktok" },
+
+  // David Rodriguez's videos (demo_creator_011) - 7 videos
+  { title: "Tech Expert's Deep Dive Review", platform: "youtube" },
+  { title: "API Integration Possibilities", platform: "youtube" },
+  { title: "Developer's Perspective on New Tools", platform: "tiktok" },
+  { title: "Custom Automation Setup Guide", platform: "youtube" },
+  { title: "Code Review Process Enhancement", platform: "instagram" },
+  { title: "DevOps Team Efficiency Gains", platform: "tiktok" },
+  { title: "Technical Architecture Breakdown", platform: "youtube" },
+
+  // Olivia Parker's videos (demo_creator_012) - 5 videos
+  { title: "Small Business Owner's Experience", platform: "youtube" },
+  { title: "Budget-Friendly Productivity Solution", platform: "tiktok" },
+  { title: "Client Management Made Simple", platform: "instagram" },
+  { title: "Freelancer's Essential Tool Review", platform: "youtube" },
+  { title: "Work-Life Balance Improvement", platform: "tiktok" },
+
+  // Ryan Kim's videos (demo_creator_013) - 3 videos
+  { title: "Gaming Content Creator Setup", platform: "tiktok" },
+  { title: "Streaming Workflow Optimization", platform: "youtube" },
+  { title: "Content Planning Revolution", platform: "instagram" },
+
+  // Maya Patel's videos (demo_creator_014) - 6 videos
+  { title: "Healthcare Professional's Review", platform: "youtube" },
+  { title: "Medical Practice Efficiency", platform: "tiktok" },
+  { title: "Patient Care Coordination Tools", platform: "youtube" },
+  { title: "Clinical Workflow Improvements", platform: "instagram" },
+  { title: "Telemedicine Integration Success", platform: "youtube" },
+  { title: "Healthcare Team Collaboration", platform: "tiktok" },
+
+  // Tyler Brooks's videos (demo_creator_015) - 4 videos
+  { title: "Creative Agency Workflow Upgrade", platform: "youtube" },
+  { title: "Design Process Revolution", platform: "tiktok" },
+  { title: "Client Project Management", platform: "instagram" },
+  { title: "Creative Team Collaboration", platform: "youtube" },
+
+  // Zoe Martinez's videos (demo_creator_016) - 5 videos
+  { title: "Marketing Professional's Take", platform: "youtube" },
+  { title: "Campaign Management Simplified", platform: "tiktok" },
+  { title: "Social Media Strategy Enhancement", platform: "instagram" },
+  { title: "Analytics Integration Success", platform: "youtube" },
+  { title: "Multi-Platform Campaign Coordination", platform: "tiktok" },
+
   // Pending/review videos
   { title: "Security Features Review", platform: "youtube" },
   { title: "Is This App Worth the Hype?", platform: "tiktok" },
@@ -298,75 +421,206 @@ const GENERIC_VIDEO_TITLES = [
   // Rejected videos
   { title: "Why This App Might Not Be For Everyone", platform: "youtube" },
   { title: "Pricing Concerns Discussion", platform: "tiktok" },
+
+  // Additional video titles to match expanded stats (22 more needed)
+  // Marcus Johnson additional videos
+  { title: "Executive Leadership Review", platform: "youtube" },
+  { title: "Corporate Implementation Guide", platform: "tiktok" },
+  { title: "Business Process Optimization", platform: "instagram" },
+
+  // Rachel Chen additional videos
+  { title: "Study Buddy App Review", platform: "tiktok" },
+  { title: "College Student's Productivity Tips", platform: "youtube" },
+
+  // David Rodriguez additional videos
+  { title: "Advanced Integration Tutorial", platform: "youtube" },
+  { title: "Security Architecture Review", platform: "youtube" },
+  { title: "Performance Benchmarking", platform: "tiktok" },
+
+  // Olivia Parker additional videos
+  { title: "Entrepreneur's Essential Tools", platform: "youtube" },
+  { title: "Startup Productivity Stack", platform: "tiktok" },
+
+  // Ryan Kim additional videos
+  { title: "Creator Economy Tools", platform: "tiktok" },
+
+  // Maya Patel additional videos
+  { title: "Medical Professional's Workflow", platform: "youtube" },
+  { title: "Healthcare Efficiency Solutions", platform: "tiktok" },
+
+  // Tyler Brooks additional videos
+  { title: "Design Agency Transformation", platform: "youtube" },
+
+  // Zoe Martinez additional videos
+  { title: "Digital Marketing Integration", platform: "youtube" },
+
+  // Mixed creator additional videos
+  { title: "Quick Start Guide", platform: "youtube" },
+  { title: "Power User Tips", platform: "tiktok" },
+  { title: "Advanced Features Walkthrough", platform: "instagram" },
+  { title: "Mobile App Review", platform: "tiktok" },
+  { title: "Cross-Platform Sync Test", platform: "youtube" },
+  { title: "Team Onboarding Process", platform: "instagram" },
+  { title: "Productivity Metrics Analysis", platform: "youtube" },
 ];
 
 // Video stats data (views, likes, comments, shares, creator, status, earnings, daysAgo)
 const VIDEO_STATS = [
-  // Alex Thompson - 4 videos (moderate creator)
-  [45000, 3200, 180, 450, "demo_creator_001", "approved", 225, 2],
-  [38000, 2800, 150, 380, "demo_creator_001", "approved", 190, 3],
-  [52000, 4100, 220, 520, "demo_creator_001", "approved", 260, 4],
-  [34000, 2500, 120, 340, "demo_creator_001", "approved", 170, 5],
+  // Alex Thompson - 4 videos (moderate creator) - reduced views by ~25%
+  [34000, 2400, 135, 340, "demo_creator_001", "approved", 170, 2],
+  [29000, 2100, 115, 290, "demo_creator_001", "approved", 145, 3],
+  [39000, 3100, 165, 390, "demo_creator_001", "approved", 195, 4],
+  [26000, 1900, 90, 260, "demo_creator_001", "approved", 130, 5],
 
-  // Sarah Williams - 3 videos (consistent creator)
-  [62000, 4800, 280, 620, "demo_creator_002", "approved", 310, 1],
-  [58000, 4400, 250, 580, "demo_creator_002", "approved", 290, 2],
-  [54000, 4100, 230, 540, "demo_creator_002", "approved", 270, 3],
+  // Sarah Williams - 3 videos (consistent creator) - reduced views by ~25%
+  [47000, 3600, 210, 470, "demo_creator_002", "approved", 235, 1],
+  [44000, 3300, 190, 440, "demo_creator_002", "approved", 220, 2],
+  [41000, 3100, 175, 410, "demo_creator_002", "approved", 205, 3],
 
-  // Michael Anderson - 8 videos (very active creator)
-  [78000, 6100, 350, 780, "demo_creator_003", "approved", 390, 8],
-  [72000, 5600, 320, 720, "demo_creator_003", "approved", 360, 1],
-  [65000, 5000, 280, 650, "demo_creator_003", "approved", 325, 2],
-  [89000, 7000, 400, 890, "demo_creator_003", "approved", 445, 3],
-  [82000, 6400, 360, 820, "demo_creator_003", "approved", 410, 4],
-  [76000, 5900, 330, 760, "demo_creator_003", "approved", 380, 5],
-  [68000, 5300, 290, 680, "demo_creator_003", "approved", 340, 6],
-  [74000, 5800, 310, 740, "demo_creator_003", "approved", 370, 7],
+  // Michael Anderson - 8 videos (very active creator) - reduced views by ~30%
+  [55000, 4300, 245, 550, "demo_creator_003", "approved", 275, 8],
+  [50000, 3900, 224, 500, "demo_creator_003", "approved", 250, 1],
+  [46000, 3500, 196, 460, "demo_creator_003", "approved", 230, 2],
+  [62000, 4900, 280, 620, "demo_creator_003", "approved", 310, 3],
+  [57000, 4500, 252, 570, "demo_creator_003", "approved", 285, 4],
+  [53000, 4100, 231, 530, "demo_creator_003", "approved", 265, 5],
+  [48000, 3700, 203, 480, "demo_creator_003", "approved", 240, 6],
+  [52000, 4100, 217, 520, "demo_creator_003", "approved", 260, 7],
 
-  // Emma Wilson - 6 videos (active creator)
-  [71000, 5500, 310, 710, "demo_creator_004", "approved", 355, 4],
-  [63000, 4800, 260, 630, "demo_creator_004", "approved", 315, 5],
-  [85000, 6700, 380, 850, "demo_creator_004", "approved", 425, 2],
-  [59000, 4500, 240, 590, "demo_creator_004", "approved", 295, 3],
-  [77000, 6000, 340, 770, "demo_creator_004", "approved", 385, 6],
-  [69000, 5400, 300, 690, "demo_creator_004", "approved", 345, 7],
+  // Emma Wilson - 6 videos (active creator) - reduced views by ~25%
+  [53000, 4100, 233, 530, "demo_creator_004", "approved", 265, 4],
+  [47000, 3600, 195, 470, "demo_creator_004", "approved", 235, 5],
+  [64000, 5000, 285, 640, "demo_creator_004", "approved", 320, 2],
+  [44000, 3400, 180, 440, "demo_creator_004", "approved", 220, 3],
+  [58000, 4500, 255, 580, "demo_creator_004", "approved", 290, 6],
+  [52000, 4100, 225, 520, "demo_creator_004", "approved", 260, 7],
 
-  // James Mitchell - 4 videos (moderate creator)
-  [43000, 3200, 170, 430, "demo_creator_005", "approved", 215, 6],
-  [56000, 4300, 240, 560, "demo_creator_005", "approved", 280, 7],
-  [48000, 3700, 200, 480, "demo_creator_005", "approved", 240, 8],
-  [52000, 4000, 220, 520, "demo_creator_005", "approved", 260, 9],
+  // James Mitchell - 4 videos (moderate creator) - reduced views by ~25%
+  [32000, 2400, 128, 320, "demo_creator_005", "approved", 160, 6],
+  [42000, 3200, 180, 420, "demo_creator_005", "approved", 210, 7],
+  [36000, 2800, 150, 360, "demo_creator_005", "approved", 180, 8],
+  [39000, 3000, 165, 390, "demo_creator_005", "approved", 195, 9],
 
-  // Lisa Brown - 7 videos (very active creator)
-  [66000, 5100, 290, 660, "demo_creator_006", "approved", 330, 3],
-  [73000, 5700, 330, 730, "demo_creator_006", "approved", 365, 4],
-  [58000, 4400, 250, 580, "demo_creator_006", "approved", 290, 5],
-  [80000, 6200, 350, 800, "demo_creator_006", "approved", 400, 1],
-  [64000, 4900, 270, 640, "demo_creator_006", "approved", 320, 6],
-  [72000, 5600, 320, 720, "demo_creator_006", "approved", 360, 7],
-  [68000, 5200, 290, 680, "demo_creator_006", "approved", 340, 8],
+  // Lisa Brown - 7 videos (very active creator) - reduced views by ~25%
+  [50000, 3800, 218, 500, "demo_creator_006", "approved", 250, 3],
+  [55000, 4300, 248, 550, "demo_creator_006", "approved", 275, 4],
+  [44000, 3300, 188, 440, "demo_creator_006", "approved", 220, 5],
+  [60000, 4700, 263, 600, "demo_creator_006", "approved", 300, 1],
+  [48000, 3700, 203, 480, "demo_creator_006", "approved", 240, 6],
+  [54000, 4200, 240, 540, "demo_creator_006", "approved", 270, 7],
+  [51000, 3900, 218, 510, "demo_creator_006", "approved", 255, 8],
 
-  // Jake Davis - 3 videos (new creator)
-  [95000, 7500, 420, 950, "demo_creator_007", "approved", 475, 2],
-  [88000, 6900, 390, 880, "demo_creator_007", "approved", 440, 3],
-  [92000, 7200, 410, 920, "demo_creator_007", "approved", 460, 4],
+  // Jake Davis - 3 videos (new creator) - reduced views by ~30%
+  [67000, 5300, 294, 670, "demo_creator_007", "approved", 335, 2],
+  [62000, 4800, 273, 620, "demo_creator_007", "approved", 310, 3],
+  [64000, 5000, 287, 640, "demo_creator_007", "approved", 320, 4],
 
-  // Sophie Taylor - 5 videos (active creator)
-  [70000, 5400, 300, 700, "demo_creator_008", "approved", 350, 3],
-  [75000, 5800, 330, 750, "demo_creator_008", "approved", 375, 4],
-  [54000, 4100, 230, 540, "demo_creator_008", "approved", 270, 5],
-  [68000, 5200, 290, 680, "demo_creator_008", "approved", 340, 6],
-  [82000, 6400, 360, 820, "demo_creator_008", "approved", 410, 7],
+  // Sophie Taylor - 5 videos (active creator) - reduced views by ~25%
+  [53000, 4100, 225, 530, "demo_creator_008", "approved", 265, 3],
+  [56000, 4400, 248, 560, "demo_creator_008", "approved", 280, 4],
+  [41000, 3100, 173, 410, "demo_creator_008", "approved", 205, 5],
+  [51000, 3900, 218, 510, "demo_creator_008", "approved", 255, 6],
+  [62000, 4800, 270, 620, "demo_creator_008", "approved", 310, 7],
 
-  // Additional approved videos
-  [45000, 3400, 180, 450, "demo_creator_002", "approved", 225, 1],
-  [52000, 4000, 220, 520, "demo_creator_005", "approved", 260, 2],
-  [38000, 2900, 150, 380, "demo_creator_007", "approved", 190, 1],
-  [41000, 3100, 170, 410, "demo_creator_006", "approved", 205, 3],
+  // Additional approved videos - reduced views by ~25%
+  [34000, 2600, 135, 340, "demo_creator_002", "approved", 170, 1],
+  [39000, 3000, 165, 390, "demo_creator_005", "approved", 195, 2],
+  [29000, 2200, 113, 290, "demo_creator_007", "approved", 145, 1],
+  [31000, 2300, 128, 310, "demo_creator_006", "approved", 155, 3],
 
-  // More approved videos
-  [28000, 2100, 120, 280, "demo_creator_003", "approved", 140, 4],
-  [32000, 2400, 140, 320, "demo_creator_008", "approved", 160, 5],
+  // More approved videos - reduced views by ~25%
+  [21000, 1600, 90, 210, "demo_creator_003", "approved", 105, 4],
+  [24000, 1800, 105, 240, "demo_creator_008", "approved", 120, 5],
+
+  // Marcus Johnson - 6 videos (high-performing enterprise creator) - reduced views by ~35%
+  [81000, 6400, 358, 810, "demo_creator_009", "approved", 405, 1],
+  [77000, 6000, 338, 770, "demo_creator_009", "approved", 385, 2],
+  [86000, 6800, 377, 860, "demo_creator_009", "approved", 430, 3],
+  [62000, 4800, 267, 620, "demo_creator_009", "approved", 310, 4],
+  [70000, 5600, 312, 700, "demo_creator_009", "approved", 350, 5],
+  [92000, 7300, 410, 920, "demo_creator_009", "approved", 460, 6],
+
+  // Rachel Chen - 4 videos (student/young audience creator) - reduced views by ~25%
+  [26000, 2100, 120, 260, "demo_creator_010", "approved", 130, 2],
+  [32000, 2600, 143, 320, "demo_creator_010", "approved", 160, 3],
+  [29000, 2300, 128, 290, "demo_creator_010", "approved", 145, 4],
+  [23000, 1900, 105, 230, "demo_creator_010", "approved", 115, 5],
+
+  // David Rodriguez - 7 videos (tech expert with high engagement) - reduced views by ~40%
+  [94000, 7400, 414, 940, "demo_creator_011", "approved", 470, 1],
+  [86000, 6900, 384, 860, "demo_creator_011", "approved", 430, 2],
+  [100000, 8000, 444, 1000, "demo_creator_011", "approved", 500, 3],
+  [80000, 6400, 354, 800, "demo_creator_011", "approved", 400, 4],
+  [89000, 7100, 396, 890, "demo_creator_011", "approved", 445, 5],
+  [77000, 6100, 342, 770, "demo_creator_011", "approved", 385, 6],
+  [103000, 8200, 456, 1030, "demo_creator_011", "approved", 515, 7],
+
+  // Olivia Parker - 5 videos (small business focused) - reduced views by ~30%
+  [47000, 3700, 203, 470, "demo_creator_012", "approved", 235, 2],
+  [41000, 3200, 175, 410, "demo_creator_012", "approved", 205, 3],
+  [52000, 4100, 231, 520, "demo_creator_012", "approved", 260, 4],
+  [43000, 3400, 189, 430, "demo_creator_012", "approved", 215, 5],
+  [55000, 4400, 245, 550, "demo_creator_012", "approved", 275, 6],
+
+  // Ryan Kim - 3 videos (gaming/streaming creator) - reduced views by ~30%
+  [34000, 2700, 147, 340, "demo_creator_013", "approved", 170, 3],
+  [39000, 3100, 168, 390, "demo_creator_013", "approved", 195, 4],
+  [30000, 2400, 133, 300, "demo_creator_013", "approved", 150, 5],
+
+  // Maya Patel - 6 videos (healthcare professional) - reduced views by ~30%
+  [62000, 5000, 273, 620, "demo_creator_014", "approved", 310, 1],
+  [53000, 4300, 238, 530, "demo_creator_014", "approved", 265, 2],
+  [64000, 5200, 287, 640, "demo_creator_014", "approved", 320, 3],
+  [58000, 4600, 259, 580, "demo_creator_014", "approved", 290, 4],
+  [68000, 5500, 301, 680, "demo_creator_014", "approved", 340, 5],
+  [50000, 4000, 224, 500, "demo_creator_014", "approved", 250, 6],
+
+  // Tyler Brooks - 4 videos (creative agency) - reduced views by ~30%
+  [45000, 3600, 196, 450, "demo_creator_015", "approved", 225, 2],
+  [41000, 3300, 182, 410, "demo_creator_015", "approved", 205, 3],
+  [50000, 4000, 224, 500, "demo_creator_015", "approved", 250, 4],
+  [46000, 3700, 203, 460, "demo_creator_015", "approved", 230, 5],
+
+  // Zoe Martinez - 5 videos (marketing professional) - reduced views by ~35%
+  [67000, 5300, 299, 670, "demo_creator_016", "approved", 335, 1],
+  [62000, 5000, 280, 620, "demo_creator_016", "approved", 310, 2],
+  [57000, 4500, 254, 570, "demo_creator_016", "approved", 285, 3],
+  [73000, 5800, 325, 730, "demo_creator_016", "approved", 365, 4],
+  [59000, 4700, 267, 590, "demo_creator_016", "approved", 295, 5],
+
+  // Additional mixed creator videos for more variety - reduced views by ~25%
+  [19000, 1500, 83, 190, "demo_creator_010", "approved", 95, 1],
+  [25000, 2000, 113, 250, "demo_creator_013", "approved", 125, 2],
+  [35000, 2900, 158, 350, "demo_creator_015", "approved", 175, 1],
+  [41000, 3200, 180, 410, "demo_creator_012", "approved", 205, 1],
+  [29000, 2300, 128, 290, "demo_creator_014", "approved", 145, 7],
+
+  // Previously pending/rejected videos now approved - reduced views by ~30%
+  [43000, 3400, 189, 430, "demo_creator_009", "approved", 215, 1],
+  [32000, 2500, 140, 320, "demo_creator_011", "approved", 160, 1],
+  [27000, 2100, 119, 270, "demo_creator_016", "approved", 135, 2],
+
+  // Previously rejected videos now approved - reduced views by ~25%
+  [22000, 1700, 98, 220, "demo_creator_010", "approved", 110, 6],
+  [31000, 2500, 135, 310, "demo_creator_013", "approved", 155, 7],
+
+  // Additional videos posted 14-18 days ago for better campaign timeline distribution
+  [45000, 3500, 195, 450, "demo_creator_001", "approved", 225, 14],
+  [38000, 2900, 162, 380, "demo_creator_002", "approved", 190, 14],
+  [52000, 4100, 230, 520, "demo_creator_003", "approved", 260, 15],
+  [41000, 3200, 178, 410, "demo_creator_004", "approved", 205, 15],
+  [36000, 2800, 154, 360, "demo_creator_005", "approved", 180, 16],
+  [49000, 3800, 210, 490, "demo_creator_006", "approved", 245, 16],
+  [43000, 3400, 189, 430, "demo_creator_007", "approved", 215, 17],
+  [47000, 3700, 203, 470, "demo_creator_008", "approved", 235, 17],
+  [55000, 4300, 242, 550, "demo_creator_009", "approved", 275, 18],
+  [33000, 2600, 143, 330, "demo_creator_010", "approved", 165, 18],
+  [58000, 4600, 253, 580, "demo_creator_011", "approved", 290, 14],
+  [40000, 3100, 172, 400, "demo_creator_012", "approved", 200, 15],
+  [35000, 2700, 149, 350, "demo_creator_013", "approved", 175, 16],
+  [51000, 4000, 224, 510, "demo_creator_014", "approved", 255, 17],
+  [44000, 3400, 187, 440, "demo_creator_015", "approved", 220, 18],
+  [48000, 3800, 208, 480, "demo_creator_016", "approved", 240, 18],
 ];
 
 // Function to generate demo videos with custom app name
@@ -501,6 +755,108 @@ export const getDemoAppFounderDashboard = (
   };
 };
 
+// Helper function to generate realistic 30-day historical data
+const generateHistoricalData = (
+  days: number,
+  totalViews: number,
+  totalVideos: number,
+) => {
+  const historicalData = [];
+  const today = new Date();
+
+  for (let i = days - 1; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - i);
+    const dateString = date.toISOString().split("T")[0];
+
+    // Create a realistic growth curve that starts slow and accelerates
+    // Using an exponential-like curve but capped to prevent unrealistic spikes
+    let progress;
+    if (i === days - 1) {
+      // Start from 0 on day 1
+      progress = 0;
+    } else {
+      // Exponential growth curve that reaches 100% by the last day
+      const dayProgress = (days - 1 - i) / (days - 1);
+      // Use a power curve for more realistic growth (slow start, then acceleration)
+      progress = Math.pow(dayProgress, 1.8);
+    }
+
+    // Add some realistic daily variance (±5-10%)
+    const variance = 0.85 + Math.random() * 0.3; // Random between 0.85 and 1.15
+    const adjustedProgress = Math.min(progress * variance, 1);
+
+    historicalData.push({
+      date: dateString,
+      views: Math.floor(totalViews * adjustedProgress),
+      likes: 0,
+      comments: 0,
+      shares: 0,
+      videosWithData: Math.max(1, Math.floor(totalVideos * adjustedProgress)),
+    });
+  }
+
+  return historicalData;
+};
+
+// Helper function to generate realistic creator signup data over 30 days
+const generateCreatorSignupData = (totalCreators: number = 16) => {
+  const signupData = [];
+  const today = new Date();
+  let cumulativeSignups = 0;
+
+  // Create a realistic signup pattern over 30 days
+  // Most signups happen in the first 2 weeks, then taper off
+  for (let i = 29; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - i);
+    const dateString = date.toISOString().split("T")[0];
+
+    let dailySignups = 0;
+
+    // Higher signup rate in first 2 weeks, especially first week
+    // Adjusted for 16 creators to ensure better distribution
+    if (i >= 23) {
+      // Days 1-7: Heavy initial signups
+      dailySignups =
+        Math.random() < 0.8
+          ? Math.random() < 0.6
+            ? 1
+            : Math.random() < 0.7
+              ? 2
+              : 3
+          : 0;
+    } else if (i >= 16) {
+      // Days 8-14: Steady growth
+      dailySignups = Math.random() < 0.6 ? (Math.random() < 0.8 ? 1 : 2) : 0;
+    } else if (i >= 7) {
+      // Days 15-23: Moderate signups
+      dailySignups = Math.random() < 0.3 ? 1 : 0;
+    } else {
+      // Days 24-30: Final stragglers
+      dailySignups = Math.random() < 0.15 ? 1 : 0;
+    }
+
+    cumulativeSignups += dailySignups;
+
+    // Cap at total creators
+    if (cumulativeSignups > totalCreators) {
+      dailySignups -= cumulativeSignups - totalCreators;
+      cumulativeSignups = totalCreators;
+    }
+
+    if (dailySignups > 0 || cumulativeSignups > 0) {
+      signupData.push({
+        date: dateString,
+        signups: dailySignups,
+        cumulativeSignups: cumulativeSignups,
+      });
+    }
+  }
+
+  return signupData;
+};
+
 // Demo Analytics Data for Campaign Analytics
 export const getDemoCampaignAnalytics = (appName: string = "TechFlow Pro") => {
   const allVideos = generateDemoVideos(appName);
@@ -546,40 +902,11 @@ export const getDemoCampaignAnalytics = (appName: string = "TechFlow Pro") => {
         likesGrowth24h: 15.3,
         commentsGrowth24h: 18.7,
         sharesGrowth24h: 14.2,
-        historicalData: [
-          {
-            date: "2024-01-20",
-            views: Math.floor(youtubeTotalViews * 0.7),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(youtubeVideos.length * 0.7),
-          },
-          {
-            date: "2024-01-21",
-            views: Math.floor(youtubeTotalViews * 0.8),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(youtubeVideos.length * 0.8),
-          },
-          {
-            date: "2024-01-22",
-            views: Math.floor(youtubeTotalViews * 0.9),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(youtubeVideos.length * 0.9),
-          },
-          {
-            date: "2024-01-23",
-            views: youtubeTotalViews,
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: youtubeVideos.length,
-          },
-        ],
+        historicalData: generateHistoricalData(
+          30,
+          youtubeTotalViews,
+          youtubeVideos.length,
+        ),
         videos: youtubeVideos.map((v, index) => {
           const creator = DEMO_CREATORS.find((c) => c.id === v.creatorId);
           return {
@@ -607,40 +934,11 @@ export const getDemoCampaignAnalytics = (appName: string = "TechFlow Pro") => {
         likesGrowth24h: 32.1,
         commentsGrowth24h: 29.8,
         sharesGrowth24h: 35.6,
-        historicalData: [
-          {
-            date: "2024-01-20",
-            views: Math.floor(tiktokTotalViews * 0.6),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(tiktokVideos.length * 0.6),
-          },
-          {
-            date: "2024-01-21",
-            views: Math.floor(tiktokTotalViews * 0.75),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(tiktokVideos.length * 0.75),
-          },
-          {
-            date: "2024-01-22",
-            views: Math.floor(tiktokTotalViews * 0.85),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(tiktokVideos.length * 0.85),
-          },
-          {
-            date: "2024-01-23",
-            views: tiktokTotalViews,
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: tiktokVideos.length,
-          },
-        ],
+        historicalData: generateHistoricalData(
+          30,
+          tiktokTotalViews,
+          tiktokVideos.length,
+        ),
         videos: tiktokVideos.map((v, index) => {
           const creator = DEMO_CREATORS.find((c) => c.id === v.creatorId);
           return {
@@ -671,40 +969,11 @@ export const getDemoCampaignAnalytics = (appName: string = "TechFlow Pro") => {
         likesGrowth24h: 11.2,
         commentsGrowth24h: 7.4,
         sharesGrowth24h: 9.8,
-        historicalData: [
-          {
-            date: "2024-01-20",
-            views: Math.floor(instagramTotalViews * 0.75),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(instagramVideos.length * 0.75),
-          },
-          {
-            date: "2024-01-21",
-            views: Math.floor(instagramTotalViews * 0.85),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(instagramVideos.length * 0.85),
-          },
-          {
-            date: "2024-01-22",
-            views: Math.floor(instagramTotalViews * 0.92),
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: Math.floor(instagramVideos.length * 0.92),
-          },
-          {
-            date: "2024-01-23",
-            views: instagramTotalViews,
-            likes: 0,
-            comments: 0,
-            shares: 0,
-            videosWithData: instagramVideos.length,
-          },
-        ],
+        historicalData: generateHistoricalData(
+          30,
+          instagramTotalViews,
+          instagramVideos.length,
+        ),
         videos: instagramVideos.map((v, index) => {
           const creator = DEMO_CREATORS.find((c) => c.id === v.creatorId);
           return {
@@ -774,13 +1043,7 @@ export const getDemoCampaignAnalytics = (appName: string = "TechFlow Pro") => {
             : 0,
       },
     },
-    creatorSignups: [
-      { date: "2024-01-15", signups: 2, cumulativeSignups: 2 },
-      { date: "2024-01-16", signups: 1, cumulativeSignups: 3 },
-      { date: "2024-01-17", signups: 3, cumulativeSignups: 6 },
-      { date: "2024-01-18", signups: 1, cumulativeSignups: 7 },
-      { date: "2024-01-19", signups: 1, cumulativeSignups: 8 },
-    ],
+    creatorSignups: generateCreatorSignupData(DEMO_CREATORS.length),
   };
 };
 

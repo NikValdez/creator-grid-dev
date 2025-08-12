@@ -32,6 +32,7 @@ import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$crea
 import PlatformIcon from "../Generic/PlatformIcon";
 import StatusBadge from "../Generic/StatusBadge";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { VideoProjectSidebar } from "./VideoProjectSidebar";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
 import { convexQuery } from "@convex-dev/react-query";
@@ -56,6 +57,19 @@ type VideoStatus =
 
 // Define the video project status type
 type VideoProjectStatus = "draft" | "review" | "approved" | "needs_revision";
+
+// Define the video project type for sidebar
+interface VideoProject {
+  creatorName: string;
+  projectTitle: string;
+  status: VideoProjectStatus;
+  contractStatus: string;
+  projectId: Id<"creatorVideoProjects">;
+  creatorId: Id<"creators">;
+  contractId: Id<"creatorContracts">;
+  createdAt?: number;
+  linkedVideoTitle?: string;
+}
 
 export default function AppDashboard({
   campaignId,
@@ -89,8 +103,17 @@ export default function AppDashboard({
   // State for sorting
   const [sortBy, setSortBy] = useState<"earnings" | null>("earnings");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  // State for video project sidebar
+  const [selectedVideoProject, setSelectedVideoProject] =
+    useState<VideoProject | null>(null);
+  const [isVideoProjectSidebarOpen, setIsVideoProjectSidebarOpen] =
+    useState(false);
 
-  const { data: dashboardData, isLoading } = useQuery({
+  const {
+    data: dashboardData,
+    isLoading,
+    refetch: refetchDashboard,
+  } = useQuery({
     ...convexQuery(api.dashboard.getAppFoundersDashboard, {
       appId: appId as Id<"apps">,
       campaignId,
@@ -419,6 +442,44 @@ export default function AppDashboard({
       // Set to sort by earnings, default to descending (highest first)
       setSortBy("earnings");
       setSortOrder("desc");
+    }
+  };
+
+  const handleVideoProjectClick = (project: VideoProject) => {
+    if (isDemo) {
+      toast({
+        title: "Demo Mode",
+        description: "Video project editing is not available in demo mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const videoProject: VideoProject = {
+      creatorName: project.creatorName,
+      projectTitle: project.projectTitle,
+      status: project.status,
+      contractStatus: project.contractStatus,
+      projectId: project.projectId,
+      creatorId: project.creatorId,
+      contractId: project.contractId,
+      createdAt: project.createdAt,
+      linkedVideoTitle: project.linkedVideoTitle,
+    };
+
+    setSelectedVideoProject(videoProject);
+    setIsVideoProjectSidebarOpen(true);
+  };
+
+  const handleCloseSidebar = () => {
+    setIsVideoProjectSidebarOpen(false);
+    setSelectedVideoProject(null);
+  };
+
+  const handleRefetchDashboard = () => {
+    // Refetch dashboard data to update video project statuses
+    if (!isDemo) {
+      refetchDashboard();
     }
   };
 
@@ -1065,24 +1126,9 @@ export default function AppDashboard({
                         <tr
                           key={project.projectId}
                           className="cursor-pointer hover:bg-secondary/50"
-                          onClick={() => {
-                            if (isDemo) {
-                              toast({
-                                title: "Demo Mode",
-                                description:
-                                  "Video project editing is not available in demo mode",
-                                variant: "destructive",
-                              });
-                              return;
-                            }
-                            navigate({
-                              to: `/partnerships/${project.contractId}`,
-                              search: {
-                                tab: "videos",
-                                projectId: project.projectId,
-                              },
-                            });
-                          }}
+                          onClick={() =>
+                            handleVideoProjectClick(project as VideoProject)
+                          }
                         >
                           <td className="px-6 py-4">
                             <span className="text-sm font-medium text-primary">
@@ -1271,6 +1317,14 @@ export default function AppDashboard({
             <CampaignAnalytics campaignId={campaignId} />
           </TabsContent>
         </Tabs>
+
+        {/* Video Project Sidebar */}
+        <VideoProjectSidebar
+          project={selectedVideoProject}
+          isOpen={isVideoProjectSidebarOpen}
+          onClose={handleCloseSidebar}
+          onRefetch={handleRefetchDashboard}
+        />
       </div>
     </div>
   );
