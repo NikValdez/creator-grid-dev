@@ -15,6 +15,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Route as rootRoute } from './routes/__root'
 import { Route as TermsImport } from './routes/terms'
 import { Route as PrivacyImport } from './routes/privacy'
+import { Route as AffiliatesImport } from './routes/affiliates'
 import { Route as AppImport } from './routes/_app'
 import { Route as IndexImport } from './routes/index'
 import { Route as AppAuthImport } from './routes/_app/_auth'
@@ -48,6 +49,7 @@ import { Route as AppAuthDashboardLayoutSettingsTeamImport } from './routes/_app
 import { Route as AppAuthDashboardLayoutSettingsInvitesImport } from './routes/_app/_auth/dashboard/_layout.settings.invites'
 import { Route as AppAuthDashboardLayoutSettingsCreatorInvitesImport } from './routes/_app/_auth/dashboard/_layout.settings.creator-invites'
 import { Route as AppAuthDashboardLayoutSettingsBillingImport } from './routes/_app/_auth/dashboard/_layout.settings.billing'
+import { Route as AppAuthDashboardLayoutSettingsAffiliatesImport } from './routes/_app/_auth/dashboard/_layout.settings.affiliates'
 import { Route as AppAuthDashboardLayoutPartnershipsApplyImport } from './routes/_app/_auth/dashboard/_layout.partnerships.apply'
 
 // Create Virtual Routes
@@ -72,6 +74,11 @@ const TermsRoute = TermsImport.update({
 
 const PrivacyRoute = PrivacyImport.update({
   path: '/privacy',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const AffiliatesRoute = AffiliatesImport.update({
+  path: '/affiliates',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -293,6 +300,12 @@ const AppAuthDashboardLayoutSettingsBillingRoute =
     getParentRoute: () => AppAuthDashboardLayoutSettingsRoute,
   } as any)
 
+const AppAuthDashboardLayoutSettingsAffiliatesRoute =
+  AppAuthDashboardLayoutSettingsAffiliatesImport.update({
+    path: '/affiliates',
+    getParentRoute: () => AppAuthDashboardLayoutSettingsRoute,
+  } as any)
+
 const AppAuthDashboardLayoutPartnershipsApplyRoute =
   AppAuthDashboardLayoutPartnershipsApplyImport.update({
     path: '/partnerships/apply',
@@ -315,6 +328,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: ''
       preLoaderRoute: typeof AppImport
+      parentRoute: typeof rootRoute
+    }
+    '/affiliates': {
+      id: '/affiliates'
+      path: '/affiliates'
+      fullPath: '/affiliates'
+      preLoaderRoute: typeof AffiliatesImport
       parentRoute: typeof rootRoute
     }
     '/privacy': {
@@ -555,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthDashboardLayoutPartnershipsApplyImport
       parentRoute: typeof AppAuthDashboardLayoutImport
     }
+    '/_app/_auth/dashboard/_layout/settings/affiliates': {
+      id: '/_app/_auth/dashboard/_layout/settings/affiliates'
+      path: '/affiliates'
+      fullPath: '/dashboard/settings/affiliates'
+      preLoaderRoute: typeof AppAuthDashboardLayoutSettingsAffiliatesImport
+      parentRoute: typeof AppAuthDashboardLayoutSettingsImport
+    }
     '/_app/_auth/dashboard/_layout/settings/billing': {
       id: '/_app/_auth/dashboard/_layout/settings/billing'
       path: '/billing'
@@ -614,6 +641,7 @@ export const routeTree = rootRoute.addChildren({
           AppAuthDashboardLayoutPayoutsRoute,
           AppAuthDashboardLayoutSettingsRoute:
             AppAuthDashboardLayoutSettingsRoute.addChildren({
+              AppAuthDashboardLayoutSettingsAffiliatesRoute,
               AppAuthDashboardLayoutSettingsBillingRoute,
               AppAuthDashboardLayoutSettingsCreatorInvitesRoute,
               AppAuthDashboardLayoutSettingsInvitesRoute,
@@ -654,6 +682,7 @@ export const routeTree = rootRoute.addChildren({
     AppCreatorInvitesInviteIdIndexRoute,
     AppInvitesInviteIdIndexRoute,
   }),
+  AffiliatesRoute,
   PrivacyRoute,
   TermsRoute,
 })
@@ -668,6 +697,7 @@ export const routeTree = rootRoute.addChildren({
       "children": [
         "/",
         "/_app",
+        "/affiliates",
         "/privacy",
         "/terms"
       ]
@@ -685,6 +715,9 @@ export const routeTree = rootRoute.addChildren({
         "/_app/creator-invites/$inviteId/",
         "/_app/invites/$inviteId/"
       ]
+    },
+    "/affiliates": {
+      "filePath": "affiliates.tsx"
     },
     "/privacy": {
       "filePath": "privacy.tsx"
@@ -819,6 +852,7 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "_app/_auth/dashboard/_layout.settings.tsx",
       "parent": "/_app/_auth/dashboard/_layout",
       "children": [
+        "/_app/_auth/dashboard/_layout/settings/affiliates",
         "/_app/_auth/dashboard/_layout/settings/billing",
         "/_app/_auth/dashboard/_layout/settings/creator-invites",
         "/_app/_auth/dashboard/_layout/settings/invites",
@@ -873,6 +907,10 @@ export const routeTree = rootRoute.addChildren({
     "/_app/_auth/dashboard/_layout/partnerships/apply": {
       "filePath": "_app/_auth/dashboard/_layout.partnerships.apply.tsx",
       "parent": "/_app/_auth/dashboard/_layout"
+    },
+    "/_app/_auth/dashboard/_layout/settings/affiliates": {
+      "filePath": "_app/_auth/dashboard/_layout.settings.affiliates.tsx",
+      "parent": "/_app/_auth/dashboard/_layout/settings"
     },
     "/_app/_auth/dashboard/_layout/settings/billing": {
       "filePath": "_app/_auth/dashboard/_layout.settings.billing.tsx",

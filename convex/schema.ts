@@ -664,6 +664,24 @@ const schema = defineSchema({
     creatorId: v.id("creators"),
     accountId: v.string(),
   }).index("byCreatorId", ["creatorId"]),
+
+  stripeAffiliateAccounts: defineTable({
+    userId: v.id("users"),
+    appId: v.id("apps"), // Make affiliate accounts app-specific
+    accountId: v.string(),
+    accessToken: v.string(),
+    refreshToken: v.string(),
+    stripePublishableKey: v.string(),
+    livemode: v.boolean(),
+    scope: v.string(),
+    tokenType: v.string(),
+    // Timestamps
+    tokenExpiresAt: v.optional(v.number()), // Access token expiry (1 hour from creation)
+    refreshTokenExpiresAt: v.optional(v.number()), // Refresh token expiry (1 year from creation)
+  })
+    .index("byUserId", ["userId"])
+    .index("byAppId", ["appId"])
+    .index("byUserAndApp", ["userId", "appId"]), // Composite index for user + app queries
 });
 
 export default schema;
