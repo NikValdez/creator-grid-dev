@@ -76,7 +76,7 @@ export const exp__processCreatorProfileYT = action({
 
     // 2. Get creator videos and update db
     const videoIdsResponse = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?key=${process.env.YOUTUBE_API_KEY}&channelId=${channel.id}&part=snippet,id&order=date&maxResults=5&type=video`,
+      `https://www.googleapis.com/youtube/v3/search?key=${process.env.YOUTUBE_API_KEY}&channelId=${channel.id}&part=snippet,id&order=date&maxResults=10&type=video`,
     );
 
     if (!videoIdsResponse.ok) {
