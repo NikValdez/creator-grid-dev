@@ -426,7 +426,7 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
     console.log("Prompt", prompt);
 
     const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash-preview-05-20",
+      model: "google/gemini-2.5-flash",
       messages: [{ role: "user", content: prompt }],
       response_format: {
         type: "json_schema",
@@ -626,7 +626,7 @@ Please generate 20 hooks that:
 8. Inspire truly original content that sets them apart from competitors`;
 
     const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash-preview-05-20",
+      model: "google/gemini-2.5-flash",
       messages: [{ role: "user", content: prompt }],
       response_format: {
         type: "json_schema",
@@ -847,7 +847,7 @@ COMPLETENESS REQUIREMENT: The generated content must be a complete, usable piece
 Return the variations in order of quality (best first).`;
 
     const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash-preview-05-20",
+      model: "google/gemini-2.5-flash",
       messages: [{ role: "user", content: prompt }],
       response_format: {
         type: "json_schema",
@@ -986,7 +986,7 @@ IMPORTANT: This should sound like ${creatorProfile.name} speaking directly to th
 Return only the rewritten text, nothing else.`;
 
     const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash-preview-05-20",
+      model: "google/gemini-2.5-flash",
       messages: [{ role: "user", content: prompt }],
     });
 
