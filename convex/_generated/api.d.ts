@@ -20,6 +20,7 @@ import type * as contractFormalAgreements from "../contractFormalAgreements.js";
 import type * as contractRevisions from "../contractRevisions.js";
 import type * as creator_internal_videos from "../creator_internal_videos.js";
 import type * as creators from "../creators.js";
+import type * as creatoruploads from "../creatoruploads.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
 import type * as email_index from "../email/index.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   contractRevisions: typeof contractRevisions;
   creator_internal_videos: typeof creator_internal_videos;
   creators: typeof creators;
+  creatoruploads: typeof creatoruploads;
   crons: typeof crons;
   dashboard: typeof dashboard;
   "email/index": typeof email_index;

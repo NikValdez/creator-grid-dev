@@ -10,7 +10,8 @@ import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 
 import { Button } from "@/components/ui/button";
 import { ContestDialog } from "./ContestDialog";
-import CreatorGetStarted from "./CreatorGetStarted";
+// import CreatorGetStarted from "./CreatorGetStarted";
+import CreatorMakeVideo from "./CreatorMakeVideo";
 import { Id } from "@cvx/_generated/dataModel";
 import { NewPostDialog } from "./NewPostDialog";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
@@ -118,8 +119,15 @@ export default function CreatorDashboard({
             />
           </div>
 
-          {/* CreatorGetStarted Component */}
-          <CreatorGetStarted
+          {/* CreatorMakeVideo Component */}
+          <CreatorMakeVideo
+            campaign={selectedContract?.campaign}
+            app={selectedContract?.app}
+            user={user}
+          />
+
+          {/* CreatorGetStarted Component - Commented out for now */}
+          {/* <CreatorGetStarted
             campaign={selectedContract?.campaign}
             app={selectedContract?.app}
             selectedContract={selectedContract}
@@ -127,7 +135,7 @@ export default function CreatorDashboard({
             showCreate={showCreate}
             user={user}
             refetchDashboardData={refetchDashboardData}
-          />
+          /> */}
         </div>
       </div>
     );

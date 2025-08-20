@@ -31,6 +31,7 @@ export const appFields = {
       }),
     ),
   ),
+  productDemos: v.optional(v.array(v.id("_storage"))), // Array of product demo video storage IDs
   status: v.optional(v.union(v.literal("active"), v.literal("inactive"))), // To be removed
 };
 
@@ -142,6 +143,14 @@ const schema = defineSchema({
     .index("by_creator", ["creatorId"])
     .index("by_campaign", ["campaignId"])
     .index("by_creator_and_campaign", ["creatorId", "campaignId"]),
+
+  creatorUploadedVideos: defineTable({
+    creatorId: v.id("creators"),
+    videoStorageId: v.id("_storage"),
+    type: v.union(v.literal("hook"), v.literal("productdemo")),
+  })
+    .index("by_creator", ["creatorId"])
+    .index("by_creator_and_type", ["creatorId", "type"]),
 
   creatorAuthTokens: defineTable({
     creatorId: v.id("creators"),
