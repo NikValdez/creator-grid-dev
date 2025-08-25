@@ -11,12 +11,19 @@ import {
   Video,
   X,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MyComposition } from "@/components/Remotion/Composition";
 import { Player } from "@remotion/player";
@@ -24,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { User } from "~/types";
 import { VideoEmbed } from "@/components/ui/video-embed";
 import { api } from "@cvx/_generated/api";
+import { prefetch } from "remotion";
 import { useNavigate } from "@tanstack/react-router";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -56,7 +64,6 @@ interface Template {
 }
 
 export default function CreatorMakeVideo({
-  campaign,
   app,
   user: _user,
 }: CreatorMakeVideoProps) {
@@ -92,6 +99,16 @@ export default function CreatorMakeVideo({
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
     null,
   );
+  const [showSuggestionDialog, setShowSuggestionDialog] = useState(false);
+  const [suggestionUrl, setSuggestionUrl] = useState("");
+  const [suggestionReason, setSuggestionReason] = useState("");
+  const [isSubmittingSuggestion, setIsSubmittingSuggestion] = useState(false);
+  const [prefetchedVideos, setPrefetchedVideos] = useState<{
+    [url: string]: { free: () => void; waitUntilDone: () => Promise<string> };
+  }>({});
+  const [loadingVideos, setLoadingVideos] = useState<{
+    [url: string]: boolean;
+  }>({});
 
   // Template data
   const templates: Template[] = [
@@ -101,7 +118,7 @@ export default function CreatorMakeVideo({
       description: "React with surprise to grab attention",
       thumbnail: "😱",
       exampleVideo:
-        "https://www.tiktok.com/@kaias_lensss/video/7385309375528783146",
+        "https://www.tiktok.com/@swiftmarket_/video/7408626978787577121",
       explanation:
         "Start with a shocked or surprised facial expression to immediately capture viewers' attention. This works great for product reveals or unexpected features.",
     },
@@ -110,36 +127,88 @@ export default function CreatorMakeVideo({
       title: "Singing Along",
       description: "Sing along to trending songs",
       thumbnail: "🎵",
-      exampleVideo: "https://www.tiktok.com/@example/video/123456789",
+      exampleVideo:
+        "https://www.tiktok.com/@kaias_lensss/video/7385309375528783146",
       explanation:
         "Use popular songs and sing along while showcasing your product. This leverages trending audio to increase reach and engagement.",
     },
     {
-      id: "before-after",
-      title: "Before & After",
-      description: "Show transformation or results",
+      id: "pov-style",
+      title: "POV Style",
+      description: "React to downloading the app",
+      thumbnail: "🤩",
+      exampleVideo:
+        "https://www.tiktok.com/@debbie.oliveira/video/7347376162965818656",
+      explanation:
+        "Film yourself reacting with excitement, happiness or surprise when downloading and using the app for the first time. Show genuine emotion to help viewers connect with your experience.",
+    },
+    {
+      id: "wtf-reaction",
+      title: "WTF Reaction",
+      description: "React in disbelief to app features",
+      thumbnail: "🤯",
+      exampleVideo:
+        "https://www.tiktok.com/@getpandaextract/video/7538443763883052306",
+      explanation:
+        "Film your genuine shocked reaction as you discover mind-blowing features, showing how the app is literally changing your life in unbelievable ways.",
+    },
+    {
+      id: "funny-moment",
+      title: "Funny Moment",
+      description: "Share a hilarious app-related moment",
+      thumbnail: "😂",
+      exampleVideo:
+        "https://www.tiktok.com/@bia.chats/video/7519347419939605774",
+      explanation:
+        "Create a funny, relatable moment showing an amusing or ridiculous situation that happens while using the app's features. Use humor to make your content entertaining and shareable.",
+    },
+    {
+      id: "active-lifestyle",
+      title: "Active Lifestyle",
+      description: "Show the app in action during activities",
+      thumbnail: "🏃‍♂️",
+      exampleVideo:
+        "https://www.tiktok.com/@motivationapp/video/7519894053505207607",
+      explanation:
+        "Film yourself using the app while doing physical activities like running, walking, or working out. Ideally, the app is somehow related to the activity.",
+    },
+    {
+      id: "x-is-hard",
+      title: "X is So Hard",
+      description: "Complain about a problem your app solves",
+      thumbnail: "😫",
+      exampleVideo:
+        "https://www.tiktok.com/@try.cal.ai/video/7453678697472691502",
+      explanation:
+        "Start by expressing frustration about how difficult a specific task is (that your app solves), then transition to showing how your app makes it effortless.",
+    },
+    {
+      id: "i-wish",
+      title: "I Wish...",
+      description: "Express a desire your app fulfills",
       thumbnail: "✨",
-      exampleVideo: "https://www.tiktok.com/@example/video/123456790",
+      exampleVideo: "https://www.tiktok.com/@tripbff/video/7254301929277377838",
       explanation:
-        "Demonstrate the transformation or improvement your product provides. Start with the 'before' state and reveal the amazing 'after' results.",
+        "Start by saying 'I wish...' followed by a key feature or benefit of your app. Then transition to showing how your app makes that wish come true with a product demo.",
     },
     {
-      id: "tutorial-style",
-      title: "Tutorial Style",
-      description: "Teach while demonstrating",
-      thumbnail: "📚",
-      exampleVideo: "https://www.tiktok.com/@example/video/123456791",
+      id: "faceless-pov",
+      title: "Faceless POV",
+      description: "Film a problem-solution scenario without showing your face",
+      thumbnail: "📱",
+      exampleVideo:
+        "https://www.tiktok.com/@studywithlisaaa/video/7471709294740704567",
       explanation:
-        "Position yourself as an expert by teaching something valuable while naturally incorporating your product demonstration.",
+        "Film a relatable scenario from your POV without showing your face - like struggling with a task at your desk or observing a common problem in public. Then transition to showing how your app provides the perfect solution.",
     },
     {
-      id: "trending-challenge",
-      title: "Trending Challenge",
-      description: "Join viral challenges with your product",
-      thumbnail: "🔥",
-      exampleVideo: "https://www.tiktok.com/@example/video/123456792",
+      id: "suggest-template",
+      title: "Got More Ideas?",
+      description: "Suggest a new template style",
+      thumbnail: "💡",
+      exampleVideo: "",
       explanation:
-        "Participate in trending challenges or create your own, incorporating your product in a creative and engaging way.",
+        "Have you seen a viral hook style that works great? Let us know and we'll consider adding it to our template library!",
     },
   ];
 
@@ -167,6 +236,42 @@ export default function CreatorMakeVideo({
   const isLoadingHookVideos = hookVideosData === undefined;
   const isLoadingProductDemoVideos = productDemoVideosData === undefined;
   const brandProductDemos: ProductDemo[] = brandProductDemosData || [];
+
+  // Function to prefetch video
+  const prefetchVideo = async (url: string) => {
+    if (!url || prefetchedVideos[url] || loadingVideos[url]) return;
+
+    setLoadingVideos((prev) => ({ ...prev, [url]: true }));
+
+    try {
+      const prefetchResult = prefetch(url);
+
+      setPrefetchedVideos((prev) => ({
+        ...prev,
+        [url]: prefetchResult,
+      }));
+
+      // Wait for the video to be fully loaded
+      await prefetchResult.waitUntilDone();
+
+      console.log(`Video prefetched successfully: ${url}`);
+    } catch (error) {
+      console.error(`Error prefetching video ${url}:`, error);
+    } finally {
+      setLoadingVideos((prev) => ({ ...prev, [url]: false }));
+    }
+  };
+
+  // Function to cleanup prefetched video
+  const cleanupPrefetchedVideo = (url: string) => {
+    if (prefetchedVideos[url]) {
+      prefetchedVideos[url].free();
+      setPrefetchedVideos((prev) => {
+        const { [url]: removed, ...rest } = prev;
+        return rest;
+      });
+    }
+  };
 
   // Function to get video duration from URL
   const getVideoDuration = (videoUrl: string): Promise<number> => {
@@ -206,11 +311,7 @@ export default function CreatorMakeVideo({
     try {
       console.log("Fetching video with ngrok headers:", videoUrl);
 
-      const response = await fetch(videoUrl, {
-        headers: {
-          "ngrok-skip-browser-warning": "true",
-        },
-      });
+      const response = await fetch(videoUrl);
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -257,6 +358,57 @@ export default function CreatorMakeVideo({
       setVideoDurations((prev) => ({ ...prev, productDemo: undefined }));
     }
   }, [selectedProductDemoVideo?.url, selectedBrandProductDemo?.url]);
+
+  // Effect to prefetch hook videos when they become available
+  useEffect(() => {
+    hookVideos.forEach((video) => {
+      if (video.url) {
+        prefetchVideo(video.url);
+      }
+    });
+  }, [hookVideos]);
+
+  // Effect to prefetch product demo videos when they become available
+  useEffect(() => {
+    productDemoVideos.forEach((video) => {
+      if (video.url) {
+        prefetchVideo(video.url);
+      }
+    });
+  }, [productDemoVideos]);
+
+  // Effect to prefetch brand product demos when they become available
+  useEffect(() => {
+    brandProductDemos.forEach((demo) => {
+      if (demo.url) {
+        prefetchVideo(demo.url);
+      }
+    });
+  }, [brandProductDemos]);
+
+  // Effect to prefetch selected videos immediately
+  useEffect(() => {
+    if (selectedHookVideo?.url) {
+      prefetchVideo(selectedHookVideo.url);
+    }
+  }, [selectedHookVideo?.url]);
+
+  useEffect(() => {
+    const productDemoUrl =
+      selectedProductDemoVideo?.url || selectedBrandProductDemo?.url;
+    if (productDemoUrl) {
+      prefetchVideo(productDemoUrl);
+    }
+  }, [selectedProductDemoVideo?.url, selectedBrandProductDemo?.url]);
+
+  // Cleanup prefetched videos on unmount
+  useEffect(() => {
+    return () => {
+      Object.keys(prefetchedVideos).forEach((url) => {
+        cleanupPrefetchedVideo(url);
+      });
+    };
+  }, []);
 
   const handleDeleteVideo = async (
     videoId: string,
@@ -377,6 +529,74 @@ export default function CreatorMakeVideo({
     fileInput.click();
   };
 
+  const handleTemplateClick = (template: Template) => {
+    if (template.id === "suggest-template") {
+      setShowSuggestionDialog(true);
+    } else {
+      setSelectedTemplate(template);
+    }
+  };
+
+  const handleSubmitSuggestion = async () => {
+    if (!suggestionUrl.trim()) {
+      toast({
+        title: "Missing URL",
+        description: "Please provide a TikTok or Instagram link.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmittingSuggestion(true);
+
+    try {
+      const webhookData = {
+        text: "New Template Suggestion",
+        blocks: [
+          {
+            type: "section",
+            text: {
+              type: "mrkdwn",
+              text: `*New Template Suggestion from CreatorMakeVideo*\n\n*Video URL:* ${suggestionUrl}\n\n*Reason/Additional Info:* ${suggestionReason || "No additional info provided"}`,
+            },
+          },
+        ],
+      };
+
+      const response = await fetch(
+        "https://hooks.slack.com/services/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",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(webhookData),
+        },
+      );
+
+      if (response.ok) {
+        toast({
+          title: "Suggestion Submitted!",
+          description: "Thank you for your suggestion. We'll review it soon!",
+        });
+        setShowSuggestionDialog(false);
+        setSuggestionUrl("");
+        setSuggestionReason("");
+      } else {
+        throw new Error("Failed to submit suggestion");
+      }
+    } catch (error) {
+      console.error("Error submitting suggestion:", error);
+      toast({
+        title: "Submission Failed",
+        description: "Failed to submit your suggestion. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingSuggestion(false);
+    }
+  };
+
   const handleCreateVideo = async () => {
     if (!selectedHookVideo) {
       toast({
@@ -469,7 +689,7 @@ export default function CreatorMakeVideo({
             </p>
             <div className="bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-800 rounded-lg p-4 mt-4">
               <p className="text-orange-800 dark:text-orange-200 text-sm font-medium">
-                ⚠️ Please don't leave this screen while your video is being
+                ⚠️ Please don't close this tab while your video is being
                 generated
               </p>
             </div>
@@ -488,13 +708,13 @@ export default function CreatorMakeVideo({
   // Full-screen generated video display
   if (generatedVideoUrl && videoBlobUrl) {
     return (
-      <div className="flex h-screen w-full bg-secondary dark:bg-black items-center justify-center">
-        <div className="text-center space-y-6 max-w-2xl mx-auto px-6">
-          <div className="space-y-3">
-            <h2 className="text-2xl font-bold text-primary">
+      <div className="flex min-h-screen w-full bg-secondary dark:bg-black items-center justify-center p-4">
+        <div className="text-center space-y-4 sm:space-y-6 max-w-2xl mx-auto w-full">
+          <div className="space-y-2 sm:space-y-3">
+            <h2 className="text-xl sm:text-2xl font-bold text-primary">
               Your Video is Ready! 🎉
             </h2>
-            <p className="text-primary/70">
+            <p className="text-primary/70 text-sm sm:text-base">
               Preview your generated video below
             </p>
           </div>
@@ -505,8 +725,10 @@ export default function CreatorMakeVideo({
               controls
               autoPlay
               style={{
-                width: 400,
-                height: 710,
+                maxWidth: "min(400px, 90vw)",
+                maxHeight: "75vh",
+                width: "auto",
+                height: "auto",
                 borderRadius: "16px",
                 objectFit: "cover",
               }}
@@ -534,7 +756,7 @@ export default function CreatorMakeVideo({
               </p>
             )}
 
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 pb-4 w-full sm:w-auto">
               <Button
                 onClick={async () => {
                   try {
@@ -556,7 +778,7 @@ export default function CreatorMakeVideo({
                     });
                   }
                 }}
-                className="bg-orange-500 hover:bg-orange-600 text-white"
+                className="bg-orange-500 hover:bg-orange-600 text-white w-full sm:w-auto"
               >
                 Download Video
               </Button>
@@ -571,11 +793,16 @@ export default function CreatorMakeVideo({
                   setVideoBlobUrl(null);
                 }}
                 variant="outline"
+                className="w-full sm:w-auto"
               >
                 Create Another Video
               </Button>
 
-              <Button onClick={handleBackToDashboard} variant="outline">
+              <Button
+                onClick={handleBackToDashboard}
+                variant="outline"
+                className="w-full sm:w-auto"
+              >
                 <ArrowLeft className="w-4 h-4 mr-1" />
                 Back to Dashboard
               </Button>
@@ -606,9 +833,6 @@ export default function CreatorMakeVideo({
               <h1 className="text-lg sm:text-xl font-bold text-primary">
                 Create Your Video
               </h1>
-              <p className="text-xs sm:text-sm text-primary/70">
-                {campaign?.name} • {app?.name}
-              </p>
             </div>
           </div>
           <Button
@@ -666,7 +890,7 @@ export default function CreatorMakeVideo({
                           ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
                           : "border-border hover:bg-muted"
                       }`}
-                      onClick={() => setSelectedTemplate(template)}
+                      onClick={() => handleTemplateClick(template)}
                     >
                       <div className="text-xl sm:text-2xl mb-1 sm:mb-2">
                         {template.thumbnail}
@@ -732,10 +956,17 @@ export default function CreatorMakeVideo({
                               </h4>
                               {video.url && (
                                 <p className="text-xs text-primary/60">
-                                  Ready to use
+                                  {loadingVideos[video.url]
+                                    ? "Loading..."
+                                    : prefetchedVideos[video.url]
+                                      ? "Ready to use"
+                                      : "Ready to use"}
                                 </p>
                               )}
                             </div>
+                            {video.url && loadingVideos[video.url] && (
+                              <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
+                            )}
                           </div>
                           <Button
                             variant="ghost"
@@ -877,7 +1108,19 @@ export default function CreatorMakeVideo({
                             <h4 className="font-medium text-xs">
                               {demo.title}
                             </h4>
+                            {demo.url && (
+                              <p className="text-xs text-primary/60">
+                                {loadingVideos[demo.url]
+                                  ? "Loading..."
+                                  : prefetchedVideos[demo.url]
+                                    ? "Ready to use"
+                                    : "Ready to use"}
+                              </p>
+                            )}
                           </div>
+                          {demo.url && loadingVideos[demo.url] && (
+                            <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
+                          )}
                         </div>
                       ))}
                     </div>
@@ -921,7 +1164,19 @@ export default function CreatorMakeVideo({
                               <h4 className="font-medium text-xs">
                                 Demo {demo._id.slice(-6)}
                               </h4>
+                              {demo.url && (
+                                <p className="text-xs text-primary/60">
+                                  {loadingVideos[demo.url]
+                                    ? "Loading..."
+                                    : prefetchedVideos[demo.url]
+                                      ? "Ready to use"
+                                      : "Ready to use"}
+                                </p>
+                              )}
                             </div>
+                            {demo.url && loadingVideos[demo.url] && (
+                              <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
+                            )}
                           </div>
                           <Button
                             variant="ghost"
@@ -1134,6 +1389,77 @@ export default function CreatorMakeVideo({
           )}
         </div>
       </div>
+
+      {/* Template Suggestion Dialog */}
+      <Dialog
+        open={showSuggestionDialog}
+        onOpenChange={setShowSuggestionDialog}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="text-xl">💡</span>
+              Suggest a Template
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="suggestion-url" className="text-sm font-medium">
+                TikTok/Instagram Example Video URL
+              </Label>
+              <Input
+                id="suggestion-url"
+                placeholder="https://www.tiktok.com/@username/video/..."
+                value={suggestionUrl}
+                onChange={(e) => setSuggestionUrl(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+            <div>
+              <Label
+                htmlFor="suggestion-reason"
+                className="text-sm font-medium"
+              >
+                Why should we add this? (Optional)
+              </Label>
+              <Textarea
+                id="suggestion-reason"
+                placeholder="Tell us what makes this hook style effective or why it would be valuable to add..."
+                value={suggestionReason}
+                onChange={(e) => setSuggestionReason(e.target.value)}
+                className="mt-1 min-h-20 resize-none"
+              />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowSuggestionDialog(false);
+                  setSuggestionUrl("");
+                  setSuggestionReason("");
+                }}
+                disabled={isSubmittingSuggestion}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSubmitSuggestion}
+                disabled={isSubmittingSuggestion}
+                className="bg-orange-500 hover:bg-orange-600 text-white"
+              >
+                {isSubmittingSuggestion ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    Submitting...
+                  </>
+                ) : (
+                  "Submit Suggestion"
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

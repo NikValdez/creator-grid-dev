@@ -154,6 +154,9 @@ export const deleteCreatorVideo = mutation({
     // Delete the uploaded video record
     await ctx.db.delete(args.videoId);
 
+    // delete it from storage
+    await ctx.storage.delete(uploadedVideo.videoStorageId);
+
     return { success: true };
   },
 });
@@ -209,12 +212,12 @@ export const renderVideo = action({
   handler: async (_ctx, args) => {
     try {
       const response = await fetch(
-        "https://69b884c4da78.ngrok-free.app/render",
+        "https://remotion-backend-tut2.onrender.com/render",
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "true",
+            // "ngrok-skip-browser-warning": "true",
           },
           body: JSON.stringify({
             inputProps: args.inputProps,

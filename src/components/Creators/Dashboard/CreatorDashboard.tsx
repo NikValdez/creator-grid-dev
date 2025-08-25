@@ -10,7 +10,7 @@ import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 
 import { Button } from "@/components/ui/button";
 import { ContestDialog } from "./ContestDialog";
-// import CreatorGetStarted from "./CreatorGetStarted";
+import CreatorLandingScreen from "./CreatorLandingScreen";
 import CreatorMakeVideo from "./CreatorMakeVideo";
 import { Id } from "@cvx/_generated/dataModel";
 import { NewPostDialog } from "./NewPostDialog";
@@ -67,85 +67,80 @@ export default function CreatorDashboard({
   // Handler for AI content creation - navigate to dashboard with create parameter
   const handleAIContentCreation = () => {
     navigate({
-      to: "/dashboard",
-      search: (prev: Record<string, unknown>) => ({
-        ...prev,
-        create: true,
-      }),
+      to: "/dashboard?create=true",
     });
   };
 
-  // Show CreatorGetStarted component when no videos are posted OR when showCreate is true
+  // Show CreatorLandingScreen when no videos are posted, or CreatorMakeVideo when showCreate is true
   if (dashboardData?.videos.length === 0 || showCreate) {
-    return (
-      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
-        <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col">
-          {/* Action Buttons in Top Right - positioned as before */}
-          <div className="flex justify-end items-center gap-2 relative bottom-36">
-            {selectedContract?.campaign._id ===
-              "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" && (
+    // If showCreate is true, show the video creation component
+    if (showCreate) {
+      return (
+        <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+          <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col">
+            {/* Action Buttons in Top Right - positioned as before */}
+            <div className="flex justify-end items-center gap-2 relative bottom-36">
+              {selectedContract?.campaign._id ===
+                "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" && (
+                <Button
+                  variant="link"
+                  onClick={() =>
+                    window.open(
+                      "https://calendly.com/melina-at-ali-abdaal/voicepal-creator-office-hours?month=2025-07&date=2025-07-17",
+                      "_blank",
+                    )
+                  }
+                  disabled={!selectedContract?._id}
+                  className="flex items-center gap-2"
+                >
+                  Book Office Hours with Ali's Head of Socials ✨
+                </Button>
+              )}
               <Button
-                variant="link"
+                variant="secondary"
                 onClick={() =>
-                  window.open(
-                    "https://calendly.com/melina-at-ali-abdaal/voicepal-creator-office-hours?month=2025-07&date=2025-07-17",
-                    "_blank",
-                  )
+                  navigate({
+                    to: "/partnerships/$partnershipId",
+                    params: { partnershipId: selectedContract?._id },
+                  })
                 }
                 disabled={!selectedContract?._id}
                 className="flex items-center gap-2"
               >
-                Book Office Hours with Ali's Head of Socials ✨
+                View Partnership
               </Button>
-            )}
-            <Button
-              variant="secondary"
-              onClick={() =>
-                navigate({
-                  to: "/partnerships/$partnershipId",
-                  params: { partnershipId: selectedContract?._id },
-                })
-              }
-              disabled={!selectedContract?._id}
-              className="flex items-center gap-2"
-            >
-              View Partnership
-            </Button>
-            <NewPostDialog
-              campaign={selectedContract?.campaign}
-              contract={selectedContract}
-              refetchDashboardData={refetchDashboardData}
-              user={user}
-            />
+              <NewPostDialog
+                campaign={selectedContract?.campaign}
+                contract={selectedContract}
+                refetchDashboardData={refetchDashboardData}
+                user={user}
+              />
+            </div>
+
+            {/* CreatorMakeVideo Component */}
+            <CreatorMakeVideo app={selectedContract?.app} user={user} />
           </div>
-
-          {/* CreatorMakeVideo Component */}
-          <CreatorMakeVideo
-            campaign={selectedContract?.campaign}
-            app={selectedContract?.app}
-            user={user}
-          />
-
-          {/* CreatorGetStarted Component - Commented out for now */}
-          {/* <CreatorGetStarted
-            campaign={selectedContract?.campaign}
-            app={selectedContract?.app}
-            selectedContract={selectedContract}
-            dashboardData={dashboardData}
-            showCreate={showCreate}
-            user={user}
-            refetchDashboardData={refetchDashboardData}
-          /> */}
         </div>
-      </div>
+      );
+    }
+
+    // If no videos and not showCreate, show the landing screen
+    return (
+      <CreatorLandingScreen
+        campaign={selectedContract?.campaign}
+        app={selectedContract?.app}
+        contract={selectedContract}
+        user={user}
+        refetchDashboardData={refetchDashboardData}
+      />
     );
   }
 
   return (
-    <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+    <div className="flex h-full w-full bg-secondary px-6 pt-8 dark:bg-black">
       <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
         {/* Stats Section */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4 relative bottom-12">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4 relative bottom-6">
           {/* Custom Total Earnings Card */}
           <div className="rounded-lg border border-border bg-card p-6">
             <div className="flex items-center justify-between mb-4">
