@@ -673,7 +673,7 @@ export function Navigation({ user }: { user: User }) {
                       `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
                     )}
                   >
-                    Get Inspired
+					Content Ideas
                   </Link>
                 </div>
               )}
