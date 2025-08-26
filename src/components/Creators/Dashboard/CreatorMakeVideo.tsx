@@ -5,7 +5,6 @@ import {
   ChevronUp,
   Loader2,
   Play,
-  Sparkles,
   Trash2,
   Upload,
   Video,
@@ -19,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -109,6 +108,27 @@ export default function CreatorMakeVideo({
   const [loadingVideos, setLoadingVideos] = useState<{
     [url: string]: boolean;
   }>({});
+  const [showHookSuggestions, setShowHookSuggestions] = useState(false);
+  const templateExampleRef = useRef<HTMLDivElement>(null);
+
+  // Hook suggestions data
+  const hookSuggestions = [
+    "app of the summer >>>>",
+    "omg why am i just finding out about this app",
+    "this app is literally changing my life",
+    "no bc why is this actually so good",
+    "POV: you find the perfect app",
+    "i'm obsessed with this app rn",
+    "this app hits different",
+    "why didn't anyone tell me about this sooner",
+    "okay but this app is actually insane",
+    "screaming crying throwing up over this app",
+    "this is the app we've all been waiting for",
+    "not me being addicted to this app already",
+    "the way this app just solved all my problems",
+    "telling you about this app before it blows up",
+    "this app is about to be everywhere",
+  ];
 
   // Template data
   const templates: Template[] = [
@@ -128,7 +148,7 @@ export default function CreatorMakeVideo({
       description: "Sing along to trending songs",
       thumbnail: "🎵",
       exampleVideo:
-        "https://www.tiktok.com/@kaias_lensss/video/7385309375528783146",
+        "https://www.tiktok.com/@kaias_lensss/video/7376760023868902702",
       explanation:
         "Use popular songs and sing along while showcasing your product. This leverages trending audio to increase reach and engagement.",
     },
@@ -234,7 +254,6 @@ export default function CreatorMakeVideo({
   const hookVideos: UploadedVideo[] = hookVideosData || [];
   const productDemoVideos: UploadedVideo[] = productDemoVideosData || [];
   const isLoadingHookVideos = hookVideosData === undefined;
-  const isLoadingProductDemoVideos = productDemoVideosData === undefined;
   const brandProductDemos: ProductDemo[] = brandProductDemosData || [];
 
   // Function to prefetch video
@@ -271,6 +290,12 @@ export default function CreatorMakeVideo({
         return rest;
       });
     }
+  };
+
+  // Function to get random hook suggestions
+  const getRandomSuggestions = (count = 6) => {
+    const shuffled = [...hookSuggestions].sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, count);
   };
 
   // Function to get video duration from URL
@@ -534,6 +559,13 @@ export default function CreatorMakeVideo({
       setShowSuggestionDialog(true);
     } else {
       setSelectedTemplate(template);
+      // Scroll to template example section after a short delay to allow DOM update
+      setTimeout(() => {
+        templateExampleRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 100);
     }
   };
 
@@ -858,354 +890,107 @@ export default function CreatorMakeVideo({
           </Button>
         </div>
 
-        {/* Main Content - Dynamic Panel Layout */}
-        <div
-          className={`grid gap-4 lg:gap-6 flex-1 lg:overflow-hidden ${
-            selectedTemplate
-              ? "grid-cols-1 lg:grid-cols-3"
-              : "grid-cols-1 lg:grid-cols-2"
-          }`}
-        >
+        {/* Main Content - 2 Column Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 flex-1 lg:overflow-hidden">
           {/* Left Panel - Inputs */}
           <div className="space-y-4 overflow-y-auto scrollbar-hide lg:max-h-full">
-            {/* Template Selection */}
+            {/* Step 1: Template Selection */}
             <Card className="p-4">
               <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-orange-500" />
-                  <Label className="text-base font-semibold">
-                    Choose a Template
-                  </Label>
-                </div>
-                <p className="text-xs text-primary/60">
-                  Get inspired by proven hook styles that work
-                </p>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                  {templates.map((template) => (
-                    <div
-                      key={template.id}
-                      className={`flex flex-col items-center p-2 sm:p-3 border rounded-lg cursor-pointer transition-all hover:scale-105 ${
-                        selectedTemplate?.id === template.id
-                          ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
-                          : "border-border hover:bg-muted"
-                      }`}
-                      onClick={() => handleTemplateClick(template)}
-                    >
-                      <div className="text-xl sm:text-2xl mb-1 sm:mb-2">
-                        {template.thumbnail}
-                      </div>
-                      <h4 className="font-medium text-xs text-center leading-tight">
-                        {template.title}
-                      </h4>
-                      <p className="text-xs text-primary/60 text-center mt-1 hidden sm:block">
-                        {template.description}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                {selectedTemplate && (
-                  <div className="flex items-center gap-2 p-2 bg-orange-50 dark:bg-orange-950/20 rounded-lg">
-                    <div className="text-lg">{selectedTemplate.thumbnail}</div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-orange-800 dark:text-orange-200">
-                        {selectedTemplate.title} selected
-                      </p>
-                      <p className="text-xs text-orange-600 dark:text-orange-300">
-                        Check the example panel for inspiration →
-                      </p>
-                    </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-orange-500 text-white rounded-full flex items-center justify-center text-sm font-bold">
+                    1
                   </div>
-                )}
-              </div>
-            </Card>
-
-            {/* 1. Hook Video Selection */}
-            <Card className="p-4">
-              <div className="space-y-3">
-                <Label className="text-base font-semibold">Hook Video</Label>
-
-                {isLoadingHookVideos ? (
-                  <div className="text-center py-4">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary/60" />
-                    <p className="text-primary/60 text-sm">Loading videos...</p>
-                  </div>
-                ) : hookVideos.length > 0 ? (
-                  <div className="space-y-2">
-                    <div className="grid gap-2 max-h-32 overflow-y-auto">
-                      {hookVideos.map((video) => (
-                        <div
-                          key={video._id}
-                          className={`flex items-center gap-2 p-2 border rounded-lg transition-colors relative group ${
-                            selectedHookVideo?._id === video._id
-                              ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
-                              : "border-border hover:bg-muted"
-                          }`}
-                        >
-                          <div
-                            className="flex items-center gap-2 flex-1 cursor-pointer"
-                            onClick={() => setSelectedHookVideo(video)}
-                          >
-                            <div className="w-8 h-8 bg-muted rounded flex items-center justify-center">
-                              <Video className="w-4 h-4 text-primary/60" />
-                            </div>
-                            <div className="flex-1">
-                              <h4 className="font-medium text-xs">
-                                Hook {video._id.slice(-6)}
-                              </h4>
-                              {video.url && (
-                                <p className="text-xs text-primary/60">
-                                  {loadingVideos[video.url]
-                                    ? "Loading..."
-                                    : prefetchedVideos[video.url]
-                                      ? "Ready to use"
-                                      : "Ready to use"}
-                                </p>
-                              )}
-                            </div>
-                            {video.url && loadingVideos[video.url] && (
-                              <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
-                            )}
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950/20"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteVideo(video._id, "hook");
-                            }}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-center py-4">
-                    <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mx-auto mb-2">
-                      <Upload className="w-6 h-6 text-primary/60" />
-                    </div>
-                    <p className="text-primary/60 text-sm mb-2">
-                      No hook videos uploaded yet
+                  <div>
+                    <Label className="text-base font-semibold">
+                      Design your hook
+                    </Label>
+                    <p className="text-xs text-primary/60">
+                      Every great video starts with an eye-grabbing hook. Time
+                      to create yours ✨
                     </p>
                   </div>
-                )}
-
-                <Button
-                  onClick={() => handleVideoUpload("hook")}
-                  variant="outline"
-                  className="w-full flex items-center gap-2"
-                  disabled={isUploading}
-                >
-                  {isUploading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Uploading...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-4 h-4" />
-                      Upload Hook Video
-                    </>
-                  )}
-                </Button>
-              </div>
-            </Card>
-
-            {/* 2. Hook Text Input */}
-            <Card className="p-4">
-              <div className="space-y-3">
-                <Label htmlFor="hook-text" className="text-base font-semibold">
-                  Opening Hook
-                </Label>
-                <Textarea
-                  id="hook-text"
-                  placeholder="Write your opening hook that will grab attention..."
-                  value={hookText}
-                  onChange={(e) => setHookText(e.target.value)}
-                  className="min-h-20 resize-none text-sm"
-                />
-
-                {/* Text Position Controls */}
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">Text Position</Label>
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      variant={textPosition === "top" ? "default" : "outline"}
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => setTextPosition("top")}
-                    >
-                      <ChevronUp className="w-4 h-4 mr-1" />
-                      Top
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={
-                        textPosition === "center" ? "default" : "outline"
-                      }
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => setTextPosition("center")}
-                    >
-                      <AlignCenter className="w-4 h-4 mr-1" />
-                      Center
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={
-                        textPosition === "bottom" ? "default" : "outline"
-                      }
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => setTextPosition("bottom")}
-                    >
-                      <ChevronDown className="w-4 h-4 mr-1" />
-                      Bottom
-                    </Button>
-                  </div>
                 </div>
 
-                <p className="text-xs text-primary/60">
-                  This will appear as text overlay on your video
-                </p>
-              </div>
-            </Card>
-
-            {/* 3. Product Demo Selection */}
-            <Card className="p-4">
-              <div className="space-y-3">
-                <Label className="text-base font-semibold">Product Demo</Label>
-
-                {/* Brand Product Demos */}
-                {brandProductDemos.length > 0 && (
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-primary/80">
-                      Brand Demos
-                    </Label>
-                    <div className="grid gap-2 max-h-24 overflow-y-auto">
-                      {brandProductDemos.map((demo) => (
-                        <div
-                          key={demo._id}
-                          className={`flex items-center gap-2 p-2 border rounded-lg cursor-pointer transition-colors ${
-                            selectedBrandProductDemo?._id === demo._id
-                              ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
-                              : "border-border hover:bg-muted"
-                          }`}
-                          onClick={() => {
-                            setSelectedBrandProductDemo(demo);
-                            setSelectedProductDemoVideo(null);
-                          }}
-                        >
-                          <div className="w-8 h-8 bg-muted rounded flex items-center justify-center">
-                            <Play className="w-4 h-4 text-primary/60" />
-                          </div>
-                          <div className="flex-1">
-                            <h4 className="font-medium text-xs">
-                              {demo.title}
-                            </h4>
-                            {demo.url && (
-                              <p className="text-xs text-primary/60">
-                                {loadingVideos[demo.url]
-                                  ? "Loading..."
-                                  : prefetchedVideos[demo.url]
-                                    ? "Ready to use"
-                                    : "Ready to use"}
-                              </p>
-                            )}
-                          </div>
-                          {demo.url && loadingVideos[demo.url] && (
-                            <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* User Uploaded Product Demos */}
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-primary/80">
-                    Your Demos
+                <div className="bg-orange-100 dark:bg-orange-950/20 p-3 rounded-lg">
+                  <Label className="text-sm font-medium text-orange-800 dark:text-orange-200 mb-2 block">
+                    Upload your 5-second hook
                   </Label>
-                  {isLoadingProductDemoVideos ? (
-                    <div className="text-center py-2">
-                      <Loader2 className="w-4 h-4 animate-spin mx-auto mb-1 text-primary/60" />
-                      <p className="text-primary/60 text-xs">
-                        Loading demos...
+                  {/* Hook Video Upload Section */}
+                  {isLoadingHookVideos ? (
+                    <div className="text-center py-4">
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary/60" />
+                      <p className="text-primary/60 text-sm">
+                        Loading videos...
                       </p>
                     </div>
-                  ) : productDemoVideos.length > 0 ? (
-                    <div className="grid gap-2 max-h-24 overflow-y-auto">
-                      {productDemoVideos.map((demo) => (
-                        <div
-                          key={demo._id}
-                          className={`flex items-center gap-2 p-2 border rounded-lg transition-colors relative group ${
-                            selectedProductDemoVideo?._id === demo._id
-                              ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
-                              : "border-border hover:bg-muted"
-                          }`}
-                        >
+                  ) : hookVideos.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="grid gap-2 max-h-32 overflow-y-auto">
+                        {hookVideos.map((video) => (
                           <div
-                            className="flex items-center gap-2 flex-1 cursor-pointer"
-                            onClick={() => {
-                              setSelectedProductDemoVideo(demo);
-                              setSelectedBrandProductDemo(null);
-                            }}
+                            key={video._id}
+                            className={`flex items-center gap-2 p-2 border rounded-lg transition-colors relative group ${
+                              selectedHookVideo?._id === video._id
+                                ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
+                                : "border-border hover:bg-muted"
+                            }`}
                           >
-                            <div className="w-8 h-8 bg-muted rounded flex items-center justify-center">
-                              <Video className="w-4 h-4 text-primary/60" />
-                            </div>
-                            <div className="flex-1">
-                              <h4 className="font-medium text-xs">
-                                Demo {demo._id.slice(-6)}
-                              </h4>
-                              {demo.url && (
-                                <p className="text-xs text-primary/60">
-                                  {loadingVideos[demo.url]
-                                    ? "Loading..."
-                                    : prefetchedVideos[demo.url]
-                                      ? "Ready to use"
-                                      : "Ready to use"}
-                                </p>
+                            <div
+                              className="flex items-center gap-2 flex-1 cursor-pointer"
+                              onClick={() => setSelectedHookVideo(video)}
+                            >
+                              <div className="w-8 h-8 bg-muted rounded flex items-center justify-center">
+                                <Video className="w-4 h-4 text-primary/60" />
+                              </div>
+                              <div className="flex-1">
+                                <h4 className="font-medium text-xs">
+                                  Hook {video._id.slice(-6)}
+                                </h4>
+                                {video.url && (
+                                  <p className="text-xs text-primary/60">
+                                    {loadingVideos[video.url]
+                                      ? "Loading..."
+                                      : prefetchedVideos[video.url]
+                                        ? "Ready to use"
+                                        : "Ready to use"}
+                                  </p>
+                                )}
+                              </div>
+                              {video.url && loadingVideos[video.url] && (
+                                <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
                               )}
                             </div>
-                            {demo.url && loadingVideos[demo.url] && (
-                              <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
-                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950/20"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteVideo(video._id, "hook");
+                              }}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950/20"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteVideo(demo._id, "productdemo");
-                            }}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </Button>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   ) : (
-                    <div className="text-center py-2">
-                      <p className="text-primary/60 text-xs">
-                        No demos uploaded yet
+                    <div className="text-center py-4">
+                      <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mx-auto mb-2">
+                        <Upload className="w-6 h-6 text-primary/60" />
+                      </div>
+                      <p className="text-primary/60 text-sm mb-2">
+                        No hook videos uploaded yet
                       </p>
                     </div>
                   )}
 
                   <Button
-                    onClick={() => handleVideoUpload("productdemo")}
-                    variant="outline"
-                    className="w-full flex items-center gap-2"
+                    onClick={() => handleVideoUpload("hook")}
+                    className="w-full flex items-center gap-2 mt-2 bg-orange-500 hover:bg-orange-600 text-white"
                     disabled={isUploading}
-                    size="sm"
                   >
                     {isUploading ? (
                       <>
@@ -1215,10 +1000,325 @@ export default function CreatorMakeVideo({
                     ) : (
                       <>
                         <Upload className="w-4 h-4" />
-                        Upload Demo
+                        Upload your 5-second hook
                       </>
                     )}
                   </Button>
+                </div>
+
+                <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <Label className="text-sm font-medium">Hook text</Label>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-orange-500 hover:text-orange-600 text-xs h-auto p-1"
+                      onClick={() =>
+                        setShowHookSuggestions(!showHookSuggestions)
+                      }
+                    >
+                      ✨ Get ideas
+                    </Button>
+                  </div>
+
+                  {/* Hook Suggestions */}
+                  {showHookSuggestions && (
+                    <div className="mb-3 p-3 bg-orange-50 dark:bg-orange-950/20 rounded-lg border border-orange-200 dark:border-orange-800">
+                      <Label className="text-sm font-medium text-orange-800 dark:text-orange-200 mb-2 block">
+                        Try these hooks:
+                      </Label>
+                      <div className="grid gap-2">
+                        {getRandomSuggestions().map((suggestion, index) => (
+                          <button
+                            key={index}
+                            className="text-left p-2 text-sm bg-white dark:bg-orange-950/30 rounded border border-orange-200 dark:border-orange-700 hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors"
+                            onClick={() => {
+                              setHookText(suggestion);
+                              setShowHookSuggestions(false);
+                            }}
+                          >
+                            "{suggestion}"
+                          </button>
+                        ))}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full mt-2 text-orange-600 hover:text-orange-800 text-xs"
+                        onClick={() => setShowHookSuggestions(false)}
+                      >
+                        Close suggestions
+                      </Button>
+                    </div>
+                  )}
+
+                  <Textarea
+                    placeholder="Write down an eye-catching hook..."
+                    value={hookText}
+                    onChange={(e) => setHookText(e.target.value)}
+                    className="min-h-20 resize-none text-sm"
+                  />
+
+                  {/* Text Position Controls - Only show when user has typed something */}
+                  {hookText.trim() && (
+                    <div className="space-y-2 mt-3">
+                      <Label className="text-sm font-medium">
+                        Text Position
+                      </Label>
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          variant={
+                            textPosition === "top" ? "default" : "outline"
+                          }
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => setTextPosition("top")}
+                        >
+                          <ChevronUp className="w-4 h-4 mr-1" />
+                          Top
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={
+                            textPosition === "center" ? "default" : "outline"
+                          }
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => setTextPosition("center")}
+                        >
+                          <AlignCenter className="w-4 h-4 mr-1" />
+                          Center
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={
+                            textPosition === "bottom" ? "default" : "outline"
+                          }
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => setTextPosition("bottom")}
+                        >
+                          <ChevronDown className="w-4 h-4 mr-1" />
+                          Bottom
+                        </Button>
+                      </div>
+                      <p className="text-xs text-primary/60">
+                        This will appear as text overlay on your video
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">
+                    See examples for inspiration
+                  </Label>
+                  <div className="flex flex-wrap gap-2">
+                    {templates.map((template) => (
+                      <div
+                        key={template.id}
+                        className={`flex items-center p-2 border rounded-lg cursor-pointer transition-all hover:scale-[1.02] bg-white dark:bg-gray-800 min-w-0 flex-1 basis-[calc(50%-4px)] ${
+                          selectedTemplate?.id === template.id
+                            ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
+                            : "border-border hover:bg-muted"
+                        }`}
+                        onClick={() => handleTemplateClick(template)}
+                      >
+                        <div className="flex-1 flex flex-col min-w-0">
+                          <h4 className="font-medium text-xs mb-1 truncate">
+                            {template.title}
+                          </h4>
+                          <p className="text-xs text-primary/60 truncate">
+                            {template.description}
+                          </p>
+                        </div>
+                        <div className="w-8 h-8 bg-gray-100 dark:bg-gray-700 rounded flex items-center justify-center ml-2 flex-shrink-0">
+                          <span className="text-lg">{template.thumbnail}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Template Example Section - Appears below step 1 when template is selected */}
+            {selectedTemplate && (
+              <Card
+                ref={templateExampleRef}
+                className="p-4 bg-orange-50 dark:bg-orange-950/10 border-orange-200 dark:border-orange-800"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="text-xl">
+                        {selectedTemplate.thumbnail}
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold text-orange-800 dark:text-orange-200">
+                          {selectedTemplate.title}
+                        </h3>
+                        <p className="text-xs text-orange-600 dark:text-orange-300">
+                          {selectedTemplate.description}
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedTemplate(null)}
+                      className="h-8 w-8 p-0 text-orange-600 hover:text-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900"
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-sm font-medium text-orange-800 dark:text-orange-200">
+                        Example Video
+                      </Label>
+                      <div className="mt-2 max-w-[280px]">
+                        <VideoEmbed
+                          url={selectedTemplate.exampleVideo}
+                          platform="tiktok"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <Label className="text-sm font-medium text-orange-800 dark:text-orange-200">
+                          How It Works
+                        </Label>
+                        <div className="mt-2 p-3 bg-white dark:bg-orange-950/20 rounded-lg border border-orange-200 dark:border-orange-700">
+                          <p className="text-sm text-orange-700 dark:text-orange-300">
+                            {selectedTemplate.explanation}
+                          </p>
+                        </div>
+                      </div>
+
+                      <Button
+                        onClick={() => {
+                          const link = document.createElement("a");
+                          link.href = selectedTemplate.exampleVideo;
+                          link.target = "_blank";
+                          link.click();
+                        }}
+                        variant="outline"
+                        className="w-full border-orange-300 text-orange-700 hover:bg-orange-100 dark:border-orange-600 dark:text-orange-300 dark:hover:bg-orange-900"
+                        size="sm"
+                      >
+                        <Play className="w-4 h-4 mr-2" />
+                        Watch Full Example
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* Step 2: Pick or upload a Product Demo */}
+            <Card className="p-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-orange-500 text-white rounded-full flex items-center justify-center text-sm font-bold">
+                    2
+                  </div>
+                  <div>
+                    <Label className="text-base font-semibold">
+                      Pick or upload a Product Demo
+                    </Label>
+                  </div>
+                </div>
+
+                <div className="grid gap-3">
+                  {/* Brand Product Demos */}
+                  {brandProductDemos.map((demo) => (
+                    <div
+                      key={demo._id}
+                      className={`flex items-center p-3 border rounded-lg cursor-pointer transition-all hover:scale-[1.02] bg-white dark:bg-gray-800 ${
+                        selectedBrandProductDemo?._id === demo._id
+                          ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
+                          : "border-border hover:bg-muted"
+                      }`}
+                      onClick={() => {
+                        setSelectedBrandProductDemo(demo);
+                        setSelectedProductDemoVideo(null);
+                      }}
+                    >
+                      <div className="flex-1">
+                        <h4 className="font-medium text-sm">{demo.title}</h4>
+                      </div>
+                      <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center ml-3 flex-shrink-0">
+                        {demo.url && loadingVideos[demo.url] ? (
+                          <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
+                        ) : (
+                          <Play className="w-6 h-6 text-primary/60" />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* User Uploaded Product Demos */}
+                  {productDemoVideos.map((demo) => (
+                    <div
+                      key={demo._id}
+                      className={`flex items-center p-3 border rounded-lg cursor-pointer transition-all hover:scale-[1.02] bg-white dark:bg-gray-800 relative group ${
+                        selectedProductDemoVideo?._id === demo._id
+                          ? "border-orange-500 bg-orange-50 dark:bg-orange-950/20"
+                          : "border-border hover:bg-muted"
+                      }`}
+                      onClick={() => {
+                        setSelectedProductDemoVideo(demo);
+                        setSelectedBrandProductDemo(null);
+                      }}
+                    >
+                      <div className="flex-1">
+                        <h4 className="font-medium text-sm">
+                          Demo {demo._id.slice(-6)}
+                        </h4>
+                      </div>
+                      <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center ml-3 flex-shrink-0">
+                        {demo.url && loadingVideos[demo.url] ? (
+                          <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
+                        ) : (
+                          <Video className="w-6 h-6 text-primary/60" />
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute top-2 right-2 h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950/20"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteVideo(demo._id, "productdemo");
+                        }}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  ))}
+
+                  {/* Upload Your Own Card */}
+                  <div
+                    className="flex items-center p-3 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer transition-all hover:scale-[1.02] hover:bg-muted bg-white dark:bg-gray-800"
+                    onClick={() => handleVideoUpload("productdemo")}
+                  >
+                    <div className="flex-1">
+                      <h4 className="font-medium text-sm">
+                        {isUploading ? "Uploading..." : "Upload your own"}
+                      </h4>
+                    </div>
+                    <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center ml-3 flex-shrink-0">
+                      {isUploading ? (
+                        <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
+                      ) : (
+                        <Upload className="w-6 h-6 text-primary/60" />
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             </Card>
@@ -1228,11 +1328,22 @@ export default function CreatorMakeVideo({
           <div className="flex flex-col h-full">
             <Card className="p-4 h-full flex flex-col">
               <div className="space-y-3 flex-1">
-                <div className="h-[1px] w-full bg-border mt-4" />
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-8 h-8 bg-gray-300 text-gray-600 rounded-full flex items-center justify-center text-sm font-bold">
+                    3
+                  </div>
+                  <div>
+                    <Label className="text-base font-semibold text-gray-500">
+                      Video preview
+                    </Label>
+                  </div>
+                </div>
                 <div className="flex flex-col gap-4 items-center">
-                  <label className="text-sm font-medium text-primary/60">
-                    Video Preview
-                  </label>
+                  <div className="text-center space-y-2">
+                    <p className="text-sm text-gray-500 italic">
+                      Upload your hook and pick a demo to view and export
+                    </p>
+                  </div>
 
                   {selectedHookVideo?.url ||
                   selectedProductDemoVideo?.url ||
@@ -1287,106 +1398,6 @@ export default function CreatorMakeVideo({
               </div>
             </Card>
           </div>
-
-          {/* Third Panel - Template Example (conditionally rendered) */}
-          {selectedTemplate && (
-            <div className="flex flex-col h-full order-first lg:order-last">
-              <Card className="p-4 h-full flex flex-col">
-                <div className="space-y-3 flex-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="text-xl">
-                        {selectedTemplate.thumbnail}
-                      </div>
-                      <div>
-                        <h3 className="text-base font-semibold">
-                          {selectedTemplate.title}
-                        </h3>
-                        <p className="text-xs text-primary/60">
-                          {selectedTemplate.description}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setSelectedTemplate(null)}
-                      className="h-8 w-8 p-0"
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
-                  </div>
-
-                  <div className="h-[1px] w-full bg-border" />
-
-                  <div className="space-y-4 flex-1">
-                    <div>
-                      <Label className="text-sm font-medium">
-                        Example Video
-                      </Label>
-                      <div className="mt-2 max-w-[250px] mx-auto">
-                        <VideoEmbed
-                          url={selectedTemplate.exampleVideo}
-                          platform="tiktok"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <Label className="text-sm font-medium">
-                        How It Works
-                      </Label>
-                      <div className="mt-2 p-3 bg-muted rounded-lg">
-                        <p className="text-sm text-primary/80">
-                          {selectedTemplate.explanation}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium">
-                        Tips for Success
-                      </Label>
-                      <div className="space-y-1 text-xs text-primary/70">
-                        <div className="flex items-start gap-2">
-                          <div className="w-1 h-1 rounded-full bg-orange-500 mt-2 flex-shrink-0" />
-                          <p>
-                            Keep your hook under 3 seconds to maximize retention
-                          </p>
-                        </div>
-                        <div className="flex items-start gap-2">
-                          <div className="w-1 h-1 rounded-full bg-orange-500 mt-2 flex-shrink-0" />
-                          <p>
-                            Make sure your facial expression matches the
-                            template style
-                          </p>
-                        </div>
-                        <div className="flex items-start gap-2">
-                          <div className="w-1 h-1 rounded-full bg-orange-500 mt-2 flex-shrink-0" />
-                          <p>Practice the transition to your product demo</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <Button
-                      onClick={() => {
-                        const link = document.createElement("a");
-                        link.href = selectedTemplate.exampleVideo;
-                        link.target = "_blank";
-                        link.click();
-                      }}
-                      variant="outline"
-                      className="w-full"
-                      size="sm"
-                    >
-                      <Play className="w-4 h-4 mr-2" />
-                      Watch Full Example
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </div>
-          )}
         </div>
       </div>
 
