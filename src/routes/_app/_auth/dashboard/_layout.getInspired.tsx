@@ -16,8 +16,8 @@ export const Route = createFileRoute(
 )({
   component: GetInspired,
   beforeLoad: () => ({
-    title: "Get Inspired",
-    headerTitle: "Get Inspired",
+    title: "Content Ideas",
+    headerTitle: "Content Ideas",
     headerDescription: "Discover trending content and connect with creators",
   }),
 });

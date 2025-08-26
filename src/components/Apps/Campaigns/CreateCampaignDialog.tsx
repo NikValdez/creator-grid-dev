@@ -774,37 +774,6 @@ export default function CreateCampaignDialog({
     }
 
     try {
-      // Build additionalInfo array from the form fields
-      const additionalInfo = [];
-      if (
-        formData.problemsSolved &&
-        !isRichTextEmpty(formData.problemsSolved)
-      ) {
-        additionalInfo.push({
-          title: "What Problems Does Your Product Solve",
-          description: formData.problemsSolved,
-          type: "usps" as const,
-        });
-      }
-      // Add each testimonial as a separate entry
-      if (
-        formData.customerTestimonials &&
-        formData.customerTestimonials.length > 0
-      ) {
-        formData.customerTestimonials.forEach((testimonial) => {
-          if (
-            !isRichTextEmpty(testimonial.testimonial) &&
-            testimonial.customerName.trim()
-          ) {
-            additionalInfo.push({
-              title: testimonial.testimonial,
-              description: testimonial.customerName.trim(),
-              type: "testimonial" as const,
-            });
-          }
-        });
-      }
-
       const campaignData = {
         appId,
         name: formData.name.trim(),
@@ -835,10 +804,37 @@ export default function CreateCampaignDialog({
                 title: url.title,
               }))
             : undefined,
-        additionalInfo: additionalInfo.length > 0 ? additionalInfo : undefined,
       };
 
       await createCampaign(campaignData);
+
+      // Save additional info to the app (not the campaign)
+      const shouldUpdateAppInfo =
+        (formData.problemsSolved &&
+          !isRichTextEmpty(formData.problemsSolved)) ||
+        (formData.customerTestimonials &&
+          formData.customerTestimonials.length > 0 &&
+          formData.customerTestimonials.some(
+            (t) => !isRichTextEmpty(t.testimonial) && t.customerName.trim(),
+          ));
+
+      if (shouldUpdateAppInfo) {
+        await updateAppAdditionalInfo({
+          appId,
+          problemsSolved:
+            formData.problemsSolved && !isRichTextEmpty(formData.problemsSolved)
+              ? formData.problemsSolved
+              : undefined,
+          customerTestimonials:
+            formData.customerTestimonials &&
+            formData.customerTestimonials.length > 0
+              ? formData.customerTestimonials.filter(
+                  (t) =>
+                    !isRichTextEmpty(t.testimonial) && t.customerName.trim(),
+                )
+              : undefined,
+        });
+      }
 
       toast({
         title: "Campaign created!",

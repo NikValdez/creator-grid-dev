@@ -3,6 +3,8 @@
 * @see https://tailwindcss.com/docs/guides/vite
 * @see https://ui.shadcn.com
 */
+@import url("https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -72,7 +74,7 @@
 body {
   font-size: 14px;
   font-weight: 400;
-  font-family: system-ui, sans-serif;
+  font-family: "Nunito", system-ui, sans-serif;
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
