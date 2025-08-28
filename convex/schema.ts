@@ -691,6 +691,45 @@ const schema = defineSchema({
     .index("byUserId", ["userId"])
     .index("byAppId", ["appId"])
     .index("byUserAndApp", ["userId", "appId"]), // Composite index for user + app queries
+  // Campaign-level coupon configurations for automatic creator coupon generation
+  campaignCouponConfigs: defineTable({
+    campaignId: v.id("campaigns"),
+    appId: v.id("apps"),
+    // Main coupon configuration
+    isEnabled: v.boolean(), // Whether affiliate coupons are enabled for this campaign
+    discountType: v.union(v.literal("percentage"), v.literal("fixed")), // percentage or fixed amount
+    discountValue: v.number(), // percentage (1-100) or fixed amount in cents
+    currency: v.optional(v.string()), // Required for fixed amount discounts (USD, EUR, GBP)
+    maxRedemptions: v.optional(v.number()), // Optional limit on coupon usage per promotion code
+    productIds: v.optional(v.array(v.string())), // Optional array of product IDs to restrict to
+    // Affiliate commission configuration
+    affiliateCommissionPercentage: v.number(), // Percentage of discounted + tax amount to give to affiliate (1-100)
+    // Naming configuration for generated promotion codes
+    couponSuffix: v.optional(v.string()), // Optional suffix for generated promotion codes (e.g., "SAVE20")
+    // Main Stripe coupon details (NEW)
+    stripeCouponId: v.optional(v.string()), // Main coupon ID in Stripe (created once per campaign)
+  })
+    .index("byCampaign", ["campaignId"])
+    .index("byApp", ["appId"])
+    .index("byAppAndEnabled", ["appId", "isEnabled"]),
+
+  // Track automatically generated creator promotion codes (UPDATED)
+  creatorAffiliatePromotionCodes: defineTable({
+    campaignId: v.id("campaigns"),
+    creatorId: v.id("creators"),
+    appId: v.id("apps"),
+    stripeCouponId: v.string(), // Reference to the main Stripe coupon
+    stripePromotionCodeId: v.string(), // Stripe promotion code ID
+    promotionCode: v.string(), // The actual promotion code (for easy lookup)
+    isActive: v.boolean(), // Whether the promotion code is currently active
+    usageCount: v.optional(v.number()), // Track usage from Stripe webhooks
+    maxRedemptions: v.optional(v.number()), // Individual limit for this promotion code
+  })
+    .index("byCampaignAndCreator", ["campaignId", "creatorId"])
+    .index("byCreator", ["creatorId"])
+    .index("byApp", ["appId"])
+    .index("byPromotionCode", ["promotionCode"])
+    .index("byStripePromotionCodeId", ["stripePromotionCodeId"]),
 });
 
 export default schema;

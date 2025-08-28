@@ -74,6 +74,8 @@ export default function CreatorMakeVideo({
     useState<UploadedVideo | null>(null);
   const [selectedProductDemoVideo, setSelectedProductDemoVideo] =
     useState<UploadedVideo | null>(null);
+  console.log("selectedHookVideo", selectedHookVideo);
+  console.log("selectedProductDemoVideo", selectedProductDemoVideo);
   const [hookText, setHookText] = useState("");
   const [textPosition, setTextPosition] = useState<"top" | "center" | "bottom">(
     "bottom",
@@ -740,18 +742,10 @@ export default function CreatorMakeVideo({
   // Full-screen generated video display
   if (generatedVideoUrl && videoBlobUrl) {
     return (
-      <div className="flex min-h-screen w-full bg-secondary dark:bg-black items-center justify-center p-4">
-        <div className="text-center space-y-4 sm:space-y-6 max-w-2xl mx-auto w-full">
-          <div className="space-y-2 sm:space-y-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-primary">
-              Your Video is Ready! 🎉
-            </h2>
-            <p className="text-primary/70 text-sm sm:text-base">
-              Preview your generated video below
-            </p>
-          </div>
-
-          <div className="flex justify-center">
+      <div className="flex min-h-screen w-full bg-secondary dark:bg-black items-center justify-center p-4 lg:p-8">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 max-w-6xl mx-auto w-full items-center justify-center">
+          {/* Video Section */}
+          <div className="flex-shrink-0">
             <video
               src={videoBlobUrl}
               controls
@@ -778,67 +772,77 @@ export default function CreatorMakeVideo({
             />
           </div>
 
-          <div className="flex flex-col gap-3 items-center">
-            {generatedVideoInfo?.fileSize && (
-              <p className="text-sm text-primary/60">
-                Size:{" "}
-                {Math.round((generatedVideoInfo.fileSize / 1024 / 1024) * 100) /
-                  100}{" "}
-                MB
-              </p>
-            )}
+          {/* Content Card Section */}
+          <div className="flex-1 max-w-md lg:max-w-lg">
+            <Card className="p-6 lg:p-8 shadow-xl">
+              <div className="space-y-6">
+                {/* Header */}
+                <div className="space-y-3 text-center">
+                  <h2 className="text-2xl lg:text-3xl font-bold text-primary">
+                    Your Video is Ready! 🎉
+                  </h2>
+                  <p className="text-primary/70 text-base lg:text-lg">
+                    Preview your generated video and download it when you're
+                    happy with the result.
+                  </p>
+                </div>
 
-            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 pb-4 w-full sm:w-auto">
-              <Button
-                onClick={async () => {
-                  try {
-                    const a = document.createElement("a");
-                    a.href = generatedVideoUrl;
-                    a.download =
-                      generatedVideoInfo?.filename ||
-                      `generated-video-${Date.now()}.mp4`;
-                    a.target = "_blank";
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                  } catch (error) {
-                    console.error("Download error:", error);
-                    toast({
-                      title: "Download Error",
-                      description: `Could not download video: ${error instanceof Error ? error.message : "Unknown error"}`,
-                      variant: "destructive",
-                    });
-                  }
-                }}
-                className="bg-orange-500 hover:bg-orange-600 text-white w-full sm:w-auto"
-              >
-                Download Video
-              </Button>
+                {/* Action Buttons */}
+                <div className="space-y-3">
+                  <Button
+                    onClick={async () => {
+                      try {
+                        const a = document.createElement("a");
+                        a.href = generatedVideoUrl;
+                        a.download =
+                          generatedVideoInfo?.filename ||
+                          `generated-video-${Date.now()}.mp4`;
+                        a.target = "_blank";
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                      } catch (error) {
+                        console.error("Download error:", error);
+                        toast({
+                          title: "Download Error",
+                          description: `Could not download video: ${error instanceof Error ? error.message : "Unknown error"}`,
+                          variant: "destructive",
+                        });
+                      }
+                    }}
+                    className="w-full bg-orange-500 hover:bg-orange-600 text-white text-lg py-3"
+                  >
+                    Download Video
+                  </Button>
 
-              <Button
-                onClick={() => {
-                  if (videoBlobUrl) {
-                    URL.revokeObjectURL(videoBlobUrl);
-                  }
-                  setGeneratedVideoUrl(null);
-                  setGeneratedVideoInfo(null);
-                  setVideoBlobUrl(null);
-                }}
-                variant="outline"
-                className="w-full sm:w-auto"
-              >
-                Create Another Video
-              </Button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Button
+                      onClick={() => {
+                        if (videoBlobUrl) {
+                          URL.revokeObjectURL(videoBlobUrl);
+                        }
+                        setGeneratedVideoUrl(null);
+                        setGeneratedVideoInfo(null);
+                        setVideoBlobUrl(null);
+                      }}
+                      variant="outline"
+                      className="w-full"
+                    >
+                      Create Another Video
+                    </Button>
 
-              <Button
-                onClick={handleBackToDashboard}
-                variant="outline"
-                className="w-full sm:w-auto"
-              >
-                <ArrowLeft className="w-4 h-4 mr-1" />
-                Back to Dashboard
-              </Button>
-            </div>
+                    <Button
+                      onClick={handleBackToDashboard}
+                      variant="outline"
+                      className="w-full"
+                    >
+                      <ArrowLeft className="w-4 h-4 mr-1" />
+                      Back to Dashboard
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
           </div>
         </div>
       </div>
@@ -867,27 +871,35 @@ export default function CreatorMakeVideo({
               </h1>
             </div>
           </div>
-          <Button
-            onClick={handleCreateVideo}
-            disabled={
-              !selectedHookVideo || !hookText || isUploading || isRendering
-            }
-            className="bg-orange-500 hover:bg-orange-600 text-white w-full sm:w-auto"
-            size="sm"
-          >
-            {isRendering ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                <span className="hidden sm:inline">Generating Video...</span>
-                <span className="sm:hidden">Generating...</span>
-              </>
-            ) : (
-              <>
-                <span className="hidden sm:inline">Generate Video ✨</span>
-                <span className="sm:hidden">Generate ✨</span>
-              </>
+
+          {selectedHookVideo &&
+            (selectedProductDemoVideo || selectedBrandProductDemo) && (
+              <Button
+                onClick={handleCreateVideo}
+                disabled={
+                  !selectedHookVideo || !hookText || isUploading || isRendering
+                }
+                className="bg-orange-500 hover:bg-orange-600 text-white w-full sm:w-auto"
+                size="sm"
+              >
+                {isRendering ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    <span className="hidden sm:inline">
+                      Generating Video...
+                    </span>
+                    <span className="sm:hidden">Generating...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="hidden sm:inline">
+                      Generate & Download Video ✨
+                    </span>
+                    <span className="sm:hidden">Generate & Download ✨</span>
+                  </>
+                )}
+              </Button>
             )}
-          </Button>
         </div>
 
         {/* Main Content - 2 Column Layout */}

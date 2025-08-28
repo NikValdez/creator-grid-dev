@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import CreatorAffiliateCoupons from "./CreatorAffiliateCoupons";
 import { Doc } from "@cvx/_generated/dataModel";
 import { NewPostDialog } from "./NewPostDialog";
 import { Sparkles } from "lucide-react";
@@ -80,6 +81,13 @@ export default function CreatorLandingScreen({
               </span>
             </h2>
           </div>
+
+          {/* Affiliate Coupons Section */}
+          {user?.creator && (
+            <div className="w-full max-w-4xl mb-6 flex justify-center">
+              <CreatorAffiliateCoupons creatorId={user.creator._id} />
+            </div>
+          )}
 
           {/* Earnings Calculator */}
           {/* <Card className="p-6 max-w-md mb-8">

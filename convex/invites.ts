@@ -624,6 +624,17 @@ export const acceptOrRejectCreatorInvite = mutation({
             },
           );
         }
+
+        // Automatically create affiliate coupon if configured for this campaign
+        await ctx.scheduler.runAfter(
+          0,
+          internal.stripeApp.autoCreateCreatorCouponOnJoin,
+          {
+            campaignId: creatorInvite.campaignId,
+            creatorId: creator._id,
+            creatorName: userInfo.name ?? creatorInvite.inviteeEmail,
+          },
+        );
       }
     } else {
       await ctx.db.patch(args.inviteId, {

@@ -10,6 +10,7 @@ import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 
 import { Button } from "@/components/ui/button";
 import { ContestDialog } from "./ContestDialog";
+import CreatorAffiliateCoupons from "./CreatorAffiliateCoupons";
 import CreatorLandingScreen from "./CreatorLandingScreen";
 import CreatorMakeVideo from "./CreatorMakeVideo";
 import { Id } from "@cvx/_generated/dataModel";
@@ -71,9 +72,60 @@ export default function CreatorDashboard({
     });
   };
 
+  // Check if campaign has ended or contract is completed/terminated
+  const isPartnershipInactive =
+    dashboardData?.campaign?.status === "ended" ||
+    selectedContract?.status === "completed" ||
+    selectedContract?.status === "terminated";
+
   // Show CreatorLandingScreen when no videos are posted, or CreatorMakeVideo when showCreate is true
   if (dashboardData?.videos.length === 0 || showCreate) {
-    // If showCreate is true, show the video creation component
+    // If partnership is inactive, show the inactive message instead of creation tools
+    if (isPartnershipInactive) {
+      return (
+        <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+          <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center">
+            <div className="max-w-md text-center space-y-6">
+              <div className="space-y-2">
+                <h2 className="text-2xl font-bold text-primary">
+                  Partnership{" "}
+                  {selectedContract?.status === "completed"
+                    ? "Ended"
+                    : selectedContract?.status === "terminated"
+                      ? "Terminated"
+                      : "Ended"}
+                </h2>
+                <p className="text-primary/60">
+                  {selectedContract?.status === "completed"
+                    ? "This partnership has ended. You can view your historical performance or contact the app owner to renew."
+                    : selectedContract?.status === "terminated"
+                      ? "This partnership has been terminated. You can view your historical performance or contact the app owner to renew."
+                      : "This campaign has ended. Thank you for your participation."}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    navigate({
+                      to: "/partnerships/$partnershipId",
+                      params: { partnershipId: selectedContract?._id },
+                    })
+                  }
+                  disabled={!selectedContract?._id}
+                  className="flex items-center gap-2"
+                >
+                  View Partnership Details
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // If showCreate is true and partnership is active, show the video creation component
     if (showCreate) {
       return (
         <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
@@ -270,6 +322,13 @@ export default function CreatorDashboard({
           <TopPerformersCard videos={dashboardData?.videos ?? []} />
         </div>
 
+        {/* Affiliate Coupons Section */}
+        {user?.creator && (
+          <div className="absolute top-36 left-1/2 -translate-x-1/2">
+            <CreatorAffiliateCoupons creatorId={user.creator._id} />
+          </div>
+        )}
+
         {/* Table Section */}
         <div className="rounded-lg border border-border bg-card relative bottom-12">
           <div className="flex items-center justify-between p-6">
@@ -304,15 +363,16 @@ export default function CreatorDashboard({
               >
                 View Partnership
               </Button>
-              {selectedContract?.status === "active" && (
-                <Button
-                  onClick={handleAIContentCreation}
-                  disabled={!selectedContract?._id}
-                  className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white"
-                >
-                  Help me create ⭐
-                </Button>
-              )}
+              {selectedContract?.status === "active" &&
+                !isPartnershipInactive && (
+                  <Button
+                    onClick={handleAIContentCreation}
+                    disabled={!selectedContract?._id}
+                    className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white"
+                  >
+                    Help me create ⭐
+                  </Button>
+                )}
               <NewPostDialog
                 campaign={selectedContract?.campaign}
                 contract={selectedContract}

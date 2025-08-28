@@ -1328,6 +1328,17 @@ export const joinCampaignWithoutApplication = mutation({
       },
     );
 
+    // Automatically create affiliate coupon if configured for this campaign
+    await ctx.scheduler.runAfter(
+      0,
+      internal.stripeApp.autoCreateCreatorCouponOnJoin,
+      {
+        campaignId: args.campaignId,
+        creatorId: creator._id,
+        creatorName: creatorInfo.name as string,
+      },
+    );
+
     return newPartnershipId;
   },
 });
