@@ -18,10 +18,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Id } from "~/convex/_generated/dataModel";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import { api } from "~/convex/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useAction } from "convex/react";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface CreatorAffiliateCouponsProps {
@@ -70,6 +73,8 @@ interface CouponCardProps {
 
 function CouponCard({ coupon }: CouponCardProps) {
   const { toast } = useToast();
+  // Sales tax slider state (frontend only)
+  const [salesTaxRate, setSalesTaxRate] = useState(10);
   const getCouponWithUsage = useAction(api.stripeApp.getCouponWithUsagePublic);
   const getProductWithPrices = useAction(
     api.stripeApp.getProductWithPricesPublic,
@@ -173,41 +178,39 @@ function CouponCard({ coupon }: CouponCardProps) {
   return (
     <Card key={coupon._id} className="relative">
       <CardContent className="p-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col items-center text-center gap-3">
           <div className="flex items-center gap-2">
             <Gift className="h-4 w-4 text-blue-600" />
-            <div>
-              <p className="text-xs text-gray-500 mb-1">
-                {coupon.app?.name} Affiliate Code
-              </p>
-              <div className="flex items-center gap-2">
-                <code className="font-mono text-sm font-bold bg-blue-50 dark:bg-blue-950/20 px-2 py-1 rounded text-blue-700 dark:text-blue-300">
-                  {coupon.couponCode}
-                </code>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => copyToClipboard(coupon.couponCode)}
-                  className="h-6 w-6 p-0"
-                >
-                  <Copy className="h-3 w-3" />
-                </Button>
-                {(isLoadingLive || isLoadingEarnings) && (
-                  <div className="h-3 w-3 animate-spin rounded-full border border-gray-300 border-t-transparent" />
-                )}
+            <p className="text-xs text-gray-500">
+              {coupon.app?.name} Affiliate Code
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <code className="font-mono text-sm font-bold bg-blue-50 dark:bg-blue-950/20 px-2 py-1 rounded text-blue-700 dark:text-blue-300">
+              {coupon.couponCode}
+            </code>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => copyToClipboard(coupon.couponCode)}
+              className="h-6 w-6 p-0"
+            >
+              <Copy className="h-3 w-3" />
+            </Button>
+            {(isLoadingLive || isLoadingEarnings) && (
+              <div className="h-3 w-3 animate-spin rounded-full border border-gray-300 border-t-transparent" />
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <p className="text-xs text-green-600 font-medium">
+              {discountText} • {coupon.config?.affiliateCommissionPercentage}%
+              commission
+            </p>
+            {coupon.isPromotionCode && earningsData && (
+              <div className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-1 rounded">
+                Earned: ${totalEarnings.toFixed(2)}
               </div>
-              <div className="flex items-center gap-2 mt-1">
-                <p className="text-xs text-green-600 font-medium">
-                  {discountText} •{" "}
-                  {coupon.config?.affiliateCommissionPercentage}% commission
-                </p>
-                {coupon.isPromotionCode && earningsData && (
-                  <div className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-1 rounded">
-                    Earned: ${totalEarnings.toFixed(2)}
-                  </div>
-                )}
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -341,6 +344,33 @@ function CouponCard({ coupon }: CouponCardProps) {
                     </div>
                   </div>
 
+                  {/* Tax Rate Slider */}
+                  <div className="mb-4">
+                    <Label className="text-sm font-medium">
+                      Sales Tax Rate
+                    </Label>
+                    <div className="px-2 mt-2">
+                      <Slider
+                        value={[salesTaxRate]}
+                        onValueChange={(value) => setSalesTaxRate(value[0])}
+                        max={30}
+                        min={0}
+                        step={1}
+                        className="w-full"
+                      />
+                    </div>
+                    <div className="flex justify-between text-xs text-gray-500 mt-1">
+                      <span>0%</span>
+                      <span>30%</span>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      The final sales tax applied to purchases will depend on
+                      each customer's location (e.g. 0% for US customers, up to
+                      15% for UK customers). Use this slider to estimate how
+                      different tax rates might affect your commission.
+                    </p>
+                  </div>
+
                   <div className="space-y-2 text-sm">
                     <h4 className="font-medium">Earnings Breakdown:</h4>
                     {isLoadingLive ? (
@@ -374,16 +404,13 @@ function CouponCard({ coupon }: CouponCardProps) {
                                       (coupon.config?.discountValue || 0) / 100,
                                   );
 
-                            const priceWithMinTax = discountedPrice; // 0% tax
-                            const priceWithMaxTax = discountedPrice * 0.8; // 20% tax
+                            const priceWithTax =
+                              discountedPrice * (1 - salesTaxRate / 100); // Dynamic tax reduction
 
                             const commissionRate =
                               (coupon.config?.affiliateCommissionPercentage ||
                                 0) / 100;
-                            const minEarnings =
-                              priceWithMinTax * commissionRate;
-                            const maxEarnings =
-                              priceWithMaxTax * commissionRate;
+                            const earnings = priceWithTax * commissionRate;
 
                             return (
                               <div
@@ -402,16 +429,11 @@ function CouponCard({ coupon }: CouponCardProps) {
                                     {discountedPrice.toFixed(2)}
                                   </div>
                                   <div>
-                                    • With 0% sales tax: $
-                                    {priceWithMinTax.toFixed(2)}
-                                  </div>
-                                  <div>
-                                    • With 20% sales tax: $
-                                    {priceWithMaxTax.toFixed(2)}
+                                    • With {salesTaxRate}% sales tax: $
+                                    {priceWithTax.toFixed(2)}
                                   </div>
                                   <div className="font-medium text-green-600 border-t pt-1 mt-2">
-                                    • You earn: ${maxEarnings.toFixed(2)} - $
-                                    {minEarnings.toFixed(2)} (
+                                    • You earn: ${earnings.toFixed(2)} (
                                     {
                                       coupon.config
                                         ?.affiliateCommissionPercentage
@@ -444,8 +466,9 @@ function CouponCard({ coupon }: CouponCardProps) {
                       </div>
                     )}
                     <p className="text-xs text-gray-500">
-                      * Tax varies by location (0-20%). Commission calculated on
-                      final price including tax.
+                      * Tax rate set to {salesTaxRate}% for preview
+                      calculations. Commission calculated on final price
+                      including tax.
                     </p>
                   </div>
                 </div>

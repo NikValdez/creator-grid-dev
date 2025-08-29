@@ -27,6 +27,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Id } from "~/convex/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { api } from "~/convex/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
@@ -91,6 +92,8 @@ export default function AffiliatesSettings() {
     affiliateCommissionPercentage: 20,
     couponSuffix: "SAVE",
   });
+  // Sales tax slider state (frontend only)
+  const [salesTaxRate, setSalesTaxRate] = useState(10);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [isDeletingConfig, setIsDeletingConfig] = useState(false);
   const [editability, setEditability] = useState<{
@@ -755,18 +758,43 @@ export default function AffiliatesSettings() {
                           </p>
                         </div>
 
+                        {/* Sales Tax Rate Slider */}
+                        <div className="grid gap-2">
+                          <Label>Sales Tax Rate (%)</Label>
+                          <div className="px-2">
+                            <Slider
+                              value={[salesTaxRate]}
+                              onValueChange={(value) =>
+                                setSalesTaxRate(value[0])
+                              }
+                              max={30}
+                              min={0}
+                              step={1}
+                              className="w-full"
+                            />
+                          </div>
+                          <div className="flex justify-between text-xs text-gray-600">
+                            <span>0%</span>
+                            <span>30%</span>
+                          </div>
+                          <p className="text-xs text-gray-600">
+                            Adjust this to match your local tax rate for
+                            accurate commission previews
+                          </p>
+                        </div>
+
                         {/* Commission Preview */}
-                        <div className="bg-gray-50 border rounded-lg p-4">
+                        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                           <h4 className="text-sm font-medium mb-2">
                             Commission Preview
                           </h4>
                           <div className="space-y-3 text-sm">
                             {products.length > 0 ? (
                               <>
-                                <div className="text-gray-600 font-medium">
+                                <div className="text-gray-600 dark:text-gray-300 font-medium">
                                   Based on your products (estimated pricing):
                                 </div>
-                                <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded p-2">
+                                <div className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded p-2">
                                   💡 Prices shown are estimates for preview.
                                   Actual commission will be calculated using
                                   real Stripe pricing.
@@ -800,7 +828,8 @@ export default function AffiliatesSettings() {
                                         );
 
                                   // Calculate tax on DISCOUNTED price (correct calculation)
-                                  const priceWithTax = discountedPrice * 0.9; // 10% tax on discounted amount
+                                  const priceWithTax =
+                                    discountedPrice * (1 - salesTaxRate / 100); // Dynamic tax reduction on discounted amount
 
                                   // Calculate affiliate commission
                                   const affiliateCommission =
@@ -811,12 +840,12 @@ export default function AffiliatesSettings() {
                                   return (
                                     <div
                                       key={product.id}
-                                      className="border-l-2 border-blue-200 pl-3 space-y-1"
+                                      className="border-l-2 border-blue-200 dark:border-blue-600 pl-3 space-y-1"
                                     >
-                                      <div className="font-medium text-gray-700">
+                                      <div className="font-medium text-gray-700 dark:text-gray-200">
                                         {product.name}
                                       </div>
-                                      <div className="space-y-1 text-xs">
+                                      <div className="space-y-1 text-xs text-gray-600 dark:text-gray-400">
                                         <div>
                                           • Original price: $
                                           {basePrice.toFixed(2)}
@@ -831,8 +860,9 @@ export default function AffiliatesSettings() {
                                           {discountedPrice.toFixed(2)}
                                         </div>
                                         <div>
-                                          • With 10% sales tax on discounted
-                                          price: ${priceWithTax.toFixed(2)}
+                                          • With {salesTaxRate}% sales tax on
+                                          discounted price: $
+                                          {priceWithTax.toFixed(2)}
                                         </div>
                                         <div className="font-medium text-green-600">
                                           • Affiliate earns: $
@@ -848,7 +878,7 @@ export default function AffiliatesSettings() {
                                 })}
                                 {configForm.selectedProducts.length === 0 &&
                                   products.length > 3 && (
-                                    <div className="text-xs text-gray-500 italic">
+                                    <div className="text-xs text-gray-500 dark:text-gray-400 italic">
                                       Showing first 3 products. Select specific
                                       products above to see targeted
                                       calculations.
@@ -856,7 +886,7 @@ export default function AffiliatesSettings() {
                                   )}
                               </>
                             ) : (
-                              <div className="text-gray-500">
+                              <div className="text-gray-500 dark:text-gray-400">
                                 Load products to see commission calculations
                                 based on actual pricing
                               </div>

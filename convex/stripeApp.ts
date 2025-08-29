@@ -160,13 +160,7 @@ export const exchangeOAuthCode = action({
     appId: v.id("apps"),
   },
   handler: async (ctx, { code, appId }) => {
-    console.log("🔍 BACKEND: exchangeOAuthCode started", {
-      codeLength: code?.length,
-      appId,
-    });
-
     const userId = await getAuthUserId(ctx);
-    console.log("👤 BACKEND: User ID retrieved:", userId);
 
     if (!userId) {
       console.error("❌ BACKEND: No user ID - unauthorized");
@@ -178,11 +172,7 @@ export const exchangeOAuthCode = action({
       throw new ConvexError("Stripe secret key not configured");
     }
 
-    console.log("🔑 BACKEND: Stripe secret key configured");
-
     try {
-      console.log("🌐 BACKEND: Making request to Stripe OAuth token endpoint");
-
       // Exchange authorization code for tokens
       const response = await fetch("https://api.stripe.com/v1/oauth/token", {
         method: "POST",
@@ -195,8 +185,6 @@ export const exchangeOAuthCode = action({
           grant_type: "authorization_code",
         }),
       });
-
-      console.log("📡 BACKEND: Stripe API response status:", response.status);
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -211,20 +199,11 @@ export const exchangeOAuthCode = action({
       }
 
       const tokenData: StripeOAuthTokenResponse = await response.json();
-      console.log("✅ BACKEND: Successfully received token data from Stripe:", {
-        hasAccessToken: !!tokenData.access_token,
-        hasRefreshToken: !!tokenData.refresh_token,
-        stripeUserId: tokenData.stripe_user_id,
-        livemode: tokenData.livemode,
-        scope: tokenData.scope,
-      });
 
       // Calculate token expiry times
       const now = Date.now();
       const tokenExpiresAt = now + 60 * 60 * 1000; // 1 hour from now
       const refreshTokenExpiresAt = now + 365 * 24 * 60 * 60 * 1000; // 1 year from now
-
-      console.log("💾 BACKEND: Storing tokens in database");
 
       // Store tokens in database
       await ctx.runMutation(internal.stripeApp.storeOAuthTokens, {
@@ -240,8 +219,6 @@ export const exchangeOAuthCode = action({
         tokenExpiresAt,
         refreshTokenExpiresAt,
       });
-
-      console.log("🎉 BACKEND: OAuth exchange completed successfully");
 
       return {
         success: true,
@@ -297,8 +274,6 @@ export const createCoupon = action({
     success: boolean;
     coupon: StripeCoupon;
   }> => {
-    console.log("🎫 BACKEND: Creating coupon", { appId, couponData });
-
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Unauthorized");
@@ -395,8 +370,6 @@ export const listCoupons = action({
     coupons: StripeCoupon[];
     has_more: boolean;
   }> => {
-    console.log("📋 BACKEND: Listing coupons", { appId, limit });
-
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Unauthorized");
@@ -442,9 +415,6 @@ export const listCoupons = action({
       }
 
       const coupons: StripeListResponse<StripeCoupon> = await response.json();
-      console.log("✅ BACKEND: Coupons listed successfully:", {
-        count: coupons.data?.length,
-      });
 
       return {
         success: true,
@@ -475,8 +445,6 @@ export const getCoupon = action({
     success: boolean;
     coupon: StripeCoupon;
   }> => {
-    console.log("🔍 BACKEND: Getting coupon", { appId, couponId });
-
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Unauthorized");
@@ -514,7 +482,6 @@ export const getCoupon = action({
       }
 
       const coupon: StripeCoupon = await response.json();
-      console.log("✅ BACKEND: Coupon retrieved successfully:", coupon);
 
       return {
         success: true,
@@ -545,8 +512,6 @@ export const deleteCoupon = action({
     deleted: boolean;
     id: string;
   }> => {
-    console.log("🗑️ BACKEND: Deleting coupon", { appId, couponId });
-
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Unauthorized");
@@ -584,7 +549,6 @@ export const deleteCoupon = action({
       }
 
       const result: { deleted: boolean; id: string } = await response.json();
-      console.log("✅ BACKEND: Coupon deleted successfully:", result);
 
       return {
         success: true,
@@ -819,9 +783,6 @@ export const getValidAccessTokenForApp = internalAction({
           return tokenResult;
         }
       } catch (error) {
-        console.log(
-          `Founder ${founder.userId} doesn't have valid Stripe account, trying next...`,
-        );
         continue;
       }
     }
@@ -1065,10 +1026,6 @@ export const saveCampaignCouponConfig = action({
         }
 
         stripeCouponId = result.coupon.id;
-        console.log(
-          "✅ Created main campaign coupon in Stripe:",
-          stripeCouponId,
-        );
       } catch (error) {
         console.error("💥 Failed to create main coupon in Stripe:", error);
         throw new ConvexError(
@@ -1445,9 +1402,6 @@ export const autoCreateCreatorPromotionCodeOnJoin = internalAction({
       });
 
       if (!campaign) {
-        console.log(
-          `Campaign ${campaignId} not found for auto promotion code creation`,
-        );
         return { success: false, reason: "Campaign not found" };
       }
 
@@ -1457,9 +1411,6 @@ export const autoCreateCreatorPromotionCodeOnJoin = internalAction({
       });
 
       if (!config || !config.isEnabled || !config.stripeCouponId) {
-        console.log(
-          `Campaign ${campaignId} does not have affiliate coupons enabled or no main coupon exists`,
-        );
         return {
           success: false,
           reason: "Affiliate coupons not enabled or no main coupon",
@@ -1476,9 +1427,6 @@ export const autoCreateCreatorPromotionCodeOnJoin = internalAction({
       );
 
       if (existingPromotionCode) {
-        console.log(
-          `Creator ${creatorId} already has promotion code for campaign ${campaignId}`,
-        );
         return {
           success: true,
           promotionCode: existingPromotionCode.promotionCode,
@@ -1499,10 +1447,6 @@ export const autoCreateCreatorPromotionCodeOnJoin = internalAction({
         creatorName,
       });
 
-      console.log(
-        `Auto-created promotion code for creator ${creatorId} in campaign ${campaignId}:`,
-        result,
-      );
       return result;
     } catch (error) {
       console.error(
@@ -1781,32 +1725,17 @@ export const getPromotionCodeEarnings = internalAction({
     ctx,
     { appId, promotionCodeId, affiliateCommissionPercentage },
   ) => {
-    console.log("🔍 EARNINGS DEBUG: Starting getPromotionCodeEarnings", {
-      appId,
-      promotionCodeId,
-      affiliateCommissionPercentage,
-    });
-
     // Get valid access token for this app from any founder
     const tokenResult: { success: boolean; accessToken?: string } =
       await ctx.runAction(internal.stripeApp.getValidAccessTokenForApp, {
         appId,
       });
 
-    console.log("🔑 EARNINGS DEBUG: Access token result", {
-      success: tokenResult.success,
-      hasToken: !!tokenResult.accessToken,
-    });
-
     if (!tokenResult.success || !tokenResult.accessToken) {
       throw new ConvexError("Failed to get valid Stripe access token");
     }
 
     try {
-      console.log("📋 EARNINGS DEBUG: Fetching promotion code details...", {
-        url: `https://api.stripe.com/v1/promotion_codes/${encodeURIComponent(promotionCodeId)}`,
-      });
-
       // First get the promotion code details to get usage count
       const promoCodeResponse = await fetch(
         `https://api.stripe.com/v1/promotion_codes/${encodeURIComponent(promotionCodeId)}`,
@@ -1835,17 +1764,7 @@ export const getPromotionCodeEarnings = internalAction({
       const promoCodeData: StripePromotionCode = await promoCodeResponse.json();
       const actualUsageCount = promoCodeData.times_redeemed;
 
-      console.log("📊 EARNINGS DEBUG: Promotion code data", {
-        id: promoCodeData.id,
-        code: promoCodeData.code,
-        timesRedeemed: actualUsageCount,
-        maxRedemptions: promoCodeData.max_redemptions,
-        active: promoCodeData.active,
-        couponId: promoCodeData.coupon?.id,
-      });
-
       if (actualUsageCount === 0) {
-        console.log("⚠️ EARNINGS DEBUG: No redemptions found, returning early");
         return {
           totalEarnings: 0,
           usageCount: 0,
@@ -1854,10 +1773,6 @@ export const getPromotionCodeEarnings = internalAction({
       }
 
       // Use Stripe's checkout sessions endpoint with proper pagination to find all sessions
-      console.log(
-        "🛒 EARNINGS DEBUG: Fetching checkout sessions with pagination...",
-      );
-
       let allSessions: StripeCheckoutSession[] = [];
       let hasMore = true;
       let startingAfter: string | null = null;
@@ -1873,11 +1788,6 @@ export const getPromotionCodeEarnings = internalAction({
         if (startingAfter) {
           params.append("starting_after", startingAfter);
         }
-
-        console.log("📄 EARNINGS DEBUG: Fetching session page", {
-          startingAfter,
-          paramsString: params.toString(),
-        });
 
         const sessionsResponse = await fetch(
           `https://api.stripe.com/v1/checkout/sessions?${params}`,
@@ -1900,12 +1810,6 @@ export const getPromotionCodeEarnings = internalAction({
         }
 
         const sessionsData = await sessionsResponse.json();
-        console.log("📦 EARNINGS DEBUG: Checkout sessions page data", {
-          totalSessions: sessionsData.data?.length || 0,
-          hasMore: sessionsData.has_more,
-          currentPage: allSessions.length / 100 + 1,
-        });
-
         allSessions = allSessions.concat(sessionsData.data || []);
         hasMore = sessionsData.has_more;
 
@@ -1914,50 +1818,11 @@ export const getPromotionCodeEarnings = internalAction({
         }
       }
 
-      console.log("📊 EARNINGS DEBUG: All sessions fetched", {
-        totalSessionsFetched: allSessions.length,
-      });
-
       // Filter sessions that used our promotion code and are completed
-      console.log("🔍 EARNINGS DEBUG: Filtering sessions for promotion code", {
-        targetPromotionCodeId: promotionCodeId,
-        totalSessionsToCheck: allSessions.length,
-      });
-
       const relevantSessions = allSessions.filter(
         (session: StripeCheckoutSession) => {
-          console.log("🔎 EARNINGS DEBUG: Checking session", {
-            sessionId: session.id,
-            status: session.status,
-            hasDiscounts: !!session.discounts?.length,
-            discountCount: session.discounts?.length || 0,
-            topLevelDiscounts: session.discounts?.map((discount) => ({
-              hasCoupon: !!discount.coupon,
-              hasPromotionCode: !!discount.promotion_code,
-              promotionCodeId: discount.promotion_code,
-              couponId: discount.coupon,
-            })),
-            // Also check the nested structure in case both exist
-            hasBreakdown: !!session.total_details?.breakdown,
-            hasNestedDiscount: !!session.total_details?.breakdown?.discount,
-            nestedDiscountStructure: session.total_details?.breakdown?.discount
-              ? {
-                  hasPromotionCode:
-                    !!session.total_details.breakdown.discount.promotion_code,
-                  promotionCodeId:
-                    session.total_details.breakdown.discount.promotion_code?.id,
-                  promotionCodeObject:
-                    session.total_details.breakdown.discount.promotion_code,
-                }
-              : null,
-          });
-
           // Check if the session is completed
           if (session.status !== "complete") {
-            console.log("❌ EARNINGS DEBUG: Session not complete", {
-              sessionId: session.id,
-              status: session.status,
-            });
             return false;
           }
 
@@ -1975,58 +1840,17 @@ export const getPromotionCodeEarnings = internalAction({
             session.total_details.breakdown.discount.promotion_code.id ===
               promotionCodeId;
 
-          const finalMatch = hasMatchingPromoCode || hasMatchingPromoCodeNested;
-
-          console.log("✅ EARNINGS DEBUG: Session filter result", {
-            sessionId: session.id,
-            hasMatchingPromoCode,
-            hasMatchingPromoCodeNested,
-            finalMatch,
-            topLevelPromotionCodes: session.discounts?.map(
-              (d) => d.promotion_code,
-            ),
-            nestedPromotionCodeId:
-              session.total_details?.breakdown?.discount?.promotion_code?.id,
-            expectedPromotionCode: promotionCodeId,
-          });
-
-          return finalMatch;
+          return hasMatchingPromoCode || hasMatchingPromoCodeNested;
         },
       );
-
-      console.log("📋 EARNINGS DEBUG: Filtered sessions result", {
-        relevantSessionsCount: relevantSessions.length,
-        relevantSessionIds: relevantSessions.map((s) => s.id),
-      });
 
       let totalEarnings = 0;
       const transactions = [];
 
-      console.log("💰 EARNINGS DEBUG: Processing relevant sessions", {
-        sessionCount: relevantSessions.length,
-        commissionPercentage: affiliateCommissionPercentage,
-      });
-
       for (const session of relevantSessions) {
-        console.log("🧮 EARNINGS DEBUG: Processing session", {
-          sessionId: session.id,
-          amount_total: session.amount_total,
-          currency: session.currency,
-          status: session.status,
-          customer_email: session.customer_details?.email,
-        });
-
         // Get the final amount after all discounts and taxes
         const finalAmount = session.amount_total / 100; // Convert from cents to dollars
         const earnings = finalAmount * (affiliateCommissionPercentage / 100);
-
-        console.log("💵 EARNINGS DEBUG: Earnings calculation", {
-          sessionId: session.id,
-          finalAmountCents: session.amount_total,
-          finalAmountDollars: finalAmount,
-          commissionPercentage: affiliateCommissionPercentage,
-          calculatedEarnings: earnings,
-        });
 
         totalEarnings += earnings;
         transactions.push({
@@ -2040,29 +1864,12 @@ export const getPromotionCodeEarnings = internalAction({
         });
       }
 
-      console.log("📊 EARNINGS DEBUG: Checkout sessions summary", {
-        totalEarnings,
-        transactionCount: transactions.length,
-        expectedUsageCount: actualUsageCount,
-      });
-
       // If we didn't find enough transactions through checkout sessions,
       // try Stripe's Search API as a fallback (if the usage count is higher than what we found)
       if (transactions.length < actualUsageCount && actualUsageCount > 0) {
-        console.log("🔍 EARNINGS DEBUG: Activating Search API fallback", {
-          foundTransactions: transactions.length,
-          expectedCount: actualUsageCount,
-          deficit: actualUsageCount - transactions.length,
-        });
-
         try {
           // Use Stripe's Search API to find charges with metadata containing the promotion code
           const searchQuery = `metadata['promotion_code']:'${promotionCodeId}' AND status:'succeeded'`;
-          console.log("🔎 EARNINGS DEBUG: Search API query", {
-            query: searchQuery,
-            url: `https://api.stripe.com/v1/charges/search?query=${encodeURIComponent(searchQuery)}&limit=100`,
-          });
-
           const searchResponse = await fetch(
             `https://api.stripe.com/v1/charges/search?query=${encodeURIComponent(searchQuery)}&limit=100`,
             {
@@ -2075,27 +1882,6 @@ export const getPromotionCodeEarnings = internalAction({
 
           if (searchResponse.ok) {
             const searchData = await searchResponse.json();
-            console.log("🔍 EARNINGS DEBUG: Search API results", {
-              totalCharges: searchData.data?.length || 0,
-              hasMore: searchData.has_more,
-              firstFewCharges: searchData.data
-                ?.slice(0, 3)
-                .map(
-                  (c: {
-                    id: string;
-                    amount: number;
-                    currency: string;
-                    status: string;
-                    metadata: Record<string, string>;
-                  }) => ({
-                    id: c.id,
-                    amount: c.amount,
-                    currency: c.currency,
-                    status: c.status,
-                    metadata: c.metadata,
-                  }),
-                ),
-            });
 
             // Add any additional charges found through search that weren't captured by checkout sessions
             for (const charge of searchData.data as StripeCharge[]) {
@@ -2104,25 +1890,10 @@ export const getPromotionCodeEarnings = internalAction({
                 (t) => t.chargeId === charge.id,
               );
 
-              console.log("⚖️ EARNINGS DEBUG: Processing search charge", {
-                chargeId: charge.id,
-                amount: charge.amount,
-                currency: charge.currency,
-                alreadyExists,
-                metadata: charge.metadata,
-              });
-
               if (!alreadyExists) {
                 const finalAmount = charge.amount / 100; // Convert from cents to dollars
                 const earnings =
                   finalAmount * (affiliateCommissionPercentage / 100);
-
-                console.log("💰 EARNINGS DEBUG: Adding search charge", {
-                  chargeId: charge.id,
-                  finalAmountCents: charge.amount,
-                  finalAmountDollars: finalAmount,
-                  earnings,
-                });
 
                 totalEarnings += earnings;
                 transactions.push({
@@ -2153,18 +1924,6 @@ export const getPromotionCodeEarnings = internalAction({
           // Continue with the data we have from checkout sessions
         }
       }
-
-      console.log("🎯 EARNINGS DEBUG: Final result", {
-        totalEarnings,
-        usageCount: actualUsageCount,
-        transactionCount: transactions.length,
-        transactionSummary: transactions.map((t) => ({
-          chargeId: t.chargeId,
-          amount: t.amount,
-          earnings: t.earnings,
-          currency: t.currency,
-        })),
-      });
 
       return {
         totalEarnings,
@@ -2357,12 +2116,6 @@ export const createPromotionCode = action({
     success: boolean;
     promotionCode: StripePromotionCode;
   }> => {
-    console.log("🎟️ BACKEND: Creating promotion code", {
-      appId,
-      couponId,
-      promotionCode,
-    });
-
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Unauthorized");
@@ -2528,8 +2281,6 @@ export const listProducts = action({
     products: StripeProduct[];
     has_more: boolean;
   }> => {
-    console.log("📦 BACKEND: Listing products", { appId, limit });
-
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Unauthorized");
@@ -2576,9 +2327,6 @@ export const listProducts = action({
       }
 
       const products: StripeListResponse<StripeProduct> = await response.json();
-      console.log("✅ BACKEND: Products listed successfully:", {
-        count: products.data?.length,
-      });
 
       return {
         success: true,
