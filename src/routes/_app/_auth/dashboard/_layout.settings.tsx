@@ -5,6 +5,7 @@ import {
   useMatchRoute,
 } from "@tanstack/react-router";
 
+import { Route as AffiliatesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.affiliates";
 import { Route as BillingSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.billing";
 import { Route as CreatorInvitesSettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.creator-invites";
 import { DEMO_IDS } from "@/mock/demo";
@@ -38,6 +39,7 @@ export default function DashboardSettingsLayout() {
     to: CreatorInvitesSettingsRoute.fullPath,
   });
   const isBillingPath = matchRoute({ to: BillingSettingsRoute.fullPath });
+  const isAffiliatesPath = matchRoute({ to: AffiliatesSettingsRoute.fullPath });
   // Only fetch invites if we have an appId
   const { data: pendingInvites } = useQuery(
     convexQuery(api.invites.getAppFounderInvitesForUser, {}),
@@ -128,7 +130,6 @@ export default function DashboardSettingsLayout() {
               </span>
             </Link>
           )}
-
           {appId && hasPendingCreatorInvites && (
             <Link
               to={CreatorInvitesSettingsRoute.fullPath}
@@ -143,6 +144,24 @@ export default function DashboardSettingsLayout() {
                 )}
               >
                 Creator Invites
+              </span>
+            </Link>
+          )}
+
+          {appId && (
+            <Link
+              to={AffiliatesSettingsRoute.fullPath}
+              className={cn(
+                `${buttonVariants({ variant: "ghost" })} ${isAffiliatesPath && "bg-primary/5"}`,
+                "justify-start rounded-md",
+              )}
+            >
+              <span
+                className={cn(
+                  `text-sm text-primary/80 ${isAffiliatesPath && "font-medium text-primary"}`,
+                )}
+              >
+                Affiliates
               </span>
             </Link>
           )}

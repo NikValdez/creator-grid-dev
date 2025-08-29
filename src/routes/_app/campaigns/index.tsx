@@ -20,6 +20,32 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+// Utility function to convert YouTube URLs to embed format
+function getEmbedUrl(url: string): string {
+  if (!url) return url;
+
+  // If it's already an embed URL, return as is
+  if (url.includes("/embed/")) {
+    return url;
+  }
+
+  // Extract video ID from various YouTube URL formats
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
+    /youtube\.com\/watch\?.*v=([^&\n?#]+)/,
+  ];
+
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match && match[1]) {
+      return `https://www.youtube.com/embed/${match[1]}`;
+    }
+  }
+
+  // If it's not a YouTube URL, return the original URL
+  return url;
+}
+
 export const Route = createFileRoute("/_app/campaigns/")({
   component: PublicCampaignView,
   validateSearch: (search: Record<string, unknown>) => {
@@ -125,9 +151,10 @@ function PublicCampaignView() {
               {campaign.videos && campaign.videos.length > 0 && (
                 <div className="mt-4 aspect-video w-full">
                   <iframe
-                    src={campaign.videos[0]}
+                    src={getEmbedUrl(campaign.videos[0])}
                     frameBorder="0"
                     allowFullScreen
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     className="h-full w-full rounded-lg"
                   ></iframe>
                 </div>

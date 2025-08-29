@@ -43,6 +43,7 @@ import type * as payouts from "../payouts.js";
 import type * as resend from "../resend.js";
 import type * as socials from "../socials.js";
 import type * as stripe from "../stripe.js";
+import type * as stripeApp from "../stripeApp.js";
 import type * as topyappers from "../topyappers.js";
 import type * as videos from "../videos.js";
 
@@ -96,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   resend: typeof resend;
   socials: typeof socials;
   stripe: typeof stripe;
+  stripeApp: typeof stripeApp;
   topyappers: typeof topyappers;
   videos: typeof videos;
 }>;

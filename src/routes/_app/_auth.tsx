@@ -14,6 +14,8 @@ export const Route = createFileRoute("/_app/_auth")({
   component: AuthLayout,
 });
 
+// No need for complex OAuth parameter handling anymore since we use a public route
+
 function AuthLayout() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
@@ -86,7 +88,7 @@ function AuthLayout() {
     appId,
   ]);
 
-  // Then handle auth redirect
+  // Handle auth redirect
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       navigate({ to: "/login" });
