@@ -473,7 +473,7 @@ export default function AffiliatesSettings() {
             </div>
 
             <a
-              href={`https://marketplace.stripe.com/oauth/v2/chnlink_61T53D5jRoDKTXjZg41BojZJZlfN7HHs/authorize?client_id=ca_SrO1kH6LsaiIrDmDuhNkWiO7EQwDsRnM&redirect_uri=${encodeURIComponent(window.location.origin + "/affiliates")}&state=${appId}`}
+              href={`https://marketplace.stripe.com/oauth/v2/chnlink_61T53D5jRoDKTXjZg41BojZJZlfN7HHs/authorize?client_id=${window.location.hostname === "creatorgrid.io" ? "ca_SrO13lrWV9J3BQMbUYKZo3qpa16t6KDT" : "ca_SrO1kH6LsaiIrDmDuhNkWiO7EQwDsRnM"}&redirect_uri=${encodeURIComponent(window.location.origin + "/affiliates")}&state=${appId}`}
               className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             >
               Connect Stripe Account for {currentApp?.name || "this app"}
