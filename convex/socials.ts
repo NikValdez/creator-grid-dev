@@ -7,16 +7,25 @@ import { ApifyClient } from "apify-client";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
-// Helper function to parse YouTube duration (PT1M30S format) to seconds
-function parseYouTubeDuration(duration: string): number {
-  const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if (!match) return 0;
+// Helper function to check if a YouTube video is a short by testing URL redirects
 
-  const hours = parseInt(match[1] || "0");
-  const minutes = parseInt(match[2] || "0");
-  const seconds = parseInt(match[3] || "0");
+async function isYouTubeShort(videoId: string): Promise<boolean> {
+  try {
+    // Make a HEAD request to the shorts URL to check for redirects
+    const shortsUrl = `https://www.youtube.com/shorts/${videoId}`;
+    const response = await fetch(shortsUrl, {
+      method: "HEAD",
+      redirect: "manual", // Don't follow redirects automatically
+    });
 
-  return hours * 3600 + minutes * 60 + seconds;
+    // If status is 200, it's a valid shorts URL (no redirect)
+    // If status is 3xx, it redirects (not a short)
+    return response.status === 200;
+  } catch (error) {
+    console.error("Error checking YouTube shorts status:", error);
+    // Fallback to assuming it's not a short if we can't determine
+    return false;
+  }
 }
 
 export const saveInstagramAccessToken = internalAction({
@@ -553,12 +562,8 @@ export const getVideoStats = internalAction({
         throw new ConvexError("Video is not owned by the creator");
       }
       if (data.items?.[0]) {
-        // Parse YouTube duration (PT1M30S format) to determine if it's a short or long form
-        const duration = video.contentDetails?.duration || "";
-        const durationInSeconds = parseYouTubeDuration(duration);
-
-        // YouTube Shorts are videos <= 60 seconds
-        const isShort = durationInSeconds <= 60;
+        // Check if the video is a YouTube Short by testing the shorts URL
+        const isShort = await isYouTubeShort(mediaId);
 
         return {
           title: video.snippet?.title || "No Title",
