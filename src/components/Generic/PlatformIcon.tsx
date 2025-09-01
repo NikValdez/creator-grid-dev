@@ -4,6 +4,7 @@ import { Youtube } from "lucide-react";
 const PlatformIcon = ({ platform }: { platform: string }) => {
   switch (platform) {
     case "youtube":
+    case "youtube-shorts":
       return <Youtube className="h-5 w-5 text-red-500" />;
     case "instagram":
       return <Instagram className="h-5 w-5 text-pink-500" />;

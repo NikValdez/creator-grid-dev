@@ -210,6 +210,7 @@ export const createUpdateCampaign = mutation({
         v.union(
           v.literal("tiktok"),
           v.literal("youtube"),
+          v.literal("youtube-shorts"),
           v.literal("instagram"),
         ),
       ),

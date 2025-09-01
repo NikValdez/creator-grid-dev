@@ -1347,9 +1347,11 @@ export default function CampaignAnalytics({
                         : "Followers: N/A"}
                     </div>
                     <div className="text-sm font-medium text-primary/80 capitalize">
-                      {video.platform === "youtube"
+                      {video.platform === "youtube-shorts"
                         ? "YT Short"
-                        : video.platform}
+                        : video.platform === "youtube"
+                          ? "YT Long"
+                          : video.platform}
                     </div>
                   </div>
                 </div>

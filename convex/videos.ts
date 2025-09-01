@@ -225,7 +225,11 @@ export const addPartnershipVideo = action({
     if (campaign.allowedChannels && campaign.allowedChannels.length > 0) {
       if (
         !campaign.allowedChannels.includes(
-          stats.platform as "tiktok" | "youtube" | "instagram",
+          stats.platform as
+            | "tiktok"
+            | "youtube"
+            | "youtube-shorts"
+            | "instagram",
         )
       ) {
         throw new ConvexError(
@@ -400,7 +404,11 @@ export const addPartnershipVideoInternal = internalAction({
     if (campaign.allowedChannels && campaign.allowedChannels.length > 0) {
       if (
         !campaign.allowedChannels.includes(
-          stats.platform as "tiktok" | "youtube" | "instagram",
+          stats.platform as
+            | "tiktok"
+            | "youtube"
+            | "youtube-shorts"
+            | "instagram",
         )
       ) {
         throw new ConvexError(

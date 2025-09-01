@@ -1452,7 +1452,8 @@ export default function EditCampaignDialog({
                   [
                     { key: "instagram", label: "Instagram" },
                     { key: "tiktok", label: "TikTok" },
-                    { key: "youtube", label: "YouTube" },
+                    { key: "youtube-shorts", label: "YouTube Shorts" },
+                    { key: "youtube", label: "YouTube Long Form" },
                   ] as const
                 ).map((platform) => (
                   <label

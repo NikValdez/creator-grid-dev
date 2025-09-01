@@ -17,7 +17,7 @@ export interface CreateCampaignData {
   isPublic: boolean;
   applicationNotRequired?: boolean;
   manualVideoReviewRequired?: boolean;
-  allowedChannels?: ("tiktok" | "youtube" | "instagram")[];
+  allowedChannels?: ("tiktok" | "youtube" | "youtube-shorts" | "instagram")[];
   validationRequirements?: string;
   creatorBrief?: string;
   creatorCriteria?: CreatorCriterion[];
@@ -56,7 +56,6 @@ export interface Campaign {
     | "tiktok"
     | "youtube"
     | "youtube-shorts"
-    | "youtube-long-form"
     | "instagram"
     | "x"
   )[];

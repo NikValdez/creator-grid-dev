@@ -7,6 +7,18 @@ import { ApifyClient } from "apify-client";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 
+// Helper function to parse YouTube duration (PT1M30S format) to seconds
+function parseYouTubeDuration(duration: string): number {
+  const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return 0;
+
+  const hours = parseInt(match[1] || "0");
+  const minutes = parseInt(match[2] || "0");
+  const seconds = parseInt(match[3] || "0");
+
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
 export const saveInstagramAccessToken = internalAction({
   args: {
     handle: v.string(),
@@ -517,7 +529,7 @@ export const getVideoStats = internalAction({
       }
 
       const response = await fetch(
-        `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${mediaId}&key=${process.env.YOUTUBE_API_KEY}`,
+        `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${mediaId}&key=${process.env.YOUTUBE_API_KEY}`,
       );
 
       if (!response.ok) {
@@ -541,10 +553,17 @@ export const getVideoStats = internalAction({
         throw new ConvexError("Video is not owned by the creator");
       }
       if (data.items?.[0]) {
+        // Parse YouTube duration (PT1M30S format) to determine if it's a short or long form
+        const duration = video.contentDetails?.duration || "";
+        const durationInSeconds = parseYouTubeDuration(duration);
+
+        // YouTube Shorts are videos <= 60 seconds
+        const isShort = durationInSeconds <= 60;
+
         return {
           title: video.snippet?.title || "No Title",
           postDate: new Date(video.snippet?.publishedAt).getTime(),
-          platform: "youtube",
+          platform: isShort ? "youtube-shorts" : "youtube",
           comments: parseInt(video.statistics?.commentCount),
           likes: parseInt(video.statistics?.likeCount),
           views: parseInt(video.statistics?.viewCount),

@@ -483,12 +483,14 @@ export default function CreatorDashboard({
                         </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
                           {post.platform === "youtube" ||
+                          post.platform === "youtube-shorts" ||
                           post.platform === "tiktok"
                             ? "N/A"
                             : formatNumber(post.bookmarks)}
                         </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
-                          {post.platform === "youtube"
+                          {post.platform === "youtube" ||
+                          post.platform === "youtube-shorts"
                             ? "N/A"
                             : formatNumber(post.shares)}
                         </td>

@@ -70,7 +70,7 @@ export default function CreateCampaignDialog({
     name: "",
     type: "CiR",
     isPublic: true,
-    allowedChannels: ["tiktok", "youtube", "instagram"],
+    allowedChannels: ["tiktok", "youtube", "youtube-shorts", "instagram"],
     budget: undefined, // Add budget field
     manualVideoReviewRequired: false,
     problemsSolved: "",
@@ -377,7 +377,7 @@ export default function CreateCampaignDialog({
         name: "",
         type: "CiR",
         isPublic: true,
-        allowedChannels: ["tiktok", "youtube", "instagram"],
+        allowedChannels: ["tiktok", "youtube", "youtube-shorts", "instagram"],
         budget: undefined,
         manualVideoReviewRequired: false,
         problemsSolved: "",
@@ -664,7 +664,7 @@ export default function CreateCampaignDialog({
       name: "",
       type: "CiR",
       isPublic: true,
-      allowedChannels: ["tiktok", "youtube", "instagram"],
+      allowedChannels: ["tiktok", "youtube", "youtube-shorts", "instagram"],
       budget: undefined, // Reset budget field
       manualVideoReviewRequired: false,
       problemsSolved: "",
@@ -2083,7 +2083,8 @@ export default function CreateCampaignDialog({
                 [
                   { key: "instagram", label: "Instagram" },
                   { key: "tiktok", label: "TikTok" },
-                  { key: "youtube", label: "YouTube" },
+                  { key: "youtube-shorts", label: "YouTube Shorts" },
+                  { key: "youtube", label: "YouTube Long Form" },
                 ] as const
               ).map((platform) => (
                 <label
