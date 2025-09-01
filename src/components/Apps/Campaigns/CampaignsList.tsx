@@ -260,7 +260,17 @@ export default function CampaignsList({
                               : "bg-gray-500/10 text-gray-500"
                           }`}
                         >
-                          {campaign.isPublic ? "Public" : "Private"}
+                          {(() => {
+                            if (!campaign.isPublic) {
+                              return "Private";
+                            }
+
+                            if (campaign.applicationNotRequired) {
+                              return "Public (Open to All)";
+                            }
+
+                            return "Public - Application Only";
+                          })()}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-sm text-primary text-center">

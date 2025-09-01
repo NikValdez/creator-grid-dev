@@ -517,6 +517,65 @@ export const getCampaignByContractId = internalQuery({
   },
 });
 
+export const getCampaignEditPermissions = query({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const campaign = await ctx.db.get(args.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    // Check if user is authorized to view this campaign
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    const appFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", app._id),
+      )
+      .first();
+
+    if (!appFounder) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Check if campaign has active creator contracts
+    const creatorContracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_campaign", (q) => q.eq("campaignId", args.campaignId))
+      .collect();
+
+    const hasActiveContracts = creatorContracts.some(
+      (contract) => contract.status === "active",
+    );
+
+    const campaignHasEnded = campaign.status === "ended";
+
+    // Fields are editable only if there are no active contracts and campaign hasn't ended
+    const canEditRestrictedFields = !hasActiveContracts && !campaignHasEnded;
+
+    return {
+      canEditRestrictedFields,
+      hasActiveContracts,
+      campaignHasEnded,
+      activeContractsCount: creatorContracts.filter(
+        (contract) => contract.status === "active",
+      ).length,
+      totalContractsCount: creatorContracts.length,
+    };
+  },
+});
+
 export const updateAppAdditionalInfo = internalMutation({
   args: {
     appId: v.id("apps"),

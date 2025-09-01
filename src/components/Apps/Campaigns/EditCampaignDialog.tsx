@@ -5,7 +5,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { EditCampaignData, EditCampaignDialogProps } from "./types";
+import {
+  EditCampaignData,
+  EditCampaignDialogProps,
+  CreatorCriterion,
+  Campaign,
+} from "./types";
 import {
   ExternalLink,
   Info,
@@ -22,29 +27,57 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConvexMutation, useConvexQuery } from "@convex-dev/react-query";
 
+// Extended campaign interface for missing properties
+interface ExtendedCampaign extends Campaign {
+  manualVideoReviewRequired?: boolean;
+  creatorCriteria?: CreatorCriterion[];
+  prizePool?: number;
+}
+
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
+import AiScrapingDialog from "./AiScrapingDialog";
 import { Button } from "@/components/ui/button";
 import { DEMO_IDS } from "@/mock/demo";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
-import { getTemplateBrief } from "./constants";
+import { countries } from "countries-list";
+import getUnicodeFlagIcon from "country-flag-icons/unicode";
+import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
 import { useAccount } from "@/state/useAccount";
 import { useConvex } from "convex/react";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
+// Helper function to check if rich text content is empty
+const isRichTextEmpty = (content: string): boolean => {
+  if (!content) return true;
+  // Remove HTML tags and check if there's actual text content
+  const textContent = content.replace(/<[^>]*>/g, "").trim();
+  return textContent === "";
+};
+
 export default function EditCampaignDialog({
   open,
   onOpenChange,
   campaign,
 }: EditCampaignDialogProps) {
+  // Cast campaign to extended interface to access additional properties
+  const extendedCampaign = campaign as ExtendedCampaign;
   const { demoModeEnabled } = useAccount();
 
   // Check if we're in demo mode
@@ -59,13 +92,18 @@ export default function EditCampaignDialog({
     type: campaign.type,
     isPublic: campaign.isPublic,
     applicationNotRequired: campaign.applicationNotRequired,
+    manualVideoReviewRequired:
+      extendedCampaign.manualVideoReviewRequired || false,
     allowedChannels: campaign.allowedChannels as (
       | "tiktok"
       | "youtube"
+      | "youtube-shorts"
       | "instagram"
     )[],
     validationRequirements: campaign.validationRequirements || "",
     creatorBrief: campaign.creatorBrief || "",
+    creatorCriteria: extendedCampaign.creatorCriteria,
+    budget: extendedCampaign.prizePool,
     budgetCpmMin: campaign.budgetCpmMin,
     budgetCpmMax: campaign.budgetCpmMax,
     budgetFlatFeeMin: campaign.budgetFlatFeeMin,
@@ -82,6 +120,20 @@ export default function EditCampaignDialog({
       : "",
   );
   const [showEndCampaignDialog, setShowEndCampaignDialog] = useState(false);
+  const [showCpmCalculator, setShowCpmCalculator] = useState(false);
+  const [cpmCalculator, setCpmCalculator] = useState({
+    lifetimeRevenue: "100",
+    cacLtvRatio: "0.33",
+    viewsToDownload: "0.25",
+    downloadToPaid: "8",
+  });
+
+  // AI scraping state
+  const [isAiScraping, setIsAiScraping] = useState(false);
+  const [aiScrapingDialogOpen, setAiScrapingDialogOpen] = useState(false);
+  const [aiScrapingDialogType, setAiScrapingDialogType] = useState<
+    "usps" | "testimonials"
+  >("usps");
 
   // Video management state
   const [uploadedVideos, setUploadedVideos] = useState<
@@ -137,13 +189,18 @@ export default function EditCampaignDialog({
       type: campaign.type,
       isPublic: campaign.isPublic,
       applicationNotRequired: campaign.applicationNotRequired,
+      manualVideoReviewRequired:
+        extendedCampaign.manualVideoReviewRequired || false,
       allowedChannels: campaign.allowedChannels as (
         | "tiktok"
         | "youtube"
+        | "youtube-shorts"
         | "instagram"
       )[],
       validationRequirements: campaign.validationRequirements || "",
       creatorBrief: campaign.creatorBrief || "",
+      creatorCriteria: extendedCampaign.creatorCriteria,
+      budget: extendedCampaign.prizePool,
       budgetCpmMin: campaign.budgetCpmMin,
       budgetCpmMax: campaign.budgetCpmMax,
       budgetFlatFeeMin: campaign.budgetFlatFeeMin,
@@ -201,9 +258,21 @@ export default function EditCampaignDialog({
     isDemo ? "skip" : { appId: campaign.appId },
   );
 
+  const editPermissions = useConvexQuery(
+    api.campaigns.getCampaignEditPermissions,
+    isDemo ? "skip" : { campaignId: campaign._id },
+  );
+
   const updateAppAdditionalInfo = useConvexMutation(
     api.campaigns.updateAppAdditionalInfoFromForm,
   );
+
+  const scrapeWebsite = useConvexMutation(api.campaigns.scrapeWebsiteForApp);
+  const processFile = useConvexMutation(api.campaigns.processFileForApp);
+
+  // Determine if restricted fields can be edited
+  const canEditRestrictedFields =
+    editPermissions?.canEditRestrictedFields ?? true;
 
   // Separate debounced auto-save for USPs and testimonials
   const uspsDebounceTimeoutRef = useRef<NodeJS.Timeout>();
@@ -556,6 +625,68 @@ export default function EditCampaignDialog({
     );
   };
 
+  // CPM Calculator functions
+  const calculateRecommendedCpm = () => {
+    const { lifetimeRevenue, cacLtvRatio, viewsToDownload, downloadToPaid } =
+      cpmCalculator;
+
+    const ltv = parseFloat(lifetimeRevenue) || 0;
+    const cacRatio = parseFloat(cacLtvRatio) || 0;
+    const viewsConversion = parseFloat(viewsToDownload) || 0;
+    const downloadConversion = parseFloat(downloadToPaid) || 0;
+
+    return (
+      1000 *
+      (viewsConversion / 100) *
+      (downloadConversion / 100) *
+      (ltv * cacRatio)
+    );
+  };
+
+  // Creator criteria management functions
+  const addCriterion = () => {
+    const newCriterion: CreatorCriterion = {
+      title: "",
+      description: "",
+      weight: undefined,
+    };
+    setFormData({
+      ...formData,
+      creatorCriteria: [...(formData.creatorCriteria || []), newCriterion],
+    });
+  };
+
+  const removeCriterion = (index: number) => {
+    const updatedCriteria = formData.creatorCriteria?.filter(
+      (_, i) => i !== index,
+    );
+    setFormData({
+      ...formData,
+      creatorCriteria: updatedCriteria,
+    });
+  };
+
+  const updateCriterion = (
+    index: number,
+    field: keyof CreatorCriterion,
+    value: string | number,
+  ) => {
+    const updatedCriteria = formData.creatorCriteria?.map((criterion, i) =>
+      i === index ? { ...criterion, [field]: value } : criterion,
+    );
+    setFormData({
+      ...formData,
+      creatorCriteria: updatedCriteria,
+    });
+  };
+
+  const useTemplateCriteria = () => {
+    setFormData({
+      ...formData,
+      creatorCriteria: getTemplateCreatorCriteria(),
+    });
+  };
+
   // Testimonial management functions
   const addTestimonial = () => {
     const updatedTestimonials = [
@@ -597,6 +728,74 @@ export default function EditCampaignDialog({
       ...formData,
       customerTestimonials: updatedTestimonials,
     });
+  };
+
+  // AI scraping function
+  const handleAiScraping = async (data: { url?: string; file?: File }) => {
+    if (!campaign.appId) {
+      toast({
+        title: "Error",
+        description: "App ID is required for processing.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsAiScraping(true);
+    try {
+      if (data.url) {
+        // Handle URL scraping
+        await scrapeWebsite({
+          websiteUrl: data.url.trim(),
+          type:
+            aiScrapingDialogType === "testimonials" ? "testimonial" : "usps",
+          appId: campaign.appId,
+        });
+
+        toast({
+          title: "AI Analysis Started",
+          description: `AI is analyzing your website for ${aiScrapingDialogType}. This may take a few minutes.`,
+        });
+      } else if (data.file) {
+        // Handle file upload and processing
+        const uploadedFiles = await startUpload([data.file]);
+        if (uploadedFiles.length > 0) {
+          const uploadResponse = uploadedFiles[0].response as {
+            storageId: string;
+          };
+
+          await processFile({
+            fileId: uploadResponse.storageId as Id<"_storage">,
+            type:
+              aiScrapingDialogType === "testimonials" ? "testimonial" : "usps",
+            appId: campaign.appId,
+          });
+
+          toast({
+            title: "AI Analysis Started",
+            description: `AI is analyzing your document for ${aiScrapingDialogType}. This may take a few minutes.`,
+          });
+        }
+      }
+
+      setAiScrapingDialogOpen(false);
+    } catch (error) {
+      toast({
+        title: "Processing Failed",
+        description: "Failed to start AI analysis. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAiScraping(false);
+    }
+  };
+
+  // Helper function to determine if applications are required
+  const requiresApplications = () => {
+    if (formData.type === "challenge") {
+      return formData.isPublic && !formData.applicationNotRequired;
+    }
+    return formData.isPublic; // For CiR and influencer campaigns, public means applications are accepted
   };
 
   const { mutateAsync: updateCampaign, isPending: isUpdating } = useMutation({
@@ -802,10 +1001,13 @@ export default function EditCampaignDialog({
         type: formData.type,
         isPublic: formData.isPublic,
         applicationNotRequired: formData.applicationNotRequired,
+        manualVideoReviewRequired: formData.manualVideoReviewRequired,
         allowedChannels: formData.allowedChannels,
         validationRequirements: formData.validationRequirements,
         creatorBrief: formData.creatorBrief?.trim() || undefined,
+        creatorCriteria: formData.creatorCriteria || undefined,
         endDate: endDateInput ? new Date(endDateInput).getTime() : undefined,
+        prizePool: formData.budget, // Map budget to prizePool
         budgetCpmMin: formData.budgetCpmMin,
         budgetCpmMax: formData.budgetCpmMax,
         budgetFlatFeeMin: formData.budgetFlatFeeMin,
@@ -819,9 +1021,35 @@ export default function EditCampaignDialog({
         })),
       };
 
-      console.log(campaignData);
-
       await updateCampaign(campaignData);
+
+      // Save additional info to the app (not the campaign)
+      const shouldUpdateAppInfo =
+        (formData.problemsSolved &&
+          !isRichTextEmpty(formData.problemsSolved)) ||
+        (formData.customerTestimonials &&
+          formData.customerTestimonials.length > 0 &&
+          formData.customerTestimonials.some(
+            (t) => !isRichTextEmpty(t.testimonial) && t.customerName.trim(),
+          ));
+
+      if (shouldUpdateAppInfo) {
+        await updateAppAdditionalInfo({
+          appId: campaign.appId,
+          problemsSolved:
+            formData.problemsSolved && !isRichTextEmpty(formData.problemsSolved)
+              ? formData.problemsSolved
+              : undefined,
+          customerTestimonials:
+            formData.customerTestimonials &&
+            formData.customerTestimonials.length > 0
+              ? formData.customerTestimonials.filter(
+                  (t) =>
+                    !isRichTextEmpty(t.testimonial) && t.customerName.trim(),
+                )
+              : undefined,
+        });
+      }
 
       toast({
         title: "Campaign updated!",
@@ -1011,24 +1239,6 @@ export default function EditCampaignDialog({
                   </div>
                 )}
               </div>
-
-              <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
-                <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
-                <div className="text-xs text-blue-700 dark:text-blue-300">
-                  <p className="font-medium mb-1">Video Management:</p>
-                  <ul className="space-y-0.5">
-                    <li>
-                      • <strong>Videos auto-save</strong> - no need to click
-                      "Update Campaign"
-                    </li>
-                    <li>• Add new videos or remove existing ones</li>
-                    <li>• Changes will be visible to creators immediately</li>
-                    <li>
-                      • Removing videos won't affect existing partnerships
-                    </li>
-                  </ul>
-                </div>
-              </div>
             </div>
 
             {/* Campaign URLs Section */}
@@ -1115,8 +1325,8 @@ export default function EditCampaignDialog({
               </div>
             </div>
 
-            {/* Campaign Type - Read only for existing campaigns */}
-            <div className="space-y-2">
+            {/* Campaign Type with detailed descriptions */}
+            <div className="space-y-3">
               <Label className="text-sm font-medium">Campaign Type</Label>
               <Input
                 value={
@@ -1129,9 +1339,345 @@ export default function EditCampaignDialog({
                 disabled
                 className="bg-muted"
               />
-              <p className="text-xs text-muted-foreground">
-                Campaign type cannot be changed after creation.
-              </p>
+              <div className="space-y-3 text-xs text-muted-foreground">
+                {campaign.type === "CiR" && (
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <p className="font-semibold text-blue-800 dark:text-blue-300 mb-2">
+                      Creator in Residence (CiR):
+                    </p>
+                    <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                      <li>
+                        • Long-term partnership with creators who become brand
+                        ambassadors
+                      </li>
+                      <li>
+                        • <strong>No review process required</strong> - creators
+                        can auto-track their posts using our platform
+                      </li>
+                      <li>
+                        • Ideal for ongoing content creation and deeper brand
+                        integration
+                      </li>
+                      <li>
+                        • Streamlined workflow for established partnerships
+                      </li>
+                    </ul>
+                  </div>
+                )}
+
+                {campaign.type === "influencer" && (
+                  <div className="p-3 bg-purple-50 dark:bg-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                    <p className="font-semibold text-purple-800 dark:text-purple-300 mb-2">
+                      Influencer Campaign:
+                    </p>
+                    <ul className="space-y-1 text-purple-700 dark:text-purple-400">
+                      <li>
+                        • Short-term or one-off collaborations for specific
+                        promotions
+                      </li>
+                      <li>
+                        • <strong>Full approval process</strong> - creators
+                        upload videos for feedback and review
+                      </li>
+                      <li>
+                        • Built-in workflow for content approval before
+                        publishing
+                      </li>
+                      <li>
+                        • Perfect for product launches and controlled messaging
+                      </li>
+                    </ul>
+                  </div>
+                )}
+
+                {campaign.type === "challenge" && (
+                  <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
+                    <p className="font-semibold text-green-800 dark:text-green-300 mb-2">
+                      Challenge Campaign:
+                    </p>
+                    <ul className="space-y-1 text-green-700 dark:text-green-400">
+                      <li>
+                        • Open competition format with pre-defined CPM rewards
+                      </li>
+                      <li>
+                        • <strong>AI-verified posts</strong> - automatic
+                        validation based on your requirements
+                      </li>
+                      <li>
+                        • Creators get paid based on actual views and
+                        performance
+                      </li>
+                      <li>
+                        • Perfect for viral marketing and user-generated content
+                      </li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+              {!canEditRestrictedFields && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  Campaign type cannot be changed after creators have joined or
+                  the campaign has ended.
+                </p>
+              )}
+            </div>
+
+            {/* Manual Video Review */}
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Video Review Process
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {canEditRestrictedFields
+                    ? "Enable manual review to allow creators to submit videos for feedback and require manual approval for each video."
+                    : "Shows whether manual video review is enabled for this campaign."}
+                </p>
+              </div>
+              <div className="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                <div className="space-y-1">
+                  <div className="flex items-center space-x-2">
+                    <Label
+                      htmlFor="manualVideoReview"
+                      className="text-sm font-medium text-blue-800 dark:text-blue-300"
+                    >
+                      Manual Video Review{" "}
+                      {formData.manualVideoReviewRequired
+                        ? "Enabled"
+                        : "Disabled"}
+                    </Label>
+                  </div>
+                </div>
+                <Switch
+                  id="manualVideoReview"
+                  checked={formData.manualVideoReviewRequired}
+                  onCheckedChange={(checked) =>
+                    setFormData({
+                      ...formData,
+                      manualVideoReviewRequired: checked,
+                    })
+                  }
+                  disabled={!canEditRestrictedFields}
+                />
+              </div>
+              {formData.manualVideoReviewRequired && (
+                <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-amber-700 dark:text-amber-300">
+                    <p className="font-medium mb-1">Manual Review Process:</p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators upload videos for your review and feedback
+                      </li>
+                      <li>
+                        • You can request changes or approve for publishing
+                      </li>
+                      <li>
+                        • Only approved videos will be tracked for earnings
+                      </li>
+                      <li>
+                        • Perfect for maintaining brand quality and messaging
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              )}
+              {!canEditRestrictedFields && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  Video review settings cannot be changed after creators have
+                  joined or the campaign has ended.
+                </p>
+              )}
+            </div>
+
+            {/* Campaign Budget */}
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="budget" className="text-sm font-medium">
+                  Campaign Budget (Optional)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {canEditRestrictedFields
+                    ? "Set a total budget cap for your campaign. Once approved video earnings reach this amount, creators will no longer be able to post new content and video views will be frozen."
+                    : "Shows the total budget cap for this campaign."}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-primary/60">
+                    $
+                  </span>
+                  <Input
+                    id="budget"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.budget || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        budget: e.target.value
+                          ? parseFloat(e.target.value)
+                          : undefined,
+                      })
+                    }
+                    placeholder="1000.00"
+                    className="w-full pl-8"
+                    disabled={!canEditRestrictedFields}
+                  />
+                </div>
+              </div>
+
+              {/* Budget Estimation */}
+              {formData.budget &&
+                formData.budget > 0 &&
+                (() => {
+                  // Check if we have specific CPM values set
+                  const hasPredefinedCpm =
+                    formData.predefinedCpm && formData.predefinedCpm > 0;
+                  const hasCpmRange =
+                    (formData.budgetCpmMin && formData.budgetCpmMin > 0) ||
+                    (formData.budgetCpmMax && formData.budgetCpmMax > 0);
+
+                  return (
+                    <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                      <h5 className="text-sm font-medium text-blue-800 dark:text-blue-300 mb-3">
+                        Budget Estimation - Views Coverage
+                      </h5>
+
+                      {hasPredefinedCpm ? (
+                        // Show estimation based on predefined CPM (challenge campaigns)
+                        <div>
+                          <p className="text-xs text-blue-700 dark:text-blue-400 mb-3">
+                            With a ${formData.budget.toLocaleString()} budget at
+                            ${formData.predefinedCpm} CPM:
+                          </p>
+                          <div className="p-3 bg-white dark:bg-gray-800 rounded border">
+                            <div className="text-lg font-semibold text-blue-800 dark:text-blue-300">
+                              ~
+                              {Math.floor(
+                                ((formData.budget || 0) * 1000) /
+                                  (formData.predefinedCpm || 1),
+                              ).toLocaleString()}{" "}
+                              total views
+                            </div>
+                            <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                              This is how many views your entire budget will
+                              cover across all creators
+                            </div>
+                          </div>
+                        </div>
+                      ) : hasCpmRange ? (
+                        // Show estimation based on CPM range
+                        <div>
+                          <p className="text-xs text-blue-700 dark:text-blue-400 mb-3">
+                            With a ${formData.budget.toLocaleString()} budget
+                            using your CPM range:
+                          </p>
+                          <div className="grid grid-cols-1 gap-2">
+                            {formData.budgetCpmMin &&
+                              formData.budgetCpmMin > 0 && (
+                                <div className="p-2 bg-white dark:bg-gray-800 rounded border">
+                                  <div className="font-medium text-blue-800 dark:text-blue-300">
+                                    At Min CPM (${formData.budgetCpmMin})
+                                  </div>
+                                  <div className="text-blue-600 dark:text-blue-400">
+                                    ~
+                                    {Math.floor(
+                                      ((formData.budget || 0) * 1000) /
+                                        formData.budgetCpmMin,
+                                    ).toLocaleString()}{" "}
+                                    views
+                                  </div>
+                                </div>
+                              )}
+                            {formData.budgetCpmMax &&
+                              formData.budgetCpmMax > 0 && (
+                                <div className="p-2 bg-white dark:bg-gray-800 rounded border">
+                                  <div className="font-medium text-blue-800 dark:text-blue-300">
+                                    At Max CPM (${formData.budgetCpmMax})
+                                  </div>
+                                  <div className="text-blue-600 dark:text-blue-400">
+                                    ~
+                                    {Math.floor(
+                                      ((formData.budget || 0) * 1000) /
+                                        formData.budgetCpmMax,
+                                    ).toLocaleString()}{" "}
+                                    views
+                                  </div>
+                                </div>
+                              )}
+                          </div>
+                        </div>
+                      ) : (
+                        // Show multiple CPM scenarios when no specific CPM is set
+                        <div>
+                          <p className="text-xs text-blue-700 dark:text-blue-400 mb-3">
+                            With a ${formData.budget.toLocaleString()} budget,
+                            here's approximately how many total views you could
+                            get:
+                          </p>
+                          <div className="grid grid-cols-2 gap-3">
+                            {[
+                              { cpm: 0.5, label: "Low CPM ($0.50)" },
+                              { cpm: 1.0, label: "Average CPM ($1.00)" },
+                              { cpm: 2.0, label: "Good CPM ($2.00)" },
+                              { cpm: 4.0, label: "High CPM ($4.00)" },
+                            ].map(({ cpm, label }) => {
+                              const totalViews = Math.floor(
+                                ((formData.budget || 0) * 1000) / cpm,
+                              );
+                              return (
+                                <div
+                                  key={cpm}
+                                  className="p-2 bg-white dark:bg-gray-800 rounded border text-xs"
+                                >
+                                  <div className="font-medium text-blue-800 dark:text-blue-300">
+                                    {label}
+                                  </div>
+                                  <div className="text-blue-600 dark:text-blue-400">
+                                    ~{totalViews.toLocaleString()} views
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
+                            💡 Higher CPM = fewer total views but potentially
+                            better targeting/quality
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+              <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
+                <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-amber-700 dark:text-amber-300">
+                  <p className="font-medium mb-1">How Budget Works:</p>
+                  <ul className="space-y-0.5">
+                    <li>• Creators can see your total campaign budget</li>
+                    <li>
+                      • Each approved video's earnings count toward this budget
+                    </li>
+                    <li>
+                      • When earnings reach the budget limit, new posts are
+                      disabled
+                    </li>
+                    <li>
+                      • Video views are frozen to prevent further earnings
+                    </li>
+                    <li>• Leave empty for unlimited campaign budget</li>
+                  </ul>
+                </div>
+              </div>
+              {!canEditRestrictedFields && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  Campaign budget cannot be changed after creators have joined
+                  or the campaign has ended.
+                </p>
+              )}
             </div>
 
             {/* Creator Brief */}
@@ -1186,10 +1732,32 @@ export default function EditCampaignDialog({
                 placeholder="Describe the key problems your product solves for users..."
                 className="min-h-[100px]"
               />
-              <p className="text-xs text-muted-foreground">
-                Help creators understand the value proposition of your product
-                and what pain points it addresses for users.
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-muted-foreground">
+                  Help creators understand the value proposition of your product
+                  and what pain points it addresses for users.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setAiScrapingDialogType("usps");
+                    setAiScrapingDialogOpen(true);
+                  }}
+                  disabled={isAiScraping}
+                  className="text-xs"
+                >
+                  {isAiScraping ? (
+                    <>
+                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    "Let AI help"
+                  )}
+                </Button>
+              </div>
             </div>
 
             {/* Customer Testimonials */}
@@ -1222,6 +1790,26 @@ export default function EditCampaignDialog({
                 >
                   <Plus className="w-4 h-4 mr-2" />
                   Add Testimonial
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setAiScrapingDialogType("testimonials");
+                    setAiScrapingDialogOpen(true);
+                  }}
+                  disabled={isAiScraping}
+                  className="text-xs"
+                >
+                  {isAiScraping ? (
+                    <>
+                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    "Let AI help"
+                  )}
                 </Button>
               </div>
 
@@ -1304,34 +1892,372 @@ export default function EditCampaignDialog({
               </div>
             </div>
 
-            {/* Post Validation Requirements - Only for challenge campaigns */}
-            {formData.type === "challenge" && (
-              <div className="space-y-2">
-                <Label
-                  htmlFor="validationRequirements"
-                  className="text-sm font-medium"
-                >
-                  Post Validation Requirements *
-                </Label>
-                <Textarea
-                  id="validationRequirements"
-                  value={formData.validationRequirements || ""}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      validationRequirements: e.target.value,
-                    })
-                  }
-                  placeholder="Describe the requirements creators must meet when posting their content (e.g., hashtags, mentions, captions, etc.)..."
-                  className="min-h-[100px] font-mono text-sm"
-                  rows={5}
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Specify what creators need to include in their posts to be
-                  eligible for rewards.
-                </p>
+            {/* Creator Criteria - Only show when applications are required */}
+            {requiresApplications() && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">
+                    Creator Evaluation Criteria
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    {canEditRestrictedFields
+                      ? "Define specific criteria to evaluate creator applications. These will be used by AI to score and rank applicants."
+                      : "Shows the criteria used to evaluate creator applications for this campaign."}
+                  </p>
+                </div>
+
+                {canEditRestrictedFields && (
+                  <div className="flex items-center space-x-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addCriterion}
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Criterion
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={useTemplateCriteria}
+                    >
+                      Use Template
+                    </Button>
+                  </div>
+                )}
+
+                {formData.creatorCriteria &&
+                  formData.creatorCriteria.length > 0 && (
+                    <div className="space-y-3">
+                      {formData.creatorCriteria.map((criterion, index) => (
+                        <div
+                          key={index}
+                          className="p-4 border rounded-lg space-y-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <Label className="text-sm font-medium">
+                              Criterion {index + 1}
+                            </Label>
+                            {canEditRestrictedFields && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeCriterion(index)}
+                                className="text-red-500 hover:text-red-700"
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="text-xs text-muted-foreground">
+                              Title *
+                            </Label>
+                            <Input
+                              type="text"
+                              value={criterion.title}
+                              onChange={(e) =>
+                                updateCriterion(index, "title", e.target.value)
+                              }
+                              placeholder="e.g., Content Quality & Production Value"
+                              className="w-full"
+                              disabled={!canEditRestrictedFields}
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="text-xs text-muted-foreground">
+                              Description *
+                            </Label>
+                            <Textarea
+                              value={criterion.description}
+                              onChange={(e) =>
+                                updateCriterion(
+                                  index,
+                                  "description",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Describe what this criterion evaluates..."
+                              className="w-full min-h-[80px]"
+                              rows={3}
+                              disabled={!canEditRestrictedFields}
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label className="text-xs text-muted-foreground">
+                              Weight (Optional)
+                            </Label>
+                            <Input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={criterion.weight || ""}
+                              onChange={(e) =>
+                                updateCriterion(
+                                  index,
+                                  "weight",
+                                  e.target.value
+                                    ? parseInt(e.target.value)
+                                    : "",
+                                )
+                              }
+                              placeholder="0-100"
+                              className="w-full"
+                              disabled={!canEditRestrictedFields}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              Percentage weight for this criterion (leave empty
+                              for equal weighting)
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-blue-700 dark:text-blue-300">
+                    <p className="font-medium mb-1">How it works:</p>
+                    <p>
+                      AI will evaluate each creator application against these
+                      criteria and provide scores. This helps you identify the
+                      best candidates for your campaign efficiently.
+                    </p>
+                  </div>
+                </div>
+                {!canEditRestrictedFields && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    Creator criteria cannot be changed after creators have
+                    joined or the campaign has ended.
+                  </p>
+                )}
               </div>
+            )}
+
+            {/* Challenge-specific fields */}
+            {formData.type === "challenge" && (
+              <>
+                {/* CPM Reward */}
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">
+                      CPM Reward (Cost Per 1,000 Views) *
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {canEditRestrictedFields
+                        ? "Set the CPM reward creators will earn for every 1,000 views on their content."
+                        : "Shows the CPM reward creators earn for every 1,000 views on their content."}
+                    </p>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.predefinedCpm || ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          predefinedCpm: e.target.value
+                            ? parseFloat(e.target.value)
+                            : undefined,
+                        })
+                      }
+                      placeholder="2.00"
+                      className="flex-1"
+                      disabled={!canEditRestrictedFields}
+                    />
+                    {canEditRestrictedFields && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setShowCpmCalculator(!showCpmCalculator)}
+                        className="whitespace-nowrap"
+                      >
+                        Calculator
+                      </Button>
+                    )}
+                  </div>
+
+                  {showCpmCalculator && canEditRestrictedFields && (
+                    <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-medium text-blue-800 dark:text-blue-300">
+                          CPM Calculator
+                        </h4>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger>
+                              <Info className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            </TooltipTrigger>
+                            <TooltipContent
+                              side="right"
+                              className="max-w-[400px]"
+                            >
+                              Formula: 1000 × (Views-to-download %) ×
+                              (Download-to-paid %) × (LTV × CAC:LTV ratio)
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                          <Label className="text-xs text-blue-700 dark:text-blue-400">
+                            Lifetime Revenue per User ($)
+                          </Label>
+                          <Input
+                            type="number"
+                            value={cpmCalculator.lifetimeRevenue}
+                            onChange={(e) =>
+                              setCpmCalculator({
+                                ...cpmCalculator,
+                                lifetimeRevenue: e.target.value,
+                              })
+                            }
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-blue-700 dark:text-blue-400">
+                            CAC:LTV Ratio
+                          </Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={cpmCalculator.cacLtvRatio}
+                            onChange={(e) =>
+                              setCpmCalculator({
+                                ...cpmCalculator,
+                                cacLtvRatio: e.target.value,
+                              })
+                            }
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-blue-700 dark:text-blue-400">
+                            Views-to-download conversion (%)
+                          </Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={cpmCalculator.viewsToDownload}
+                            onChange={(e) =>
+                              setCpmCalculator({
+                                ...cpmCalculator,
+                                viewsToDownload: e.target.value,
+                              })
+                            }
+                            className="mt-1"
+                            placeholder="0.25"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-blue-700 dark:text-blue-400">
+                            Download-to-paid conversion (%)
+                          </Label>
+                          <Input
+                            type="number"
+                            value={cpmCalculator.downloadToPaid}
+                            onChange={(e) =>
+                              setCpmCalculator({
+                                ...cpmCalculator,
+                                downloadToPaid: e.target.value,
+                              })
+                            }
+                            className="mt-1"
+                          />
+                        </div>
+                      </div>
+                      <div className="p-3 bg-white dark:bg-gray-800 rounded border">
+                        <p className="text-sm font-medium text-blue-800 dark:text-blue-300">
+                          Recommended CPM: $
+                          {isNaN(calculateRecommendedCpm())
+                            ? "0.00"
+                            : calculateRecommendedCpm().toFixed(2)}
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              predefinedCpm: parseFloat(
+                                calculateRecommendedCpm().toFixed(2),
+                              ),
+                            })
+                          }
+                          className="mt-2"
+                          disabled={isNaN(calculateRecommendedCpm())}
+                        >
+                          Use This CPM
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                    <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                    <div className="text-xs text-blue-700 dark:text-blue-300">
+                      <p className="font-medium mb-1">Challenge CPM Example:</p>
+                      <p>
+                        A $2 CPM means creators earn $2 for every 1,000 views.
+                        If their video gets 50,000 views, they earn $100 ($2 ×
+                        50).
+                      </p>
+                    </div>
+                  </div>
+                  {!canEditRestrictedFields && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      CPM reward cannot be changed after creators have joined or
+                      the campaign has ended.
+                    </p>
+                  )}
+                </div>
+
+                {/* Validation Requirements */}
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="validationRequirements"
+                    className="text-sm font-medium"
+                  >
+                    Post Validation Requirements *
+                  </Label>
+                  <Textarea
+                    id="validationRequirements"
+                    value={formData.validationRequirements || ""}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        validationRequirements: e.target.value,
+                      })
+                    }
+                    placeholder="e.g., At least one app screenshot with our company logo visible in it"
+                    className="min-h-[100px]"
+                    rows={4}
+                    disabled={!canEditRestrictedFields}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {canEditRestrictedFields
+                      ? "Specify what makes a post valid for your challenge. Our AI will automatically verify each post against these requirements. Creators can challenge the AI decision for manual review."
+                      : "Shows the requirements creators must meet when posting their content for this challenge."}
+                  </p>
+                  {!canEditRestrictedFields && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      Validation requirements cannot be changed after creators
+                      have joined or the campaign has ended.
+                    </p>
+                  )}
+                </div>
+              </>
             )}
 
             {/* Public/Private Toggle */}
@@ -1483,11 +2409,18 @@ export default function EditCampaignDialog({
                         }
                       }}
                       className="rounded border-gray-300"
+                      disabled={!canEditRestrictedFields}
                     />
                     <span>{platform.label}</span>
                   </label>
                 ))}
               </div>
+              {!canEditRestrictedFields && (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  Allowed platforms cannot be changed after creators have joined
+                  or the campaign has ended.
+                </p>
+              )}
             </div>
 
             {/* Budget Range - Only for non-challenge campaigns */}
@@ -1603,6 +2536,60 @@ export default function EditCampaignDialog({
               </div>
             )}
 
+            {/* Eligible Countries Information */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Creator Eligibility
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Creators from the following countries will be eligible to
+                  participate in this campaign:
+                </p>
+              </div>
+
+              <div className="p-4 border border-border rounded-lg bg-muted/20">
+                <div className="space-y-3">
+                  <h5 className="text-sm font-medium text-primary">
+                    Eligible Countries (
+                    {APPROVED_STRIPE_CONNECT_COUNTRIES.length})
+                  </h5>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-32 overflow-y-auto">
+                    {Object.entries(
+                      countries as { [code: string]: { name: string } },
+                    )
+                      .filter(([code]) =>
+                        APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code),
+                      )
+                      .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+                      .map(([code, country]) => (
+                        <div
+                          key={code}
+                          className="flex items-center gap-1.5 px-2 py-1 bg-background rounded text-xs"
+                        >
+                          <span className="text-sm">
+                            {getUnicodeFlagIcon(code)}
+                          </span>
+                          <span className="font-medium truncate">
+                            {country.name}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+
+                  <div className="flex items-start space-x-2 p-2 bg-blue-50 dark:bg-blue-950/20 rounded">
+                    <Info className="h-3 w-3 text-blue-500 mt-0.5 flex-shrink-0" />
+                    <p className="text-xs text-blue-700 dark:text-blue-300">
+                      Only creators located in these countries can receive
+                      payments through our platform due to banking and
+                      regulatory requirements.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="flex justify-between pt-4">
               <Button
                 type="button"
@@ -1678,6 +2665,14 @@ export default function EditCampaignDialog({
           </div>
         </DialogContent>
       </Dialog>
+
+      <AiScrapingDialog
+        open={aiScrapingDialogOpen}
+        onOpenChange={setAiScrapingDialogOpen}
+        type={aiScrapingDialogType}
+        onSubmit={handleAiScraping}
+        isLoading={isAiScraping}
+      />
     </>
   );
 }

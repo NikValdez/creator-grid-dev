@@ -52,6 +52,7 @@ export interface Campaign {
   type: "CiR" | "influencer" | "challenge";
   isPublic: boolean;
   applicationNotRequired?: boolean;
+  manualVideoReviewRequired?: boolean;
   allowedChannels?: (
     | "tiktok"
     | "youtube"
@@ -63,6 +64,8 @@ export interface Campaign {
   status: "active" | "ended";
   endDate?: number;
   creatorBrief?: string;
+  creatorCriteria?: CreatorCriterion[];
+  prizePool?: number;
   budgetCpmMin?: number;
   budgetCpmMax?: number;
   budgetFlatFeeMin?: number;
