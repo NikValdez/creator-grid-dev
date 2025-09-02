@@ -46,10 +46,16 @@ interface UploadResponse {
 export default function PartnershipApplication({
   selectedCampaign,
   clearPendingCampaignId,
+  eligibilityCheck,
 }: {
   selectedCampaign: (Doc<"campaigns"> & { app: Doc<"apps"> }) | null;
-
   clearPendingCampaignId: () => void;
+  eligibilityCheck?: {
+    loading: boolean;
+    eligible: boolean;
+    reason?: string;
+    creatorCountry?: string;
+  };
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -63,11 +69,16 @@ export default function PartnershipApplication({
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
 
-  // Create eligible countries list with proper typing
+  // Create eligible countries list with proper typing - use campaign's specific eligible countries
   const eligibleCountries = Object.entries(
     countries as unknown as Record<string, { name: string }>,
   )
-    .filter(([code]) => APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code))
+    .filter(
+      ([code]) =>
+        selectedCampaign?.eligibleCountries
+          ? selectedCampaign.eligibleCountries.includes(code)
+          : APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code), // fallback for campaigns without specific countries
+    )
     .map(([code, country]) => ({
       code,
       name: country.name,
@@ -493,9 +504,26 @@ export default function PartnershipApplication({
                     No application required! You can join this campaign
                     instantly and start creating content.
                   </p>
+                  {/* Eligibility Check Display */}
+                  {eligibilityCheck?.loading && (
+                    <div className="mb-4 p-3 border border-border rounded-lg bg-muted/20">
+                      <div className="flex items-center gap-2">
+                        <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full"></div>
+                        <p className="text-sm text-primary">
+                          Checking your eligibility for this campaign...
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <Button
                     onClick={handleJoinCampaign}
-                    disabled={isJoining}
+                    disabled={
+                      isJoining ||
+                      (eligibilityCheck &&
+                        !eligibilityCheck.loading &&
+                        !eligibilityCheck.eligible)
+                    }
                     className="w-full max-w-md text-lg py-6"
                     size="lg"
                   >
@@ -508,6 +536,23 @@ export default function PartnershipApplication({
                       "Enroll Now"
                     )}
                   </Button>
+
+                  {/* Show eligibility error below button */}
+                  {eligibilityCheck &&
+                    !eligibilityCheck.loading &&
+                    !eligibilityCheck.eligible && (
+                      <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
+                        <div className="flex items-start gap-2">
+                          <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-sm font-medium text-red-800 dark:text-red-300">
+                              {eligibilityCheck.reason}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                   <p className="mt-4 text-sm text-muted-foreground text-center">
                     By proceeding, you agree to our{" "}
                     <a href="/terms" className="text-primary hover:underline">
@@ -862,10 +907,27 @@ export default function PartnershipApplication({
                     />
                   </div>
 
+                  {/* Eligibility Check Display for Applications */}
+                  {eligibilityCheck?.loading && (
+                    <div className="mb-4 p-3 border border-border rounded-lg bg-muted/20">
+                      <div className="flex items-center gap-2">
+                        <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full"></div>
+                        <p className="text-sm text-primary">
+                          Checking your eligibility for this campaign...
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <Button
                     type="submit"
                     className="w-full"
-                    disabled={isSubmitting}
+                    disabled={
+                      isSubmitting ||
+                      (eligibilityCheck &&
+                        !eligibilityCheck.loading &&
+                        !eligibilityCheck.eligible)
+                    }
                   >
                     {isSubmitting ? (
                       <Loader2 className="animate-spin" />
@@ -873,6 +935,22 @@ export default function PartnershipApplication({
                       "Submit Application"
                     )}
                   </Button>
+
+                  {/* Show eligibility error below submit button */}
+                  {eligibilityCheck &&
+                    !eligibilityCheck.loading &&
+                    !eligibilityCheck.eligible && (
+                      <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
+                        <div className="flex items-start gap-2">
+                          <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-sm font-medium text-red-800 dark:text-red-300">
+                              {eligibilityCheck.reason}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                 </form>
               ) : (
                 <Card className="space-y-4 p-6">

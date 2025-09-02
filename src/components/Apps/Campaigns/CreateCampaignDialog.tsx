@@ -75,6 +75,7 @@ export default function CreateCampaignDialog({
     manualVideoReviewRequired: false,
     problemsSolved: "",
     customerTestimonials: [],
+    eligibleCountries: APPROVED_STRIPE_CONNECT_COUNTRIES, // Default to all approved countries
   });
 
   // Separate state for campaign type to avoid conflicts
@@ -382,6 +383,7 @@ export default function CreateCampaignDialog({
         manualVideoReviewRequired: false,
         problemsSolved: "",
         customerTestimonials: [],
+        eligibleCountries: APPROVED_STRIPE_CONNECT_COUNTRIES,
       });
       setCampaignType("CiR");
       setEndDateInput("");
@@ -669,6 +671,7 @@ export default function CreateCampaignDialog({
       manualVideoReviewRequired: false,
       problemsSolved: "",
       customerTestimonials: [],
+      eligibleCountries: APPROVED_STRIPE_CONNECT_COUNTRIES,
     });
     setCampaignType("CiR");
     setEndDateInput("");
@@ -804,6 +807,7 @@ export default function CreateCampaignDialog({
                 title: url.title,
               }))
             : undefined,
+        eligibleCountries: formData.eligibleCountries,
       };
 
       await createCampaign(campaignData);
@@ -2269,24 +2273,59 @@ export default function CreateCampaignDialog({
             </div>
           )}
 
-          {/* Eligible Countries Information */}
+          {/* Eligible Countries Selection */}
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-sm font-medium">Creator Eligibility</Label>
+              <Label className="text-sm font-medium">
+                Creator Eligibility by Country
+              </Label>
               <p className="text-xs text-muted-foreground">
-                Creators from the following countries will be eligible to
-                participate in this campaign:
+                Select which countries' creators are eligible to participate in
+                this campaign. All approved countries are selected by default.
               </p>
             </div>
 
             <div className="p-4 border border-border rounded-lg bg-muted/20">
               <div className="space-y-3">
-                <h5 className="text-sm font-medium text-primary">
-                  Eligible Countries ({APPROVED_STRIPE_CONNECT_COUNTRIES.length}
-                  )
-                </h5>
+                <div className="flex items-center justify-between">
+                  <h5 className="text-sm font-medium text-primary">
+                    Eligible Countries (
+                    {formData.eligibleCountries?.length || 0} of{" "}
+                    {APPROVED_STRIPE_CONNECT_COUNTRIES.length} selected)
+                  </h5>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          eligibleCountries: APPROVED_STRIPE_CONNECT_COUNTRIES,
+                        })
+                      }
+                      className="text-xs"
+                    >
+                      Select All
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          eligibleCountries: [],
+                        })
+                      }
+                      className="text-xs"
+                    >
+                      Clear All
+                    </Button>
+                  </div>
+                </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-32 overflow-y-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
                   {Object.entries(
                     countries as { [code: string]: { name: string } },
                   )
@@ -2295,26 +2334,50 @@ export default function CreateCampaignDialog({
                     )
                     .sort(([, a], [, b]) => a.name.localeCompare(b.name))
                     .map(([code, country]) => (
-                      <div
+                      <label
                         key={code}
-                        className="flex items-center gap-1.5 px-2 py-1 bg-background rounded text-xs"
+                        className="flex items-center gap-2 p-2 hover:bg-background/50 rounded cursor-pointer"
                       >
+                        <input
+                          type="checkbox"
+                          checked={
+                            formData.eligibleCountries?.includes(code) || false
+                          }
+                          onChange={(e) => {
+                            const currentCountries =
+                              formData.eligibleCountries || [];
+                            if (e.target.checked) {
+                              setFormData({
+                                ...formData,
+                                eligibleCountries: [...currentCountries, code],
+                              });
+                            } else {
+                              setFormData({
+                                ...formData,
+                                eligibleCountries: currentCountries.filter(
+                                  (c) => c !== code,
+                                ),
+                              });
+                            }
+                          }}
+                          className="rounded border-gray-300"
+                        />
                         <span className="text-sm">
                           {getUnicodeFlagIcon(code)}
                         </span>
-                        <span className="font-medium truncate">
+                        <span className="text-xs font-medium truncate">
                           {country.name}
                         </span>
-                      </div>
+                      </label>
                     ))}
                 </div>
 
                 <div className="flex items-start space-x-2 p-2 bg-blue-50 dark:bg-blue-950/20 rounded">
                   <Info className="h-3 w-3 text-blue-500 mt-0.5 flex-shrink-0" />
                   <p className="text-xs text-blue-700 dark:text-blue-300">
-                    Only creators located in these countries can receive
-                    payments through our platform due to banking and regulatory
-                    requirements.
+                    Only creators with Stripe Connect accounts from selected
+                    countries will be able to apply and participate in this
+                    campaign. This ensures proper payment processing.
                   </p>
                 </div>
               </div>

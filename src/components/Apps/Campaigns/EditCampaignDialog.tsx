@@ -1,16 +1,16 @@
 import {
+  Campaign,
+  CreatorCriterion,
+  EditCampaignData,
+  EditCampaignDialogProps,
+} from "./types";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  EditCampaignData,
-  EditCampaignDialogProps,
-  CreatorCriterion,
-  Campaign,
-} from "./types";
 import {
   ExternalLink,
   Info,
@@ -32,15 +32,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConvexMutation, useConvexQuery } from "@convex-dev/react-query";
-
-// Extended campaign interface for missing properties
-interface ExtendedCampaign extends Campaign {
-  manualVideoReviewRequired?: boolean;
-  creatorCriteria?: CreatorCriterion[];
-  prizePool?: number;
-}
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import AiScrapingDialog from "./AiScrapingDialog";
@@ -56,12 +50,18 @@ import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
 import { countries } from "countries-list";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
-import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
 import { useAccount } from "@/state/useAccount";
 import { useConvex } from "convex/react";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
+
+// Extended campaign interface for missing properties
+interface ExtendedCampaign extends Campaign {
+  manualVideoReviewRequired?: boolean;
+  creatorCriteria?: CreatorCriterion[];
+  prizePool?: number;
+}
 
 // Helper function to check if rich text content is empty
 const isRichTextEmpty = (content: string): boolean => {
@@ -113,6 +113,8 @@ export default function EditCampaignDialog({
     urls: campaign.urls || [], // Add existing URLs
     problemsSolved: "", // Will be populated by useEffect when appAdditionalInfo loads
     customerTestimonials: [], // Will be populated by useEffect when appAdditionalInfo loads
+    eligibleCountries:
+      campaign.eligibleCountries || APPROVED_STRIPE_CONNECT_COUNTRIES, // Default to all approved countries if not set
   });
   const [endDateInput, setEndDateInput] = useState(
     campaign.endDate
@@ -210,6 +212,8 @@ export default function EditCampaignDialog({
       urls: campaign.urls || [],
       problemsSolved: "", // Will be populated by useEffect when appAdditionalInfo loads
       customerTestimonials: [], // Will be populated by useEffect when appAdditionalInfo loads
+      eligibleCountries:
+        campaign.eligibleCountries || APPROVED_STRIPE_CONNECT_COUNTRIES,
     });
 
     setEndDateInput(
@@ -1019,6 +1023,7 @@ export default function EditCampaignDialog({
           url: url.url,
           title: url.title,
         })),
+        eligibleCountries: formData.eligibleCountries,
       };
 
       await updateCampaign(campaignData);
@@ -2536,26 +2541,63 @@ export default function EditCampaignDialog({
               </div>
             )}
 
-            {/* Eligible Countries Information */}
+            {/* Eligible Countries Selection */}
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label className="text-sm font-medium">
-                  Creator Eligibility
+                  Creator Eligibility by Country
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Creators from the following countries will be eligible to
-                  participate in this campaign:
+                  {canEditRestrictedFields
+                    ? "Select which countries' creators are eligible to participate in this campaign."
+                    : "Shows which countries' creators are eligible to participate in this campaign."}
                 </p>
               </div>
 
               <div className="p-4 border border-border rounded-lg bg-muted/20">
                 <div className="space-y-3">
-                  <h5 className="text-sm font-medium text-primary">
-                    Eligible Countries (
-                    {APPROVED_STRIPE_CONNECT_COUNTRIES.length})
-                  </h5>
+                  <div className="flex items-center justify-between">
+                    <h5 className="text-sm font-medium text-primary">
+                      Eligible Countries (
+                      {formData.eligibleCountries?.length || 0} of{" "}
+                      {APPROVED_STRIPE_CONNECT_COUNTRIES.length} selected)
+                    </h5>
+                    {canEditRestrictedFields && (
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              eligibleCountries:
+                                APPROVED_STRIPE_CONNECT_COUNTRIES,
+                            })
+                          }
+                          className="text-xs"
+                        >
+                          Select All
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              eligibleCountries: [],
+                            })
+                          }
+                          className="text-xs"
+                        >
+                          Clear All
+                        </Button>
+                      </div>
+                    )}
+                  </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-32 overflow-y-auto">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
                     {Object.entries(
                       countries as { [code: string]: { name: string } },
                     )
@@ -2564,28 +2606,68 @@ export default function EditCampaignDialog({
                       )
                       .sort(([, a], [, b]) => a.name.localeCompare(b.name))
                       .map(([code, country]) => (
-                        <div
+                        <label
                           key={code}
-                          className="flex items-center gap-1.5 px-2 py-1 bg-background rounded text-xs"
+                          className={`flex items-center gap-2 p-2 rounded ${
+                            canEditRestrictedFields
+                              ? "hover:bg-background/50 cursor-pointer"
+                              : "cursor-default"
+                          }`}
                         >
+                          <input
+                            type="checkbox"
+                            checked={
+                              formData.eligibleCountries?.includes(code) ||
+                              false
+                            }
+                            onChange={(e) => {
+                              if (!canEditRestrictedFields) return;
+                              const currentCountries =
+                                formData.eligibleCountries || [];
+                              if (e.target.checked) {
+                                setFormData({
+                                  ...formData,
+                                  eligibleCountries: [
+                                    ...currentCountries,
+                                    code,
+                                  ],
+                                });
+                              } else {
+                                setFormData({
+                                  ...formData,
+                                  eligibleCountries: currentCountries.filter(
+                                    (c) => c !== code,
+                                  ),
+                                });
+                              }
+                            }}
+                            disabled={!canEditRestrictedFields}
+                            className="rounded border-gray-300"
+                          />
                           <span className="text-sm">
                             {getUnicodeFlagIcon(code)}
                           </span>
-                          <span className="font-medium truncate">
+                          <span className="text-xs font-medium truncate">
                             {country.name}
                           </span>
-                        </div>
+                        </label>
                       ))}
                   </div>
 
                   <div className="flex items-start space-x-2 p-2 bg-blue-50 dark:bg-blue-950/20 rounded">
                     <Info className="h-3 w-3 text-blue-500 mt-0.5 flex-shrink-0" />
                     <p className="text-xs text-blue-700 dark:text-blue-300">
-                      Only creators located in these countries can receive
-                      payments through our platform due to banking and
-                      regulatory requirements.
+                      Only creators with Stripe Connect accounts from selected
+                      countries will be able to apply and participate in this
+                      campaign. This ensures proper payment processing.
                     </p>
                   </div>
+                  {!canEditRestrictedFields && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">
+                      Eligible countries cannot be changed after creators have
+                      joined or the campaign has ended.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

@@ -12,7 +12,6 @@ import { Link, Loader2, Plus, Upload } from "lucide-react";
 import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
-import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConvexError } from "convex/values";
@@ -60,7 +59,6 @@ export const NewPostDialog = ({
 
   // Stripe Connect account validation (only for non-special campaigns)
   const {
-    account,
     hasAccount,
     isLoading: isLoadingStripeAccount,
     isChecked: stripeAccountChecked,
@@ -369,11 +367,7 @@ export const NewPostDialog = ({
   // For non-special campaigns, check Stripe Connect account setup
   if (!isSpecialCampaign) {
     // If we haven't checked the Stripe account yet, or if there's an issue, show validation dialog
-    const shouldShowValidation =
-      !stripeAccountChecked ||
-      !hasAccount ||
-      (account &&
-        !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(account.country || ""));
+    const shouldShowValidation = !stripeAccountChecked || !hasAccount;
 
     if (shouldShowValidation) {
       return (
@@ -436,21 +430,6 @@ export const NewPostDialog = ({
                       your content performance.
                     </p>
                   </>
-                ) : account &&
-                  !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(
-                    account.country || "",
-                  ) ? (
-                  <>
-                    <h3 className="text-sm font-medium text-primary">
-                      Country Not Supported
-                    </h3>
-                    <p className="mt-1 text-xs text-primary/60">
-                      Your Stripe Connect account is from{" "}
-                      {account.country?.toUpperCase()}, which is not currently
-                      supported for this campaign. Please contact support for
-                      manual payment options.
-                    </p>
-                  </>
                 ) : null}
               </div>
             </div>
@@ -471,11 +450,7 @@ export const NewPostDialog = ({
                     "Check Payment Setup"
                   )}
                 </Button>
-              ) : !hasAccount ||
-                (account &&
-                  !APPROVED_STRIPE_CONNECT_COUNTRIES.includes(
-                    account.country || "",
-                  )) ? (
+              ) : !hasAccount ? (
                 <Button
                   onClick={() => {
                     navigate({ to: "/dashboard/settings/billing" });

@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import {
+  action,
   internalMutation,
   internalQuery,
   mutation,
@@ -7,6 +8,7 @@ import {
 } from "./_generated/server";
 
 import { Id } from "./_generated/dataModel";
+import Stripe from "stripe";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { paginationOptsValidator } from "convex/server";
@@ -244,6 +246,7 @@ export const createUpdateCampaign = mutation({
         }),
       ),
     ),
+    eligibleCountries: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -320,6 +323,7 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm ?? campaign.predefinedCpm,
         videos: args.videos ?? campaign.videos,
         urls: args.urls ?? campaign.urls,
+        eligibleCountries: args.eligibleCountries ?? campaign.eligibleCountries,
       });
 
       return campaign;
@@ -345,6 +349,7 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm,
         videos: args.videos,
         urls: args.urls,
+        eligibleCountries: args.eligibleCountries,
       });
 
       return campaign;
@@ -801,5 +806,101 @@ export const updateAppAdditionalInfoFromForm = mutation({
     });
 
     return { success: true };
+  },
+});
+
+export const checkCreatorEligibilityForCampaign = action({
+  args: {
+    campaignId: v.id("campaigns"),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    eligible: boolean;
+    reason?: string;
+    creatorCountry?: string;
+  }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return { eligible: false, reason: "User not authenticated" };
+    }
+
+    try {
+      // Get campaign
+      const campaign = await ctx.runQuery(
+        internal.campaigns.getCampaignInternal,
+        {
+          campaignId: args.campaignId,
+        },
+      );
+
+      if (!campaign) {
+        return { eligible: false, reason: "Campaign not found" };
+      }
+
+      // If no eligible countries specified, allow all countries (backward compatibility)
+      if (
+        !campaign.eligibleCountries ||
+        campaign.eligibleCountries.length === 0
+      ) {
+        return { eligible: true };
+      }
+
+      // Get creator
+      const creator = await ctx.runQuery(
+        internal.creators.getCreatorInternalByUserId,
+        { userId },
+      );
+
+      if (!creator) {
+        return { eligible: false, reason: "Creator profile not found" };
+      }
+
+      // Get Stripe Connect account
+      const stripeConnectAccount = await ctx.runQuery(
+        internal.stripe.getStripeConnectAccountByCreatorId,
+        { creatorId: creator._id },
+      );
+
+      if (!stripeConnectAccount) {
+        return { eligible: false, reason: "No payment account found" };
+      }
+
+      // Get Stripe account details to check country
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeSecretKey) {
+        return { eligible: false, reason: "Stripe configuration error" };
+      }
+
+      const stripe = new Stripe(stripeSecretKey || "", {
+        apiVersion: "2024-06-20",
+        typescript: true,
+      });
+
+      const accountData = await stripe.accounts.retrieve(
+        stripeConnectAccount.accountId,
+      );
+
+      if (!accountData.country) {
+        return { eligible: false, reason: "Country information not available" };
+      }
+
+      // Check if creator's country is in the eligible countries list
+      const isEligible: boolean = campaign.eligibleCountries.includes(
+        accountData.country,
+      );
+
+      return {
+        eligible: isEligible,
+        reason: isEligible
+          ? undefined
+          : "This campaign is not available to creators from your region",
+        creatorCountry: accountData.country,
+      };
+    } catch (error) {
+      console.error("Error checking creator eligibility:", error);
+      return { eligible: false, reason: "Error checking eligibility" };
+    }
   },
 });

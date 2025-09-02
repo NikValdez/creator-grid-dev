@@ -17,6 +17,7 @@ import PartnershipApplication from "@/components/Partnership/PartnershipApplicat
 import { api } from "@cvx/_generated/api";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
+import { useAction } from "convex/react";
 
 export const Route = createFileRoute(
   "/_app/_auth/dashboard/_layout/partnerships/apply",
@@ -41,6 +42,12 @@ function ApplyPartnership() {
     (Doc<"campaigns"> & { app: Doc<"apps"> }) | null
   >(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [eligibilityCheck, setEligibilityCheck] = useState<{
+    loading: boolean;
+    eligible: boolean;
+    reason?: string;
+    creatorCountry?: string;
+  }>({ loading: false, eligible: true });
 
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -80,6 +87,11 @@ function ApplyPartnership() {
     { initialNumItems: 10 },
   );
 
+  // Use the checkCreatorEligibilityForCampaign action
+  const checkEligibility = useAction(
+    api.campaigns.checkCreatorEligibilityForCampaign,
+  );
+
   useEffect(() => {
     if (effectiveCampaignId && campaignsAvailableForPartnerships.length > 0) {
       const campaign = campaignsAvailableForPartnerships.find(
@@ -87,12 +99,40 @@ function ApplyPartnership() {
       );
       if (campaign) {
         setSelectedCampaign(campaign);
+
+        // Check eligibility for this campaign
+        const checkCampaignEligibility = async () => {
+          setEligibilityCheck({ loading: true, eligible: true });
+          try {
+            const result = await checkEligibility({ campaignId: campaign._id });
+            setEligibilityCheck({
+              loading: false,
+              eligible: result.eligible,
+              reason: result.reason,
+              creatorCountry: result.creatorCountry,
+            });
+          } catch (error) {
+            console.error("Error checking eligibility:", error);
+            setEligibilityCheck({
+              loading: false,
+              eligible: false,
+              reason: "Error checking eligibility. Please try again.",
+            });
+          }
+        };
+
+        checkCampaignEligibility();
       }
     } else if (!effectiveCampaignId) {
       // Clear selected campaign when there's no campaign ID
       setSelectedCampaign(null);
+      setEligibilityCheck({ loading: false, eligible: true });
     }
-  }, [effectiveCampaignId, campaignsAvailableForPartnerships]);
+  }, [
+    effectiveCampaignId,
+    campaignsAvailableForPartnerships,
+    checkEligibility,
+  ]);
 
   const getCampaignTypeInfo = (type: "CiR" | "influencer" | "challenge") => {
     if (type === "CiR") {
@@ -296,7 +336,9 @@ function ApplyPartnership() {
             <PartnershipApplication
               selectedCampaign={selectedCampaign}
               clearPendingCampaignId={clearPendingCampaignId}
+              eligibilityCheck={eligibilityCheck}
             />
+
             {creator && hasPartneredWithApp && (
               <FloatingChat
                 creator={creator}

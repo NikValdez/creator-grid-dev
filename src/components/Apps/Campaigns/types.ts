@@ -38,6 +38,7 @@ export interface CreateCampaignData {
     testimonial: string;
     customerName: string;
   }>;
+  eligibleCountries?: string[];
 }
 
 export interface EditCampaignData extends CreateCampaignData {
@@ -82,6 +83,7 @@ export interface Campaign {
     type: "usps" | "testimonial";
   }>;
   creatorContracts: { _id: Id<"creatorContracts"> }[];
+  eligibleCountries?: string[];
 }
 
 export interface CreateCampaignDialogProps {

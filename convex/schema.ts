@@ -124,6 +124,7 @@ const schema = defineSchema({
     budgetFlatFeeMax: v.optional(v.number()),
 
     endDate: v.optional(v.number()),
+    eligibleCountries: v.optional(v.array(v.string())), // Array of country codes (e.g., ["US", "GB", "CA"])
   })
     .index("by_app", ["appId"])
     .index("by_status_and_isPublic", ["status", "isPublic"]),
