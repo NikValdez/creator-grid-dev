@@ -662,7 +662,7 @@ export const exp__generateHooks = action({
 
     const prompt = `You are an expert copywriter specializing in creating engaging hooks for social media content.
 
-Generate 20 unique and compelling hooks that will inspire new, original content ideas for this creator. Do NOT base hooks on their previous videos - instead, create fresh angles and topics that align with their style and niche while pushing into new territory.
+Generate 10 unique and compelling hooks that will inspire new, original content ideas for this creator. Do NOT base hooks on their previous videos - instead, create fresh angles and topics that align with their style and niche while pushing into new territory.
 
 CRITICAL: The hooks must match the creator's EXACT speaking style, tone, and hook patterns. Study their transcripts carefully to understand:
 - How they typically open their videos (their hook patterns)
@@ -711,7 +711,7 @@ ${
     : ""
 }
 
-Please generate 20 hooks that:
+Please generate 10 hooks that:
 1. Sound EXACTLY like ${creatorProfile.name} speaking - use their specific vocabulary, phrases, and opening patterns from the transcripts
 2. Match their established tone, energy level, and way of addressing their audience
 3. Follow the same hook structure patterns they use in their actual videos
@@ -742,7 +742,7 @@ REMEMBER: Each hook should be indistinguishable from how ${creatorProfile.name} 
             properties: {
               hooks: {
                 type: "array",
-                description: "Array of 20 unique and compelling hooks",
+                description: "Array of 10 unique and compelling hooks",
                 items: {
                   type: "object",
                   properties: {
@@ -775,8 +775,8 @@ REMEMBER: Each hook should be indistinguishable from how ${creatorProfile.name} 
                   required: ["text", "category", "reasoning", "potentialPaths"],
                   additionalProperties: false,
                 },
-                minItems: 20,
-                maxItems: 20,
+                minItems: 10,
+                maxItems: 10,
               },
             },
             required: ["hooks"],
