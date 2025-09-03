@@ -659,7 +659,9 @@ const schema = defineSchema({
     .index("byCreatorId", ["creatorId"]),
 
   exp__creatorProfile: defineTable({
+    creatorId: v.optional(v.id("creators")), // Link to the creator who owns this profile
     handle: v.string(),
+    platform: v.string(), // "youtube", "instagram", "tiktok"
     name: v.string(),
     image: v.optional(v.string()),
     bio: v.string(),
@@ -669,7 +671,10 @@ const schema = defineSchema({
     topContentTopics: v.optional(v.array(v.string())),
     contentStyle: v.optional(v.string()),
     audienceAnalysis: v.optional(v.string()),
-  }).index("byHandle", ["handle"]),
+  })
+    .index("byHandle", ["handle"])
+    .index("byHandleAndPlatform", ["handle", "platform"])
+    .index("byCreatorId", ["creatorId"]),
 
   stripeConnectAccounts: defineTable({
     creatorId: v.id("creators"),

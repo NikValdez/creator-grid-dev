@@ -692,7 +692,7 @@ export const updateCreatorStats = internalAction({
 
 export const getDownloadUrl = action({
   args: {
-    contractVideoId: v.id("contractVideos"),
+    contractVideoId: v.optional(v.id("contractVideos")),
     url: v.string(),
   },
   async handler(ctx, args) {
@@ -742,10 +742,12 @@ export const getDownloadUrl = action({
       throw new ConvexError(`No download url found for video: ${args.url}`);
     }
 
-    await ctx.runMutation(internal.videos.updateVideoDownloadUrl, {
-      contractVideoId: args.contractVideoId,
-      downloadUrl,
-    });
+    if (args.contractVideoId) {
+      await ctx.runMutation(internal.videos.updateVideoDownloadUrl, {
+        contractVideoId: args.contractVideoId,
+        downloadUrl,
+      });
+    }
 
     return downloadUrl;
   },
@@ -1192,7 +1194,7 @@ export const retrieveTTProfileVideos = action({
 
     const input = {
       profiles: [args.handle],
-      resultsPerPage: 30,
+      resultsPerPage: 10,
       profileScrapeSections: ["videos"],
       profileSorting: "popular",
       excludePinnedPosts: false,
@@ -1207,5 +1209,88 @@ export const retrieveTTProfileVideos = action({
 
     // Return the video items
     return items.map((item) => item as TTProfileVideo);
+  },
+});
+
+type InstagramProfileVideo = {
+  id: string;
+  type: string;
+  shortCode: string;
+  caption: string;
+  hashtags: string[];
+  mentions: string[];
+  url: string;
+  commentsCount: number;
+  firstComment: string;
+  latestComments: {
+    id: string;
+    text: string;
+    ownerUsername: string;
+    ownerProfilePicUrl: string;
+    timestamp: string;
+    repliesCount: number;
+    replies: any[];
+    likesCount: number;
+    owner: {
+      id: string;
+      is_verified: boolean;
+      profile_pic_url: string;
+      username: string;
+    };
+  }[];
+  dimensionsHeight: number;
+  dimensionsWidth: number;
+  displayUrl: string;
+  images: string[];
+  alt: string;
+  likesCount: number;
+  timestamp: string;
+  childPosts: any[];
+  ownerFullName: string;
+  ownerUsername: string;
+  ownerId: string;
+  isCommentsDisabled: boolean;
+  inputUrl: string;
+  isSponsored: boolean;
+};
+
+export const retrieveInstagramProfileVideos = internalAction({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    console.log("UserId is making the request", userId);
+
+    const APIFY_API_KEY = process.env.APIFY_API_KEY;
+    if (!APIFY_API_KEY) {
+      throw new ConvexError("APIFY_API_KEY is not set");
+    }
+
+    const client = new ApifyClient({
+      token: APIFY_API_KEY,
+    });
+
+    const input = {
+      addParentData: false,
+      directUrls: [`https://www.instagram.com/${args.handle}/`],
+      enhanceUserSearchWithFacebookPage: false,
+      isUserReelFeedURL: false,
+      isUserTaggedFeedURL: false,
+      resultsLimit: 10,
+      resultsType: "posts",
+      searchLimit: 1,
+      searchType: "hashtag",
+    };
+
+    const run = await client.actor("shu8hvrXbJbY3Eb9W").call(input);
+    const { items } = await client.dataset(run.defaultDatasetId).listItems();
+
+    // Return the video items
+    return items.map((item) => item as InstagramProfileVideo);
   },
 });

@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import {
+  GoogleGenAI,
+  createPartFromUri,
+  createUserContent,
+} from "@google/genai";
+import {
   action,
   internalAction,
   internalMutation,
@@ -10,6 +15,7 @@ import { api, internal } from "./_generated/api";
 
 import { Id } from "./_generated/dataModel";
 import OpenAI from "openai";
+import { getAuthUserId } from "@convex-dev/auth/server";
 
 const openRouter = new OpenAI({
   baseURL: "https://openrouter.ai/api/v1",
@@ -24,10 +30,20 @@ export const exp__processCreatorProfileYT = action({
     ctx,
     args,
   ): Promise<Id<"exp__creatorProfile"> | undefined> => {
+    // Get the current user and their creator profile
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not authenticated");
+    }
+
+    const user = await ctx.runQuery(api.app.getCurrentUser, {});
+    const creatorId = user?.creator?._id;
+
     const existingProfile = await ctx.runQuery(
       api.exp__creatorInsights.exp__getCreatorProfile,
       {
         handle: args.handle,
+        platform: "youtube",
       },
     );
 
@@ -55,7 +71,9 @@ export const exp__processCreatorProfileYT = action({
     console.log("Channel", channel);
 
     const profileData = {
+      creatorId: creatorId,
       handle: args.handle,
+      platform: "youtube",
       name: channel.snippet.title,
       image: channel.snippet.thumbnails.high.url,
       bio: channel.snippet.description,
@@ -63,14 +81,14 @@ export const exp__processCreatorProfileYT = action({
       videos: parseInt(channel.statistics.videoCount),
     };
 
-    const creatorId = await ctx.runMutation(
+    const profileId = await ctx.runMutation(
       internal.exp__creatorInsights.exp__createUpdateCreatorProfile,
       {
         data: profileData,
       },
     );
 
-    if (!creatorId) {
+    if (!profileId) {
       throw new ConvexError("Failed to create creator profile");
     }
 
@@ -99,11 +117,11 @@ export const exp__processCreatorProfileYT = action({
         videoIds: videoIdsData.items.map(
           (item: { id: { videoId: string } }) => item.id.videoId,
         ),
-        creatorId: creatorId,
+        creatorId: profileId,
       },
     );
 
-    return creatorId;
+    return profileId;
   },
 });
 
@@ -111,7 +129,9 @@ export const exp__createUpdateCreatorProfile = internalMutation({
   args: {
     creatorId: v.optional(v.id("exp__creatorProfile")),
     data: v.object({
+      creatorId: v.optional(v.id("creators")),
       handle: v.string(),
+      platform: v.string(),
       name: v.string(),
       bio: v.string(),
       followers: v.number(),
@@ -332,9 +352,30 @@ export const exp__getAllCreatorVideos = internalQuery({
   },
 });
 
+export const exp__getTopCreatorVideos = query({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const limit = args.limit || 5;
+
+    const videos = await ctx.db
+      .query("exp__creatorVideos")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .collect();
+
+    // Sort by views (descending) and take top N
+    return videos
+      .sort((a, b) => (b.views || 0) - (a.views || 0))
+      .slice(0, limit);
+  },
+});
+
 export const exp__getCreatorProfile = query({
   args: {
     handle: v.optional(v.string()),
+    platform: v.optional(v.string()),
     creatorId: v.optional(v.id("exp__creatorProfile")),
   },
   handler: async (ctx, args) => {
@@ -342,8 +383,8 @@ export const exp__getCreatorProfile = query({
       return await ctx.db.get(args.creatorId);
     }
 
-    if (!args.handle) {
-      throw new ConvexError("Handle is required");
+    if (!args.handle || !args.platform) {
+      throw new ConvexError("Both handle and platform are required");
     }
 
     const handle = args.handle.startsWith("@")
@@ -352,7 +393,11 @@ export const exp__getCreatorProfile = query({
 
     const profile = await ctx.db
       .query("exp__creatorProfile")
-      .withIndex("byHandle", (q) => q.eq("handle", handle as string))
+      .withIndex("byHandleAndPlatform", (q) =>
+        q
+          .eq("handle", handle as string)
+          .eq("platform", args.platform as string),
+      )
       .unique();
 
     return profile;
@@ -384,13 +429,21 @@ export const exp__generateCreatorInsights = internalAction({
 
     console.log("Creator Videos", creatorVideos);
 
-    const prompt = `You are an expert content analyst. I will provide you with a YouTube creator's profile and video data. Please analyze it and provide insights in the following format:
+    const prompt = `You are an expert content analyst. I will provide you with a creator's profile and video data. Please analyze it and provide insights.
 
-1. Content Niche: Identify the primary content categories/niches based on video topics and style (Maximum 2)
+CRITICAL INSTRUCTIONS:
+- Write COMPLETE responses for all fields
+- NEVER truncate or cut off your analysis mid-sentence
+- Each analysis section must be exactly 250-300 words
+- Finish every sentence and paragraph completely
 
-2. Top Content Topics: List most prominent topics/themes covered in their content (Maximum 5)
+ANALYSIS REQUIREMENTS:
 
-3. Content Style Analysis: Provide a detailed analysis (200-300 words) of their content creation style, including:
+1. Content Niche: Identify the primary content categories/niches based on video topics and style. Return as an ARRAY of strings (Maximum 2). Example: ["Personal Development", "Psychology"]
+
+2. Top Content Topics: List most prominent topics/themes covered in their content as an ARRAY of strings (Maximum 5). Example: ["Mental Health", "Success Tips", "Relationships", "Self-Improvement", "Mindset"]
+
+3. Content Style Analysis: Write a COMPLETE 250-300 word detailed analysis of their content creation style. Must include:
 - Video structure and format
 - Presentation approach
 - Production quality
@@ -398,8 +451,9 @@ export const exp__generateCreatorInsights = internalAction({
 - Unique stylistic elements
 - How they build credibility
 - Pacing and engagement methods
+IMPORTANT: Write the full analysis without cutting off. Complete every sentence.
 
-4. Audience Analysis: Provide a detailed analysis (200-300 words) of their audience based on:
+4. Audience Analysis: Write a COMPLETE 250-300 word detailed analysis of their audience. Must include:
 - Common questions/comments
 - Pain points and needs
 - Demographics hints
@@ -407,10 +461,11 @@ export const exp__generateCreatorInsights = internalAction({
 - Community behavior
 - Knowledge level
 - What resonates most
+IMPORTANT: Write the full analysis without cutting off. Complete every sentence.
 
 	Example output:
 	{
-		"contentNiche": "Technology & Reviews",
+		"contentNiche": ["Technology", "Reviews"],
 		"topContentTopics": ["Smartphone Reviews", "AI Technology", "Gaming Hardware", "Software Tutorials", "Tech News"],
 		"contentStyle": "TechReview Pro employs a sophisticated blend of educational depth and entertainment value, consistently delivering comprehensive product analyses that go beyond surface-level specifications. The creator's signature approach involves methodical testing protocols, often spanning weeks or months, with detailed breakdowns of real-world performance metrics. Videos typically follow a structured format: compelling hook (usually a bold claim or surprising revelation), contextual background, systematic feature analysis, comparative benchmarking against competitors, practical use-case scenarios, and honest pros/cons assessment. The presentation style is conversational yet authoritative, using accessible language to explain complex technical concepts without dumbing down the content. Visual storytelling is heavily emphasized through high-quality B-roll, detailed close-ups, side-by-side comparisons, and custom graphics that illustrate performance data. The creator frequently incorporates personal anecdotes and real-world testing scenarios (like 'I used this as my daily driver for 30 days') to build credibility and relatability. Content pacing is deliberately measured, allowing viewers to absorb technical information while maintaining engagement through strategic use of humor, unexpected insights, and 'aha moments.' The creator consistently challenges conventional wisdom and isn't afraid to contradict popular opinions when data supports alternative conclusions, which has built a reputation for unbiased, trustworthy reviews.",
 		"audienceAnalysis": "Based on comment analysis, the audience frequently asks about real-world battery life, camera performance in low light, and whether devices are worth upgrading from their current setup. Many viewers mention they're students or work in tech-related jobs, often comparing prices and asking for budget alternatives. Common pain points include devices breaking after warranty expires, frustration with planned obsolescence, and confusion about marketing claims vs actual performance. The community shows strong loyalty, with many commenting 'been watching for years' and 'always trust your reviews before buying.' Viewers often share their own experiences with products, creating detailed discussions about long-term durability and software update experiences. There's frequent debate about Android vs iOS, with passionate advocates on both sides sharing personal use cases. Many comments reveal people are researching purchases for family members or asking about compatibility with existing setups. The audience appreciates honest criticism and often thanks the creator for 'saving them money' by pointing out flaws. Gaming-related content generates comments about frame rates, thermal performance, and compatibility with specific games. Viewers frequently request follow-up videos, comparisons with competitors, and updates on long-term usage. The comment section shows a mix of tech enthusiasts who understand technical jargon and casual users asking for simple explanations. Many express frustration with other reviewers who seem biased or sponsored, praising this channel for transparency."
@@ -426,8 +481,10 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
     console.log("Prompt", prompt);
 
     const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash",
+      model: "anthropic/claude-3.5-sonnet:beta",
       messages: [{ role: "user", content: prompt }],
+      max_tokens: 8000, // Increased to ensure complete responses
+      temperature: 0.7,
       response_format: {
         type: "json_schema",
         json_schema: {
@@ -438,9 +495,11 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
             properties: {
               contentNiche: {
                 type: "array",
-                description: "Primary content categories/niches (max 2)",
+                description:
+                  "Primary content categories/niches as an array of strings (max 2). MUST be an array, not a single string.",
                 items: { type: "string" },
                 maxItems: 2,
+                minItems: 1,
               },
               topContentTopics: {
                 type: "array",
@@ -452,12 +511,14 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
               contentStyle: {
                 type: "string",
                 description:
-                  "Detailed analysis of content creation style including video structure, presentation, production quality, storytelling, and engagement methods",
+                  "COMPLETE detailed analysis of exactly 250-300 words about content creation style. Include video structure, presentation, production quality, storytelling, and engagement methods. NEVER truncate or cut off this response. Write the full analysis.",
+                minLength: 200,
               },
               audienceAnalysis: {
                 type: "string",
                 description:
-                  "Detailed analysis of the audience including demographics, engagement patterns, and what resonates most",
+                  "COMPLETE detailed analysis of exactly 250-300 words about the audience. Include demographics, engagement patterns, and what resonates most. NEVER truncate or cut off this response. Write the full analysis.",
+                minLength: 200,
               },
             },
             required: [
@@ -488,6 +549,38 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
         contentStyle: string;
         audienceAnalysis: string;
       };
+
+      // Validate that responses are complete (not truncated)
+      const isContentStyleComplete =
+        insights.contentStyle &&
+        insights.contentStyle.length > 200 &&
+        !insights.contentStyle.endsWith("...") &&
+        insights.contentStyle.split(" ").length > 30;
+
+      const isAudienceAnalysisComplete =
+        insights.audienceAnalysis &&
+        insights.audienceAnalysis.length > 200 &&
+        !insights.audienceAnalysis.endsWith("...") &&
+        insights.audienceAnalysis.split(" ").length > 30;
+
+      if (!isContentStyleComplete) {
+        console.warn(
+          "Content style analysis appears truncated:",
+          insights.contentStyle?.slice(-100),
+        );
+        console.warn("Content style length:", insights.contentStyle?.length);
+      }
+
+      if (!isAudienceAnalysisComplete) {
+        console.warn(
+          "Audience analysis appears truncated:",
+          insights.audienceAnalysis?.slice(-100),
+        );
+        console.warn(
+          "Audience analysis length:",
+          insights.audienceAnalysis?.length,
+        );
+      }
     } catch (error) {
       console.error("Failed to parse insights:", error);
       console.error("Raw content:", response.choices[0].message.content);
@@ -498,8 +591,10 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
       {
         creatorId: args.creatorId,
         data: {
+          creatorId: creatorProfile.creatorId,
           name: creatorProfile.name,
           handle: creatorProfile.handle,
+          platform: creatorProfile.platform,
           bio: creatorProfile.bio,
           followers: creatorProfile.followers,
           videos: creatorProfile.videos,
@@ -529,6 +624,7 @@ export const exp__generateHooks = action({
       text: string;
       category: string;
       reasoning: string;
+      potentialPaths: string[];
     }>;
   }> => {
     const creatorProfile = await ctx.runQuery(
@@ -553,50 +649,30 @@ export const exp__generateHooks = action({
       throw new ConvexError("Creator videos not found");
     }
 
+    // Get transcripts for style analysis
+    const transcripts = creatorVideos
+      .filter((video) => video.transcript && video.transcript.length > 100)
+      .map((video) => ({
+        title: video.title,
+        transcript: video.transcript,
+        views: video.views,
+      }))
+      .sort((a, b) => (b.views || 0) - (a.views || 0)) // Sort by views, highest first
+      .slice(0, 3); // Use top 3 most viewed videos with transcripts
+
     const prompt = `You are an expert copywriter specializing in creating engaging hooks for social media content.
 
 Generate 20 unique and compelling hooks that will inspire new, original content ideas for this creator. Do NOT base hooks on their previous videos - instead, create fresh angles and topics that align with their style and niche while pushing into new territory.
 
-Here are examples of highly effective hooks specifically for a fictional tech reviewer named TechReview Pro who focuses on detailed testing and unbiased analysis:
+CRITICAL: The hooks must match the creator's EXACT speaking style, tone, and hook patterns. Study their transcripts carefully to understand:
+- How they typically open their videos (their hook patterns)
+- Their vocabulary choices and specific phrases
+- Their tone (casual/formal, energetic/calm, conversational/authoritative)
+- How they address their audience
+- Their sentence structure and rhythm
+- Any catchphrases, expressions, or unique speaking patterns
 
-Question Hook: "What if I told you this $50 gadget could replace your entire home office setup?"
-- Perfect for creators like TechReview Pro who do methodical testing over weeks/months
-- Matches their audience's interest in thorough real-world performance metrics
-- Aligns with their reputation for finding unexpected value propositions through detailed testing
-- Appeals to their viewers who frequently ask about budget alternatives
-- Potential Paths: ["Productivity Comparison", "Budget Setup", "Ergonomics Deep-dive", "Setup Tutorial"]
-
-Investment Hook: "I spent $10,000 testing every flagship phone so you don't have to"
-- Reinforces their signature approach of comprehensive product analysis
-- Resonates with their audience who values detailed breakdowns and comparative benchmarking
-- Builds on their established credibility of using products as "daily drivers" for extended periods
-- Appeals to viewers who trust them for pre-purchase research
-- Potential Paths: ["Feature Comparison", "Long-term Review", "Value Analysis", "Daily Usage"]
-
-Disruption Hook: "This AI tool just made 90% of video editors obsolete overnight"
-- Fits their style of challenging conventional wisdom with data-backed perspectives
-- Matches their audience's interest in how new technologies impact existing workflows
-- Aligns with their top content topic of "AI Technology"
-- Appeals to their mix of tech enthusiast and casual user viewers
-- Potential Paths: ["Workflow Comparison", "Job Impact", "AI Tutorial", "Cost Analysis"]
-
-Controversy Hook: "Apple's biggest mistake just became Samsung's greatest opportunity"
-- Perfect for their audience that frequently debates Android vs iOS
-- Leverages their reputation for unbiased, trustworthy reviews
-- Matches their style of providing data-backed perspectives challenging popular opinions
-- Appeals to viewers frustrated with biased or sponsored reviews
-- Potential Paths: ["Ecosystem Analysis", "Market Impact", "Feature Comparison", "Future Predictions"]
-
-Secret Hook: "The secret feature hidden in your phone that tech companies don't want you to find"
-- Aligns with their detailed testing protocols that uncover hidden capabilities
-- Matches their audience's appreciation for practical, immediate value
-- Fits their style of explaining complex technical concepts in accessible language
-- Appeals to viewers who appreciate honest criticism of tech companies
-- Potential Paths: ["Feature Tutorial", "Privacy Impact", "Device Comparison", "Tips Series"]
-
-----------------
-
-Now, here is the creator profile:
+Here is the creator profile:
 
 Name: ${creatorProfile.name}
 Content Niche: ${creatorProfile.contentNiche?.join(", ")}
@@ -604,8 +680,30 @@ Content Style: ${creatorProfile.contentStyle}
 Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
 Audience Analysis: ${creatorProfile.audienceAnalysis}
 
-Content Style Details:
-${creatorProfile.contentStyle}
+${
+  transcripts.length > 0
+    ? `
+CREATOR'S ACTUAL SPEAKING STYLE (from their top-performing videos):
+${transcripts
+  .map(
+    (t, index) => `
+Video ${index + 1}: "${t.title}" (${t.views?.toLocaleString()} views)
+Transcript: ${t.transcript?.slice(0, 800)}${(t.transcript?.length || 0) > 800 ? "..." : ""}
+`,
+  )
+  .join("\n")}
+
+HOOK STYLE ANALYSIS: Based on the transcripts above, analyze how this creator typically opens their videos:
+- What words/phrases do they use to grab attention?
+- How do they structure their opening statements?
+- What's their typical tone and energy level?
+- How do they connect with their audience in the first few seconds?
+- Do they use questions, statements, stories, or other patterns?
+
+The hooks you generate MUST sound like ${creatorProfile.name} wrote them, using their exact vocabulary, tone, and opening patterns.`
+    : `
+Note: No transcripts available for this creator. Generate hooks based on their content style and niche, using engaging copywriting techniques.`
+}
 
 ${
   args.direction
@@ -614,20 +712,26 @@ ${
 }
 
 Please generate 20 hooks that:
-1. Match the creator's established content style and voice
-2. Focus on their main content niches but explore completely new topics and angles${
+1. Sound EXACTLY like ${creatorProfile.name} speaking - use their specific vocabulary, phrases, and opening patterns from the transcripts
+2. Match their established tone, energy level, and way of addressing their audience
+3. Follow the same hook structure patterns they use in their actual videos
+4. Focus on their main content niches but explore completely new topics and angles${
       args.direction ? ` while incorporating the theme "${args.direction}"` : ""
     }
-3. Use proven copywriting techniques like the examples above to grab attention
-4. Are unique and varied in structure, using different hook types shown in the examples
-5. Would resonate with their specific audience demographics and interests
-6. Maintain consistency with their engagement style
-7. Push boundaries into fresh, unexplored content areas within their niche
-8. Inspire truly original content that sets them apart from competitors`;
+5. Use proven copywriting techniques while maintaining their authentic voice
+6. Are unique and varied in structure, but consistent with their speaking style
+7. Would resonate with their specific audience demographics and interests
+8. Maintain consistency with their engagement style and typical opening phrases
+9. Push boundaries into fresh, unexplored content areas within their niche
+10. Sound natural and authentic to their voice - as if they wrote them themselves
+
+REMEMBER: Each hook should be indistinguishable from how ${creatorProfile.name} would naturally open a video. Study their transcript patterns closely and mirror their exact style.`;
 
     const response = await openRouter.chat.completions.create({
       model: "google/gemini-2.5-flash",
       messages: [{ role: "user", content: prompt }],
+      max_tokens: 6000, // Ensure enough tokens for 20 complete hooks
+      temperature: 0.8,
       response_format: {
         type: "json_schema",
         json_schema: {
@@ -644,7 +748,8 @@ Please generate 20 hooks that:
                   properties: {
                     text: {
                       type: "string",
-                      description: "The actual hook text",
+                      description:
+                        "The actual hook text - must be complete and engaging",
                     },
                     category: {
                       type: "string",
@@ -654,7 +759,7 @@ Please generate 20 hooks that:
                     reasoning: {
                       type: "string",
                       description:
-                        "One line explaining why this hook would resonate with the audience",
+                        "Complete explanation of why this hook would resonate with the audience - must not be cut off",
                     },
                     potentialPaths: {
                       type: "array",
@@ -999,5 +1104,762 @@ Return only the rewritten text, nothing else.`;
     }
 
     return rewrittenText;
+  },
+});
+
+// Helper function to get Instagram profile data using Graph API
+const getInstagramProfileData = async (
+  // eslint-disable-next-line @typescript-eslint/ban-types
+  ctx: { runQuery: Function },
+  handle: string,
+  creatorId: Id<"creators"> | undefined,
+): Promise<{
+  name: string;
+  bio: string;
+  followers: number;
+  videos: number;
+  image?: string;
+} | null> => {
+  if (!creatorId) {
+    return null; // No creator linked, can't get auth tokens
+  }
+
+  try {
+    const creatorAuthTokens = await ctx.runQuery(
+      internal.creators.getCreatorAuthTokens,
+      { creatorId: creatorId },
+    );
+
+    if (!creatorAuthTokens?.instagram?.length) {
+      return null; // No Instagram auth tokens
+    }
+
+    // Find the matching Instagram account
+    const matchingAccount = creatorAuthTokens.instagram.find(
+      (account: { handle: string; accessToken: string }) =>
+        account.handle === handle,
+    );
+
+    if (!matchingAccount) {
+      return null; // No matching account found
+    }
+
+    // Get comprehensive profile data from Instagram Graph API
+    const response = await fetch(
+      `https://graph.instagram.com/me?fields=username,name,biography,followers_count,media_count,profile_picture_url&access_token=${matchingAccount.accessToken}`,
+    );
+
+    if (!response.ok) {
+      console.warn(
+        "Failed to get Instagram profile data:",
+        response.statusText,
+      );
+      return null;
+    }
+
+    const data = await response.json();
+
+    return {
+      name: data.name || data.username || handle,
+      bio: data.biography || "",
+      followers: data.followers_count || 0,
+      videos: data.media_count || 0,
+      image: data.profile_picture_url || "",
+    };
+  } catch (error) {
+    console.warn("Could not get Instagram profile data:", error);
+    return null;
+  }
+};
+
+export const exp__processCreatorProfileInstagram = action({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<Id<"exp__creatorProfile"> | undefined> => {
+    // Get the current user and their creator profile
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not authenticated");
+    }
+
+    const user = await ctx.runQuery(api.app.getCurrentUser, {});
+    const creatorId = user?.creator?._id;
+
+    const existingProfile = await ctx.runQuery(
+      api.exp__creatorInsights.exp__getCreatorProfile,
+      {
+        handle: args.handle,
+        platform: "instagram",
+      },
+    );
+
+    if (existingProfile) {
+      console.log("Profile already exists, returning id", args.handle);
+      return existingProfile._id;
+    }
+
+    // 1. Get comprehensive profile data from Instagram Graph API first
+    const instagramProfileData = await getInstagramProfileData(
+      ctx,
+      args.handle,
+      creatorId,
+    );
+
+    // 2. Get creator profile videos using Apify as fallback for video data
+    const instagramVideos = await ctx.runAction(
+      internal.socials.retrieveInstagramProfileVideos,
+      {
+        handle: args.handle,
+      },
+    );
+
+    if (!instagramVideos || instagramVideos.length === 0) {
+      throw new ConvexError("No Instagram videos found for this creator");
+    }
+
+    // Extract basic profile info, prioritizing Graph API data over Apify data
+    const firstVideo = instagramVideos[0];
+    const profileData = {
+      creatorId: creatorId,
+      handle: args.handle,
+      platform: "instagram",
+      name:
+        instagramProfileData?.name ||
+        firstVideo.ownerFullName ||
+        firstVideo.ownerUsername ||
+        args.handle,
+      image: instagramProfileData?.image || "",
+      bio: instagramProfileData?.bio || firstVideo.caption || "",
+      followers: instagramProfileData?.followers || 0,
+      videos: instagramProfileData?.videos || instagramVideos.length,
+    };
+
+    console.log("Instagram profile data:", profileData);
+
+    const profileId = await ctx.runMutation(
+      internal.exp__creatorInsights.exp__createUpdateCreatorProfile,
+      {
+        data: profileData,
+      },
+    );
+
+    if (!profileId) {
+      throw new ConvexError("Failed to create creator profile");
+    }
+
+    // 3. Process videos (limit to first 5 for performance)
+    const videosToProcess = instagramVideos.slice(0, 5);
+
+    await ctx.scheduler.runAfter(
+      0,
+      internal.exp__creatorInsights.exp__processCreatorVideosInstagram,
+      {
+        videos: videosToProcess,
+        creatorId: profileId,
+      },
+    );
+
+    return profileId;
+  },
+});
+
+// Helper function to get Instagram video stats when auth tokens are available
+const getInstagramVideoInsights = async (
+  // eslint-disable-next-line @typescript-eslint/ban-types
+  ctx: { runQuery: Function },
+  videoUrl: string,
+  creatorId: Id<"creators"> | undefined,
+): Promise<{ views: number; likes: number; shares: number } | null> => {
+  if (!creatorId) {
+    return null; // No creator linked, can't get auth tokens
+  }
+
+  try {
+    // Get the creator's auth tokens
+    const creatorAuthTokens = await ctx.runQuery(
+      internal.creators.getCreatorAuthTokens,
+      { creatorId: creatorId },
+    );
+
+    if (!creatorAuthTokens?.instagram?.length) {
+      return null; // No Instagram auth tokens
+    }
+
+    // Extract shortcode from Instagram URL
+    const urlParts = videoUrl.split("/");
+    const shortcode = urlParts[4];
+
+    if (!shortcode) {
+      return null;
+    }
+
+    // Try each Instagram account until we find the media
+    for (const account of creatorAuthTokens.instagram) {
+      try {
+        // Find media ID by shortcode (similar to getVideoStats in socials.ts)
+        let mediaId = null;
+        let after = null;
+        let hasMore = true;
+
+        while (hasMore && !mediaId) {
+          const url = new URL(`https://graph.instagram.com/me/media`);
+          url.searchParams.set(
+            "fields",
+            "id,caption,media_type,timestamp,permalink,shortcode",
+          );
+          url.searchParams.set("access_token", account.accessToken);
+          url.searchParams.set("limit", "50");
+
+          if (after) {
+            url.searchParams.set("after", after);
+          }
+
+          const allMediaResponse = await fetch(url.toString());
+
+          if (!allMediaResponse.ok) {
+            break; // Try next account
+          }
+
+          const allMedia = await allMediaResponse.json();
+
+          const matchingMedia = allMedia.data?.find(
+            (media: { shortcode: string }) => media.shortcode === shortcode,
+          );
+
+          if (matchingMedia) {
+            mediaId = matchingMedia.id;
+            break;
+          }
+
+          hasMore = allMedia.paging?.next ? true : false;
+          after = allMedia.paging?.cursors?.after || null;
+
+          if (hasMore) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          }
+        }
+
+        if (mediaId) {
+          // Get insights for this media
+          const insightsResponse = await fetch(
+            `https://graph.instagram.com/v22.0/${mediaId}/insights?metric=comments,likes,saved,shares,views&period=lifetime&access_token=${account.accessToken}`,
+          );
+
+          if (insightsResponse.ok) {
+            const insightsData = await insightsResponse.json();
+
+            return {
+              views:
+                insightsData.data.find(
+                  (metric: { name: string }) => metric.name === "views",
+                )?.values[0]?.value || 0,
+              likes:
+                insightsData.data.find(
+                  (metric: { name: string }) => metric.name === "likes",
+                )?.values[0]?.value || 0,
+              shares:
+                insightsData.data.find(
+                  (metric: { name: string }) => metric.name === "shares",
+                )?.values[0]?.value || 0,
+            };
+          }
+        }
+      } catch (error) {
+        console.warn(`Error getting insights for ${account.handle}:`, error);
+        continue;
+      }
+    }
+
+    return null;
+  } catch (error) {
+    console.warn("Could not get Instagram insights:", error);
+    return null;
+  }
+};
+
+export const exp__processCreatorVideosInstagram = internalAction({
+  args: {
+    videos: v.array(v.any()), // Instagram video objects
+    creatorId: v.id("exp__creatorProfile"),
+  },
+  handler: async (ctx, args) => {
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
+    // Get the creator profile to extract handle
+    const creatorProfile = await ctx.runQuery(
+      api.exp__creatorInsights.exp__getCreatorProfile,
+      { creatorId: args.creatorId },
+    );
+
+    if (!creatorProfile) {
+      throw new ConvexError("Creator profile not found");
+    }
+
+    for (const video of args.videos) {
+      try {
+        console.log("Processing Instagram video", video.url);
+
+        // Get download URL for the video
+        const downloadUrl = await ctx.runAction(api.socials.getDownloadUrl, {
+          url: video.url,
+        });
+
+        if (!downloadUrl) {
+          console.warn("Could not get download URL for video:", video.url);
+          continue;
+        }
+
+        // Download the video
+        const response = await fetch(downloadUrl);
+        if (!response.ok) {
+          console.warn("Failed to download video:", video.url);
+          continue;
+        }
+
+        const videoBuffer = await response.arrayBuffer();
+        const videoBlob = new Blob([videoBuffer], { type: "video/mp4" });
+
+        // Upload to Gemini
+        const uploadedFile = await ai.files.upload({
+          file: videoBlob,
+          config: { mimeType: "video/mp4" },
+        });
+
+        if (!uploadedFile.uri || !uploadedFile.mimeType || !uploadedFile.name) {
+          console.warn("Failed to upload video to Gemini:", video.url);
+          continue;
+        }
+
+        // Wait for file processing
+        let fileStatus = uploadedFile;
+        let attempts = 0;
+        const maxAttempts = 30;
+
+        while (fileStatus.state !== "ACTIVE" && attempts < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          fileStatus = await ai.files.get({ name: uploadedFile.name });
+          attempts++;
+
+          if (fileStatus.state === "FAILED") {
+            console.warn("File processing failed for:", video.url);
+            break;
+          }
+        }
+
+        if (fileStatus.state !== "ACTIVE") {
+          console.warn("File processing timed out for:", video.url);
+          continue;
+        }
+
+        // Generate transcript using Gemini with structured output
+        const transcriptResponse = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: createUserContent([
+            createPartFromUri(uploadedFile.uri, uploadedFile.mimeType),
+            `Analyze this Instagram video and provide a clean, structured transcript. Focus on the key content elements that matter for understanding the creator's style and message.
+
+Extract and format as follows:
+1. SPOKEN_CONTENT: All narration, voiceover, or spoken words (clean, no filler words unless meaningful)
+2. VISUAL_CONTEXT: Brief description of main visual elements that support the content
+3. KEY_MOMENTS: Important transitions or emphasis points
+
+Keep it concise and focused on content that helps understand the creator's messaging style, topics, and audience engagement approach.`,
+          ]),
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "object",
+              properties: {
+                spoken_content: {
+                  type: "string",
+                  description:
+                    "Clean transcript of all spoken words and narration",
+                },
+                visual_context: {
+                  type: "string",
+                  description: "Brief description of main visual elements",
+                },
+                key_moments: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: "Important transitions or emphasis points",
+                },
+              },
+              required: ["spoken_content", "visual_context", "key_moments"],
+            },
+          },
+        });
+
+        let transcript = "";
+        try {
+          const transcriptData = JSON.parse(transcriptResponse.text || "{}");
+
+          // Format the structured transcript into a clean readable format
+          const parts = [];
+
+          if (transcriptData.spoken_content) {
+            parts.push(`NARRATION: ${transcriptData.spoken_content}`);
+          }
+
+          if (transcriptData.visual_context) {
+            parts.push(`VISUALS: ${transcriptData.visual_context}`);
+          }
+
+          if (
+            transcriptData.key_moments &&
+            transcriptData.key_moments.length > 0
+          ) {
+            parts.push(
+              `KEY MOMENTS: ${transcriptData.key_moments.join(" | ")}`,
+            );
+          }
+
+          transcript = parts.join("\n\n");
+        } catch (error) {
+          console.warn(
+            "Failed to parse structured transcript, using raw response",
+          );
+          transcript = transcriptResponse.text || "";
+        }
+
+        // Process comments to match expected format
+        const comments =
+          video.latestComments?.map(
+            (comment: { ownerUsername?: string; text?: string }) => ({
+              commentUsername: comment.ownerUsername || "Unknown",
+              commentText: comment.text || "",
+            }),
+          ) || [];
+
+        // Try to get Instagram insights if available
+        let videoViews = video.likesCount || 0; // Use likes as proxy for engagement
+        let videoLikes = video.likesCount || 0;
+
+        const insights = await getInstagramVideoInsights(
+          ctx,
+          video.url,
+          creatorProfile.creatorId,
+        );
+
+        if (insights) {
+          videoViews = insights.views;
+          videoLikes = insights.likes;
+          // Note: shares data would be available here if insights are retrieved
+        }
+
+        const videoData = {
+          videoUrl: video.url,
+          title: video.caption || "No Title",
+          views: videoViews,
+          likes: videoLikes,
+          commentCount: video.commentsCount || 0,
+          comments,
+          platform: "instagram",
+          transcript,
+        };
+
+        await ctx.runMutation(
+          internal.exp__creatorInsights.exp__createUpdateCreatorVideo,
+          {
+            creatorId: args.creatorId,
+            data: videoData,
+          },
+        );
+
+        // Clean up uploaded file
+        try {
+          await ai.files.delete({ name: uploadedFile.name });
+        } catch (error) {
+          console.warn("Failed to delete uploaded file:", error);
+        }
+      } catch (error) {
+        console.error("Error processing Instagram video:", video.url, error);
+        continue;
+      }
+    }
+
+    // Generate creator insights after processing videos
+    await ctx.runAction(
+      internal.exp__creatorInsights.exp__generateCreatorInsights,
+      {
+        creatorId: args.creatorId,
+      },
+    );
+  },
+});
+
+export const exp__processCreatorProfileTikTok = action({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<Id<"exp__creatorProfile"> | undefined> => {
+    // Get the current user and their creator profile
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("User not authenticated");
+    }
+
+    const user = await ctx.runQuery(api.app.getCurrentUser, {});
+    const creatorId = user?.creator?._id;
+
+    const existingProfile = await ctx.runQuery(
+      api.exp__creatorInsights.exp__getCreatorProfile,
+      {
+        handle: args.handle,
+        platform: "tiktok",
+      },
+    );
+
+    if (existingProfile) {
+      console.log("Profile already exists, returning id", args.handle);
+      return existingProfile._id;
+    }
+
+    // 1. Get creator profile videos using Apify
+    const tiktokVideos = await ctx.runAction(
+      api.socials.retrieveTTProfileVideos,
+      {
+        handle: args.handle,
+      },
+    );
+
+    if (!tiktokVideos || tiktokVideos.length === 0) {
+      throw new ConvexError("No TikTok videos found for this creator");
+    }
+
+    // Extract basic profile info from the first video
+    const firstVideo = tiktokVideos[0];
+    const profileData = {
+      creatorId: creatorId,
+      handle: args.handle,
+      platform: "tiktok",
+      name: firstVideo.authorMeta.name || firstVideo.authorMeta.nickName,
+      image: firstVideo.authorMeta.avatar || "",
+      bio: firstVideo.authorMeta.signature || "",
+      followers: firstVideo.authorMeta.fans || 0,
+      videos: firstVideo.authorMeta.video || tiktokVideos.length,
+    };
+
+    const profileId = await ctx.runMutation(
+      internal.exp__creatorInsights.exp__createUpdateCreatorProfile,
+      {
+        data: profileData,
+      },
+    );
+
+    if (!profileId) {
+      throw new ConvexError("Failed to create creator profile");
+    }
+
+    // 2. Process videos (limit to first 5 for performance)
+    const videosToProcess = tiktokVideos.slice(0, 5);
+
+    await ctx.scheduler.runAfter(
+      0,
+      internal.exp__creatorInsights.exp__processCreatorVideosTikTok,
+      {
+        videos: videosToProcess,
+        creatorId: profileId,
+      },
+    );
+
+    return profileId;
+  },
+});
+
+export const exp__processCreatorVideosTikTok = internalAction({
+  args: {
+    videos: v.array(v.any()), // TikTok video objects
+    creatorId: v.id("exp__creatorProfile"),
+  },
+  handler: async (ctx, args) => {
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
+    for (const video of args.videos) {
+      try {
+        console.log("Processing TikTok video", video.webVideoUrl);
+
+        // Get download URL for the video
+        const downloadUrl = await ctx.runAction(api.socials.getDownloadUrl, {
+          url: video.webVideoUrl,
+        });
+
+        if (!downloadUrl) {
+          console.warn(
+            "Could not get download URL for video:",
+            video.webVideoUrl,
+          );
+          continue;
+        }
+
+        // Download the video
+        const response = await fetch(downloadUrl);
+        if (!response.ok) {
+          console.warn("Failed to download video:", video.webVideoUrl);
+          continue;
+        }
+
+        const videoBuffer = await response.arrayBuffer();
+        const videoBlob = new Blob([videoBuffer], { type: "video/mp4" });
+
+        // Upload to Gemini
+        const uploadedFile = await ai.files.upload({
+          file: videoBlob,
+          config: { mimeType: "video/mp4" },
+        });
+
+        if (!uploadedFile.uri || !uploadedFile.mimeType || !uploadedFile.name) {
+          console.warn("Failed to upload video to Gemini:", video.webVideoUrl);
+          continue;
+        }
+
+        // Wait for file processing
+        let fileStatus = uploadedFile;
+        let attempts = 0;
+        const maxAttempts = 30;
+
+        while (fileStatus.state !== "ACTIVE" && attempts < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          fileStatus = await ai.files.get({ name: uploadedFile.name });
+          attempts++;
+
+          if (fileStatus.state === "FAILED") {
+            console.warn("File processing failed for:", video.webVideoUrl);
+            break;
+          }
+        }
+
+        if (fileStatus.state !== "ACTIVE") {
+          console.warn("File processing timed out for:", video.webVideoUrl);
+          continue;
+        }
+
+        // Generate transcript using Gemini with structured output
+        const transcriptResponse = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: createUserContent([
+            createPartFromUri(uploadedFile.uri, uploadedFile.mimeType),
+            `Analyze this TikTok video and provide a clean, structured transcript. Focus on the key content elements that matter for understanding the creator's style and message.
+
+Extract and format as follows:
+1. SPOKEN_CONTENT: All narration, voiceover, or spoken words (clean, no filler words unless meaningful)
+2. VISUAL_CONTEXT: Brief description of main visual elements that support the content
+3. KEY_MOMENTS: Important transitions or emphasis points
+
+Keep it concise and focused on content that helps understand the creator's messaging style, topics, and audience engagement approach.`,
+          ]),
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "object",
+              properties: {
+                spoken_content: {
+                  type: "string",
+                  description:
+                    "Clean transcript of all spoken words and narration",
+                },
+                visual_context: {
+                  type: "string",
+                  description: "Brief description of main visual elements",
+                },
+                key_moments: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: "Important transitions or emphasis points",
+                },
+              },
+              required: ["spoken_content", "visual_context", "key_moments"],
+            },
+          },
+        });
+
+        let transcript = "";
+        try {
+          const transcriptData = JSON.parse(transcriptResponse.text || "{}");
+
+          // Format the structured transcript into a clean readable format
+          const parts = [];
+
+          if (transcriptData.spoken_content) {
+            parts.push(`NARRATION: ${transcriptData.spoken_content}`);
+          }
+
+          if (transcriptData.visual_context) {
+            parts.push(`VISUALS: ${transcriptData.visual_context}`);
+          }
+
+          if (
+            transcriptData.key_moments &&
+            transcriptData.key_moments.length > 0
+          ) {
+            parts.push(
+              `KEY MOMENTS: ${transcriptData.key_moments.join(" | ")}`,
+            );
+          }
+
+          transcript = parts.join("\n\n");
+        } catch (error) {
+          console.warn(
+            "Failed to parse structured transcript, using raw response",
+          );
+          transcript = transcriptResponse.text || "";
+        }
+
+        // TikTok videos don't have comments in this API response format
+        const comments: { commentUsername: string; commentText: string }[] = [];
+
+        const videoData = {
+          videoUrl: video.webVideoUrl,
+          title: video.text || "No Title",
+          views: video.playCount || 0,
+          likes: video.diggCount || 0,
+          commentCount: video.commentCount || 0,
+          comments,
+          platform: "tiktok",
+          transcript,
+        };
+
+        await ctx.runMutation(
+          internal.exp__creatorInsights.exp__createUpdateCreatorVideo,
+          {
+            creatorId: args.creatorId,
+            data: videoData,
+          },
+        );
+
+        // Clean up uploaded file
+        try {
+          await ai.files.delete({ name: uploadedFile.name });
+        } catch (error) {
+          console.warn("Failed to delete uploaded file:", error);
+        }
+      } catch (error) {
+        console.error(
+          "Error processing TikTok video:",
+          video.webVideoUrl,
+          error,
+        );
+        continue;
+      }
+    }
+
+    // Generate creator insights after processing videos
+    await ctx.runAction(
+      internal.exp__creatorInsights.exp__generateCreatorInsights,
+      {
+        creatorId: args.creatorId,
+      },
+    );
   },
 });

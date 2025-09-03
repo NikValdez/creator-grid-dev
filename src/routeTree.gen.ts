@@ -23,6 +23,7 @@ import { Route as AppFlowIndexImport } from './routes/_app/flow/index'
 import { Route as AppCampaignsIndexImport } from './routes/_app/campaigns/index'
 import { Route as AppLoginLayoutImport } from './routes/_app/login/_layout'
 import { Route as AppCampaignsLayoutImport } from './routes/_app/campaigns/_layout'
+import { Route as AppAuthGrowImport } from './routes/_app/_auth/grow'
 import { Route as AppLoginLayoutIndexImport } from './routes/_app/login/_layout.index'
 import { Route as AppInvitesInviteIdIndexImport } from './routes/_app/invites/$inviteId/index'
 import { Route as AppCreatorInvitesInviteIdIndexImport } from './routes/_app/creator-invites/$inviteId/index'
@@ -135,6 +136,11 @@ const AppLoginLayoutRoute = AppLoginLayoutImport.update({
 const AppCampaignsLayoutRoute = AppCampaignsLayoutImport.update({
   id: '/_layout',
   getParentRoute: () => AppCampaignsRoute,
+} as any)
+
+const AppAuthGrowRoute = AppAuthGrowImport.update({
+  path: '/grow',
+  getParentRoute: () => AppAuthRoute,
 } as any)
 
 const AppAuthPartnershipsPartnershipIdRoute =
@@ -357,6 +363,13 @@ declare module '@tanstack/react-router' {
       fullPath: ''
       preLoaderRoute: typeof AppAuthImport
       parentRoute: typeof AppImport
+    }
+    '/_app/_auth/grow': {
+      id: '/_app/_auth/grow'
+      path: '/grow'
+      fullPath: '/grow'
+      preLoaderRoute: typeof AppAuthGrowImport
+      parentRoute: typeof AppAuthImport
     }
     '/_app/campaigns': {
       id: '/_app/campaigns'
@@ -633,6 +646,7 @@ export const routeTree = rootRoute.addChildren({
   IndexRoute,
   AppRoute: AppRoute.addChildren({
     AppAuthRoute: AppAuthRoute.addChildren({
+      AppAuthGrowRoute,
       AppAuthDashboardRoute: AppAuthDashboardRoute.addChildren({
         AppAuthDashboardLayoutRoute: AppAuthDashboardLayoutRoute.addChildren({
           AppAuthDashboardLayoutCompetitorsRoute,
@@ -729,11 +743,16 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "_app/_auth.tsx",
       "parent": "/_app",
       "children": [
+        "/_app/_auth/grow",
         "/_app/_auth/dashboard",
         "/_app/_auth/onboarding",
         "/_app/_auth/creators/$creatorId",
         "/_app/_auth/partnerships/$partnershipId"
       ]
+    },
+    "/_app/_auth/grow": {
+      "filePath": "_app/_auth/grow.tsx",
+      "parent": "/_app/_auth"
     },
     "/_app/campaigns": {
       "filePath": "_app/campaigns",

@@ -1,26 +1,26 @@
 import {
-	AlertCircle,
-	Bell,
-	Bug,
-	Check,
-	ChevronDown,
-	ChevronUp,
-	FileText,
-	Loader2,
-	LogOut,
-	MessageCircle,
-	Settings,
-	Slash,
-	Video,
-	X,
+  AlertCircle,
+  Bell,
+  Bug,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Loader2,
+  LogOut,
+  MessageCircle,
+  Settings,
+  Slash,
+  Video,
+  X,
 } from "lucide-react";
 import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import { cn, useSignOut } from "@/utils/misc";
@@ -673,7 +673,7 @@ export function Navigation({ user }: { user: User }) {
                       `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
                     )}
                   >
-					Content Ideas
+                    Content Ideas
                   </Link>
                 </div>
               )}
