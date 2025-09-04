@@ -28,9 +28,10 @@ function VideoItem({ video, index }: VideoItemProps) {
 
   const displayUrl = isStorageId ? videoUrl : video;
 
-  // Check if it's a YouTube or Vimeo URL for embedded players
+  // Check if it's a YouTube, Vimeo, or Loom URL for embedded players
   const isYouTube = video.includes("youtube.com") || video.includes("youtu.be");
   const isVimeo = video.includes("vimeo.com");
+  const isLoom = video.includes("loom.com");
 
   if (isYouTube) {
     // Extract YouTube video ID and create embed URL
@@ -75,52 +76,49 @@ function VideoItem({ video, index }: VideoItemProps) {
     }
   }
 
-  // For regular video files or other URLs
+  if (isLoom) {
+    // Handle Loom URLs - if it's already an embed URL, use it directly
+    if (video.includes("/embed/")) {
+      return (
+        <div className="relative rounded-lg overflow-hidden bg-black aspect-video w-full min-h-[300px] max-h-[70vh]">
+          <iframe
+            src={video}
+            className="w-full h-full"
+            allowFullScreen
+            title={`Campaign Video ${index + 1}`}
+          />
+        </div>
+      );
+    }
+    // Convert regular Loom URLs to embed format if needed
+    const loomMatch = video.match(/loom\.com\/share\/([a-zA-Z0-9]+)/);
+    if (loomMatch) {
+      const videoId = loomMatch[1];
+      return (
+        <div className="relative rounded-lg overflow-hidden bg-black aspect-video w-full min-h-[300px] max-h-[70vh]">
+          <iframe
+            src={`https://www.loom.com/embed/${videoId}`}
+            className="w-full h-full"
+            allowFullScreen
+            title={`Campaign Video ${index + 1}`}
+          />
+        </div>
+      );
+    }
+  }
+
+  // For uploaded video files (storage IDs) or direct video URLs
   if (displayUrl) {
     return (
-      <div className="relative rounded-lg overflow-hidden bg-black group flex items-center justify-center min-h-[300px] max-h-[70vh] w-full">
-        <iframe
+      <div className="relative rounded-lg overflow-hidden bg-black aspect-video w-full min-h-[300px] max-h-[70vh]">
+        <video
           src={displayUrl}
-          className="w-full h-full rounded-lg"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          title={`Campaign Video ${index + 1}`}
-          onError={() => {
-            // Fallback to video element if iframe fails
-            const iframe = document.querySelector(
-              `iframe[title="Campaign Video ${index + 1}"]`,
-            );
-            if (iframe) {
-              const video = document.createElement("video");
-              video.className = "w-full h-full object-contain rounded-lg";
-              video.controls = true;
-              video.preload = "metadata";
-
-              const source1 = document.createElement("source");
-              source1.src = displayUrl;
-              source1.type = "video/mp4";
-
-              const source2 = document.createElement("source");
-              source2.src = displayUrl;
-              source2.type = "video/webm";
-
-              const source3 = document.createElement("source");
-              source3.src = displayUrl;
-              source3.type = "video/ogg";
-
-              video.appendChild(source1);
-              video.appendChild(source2);
-              video.appendChild(source3);
-              video.appendChild(
-                document.createTextNode(
-                  "Your browser does not support the video tag.",
-                ),
-              );
-
-              iframe.parentNode?.replaceChild(video, iframe);
-            }
-          }}
-        />
+          controls
+          preload="metadata"
+          className="w-full h-full object-contain rounded-lg"
+        >
+          Your browser does not support the video tag.
+        </video>
       </div>
     );
   }

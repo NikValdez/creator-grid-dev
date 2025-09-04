@@ -1,4 +1,4 @@
-import { ChevronLeft, Loader2, Upload, X } from "lucide-react";
+import { ChevronLeft, Loader2, Play, Upload, X } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,132 @@ import { useNavigate } from "@tanstack/react-router";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 import { z } from "zod";
+
+// Component to handle video display for both storage IDs and URLs
+function VideoPlayer({ video }: { video: string }) {
+  // Check if it's a storage ID or URL
+  const isStorageId = !video.startsWith("http");
+
+  const { data: videoUrl } = useQuery({
+    ...convexQuery(api.applications.getApplicationVideoUrl, {
+      storageId: video as Id<"_storage">,
+    }),
+    enabled: isStorageId,
+  });
+
+  const displayUrl = isStorageId ? videoUrl : video;
+
+  // Check if it's a YouTube URL for embedded player
+  const isYouTube = video.includes("youtube.com") || video.includes("youtu.be");
+  const isVimeo = video.includes("vimeo.com");
+  const isLoom = video.includes("loom.com");
+
+  if (isYouTube) {
+    // Extract YouTube video ID and create embed URL
+    let videoId = "";
+    if (video.includes("youtu.be/")) {
+      videoId = video.split("youtu.be/")[1].split("?")[0];
+    } else if (video.includes("youtube.com/watch?v=")) {
+      videoId = video.split("v=")[1].split("&")[0];
+    } else if (video.includes("youtube.com/embed/")) {
+      videoId = video.split("/embed/")[1].split("?")[0];
+    }
+
+    if (videoId) {
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={`https://www.youtube.com/embed/${videoId}`}
+            frameBorder="0"
+            allowFullScreen
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
+    }
+  }
+
+  if (isVimeo) {
+    // Extract Vimeo video ID and create embed URL
+    const vimeoMatch = video.match(/vimeo\.com\/(\d+)/);
+    if (vimeoMatch) {
+      const videoId = vimeoMatch[1];
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={`https://player.vimeo.com/video/${videoId}`}
+            frameBorder="0"
+            allowFullScreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
+    }
+  }
+
+  if (isLoom) {
+    // Handle Loom URLs - if it's already an embed URL, use it directly
+    if (video.includes("/embed/")) {
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={video}
+            frameBorder="0"
+            allowFullScreen
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
+    }
+    // Convert regular Loom URLs to embed format if needed
+    const loomMatch = video.match(/loom\.com\/share\/([a-zA-Z0-9]+)/);
+    if (loomMatch) {
+      const videoId = loomMatch[1];
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={`https://www.loom.com/embed/${videoId}`}
+            frameBorder="0"
+            allowFullScreen
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
+    }
+  }
+
+  // For uploaded video files (storage IDs) or direct video URLs
+  if (displayUrl) {
+    return (
+      <div className="aspect-video w-full">
+        <video
+          src={displayUrl}
+          controls
+          preload="metadata"
+          className="h-full w-full rounded-lg object-contain bg-black"
+        >
+          Your browser does not support the video tag.
+        </video>
+      </div>
+    );
+  }
+
+  // Loading or error state
+  return (
+    <div className="aspect-video w-full bg-muted rounded-lg flex items-center justify-center">
+      <div className="text-center">
+        <Play className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">Loading video...</p>
+      </div>
+    </div>
+  );
+}
 
 // Validation schema for the application form
 const applicationSchema = z.object({
@@ -297,16 +423,16 @@ export default function PartnershipApplication({
                 ? "About the Challenge"
                 : "What We're Looking For"}
             </h4>
-            {selectedCampaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" && (
-              <div className="mt-4 aspect-video w-full">
-                <iframe
-                  src="https://www.loom.com/embed/73a649cbc32a460cadfcaf18027941da?sid=311d2c82-34d4-47bc-ba49-9df8fa6bf86b"
-                  frameBorder="0"
-                  allowFullScreen
-                  className="h-full w-full rounded-lg"
-                ></iframe>
+            {/* Show first marketing video if available, or hardcoded video for specific campaign */}
+            {selectedCampaign.videos && selectedCampaign.videos.length > 0 ? (
+              <div className="mt-4">
+                <VideoPlayer video={selectedCampaign.videos[0]} />
               </div>
-            )}
+            ) : selectedCampaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" ? (
+              <div className="mt-4">
+                <VideoPlayer video="https://www.loom.com/embed/73a649cbc32a460cadfcaf18027941da?sid=311d2c82-34d4-47bc-ba49-9df8fa6bf86b" />
+              </div>
+            ) : null}
             {selectedCampaign.creatorBrief ? (
               <div
                 className="mt-2 text-sm text-primary/60 rich-text-display"
@@ -319,11 +445,11 @@ export default function PartnershipApplication({
             )}
           </div>
 
-          {/* Campaign Marketing Videos */}
-          {selectedCampaign.videos && selectedCampaign.videos.length > 0 && (
+          {/* Campaign Marketing Videos - show remaining videos if more than 1 */}
+          {selectedCampaign.videos && selectedCampaign.videos.length > 1 && (
             <CampaignVideos
-              videos={selectedCampaign.videos}
-              title="Walkthroughs"
+              videos={selectedCampaign.videos.slice(1)}
+              title="Additional Walkthroughs"
               className="my-6"
             />
           )}

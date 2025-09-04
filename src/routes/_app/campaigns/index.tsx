@@ -1,4 +1,4 @@
-import { Info, Loader2 } from "lucide-react";
+import { Info, Loader2, Play } from "lucide-react";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
@@ -21,30 +21,130 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-// Utility function to convert YouTube URLs to embed format
-function getEmbedUrl(url: string): string {
-  if (!url) return url;
+// Component to handle video display for both storage IDs and URLs
+function VideoPlayer({ video }: { video: string }) {
+  // Check if it's a storage ID or URL
+  const isStorageId = !video.startsWith("http");
 
-  // If it's already an embed URL, return as is
-  if (url.includes("/embed/")) {
-    return url;
-  }
+  const { data: videoUrl } = useQuery({
+    ...convexQuery(api.applications.getApplicationVideoUrl, {
+      storageId: video as Id<"_storage">,
+    }),
+    enabled: isStorageId,
+  });
 
-  // Extract video ID from various YouTube URL formats
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-    /youtube\.com\/watch\?.*v=([^&\n?#]+)/,
-  ];
+  const displayUrl = isStorageId ? videoUrl : video;
 
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match && match[1]) {
-      return `https://www.youtube.com/embed/${match[1]}`;
+  // Check if it's a YouTube URL for embedded player
+  const isYouTube = video.includes("youtube.com") || video.includes("youtu.be");
+  const isVimeo = video.includes("vimeo.com");
+  const isLoom = video.includes("loom.com");
+
+  if (isYouTube) {
+    // Extract YouTube video ID and create embed URL
+    let videoId = "";
+    if (video.includes("youtu.be/")) {
+      videoId = video.split("youtu.be/")[1].split("?")[0];
+    } else if (video.includes("youtube.com/watch?v=")) {
+      videoId = video.split("v=")[1].split("&")[0];
+    } else if (video.includes("youtube.com/embed/")) {
+      videoId = video.split("/embed/")[1].split("?")[0];
+    }
+
+    if (videoId) {
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={`https://www.youtube.com/embed/${videoId}`}
+            frameBorder="0"
+            allowFullScreen
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
     }
   }
 
-  // If it's not a YouTube URL, return the original URL
-  return url;
+  if (isVimeo) {
+    // Extract Vimeo video ID and create embed URL
+    const vimeoMatch = video.match(/vimeo\.com\/(\d+)/);
+    if (vimeoMatch) {
+      const videoId = vimeoMatch[1];
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={`https://player.vimeo.com/video/${videoId}`}
+            frameBorder="0"
+            allowFullScreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
+    }
+  }
+
+  if (isLoom) {
+    // Handle Loom URLs - if it's already an embed URL, use it directly
+    if (video.includes("/embed/")) {
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={video}
+            frameBorder="0"
+            allowFullScreen
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
+    }
+    // Convert regular Loom URLs to embed format if needed
+    const loomMatch = video.match(/loom\.com\/share\/([a-zA-Z0-9]+)/);
+    if (loomMatch) {
+      const videoId = loomMatch[1];
+      return (
+        <div className="aspect-video w-full">
+          <iframe
+            src={`https://www.loom.com/embed/${videoId}`}
+            frameBorder="0"
+            allowFullScreen
+            className="h-full w-full rounded-lg"
+            title="Campaign marketing video"
+          />
+        </div>
+      );
+    }
+  }
+
+  // For uploaded video files (storage IDs) or direct video URLs
+  if (displayUrl) {
+    return (
+      <div className="aspect-video w-full">
+        <video
+          src={displayUrl}
+          controls
+          preload="metadata"
+          className="h-full w-full rounded-lg object-contain bg-black"
+        >
+          Your browser does not support the video tag.
+        </video>
+      </div>
+    );
+  }
+
+  // Loading or error state
+  return (
+    <div className="aspect-video w-full bg-muted rounded-lg flex items-center justify-center">
+      <div className="text-center">
+        <Play className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">Loading video...</p>
+      </div>
+    </div>
+  );
 }
 
 export const Route = createFileRoute("/_app/campaigns/")({
@@ -150,14 +250,8 @@ function PublicCampaignView() {
                   : "What We're Looking For"}
               </h4>
               {campaign.videos && campaign.videos.length > 0 && (
-                <div className="mt-4 aspect-video w-full">
-                  <iframe
-                    src={getEmbedUrl(campaign.videos[0])}
-                    frameBorder="0"
-                    allowFullScreen
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    className="h-full w-full rounded-lg"
-                  ></iframe>
+                <div className="mt-4">
+                  <VideoPlayer video={campaign.videos[0]} />
                 </div>
               )}
               {campaign.creatorBrief ? (
