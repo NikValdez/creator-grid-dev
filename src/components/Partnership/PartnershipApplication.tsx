@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink, Loader2, Upload, X } from "lucide-react";
+import { ChevronLeft, Loader2, Upload, X } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { Info } from "lucide-react";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
+import VideoLink from "@/components/Generic/VideoLink";
 import { api } from "@cvx/_generated/api";
 import { countries } from "countries-list";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
@@ -473,18 +474,13 @@ export default function PartnershipApplication({
               <h4 className="font-semibold text-primary text-base">
                 Useful Links
               </h4>
-              <div className="mt-2 flex flex-wrap gap-3">
+              <div className="mt-2 space-y-4">
                 {selectedCampaign.urls.map((urlItem, index) => (
-                  <a
+                  <VideoLink
                     key={index}
-                    href={urlItem.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    {urlItem.title}
-                  </a>
+                    url={urlItem.url}
+                    title={urlItem.title}
+                  />
                 ))}
               </div>
             </div>

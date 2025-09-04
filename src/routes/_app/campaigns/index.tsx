@@ -1,4 +1,4 @@
-import { ExternalLink, Info, Loader2 } from "lucide-react";
+import { Info, Loader2 } from "lucide-react";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
@@ -10,6 +10,7 @@ import { Id } from "@cvx/_generated/dataModel";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Slider } from "@/components/ui/slider";
 import StatusBadge from "@/components/Generic/StatusBadge";
+import VideoLink from "@/components/Generic/VideoLink";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { countries } from "countries-list";
@@ -315,18 +316,13 @@ function PublicCampaignView() {
                 <h4 className="font-semibold text-primary text-base">
                   Useful Links
                 </h4>
-                <div className="mt-2 flex flex-wrap gap-3">
+                <div className="mt-2 space-y-4">
                   {campaign.urls.map((urlItem, index) => (
-                    <a
+                    <VideoLink
                       key={index}
-                      href={urlItem.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-primary/60 hover:text-primary"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                      {urlItem.title}
-                    </a>
+                      url={urlItem.url}
+                      title={urlItem.title}
+                    />
                   ))}
                 </div>
               </div>

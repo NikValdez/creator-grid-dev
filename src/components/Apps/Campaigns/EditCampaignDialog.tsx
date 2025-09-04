@@ -597,6 +597,33 @@ export default function EditCampaignDialog({
   const handleVideoUpload = (files: File[]) => {
     if (files.length === 0) return;
 
+    // File size limit: 100MB per file
+    const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB in bytes
+    const oversizedFiles = files.filter((file) => file.size > MAX_FILE_SIZE);
+
+    if (oversizedFiles.length > 0) {
+      const oversizedFileNames = oversizedFiles.map((f) => f.name).join(", ");
+      toast({
+        title: "File size too large",
+        description: `The following files exceed 100MB limit: ${oversizedFileNames}. Please compress your videos or upload them to YouTube/Google Drive and add the link instead.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check total size of all files
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+    const MAX_TOTAL_SIZE = 200 * 1024 * 1024; // 200MB total
+
+    if (totalSize > MAX_TOTAL_SIZE) {
+      toast({
+        title: "Total file size too large",
+        description: `Total file size exceeds 200MB limit. Please upload fewer files or compress your videos first.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsUploadingVideo(true);
     startUpload(files);
   };
@@ -1132,6 +1159,7 @@ export default function EditCampaignDialog({
                 <p className="text-xs text-muted-foreground">
                   Manage videos that help creators understand your app - app
                   demos, founder introductions, explainer videos, etc.
+                  <strong>File limit: 100MB per video, 200MB total.</strong>
                 </p>
               </div>
 
@@ -1155,7 +1183,7 @@ export default function EditCampaignDialog({
                       </p>
                       <p className="mb-4 text-xs text-primary/60">
                         Drag and drop or click to select video files (multiple
-                        files supported)
+                        files supported). Max 100MB per file, 200MB total.
                       </p>
                       <div className="flex gap-2">
                         <input
