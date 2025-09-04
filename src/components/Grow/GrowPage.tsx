@@ -153,31 +153,6 @@ export const GrowPage = () => {
           posts: tt.postCount || 0,
         });
       });
-    } else {
-      // Add mock accounts if no real accounts found
-      accounts.push(
-        {
-          id: "mock_ig_1",
-          platform: "instagram",
-          handle: "@johndoe",
-          followers: 25400,
-          posts: 342,
-        },
-        {
-          id: "mock_yt_1",
-          platform: "youtube",
-          handle: "John Doe",
-          followers: 15600,
-          posts: 89,
-        },
-        {
-          id: "mock_tt_1",
-          platform: "tiktok",
-          handle: "@johndoe_official",
-          followers: 42300,
-          posts: 156,
-        },
-      );
     }
 
     return accounts;
@@ -187,16 +162,8 @@ export const GrowPage = () => {
     (acc) => acc.id === selectedAccount,
   );
 
-  // Check if we're using mock accounts (no real social accounts connected)
-  const hasRealAccounts =
-    currentUser?.creator &&
-    currentUser.creatorSocials &&
-    ((currentUser.creatorSocials.instagram &&
-      currentUser.creatorSocials.instagram.length > 0) ||
-      (currentUser.creatorSocials.youtube &&
-        currentUser.creatorSocials.youtube.length > 0) ||
-      (currentUser.creatorSocials.tiktok &&
-        currentUser.creatorSocials.tiktok.length > 0));
+  // Check if user has connected social accounts
+  const hasConnectedAccounts = socialAccounts.length > 0;
 
   // Update profile handle when account selection changes
   useEffect(() => {
@@ -353,13 +320,13 @@ export const GrowPage = () => {
           <CardHeader>
             <CardTitle>Select Social Media Account</CardTitle>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              {hasRealAccounts
+              {hasConnectedAccounts
                 ? "Choose which social media account you'd like to analyze and generate content for"
                 : "Connect your social media accounts to get personalized AI insights and content hooks"}
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            {!hasRealAccounts && (
+            {!hasConnectedAccounts && (
               <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
                 <div className="flex items-start gap-3">
                   <Settings className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
@@ -368,9 +335,9 @@ export const GrowPage = () => {
                       Connect Your Social Accounts
                     </h3>
                     <p className="text-sm text-blue-700 dark:text-blue-300 mb-3">
-                      To get the most accurate AI insights and hooks that match
-                      your unique style, connect your Instagram, YouTube, or
-                      TikTok accounts.
+                      To get AI insights and hooks that match your unique style,
+                      you need to connect your Instagram, YouTube, or TikTok
+                      accounts first.
                     </p>
                     <Link to="/dashboard/settings">
                       <Button
@@ -386,45 +353,37 @@ export const GrowPage = () => {
               </div>
             )}
 
-            <Select value={selectedAccount} onValueChange={setSelectedAccount}>
-              <SelectTrigger className="w-full">
-                <SelectValue
-                  placeholder={
-                    hasRealAccounts
-                      ? "Select a social media account"
-                      : "Demo accounts (connect real accounts for better results)"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {socialAccounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    <div className="flex items-center gap-3">
-                      {getPlatformIcon(account.platform)}
-                      <div className="flex flex-col">
-                        <span className="font-medium">
-                          {account.handle}
-                          {!hasRealAccounts && (
-                            <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
-                              (Demo)
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">
-                          {formatNumber(account.followers)} followers •{" "}
-                          {account.posts} posts
-                        </span>
+            {hasConnectedAccounts && (
+              <Select
+                value={selectedAccount}
+                onValueChange={setSelectedAccount}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select a social media account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {socialAccounts.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      <div className="flex items-center gap-3">
+                        {getPlatformIcon(account.platform)}
+                        <div className="flex flex-col">
+                          <span className="font-medium">{account.handle}</span>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            {formatNumber(account.followers)} followers •{" "}
+                            {account.posts} posts
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </CardContent>
         </Card>
 
         {/* Profile Analysis */}
-        {selectedAccount && (
+        {selectedAccount && hasConnectedAccounts && (
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -590,6 +549,7 @@ export const GrowPage = () => {
 
         {/* Top Videos - Only show when profile analysis is complete */}
         {selectedAccount &&
+          hasConnectedAccounts &&
           creatorProfile &&
           creatorProfile.contentNiche &&
           creatorProfile.topContentTopics &&
@@ -743,6 +703,7 @@ export const GrowPage = () => {
 
         {/* Hooks Generation - Only show when profile analysis is complete */}
         {selectedAccount &&
+          hasConnectedAccounts &&
           creatorProfile &&
           creatorProfile.contentNiche &&
           creatorProfile.topContentTopics &&
@@ -760,16 +721,6 @@ export const GrowPage = () => {
                 </p>
               </CardHeader>
               <CardContent className="space-y-4">
-                {!hasRealAccounts && (
-                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
-                    <p className="text-sm text-amber-800 dark:text-amber-200">
-                      <strong>Note:</strong> You're using demo data. Connect
-                      your real social accounts to generate hooks that match
-                      your actual speaking style and tone.
-                    </p>
-                  </div>
-                )}
-
                 {/* Custom Prompt */}
                 <div className="space-y-2">
                   <label className="text-sm font-medium">
