@@ -1282,7 +1282,7 @@ export const retrieveInstagramProfileVideos = internalAction({
       isUserReelFeedURL: false,
       isUserTaggedFeedURL: false,
       resultsLimit: 10,
-      resultsType: "posts",
+      resultsType: "stories",
       searchLimit: 1,
       searchType: "hashtag",
     };
