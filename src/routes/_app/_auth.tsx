@@ -56,9 +56,16 @@ function AuthLayout() {
 
           // Don't redirect if user is trying to access specific routes like /grow
           const allowedRoutesWithoutPartnerships = ["/grow"];
+          const allowedRoutesPrefixes = ["/dashboard/settings"];
           const currentPath = location.pathname;
 
-          if (!allowedRoutesWithoutPartnerships.includes(currentPath)) {
+          const isAllowedRoute =
+            allowedRoutesWithoutPartnerships.includes(currentPath) ||
+            allowedRoutesPrefixes.some((prefix) =>
+              currentPath.startsWith(prefix),
+            );
+
+          if (!isAllowedRoute) {
             if (pendingCampaignId) {
               navigate({
                 to: ApplyPartnershipRoute.fullPath,

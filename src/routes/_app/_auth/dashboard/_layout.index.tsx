@@ -35,13 +35,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (creatorId && user) {
       if (user.creatorPartnerships.length === 0) {
-        // Don't redirect if user is on allowed routes like /grow
-        const allowedRoutesWithoutPartnerships = ["/grow"];
-        const currentPath = location.pathname;
-
-        if (!allowedRoutesWithoutPartnerships.includes(currentPath)) {
-          navigate({ to: ApplyPartnershipRoute.fullPath });
-        }
+        navigate({ to: ApplyPartnershipRoute.fullPath });
       }
     }
   }, [user, creatorId, location.pathname, navigate]);

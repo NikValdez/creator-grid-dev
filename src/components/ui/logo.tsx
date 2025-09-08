@@ -11,7 +11,7 @@ export function Logo({ width, height, className, ...args }: LogoProps) {
   return (
     <img
       {...args}
-      src="/src/assets/logo.png"
+      src="/images/logo.png"
       width={width ?? 40}
       height={height ?? 40}
       className={cn(className)}
