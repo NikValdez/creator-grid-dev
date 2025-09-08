@@ -1,4 +1,9 @@
-import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  Outlet,
+  createFileRoute,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
@@ -31,6 +36,7 @@ function AuthLayout() {
   } = useAccount();
   const { identify } = useMixpanel();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Handle account type setting first
   useEffect(() => {
@@ -47,15 +53,22 @@ function AuthLayout() {
         if (user.creatorPartnerships.length === 0) {
           console.log("auth setting creatorId", user.creator._id);
           setCreatorId(user.creator._id);
-          if (pendingCampaignId) {
-            navigate({
-              to: ApplyPartnershipRoute.fullPath,
-              search: { selectedCampaignId: pendingCampaignId },
-            });
-          } else {
-            navigate({ to: ApplyPartnershipRoute.fullPath });
+
+          // Don't redirect if user is trying to access specific routes like /grow
+          const allowedRoutesWithoutPartnerships = ["/grow"];
+          const currentPath = location.pathname;
+
+          if (!allowedRoutesWithoutPartnerships.includes(currentPath)) {
+            if (pendingCampaignId) {
+              navigate({
+                to: ApplyPartnershipRoute.fullPath,
+                search: { selectedCampaignId: pendingCampaignId },
+              });
+            } else {
+              navigate({ to: ApplyPartnershipRoute.fullPath });
+            }
+            return;
           }
-          return;
         }
 
         if (user.creatorPartnerships.length > 0) {
@@ -86,6 +99,7 @@ function AuthLayout() {
     clearPendingCampaignId,
     demoModeEnabled,
     appId,
+    location.pathname,
   ]);
 
   // Handle auth redirect

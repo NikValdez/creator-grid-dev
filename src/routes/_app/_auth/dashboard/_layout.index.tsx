@@ -1,4 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 
 import { Route as ApplyPartnershipRoute } from "../dashboard/_layout.partnerships.apply";
 import CampaignsList from "@/components/Apps/Campaigns/CampaignsList";
@@ -24,16 +28,23 @@ export default function Dashboard() {
   const { creatorId, appId, contractId } = useAccount();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const navigate = useNavigate();
+  const location = useLocation();
 
   const { campaignId: companyDashboardCampaignId, create } = Route.useSearch();
 
   useEffect(() => {
     if (creatorId && user) {
       if (user.creatorPartnerships.length === 0) {
-        navigate({ to: ApplyPartnershipRoute.fullPath });
+        // Don't redirect if user is on allowed routes like /grow
+        const allowedRoutesWithoutPartnerships = ["/grow"];
+        const currentPath = location.pathname;
+
+        if (!allowedRoutesWithoutPartnerships.includes(currentPath)) {
+          navigate({ to: ApplyPartnershipRoute.fullPath });
+        }
       }
     }
-  }, [user, creatorId]);
+  }, [user, creatorId, location.pathname, navigate]);
 
   return creatorId && contractId ? (
     <CreatorDashboard user={user} showCreate={create} />
