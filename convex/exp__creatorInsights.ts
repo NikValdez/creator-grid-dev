@@ -62,8 +62,13 @@ export const exp__processCreatorProfileYT = action({
       throw new ConvexError("Failed to fetch creator profile");
     }
 
+    console.log("Response", response);
+    console.log("handle", args.handle);
+
     const data = await response.json();
+    console.log("Data", data);
     const channel = data.items?.[0];
+    console.log("Channel", channel);
 
     if (!channel) {
       throw new ConvexError("Creator profile not found");
@@ -1567,30 +1572,83 @@ export const exp__processCreatorVideosInstagram = internalAction({
       try {
         console.log("Processing Instagram video", video.url);
 
-        // Get download URL for the video
-        const downloadUrl = await ctx.runAction(api.socials.getDownloadUrl, {
-          url: video.url,
-        });
+        // Download the video directly using headers for better compatibility
+        const headers = {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+          Accept: "video/*, */*",
+          "Accept-Language": "en-US,en;q=0.9",
+          Connection: "keep-alive",
+        };
 
-        if (!downloadUrl) {
-          console.warn("Could not get download URL for video:", video.url);
+        const response = await fetch(video.url, { headers });
+        if (!response.ok) {
+          console.warn(
+            `Failed to download video: ${response.status} ${response.statusText}`,
+            video.url,
+          );
           continue;
         }
 
-        // Download the video
-        const response = await fetch(downloadUrl);
-        if (!response.ok) {
-          console.warn("Failed to download video:", video.url);
-          continue;
+        // Get the content type to determine proper MIME type
+        const rawContentType = response.headers.get("content-type");
+        let cleanContentType = "video/mp4"; // default safe content type
+
+        // Clean and validate the content type
+        if (rawContentType) {
+          // Remove any invalid characters and normalize
+          const normalizedContentType = rawContentType
+            .toLowerCase()
+            .trim()
+            .split(";")[0];
+
+          if (
+            normalizedContentType.includes("video/mp4") ||
+            normalizedContentType.includes("mp4")
+          ) {
+            cleanContentType = "video/mp4";
+          } else if (
+            normalizedContentType.includes("video/quicktime") ||
+            normalizedContentType.includes("mov")
+          ) {
+            cleanContentType = "video/quicktime";
+          } else if (
+            normalizedContentType.includes("video/x-msvideo") ||
+            normalizedContentType.includes("avi")
+          ) {
+            cleanContentType = "video/x-msvideo";
+          } else if (
+            normalizedContentType.includes("video/x-matroska") ||
+            normalizedContentType.includes("mkv")
+          ) {
+            cleanContentType = "video/x-matroska";
+          } else if (
+            normalizedContentType.includes("video/webm") ||
+            normalizedContentType.includes("webm")
+          ) {
+            cleanContentType = "video/webm";
+          }
+        } else {
+          // Try to infer from URL if no content type
+          const urlLower = video.url.toLowerCase();
+          if (urlLower.includes(".mov")) {
+            cleanContentType = "video/quicktime";
+          } else if (urlLower.includes(".avi")) {
+            cleanContentType = "video/x-msvideo";
+          } else if (urlLower.includes(".mkv")) {
+            cleanContentType = "video/x-matroska";
+          } else if (urlLower.includes(".webm")) {
+            cleanContentType = "video/webm";
+          }
         }
 
         const videoBuffer = await response.arrayBuffer();
-        const videoBlob = new Blob([videoBuffer], { type: "video/mp4" });
+        const videoBlob = new Blob([videoBuffer], { type: cleanContentType });
 
         // Upload to Gemini
         const uploadedFile = await ai.files.upload({
           file: videoBlob,
-          config: { mimeType: "video/mp4" },
+          config: { mimeType: cleanContentType },
         });
 
         if (!uploadedFile.uri || !uploadedFile.mimeType || !uploadedFile.name) {

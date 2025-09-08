@@ -247,7 +247,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                     creatorAuthTokens.youtube ?? []
                   ).findIndex(
                     (token: { handle: string }) =>
-                      token.handle === args.profile.name,
+                      token.handle === args.profile.email,
                   );
 
                   await ctx.db.patch(creatorAuthTokens._id, {
@@ -266,7 +266,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                         : [
                             ...(creatorAuthTokens.youtube ?? []),
                             {
-                              handle: args.profile.name,
+                              handle: args.profile.email,
                               accessToken: args.profile.accessToken,
                               refreshToken: args.profile.refreshToken,
                               isPublic: true,
@@ -278,7 +278,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                     creatorId: creator._id,
                     youtube: [
                       {
-                        handle: args.profile.name,
+                        handle: args.profile.email,
                         accessToken: args.profile.accessToken,
                         refreshToken: args.profile.refreshToken,
                         isPublic: true,
@@ -337,7 +337,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
                   creatorId: creatorId,
                   youtube: [
                     {
-                      handle: args.profile.name,
+                      handle: args.profile.email,
                       accessToken: args.profile.accessToken,
                       refreshToken: args.profile.refreshToken,
                       isPublic: true,
@@ -347,7 +347,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
               }
             }
             await ctx.scheduler.runAfter(
-              2000,
+              5000,
               internal.socials.updateCreatorStats,
               {
                 userId: user._id,

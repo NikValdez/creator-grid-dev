@@ -824,6 +824,119 @@ Website content: ${scrapeResult.markdown}`;
   },
 });
 
+export const downloadAndSaveVideo = internalAction({
+  args: {
+    url: v.string(),
+  },
+  handler: async (ctx, args) => {
+    try {
+      // Add headers for better compatibility with social media platforms
+      const headers = {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+        Accept: "video/*, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        Connection: "keep-alive",
+      };
+
+      // Download the video from the URL
+      const response = await fetch(args.url, { headers });
+      if (!response.ok) {
+        throw new ConvexError(
+          `Failed to download video: ${response.status} ${response.statusText}`,
+        );
+      }
+
+      // Get the content type to determine file extension
+      const rawContentType = response.headers.get("content-type");
+      let fileExtension = ".mp4"; // default extension
+      let cleanContentType = "video/mp4"; // default safe content type
+
+      // Clean and validate the content type
+      if (rawContentType) {
+        // Remove any invalid characters and normalize
+        const normalizedContentType = rawContentType
+          .toLowerCase()
+          .trim()
+          .split(";")[0];
+
+        if (
+          normalizedContentType.includes("video/mp4") ||
+          normalizedContentType.includes("mp4")
+        ) {
+          fileExtension = ".mp4";
+          cleanContentType = "video/mp4";
+        } else if (
+          normalizedContentType.includes("video/quicktime") ||
+          normalizedContentType.includes("mov")
+        ) {
+          fileExtension = ".mov";
+          cleanContentType = "video/quicktime";
+        } else if (
+          normalizedContentType.includes("video/x-msvideo") ||
+          normalizedContentType.includes("avi")
+        ) {
+          fileExtension = ".avi";
+          cleanContentType = "video/x-msvideo";
+        } else if (
+          normalizedContentType.includes("video/x-matroska") ||
+          normalizedContentType.includes("mkv")
+        ) {
+          fileExtension = ".mkv";
+          cleanContentType = "video/x-matroska";
+        } else if (
+          normalizedContentType.includes("video/webm") ||
+          normalizedContentType.includes("webm")
+        ) {
+          fileExtension = ".webm";
+          cleanContentType = "video/webm";
+        }
+      } else {
+        // Try to infer from URL if no content type
+        const urlLower = args.url.toLowerCase();
+        if (urlLower.includes(".mov")) {
+          fileExtension = ".mov";
+          cleanContentType = "video/quicktime";
+        } else if (urlLower.includes(".avi")) {
+          fileExtension = ".avi";
+          cleanContentType = "video/x-msvideo";
+        } else if (urlLower.includes(".mkv")) {
+          fileExtension = ".mkv";
+          cleanContentType = "video/x-matroska";
+        } else if (urlLower.includes(".webm")) {
+          fileExtension = ".webm";
+          cleanContentType = "video/webm";
+        }
+      }
+
+      // Convert response to buffer and create blob with clean content type
+      const videoBuffer = await response.arrayBuffer();
+      const videoBlob = new Blob([videoBuffer], { type: cleanContentType });
+
+      // Generate a unique filename
+      const timestamp = Date.now();
+      const filename = `video_${timestamp}${fileExtension}`;
+
+      // Store the video in Convex storage with the filename
+      const storageId = await ctx.storage.store(videoBlob);
+
+      return {
+        storageId,
+        filename,
+        contentType: cleanContentType,
+        size: videoBuffer.byteLength,
+        url: args.url,
+        originalContentType: rawContentType, // Keep original for debugging
+      };
+    } catch (error) {
+      console.error("Error downloading and saving video:", error);
+      throw new ConvexError(
+        `Failed to download and save video: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  },
+});
+
 export const process_file = internalAction({
   args: {
     fileId: v.id("_storage"),
