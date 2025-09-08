@@ -6,11 +6,15 @@ import {
 } from "@/components/ui/accordion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  ChevronDown,
+  ChevronUp,
   Copy,
   Instagram,
   Loader2,
   Settings,
   Sparkles,
+  ThumbsUp,
+  Trash2,
   Youtube,
 } from "lucide-react";
 import {
@@ -20,7 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAction, useQuery } from "convex/react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +51,7 @@ interface Hook {
   category: string;
   reasoning: string;
   potentialPaths?: string[];
+  isLiked?: boolean;
 }
 
 const getPlatformIcon = (platform: string) => {
@@ -84,6 +90,9 @@ export const GrowPage = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [profileHandle, setProfileHandle] = useState<string>("");
   const [profilePlatform, setProfilePlatform] = useState<string>("");
+  const [likedHooks, setLikedHooks] = useState<Set<string>>(new Set());
+  const [showTopVideos, setShowTopVideos] = useState(false);
+  const [activeTab, setActiveTab] = useState("generate");
 
   // Actions for backend processing
   const processYouTubeProfile = useAction(
@@ -97,6 +106,12 @@ export const GrowPage = () => {
   );
   const generateHooksAction = useAction(
     api.exp__creatorInsights.exp__generateHooks,
+  );
+
+  // Mutations for liking/unliking hooks
+  const likeHookMutation = useMutation(api.exp__creatorInsights.exp__likeHook);
+  const unlikeHookMutation = useMutation(
+    api.exp__creatorInsights.exp__unlikeHook,
   );
 
   // Get current user to fetch their social accounts
@@ -114,6 +129,14 @@ export const GrowPage = () => {
   const topVideos = useQuery(
     api.exp__creatorInsights.exp__getTopCreatorVideos,
     creatorProfile?._id ? { creatorId: creatorProfile._id, limit: 5 } : "skip",
+  );
+
+  // Query previously liked hooks to initialize the liked state
+  const previouslyLikedHooks = useQuery(
+    api.exp__creatorInsights.exp__getLikedHooks,
+    creatorProfile?._id
+      ? { creatorId: creatorProfile._id, limit: 100 }
+      : "skip",
   );
 
   // Extract social accounts from user data (memoized to prevent recreation on every render)
@@ -189,6 +212,16 @@ export const GrowPage = () => {
       setCreatorProfile(null);
     }
   }, [existingProfile, profileHandle, profilePlatform]);
+
+  // Initialize liked hooks when previously liked hooks are loaded
+  useEffect(() => {
+    if (previouslyLikedHooks) {
+      const likedHookTexts = new Set(
+        previouslyLikedHooks.map((hook) => hook.hookText),
+      );
+      setLikedHooks(likedHookTexts);
+    }
+  }, [previouslyLikedHooks]);
 
   const handleAnalyzeAccount = async () => {
     if (!selectedAccount || !selectedAccountData) return;
@@ -297,6 +330,81 @@ export const GrowPage = () => {
       toast({
         title: "Failed to copy",
         description: "Please try selecting and copying the text manually.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleLikeHook = async (hook: Hook) => {
+    if (!creatorProfile) return;
+
+    try {
+      const isCurrentlyLiked = likedHooks.has(hook.text);
+
+      if (isCurrentlyLiked) {
+        // Unlike the hook
+        await unlikeHookMutation({
+          creatorId: creatorProfile._id,
+          hookText: hook.text,
+        });
+        setLikedHooks((prev) => {
+          const newSet = new Set(prev);
+          newSet.delete(hook.text);
+          return newSet;
+        });
+        toast({
+          title: "Hook unliked",
+          description: "Removed from your liked hooks.",
+        });
+      } else {
+        // Like the hook
+        await likeHookMutation({
+          creatorId: creatorProfile._id,
+          hookText: hook.text,
+          hookCategory: hook.category,
+          hookReasoning: hook.reasoning,
+          potentialPaths: hook.potentialPaths,
+          originalDirection: customPrompt || undefined,
+        });
+        setLikedHooks((prev) => new Set(prev).add(hook.text));
+        toast({
+          title: "Hook liked! 👍",
+          description:
+            "Added to your liked hooks. This will help improve future AI suggestions.",
+        });
+      }
+    } catch (error) {
+      console.error("Error liking/unliking hook:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update hook preference. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUnlikeFromLikedList = async (hookText: string) => {
+    if (!creatorProfile) return;
+
+    try {
+      await unlikeHookMutation({
+        creatorId: creatorProfile._id,
+        hookText: hookText,
+      });
+      setLikedHooks((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(hookText);
+        return newSet;
+      });
+      toast({
+        title: "Hook removed",
+        description: "Removed from your liked hooks.",
+      });
+    } catch (error) {
+      console.error("Error removing liked hook:", error);
+      toast({
+        title: "Error",
+        description: "Failed to remove hook. Please try again.",
         variant: "destructive",
       });
     }
@@ -557,122 +665,58 @@ export const GrowPage = () => {
           creatorProfile.audienceAnalysis && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <svg
+                      className="w-5 h-5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+                      />
+                    </svg>
+                    <CardTitle>Top 5 Videos</CardTitle>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowTopVideos(!showTopVideos)}
+                    className="flex items-center gap-1"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                    />
-                  </svg>
-                  Top 5 Videos
-                </CardTitle>
+                    {showTopVideos ? (
+                      <>
+                        Hide <ChevronUp className="w-4 h-4" />
+                      </>
+                    ) : (
+                      <>
+                        Show <ChevronDown className="w-4 h-4" />
+                      </>
+                    )}
+                  </Button>
+                </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   Best performing content from this creator's profile
                 </p>
               </CardHeader>
-              <CardContent>
-                {topVideos && topVideos.length > 0 ? (
-                  <div className="space-y-4">
-                    {topVideos.map((video, index) => (
-                      <div
-                        key={video._id}
-                        className="flex items-start gap-4 p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                      >
-                        {/* Video Thumbnail */}
-                        <div className="flex-shrink-0">
-                          <div className="w-24 h-16 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center">
-                            <svg
-                              className="w-8 h-8 text-gray-400"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                              />
-                            </svg>
-                          </div>
-                        </div>
-
-                        {/* Video Info */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <h4 className="font-medium text-sm text-gray-900 dark:text-gray-100 line-clamp-2">
-                              {video.title || "Untitled Video"}
-                            </h4>
-                            <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
-                              #{index + 1}
-                            </span>
-                          </div>
-
-                          {/* Video Metrics */}
-                          <div className="flex items-center gap-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
-                            {video.views && (
-                              <div className="flex items-center gap-1">
-                                <svg
-                                  className="w-3 h-3"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                  />
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                  />
-                                </svg>
-                                <span>{formatNumber(video.views)}</span>
-                              </div>
-                            )}
-                            {video.likes && (
-                              <div className="flex items-center gap-1">
-                                <svg
-                                  className="w-3 h-3"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                                  />
-                                </svg>
-                                <span>{formatNumber(video.likes)}</span>
-                              </div>
-                            )}
-                            <span>{video.commentCount} comments</span>
-                          </div>
-
-                          {/* Video URL Link */}
-                          {video.videoUrl && (
-                            <a
-                              href={video.videoUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 mt-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                            >
-                              View Video
+              {showTopVideos && (
+                <CardContent>
+                  {topVideos && topVideos.length > 0 ? (
+                    <div className="space-y-4">
+                      {topVideos.map((video, index) => (
+                        <div
+                          key={video._id}
+                          className="flex items-start gap-4 p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                        >
+                          {/* Video Thumbnail */}
+                          <div className="flex-shrink-0">
+                            <div className="w-24 h-16 bg-gray-200 dark:bg-gray-700 rounded flex items-center justify-center">
                               <svg
-                                className="w-3 h-3"
+                                className="w-8 h-8 text-gray-400"
                                 fill="none"
                                 stroke="currentColor"
                                 viewBox="0 0 24 24"
@@ -681,23 +725,107 @@ export const GrowPage = () => {
                                   strokeLinecap="round"
                                   strokeLinejoin="round"
                                   strokeWidth={2}
-                                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
                                 />
                               </svg>
-                            </a>
-                          )}
+                            </div>
+                          </div>
+
+                          {/* Video Info */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="font-medium text-sm text-gray-900 dark:text-gray-100 line-clamp-2">
+                                {video.title || "Untitled Video"}
+                              </h4>
+                              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
+                                #{index + 1}
+                              </span>
+                            </div>
+
+                            {/* Video Metrics */}
+                            <div className="flex items-center gap-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
+                              {video.views && (
+                                <div className="flex items-center gap-1">
+                                  <svg
+                                    className="w-3 h-3"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                    />
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                    />
+                                  </svg>
+                                  <span>{formatNumber(video.views)}</span>
+                                </div>
+                              )}
+                              {video.likes && (
+                                <div className="flex items-center gap-1">
+                                  <svg
+                                    className="w-3 h-3"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
+                                    />
+                                  </svg>
+                                  <span>{formatNumber(video.likes)}</span>
+                                </div>
+                              )}
+                              <span>{video.commentCount} comments</span>
+                            </div>
+
+                            {/* Video URL Link */}
+                            {video.videoUrl && (
+                              <a
+                                href={video.videoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 mt-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                              >
+                                View Video
+                                <svg
+                                  className="w-3 h-3"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                                  />
+                                </svg>
+                              </a>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8">
-                    <p className="text-gray-500 dark:text-gray-400">
-                      No videos found for this creator
-                    </p>
-                  </div>
-                )}
-              </CardContent>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <p className="text-gray-500 dark:text-gray-400">
+                        No videos found for this creator
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              )}
             </Card>
           )}
 
@@ -711,90 +839,256 @@ export const GrowPage = () => {
           creatorProfile.audienceAnalysis && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5" />
-                  AI Content Hooks
+                <CardTitle className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5" />
+                    AI Content Hooks
+                  </div>
+                  {previouslyLikedHooks && previouslyLikedHooks.length > 0 && (
+                    <div className="flex items-center gap-2 text-sm text-blue-600 dark:text-blue-400">
+                      <ThumbsUp className="w-4 h-4 fill-current" />
+                      <span>{previouslyLikedHooks.length} hooks liked</span>
+                    </div>
+                  )}
                 </CardTitle>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   Generate engaging hooks tailored to your audience and content
                   style
+                  {previouslyLikedHooks && previouslyLikedHooks.length > 0 && (
+                    <span className="block mt-1 text-blue-600 dark:text-blue-400">
+                      ✨ AI will use your {previouslyLikedHooks.length} liked
+                      hooks to generate better suggestions
+                    </span>
+                  )}
                 </p>
               </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Custom Prompt */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Custom Direction (Optional)
-                  </label>
-                  <Textarea
-                    placeholder="e.g., 'Focus on productivity tips' or 'Create hooks about personal growth'"
-                    value={customPrompt}
-                    onChange={(e) => setCustomPrompt(e.target.value)}
-                    className="resize-none"
-                    rows={3}
-                  />
-                </div>
+              <CardContent>
+                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                  <TabsList
+                    className={`grid w-full ${previouslyLikedHooks && previouslyLikedHooks.length > 0 ? "grid-cols-2" : "grid-cols-1"}`}
+                  >
+                    <TabsTrigger value="generate">Generate Hooks</TabsTrigger>
+                    {previouslyLikedHooks &&
+                      previouslyLikedHooks.length > 0 && (
+                        <TabsTrigger value="liked">
+                          Liked Hooks ({previouslyLikedHooks.length})
+                        </TabsTrigger>
+                      )}
+                  </TabsList>
 
-                {/* Generate Button */}
-                <Button
-                  onClick={handleGenerateHooks}
-                  disabled={isGeneratingHooks || !creatorProfile}
-                  className="w-full"
-                >
-                  {isGeneratingHooks ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Generating Hooks...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      Generate 10 Content Hooks
-                    </>
-                  )}
-                </Button>
-
-                {/* Generated Hooks */}
-                {generatedHooks.length > 0 && (
-                  <div className="space-y-4 mt-6">
-                    <h3 className="text-lg font-semibold">Generated Hooks</h3>
-                    <div className="grid gap-4">
-                      {generatedHooks.map((hook, index) => (
-                        <div
-                          key={hook.id}
-                          className="border rounded-lg p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                        >
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-2">
-                                <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
-                                  #{index + 1}
-                                </span>
-                                <Badge variant="secondary" className="text-xs">
-                                  {hook.category}
-                                </Badge>
-                              </div>
-                              <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
-                                {hook.text}
-                              </p>
-                              <p className="text-sm text-gray-600 dark:text-gray-400">
-                                {hook.reasoning}
-                              </p>
-                            </div>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => copyToClipboard(hook.text)}
-                            >
-                              <Copy className="w-3 h-3 mr-1" />
-                              Copy
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
+                  <TabsContent value="generate" className="space-y-4 mt-6">
+                    {/* Custom Prompt */}
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">
+                        Custom Direction (Optional)
+                      </label>
+                      <Textarea
+                        placeholder="e.g., 'Focus on productivity tips' or 'Create hooks about personal growth'"
+                        value={customPrompt}
+                        onChange={(e) => setCustomPrompt(e.target.value)}
+                        className="resize-none"
+                        rows={3}
+                      />
                     </div>
-                  </div>
-                )}
+
+                    {/* Generate Button */}
+                    <Button
+                      onClick={handleGenerateHooks}
+                      disabled={isGeneratingHooks || !creatorProfile}
+                      className="w-full"
+                    >
+                      {isGeneratingHooks ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Generating Hooks...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4 mr-2" />
+                          Generate 10 Content Hooks
+                        </>
+                      )}
+                    </Button>
+
+                    {/* Generated Hooks */}
+                    {generatedHooks.length > 0 && (
+                      <div className="space-y-4 mt-6">
+                        <h3 className="text-lg font-semibold">
+                          Generated Hooks
+                        </h3>
+                        <div className="grid gap-4">
+                          {generatedHooks.map((hook, index) => (
+                            <div
+                              key={hook.id}
+                              className={`border rounded-lg p-4 transition-all duration-200 ${
+                                likedHooks.has(hook.text)
+                                  ? "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20"
+                                  : "hover:bg-gray-50 dark:hover:bg-gray-800"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                                      #{index + 1}
+                                    </span>
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-xs"
+                                    >
+                                      {hook.category}
+                                    </Badge>
+                                  </div>
+                                  <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+                                    {hook.text}
+                                  </p>
+                                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                                    {hook.reasoning}
+                                  </p>
+                                </div>
+                                <div className="flex gap-2">
+                                  <Button
+                                    variant={
+                                      likedHooks.has(hook.text)
+                                        ? "default"
+                                        : "outline"
+                                    }
+                                    size="sm"
+                                    onClick={() => handleLikeHook(hook)}
+                                    className={`transition-all duration-200 ${
+                                      likedHooks.has(hook.text)
+                                        ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md"
+                                        : "hover:border-blue-400 hover:text-blue-600"
+                                    }`}
+                                  >
+                                    <ThumbsUp
+                                      className={`w-3 h-3 mr-1 transition-all duration-200 ${
+                                        likedHooks.has(hook.text)
+                                          ? "fill-current scale-110"
+                                          : ""
+                                      }`}
+                                    />
+                                    {likedHooks.has(hook.text)
+                                      ? "Liked"
+                                      : "Like"}
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => copyToClipboard(hook.text)}
+                                  >
+                                    <Copy className="w-3 h-3 mr-1" />
+                                    Copy
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </TabsContent>
+
+                  <TabsContent value="liked" className="mt-6">
+                    {previouslyLikedHooks && previouslyLikedHooks.length > 0 ? (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-lg font-semibold">
+                            Your Liked Hooks
+                          </h3>
+                          <p className="text-sm text-gray-600 dark:text-gray-400">
+                            {previouslyLikedHooks.length} hook
+                            {previouslyLikedHooks.length !== 1 ? "s" : ""}
+                          </p>
+                        </div>
+                        <div className="grid gap-4">
+                          {previouslyLikedHooks.map((likedHook) => (
+                            <div
+                              key={likedHook._id}
+                              className="border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20 rounded-lg p-4"
+                            >
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <Badge
+                                      variant="secondary"
+                                      className="text-xs"
+                                    >
+                                      {likedHook.hookCategory}
+                                    </Badge>
+                                    {likedHook.originalDirection && (
+                                      <Badge
+                                        variant="outline"
+                                        className="text-xs"
+                                      >
+                                        Theme: {likedHook.originalDirection}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+                                    {likedHook.hookText}
+                                  </p>
+                                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                                    {likedHook.hookReasoning}
+                                  </p>
+                                  <p className="text-xs text-gray-500 dark:text-gray-500">
+                                    Liked on{" "}
+                                    {new Date(
+                                      likedHook.likedAt,
+                                    ).toLocaleDateString()}
+                                  </p>
+                                </div>
+                                <div className="flex gap-2">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                      copyToClipboard(likedHook.hookText)
+                                    }
+                                  >
+                                    <Copy className="w-3 h-3 mr-1" />
+                                    Copy
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                      handleUnlikeFromLikedList(
+                                        likedHook.hookText,
+                                      )
+                                    }
+                                    className="text-red-600 hover:text-red-700 hover:border-red-300"
+                                  >
+                                    <Trash2 className="w-3 h-3 mr-1" />
+                                    Remove
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <ThumbsUp className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+                        <h3 className="text-lg font-semibold mb-2">
+                          No Liked Hooks Yet
+                        </h3>
+                        <p className="text-gray-600 dark:text-gray-400 mb-4">
+                          Start by generating hooks and liking the ones you
+                          love!
+                        </p>
+                        <Button
+                          onClick={() => setActiveTab("generate")}
+                          variant="outline"
+                        >
+                          <Sparkles className="w-4 h-4 mr-2" />
+                          Generate Hooks
+                        </Button>
+                      </div>
+                    )}
+                  </TabsContent>
+                </Tabs>
               </CardContent>
             </Card>
           )}

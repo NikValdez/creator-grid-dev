@@ -676,6 +676,20 @@ const schema = defineSchema({
     .index("byHandleAndPlatform", ["handle", "platform"])
     .index("byCreatorId", ["creatorId"]),
 
+  // Table to store liked hooks for gamification and AI improvement
+  exp__likedHooks: defineTable({
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+    hookCategory: v.string(),
+    hookReasoning: v.string(),
+    potentialPaths: v.optional(v.array(v.string())),
+    // Store the original generation context for better AI learning
+    originalDirection: v.optional(v.string()), // The custom direction used when generating this hook
+    likedAt: v.number(), // Timestamp when liked
+  })
+    .index("byCreatorId", ["creatorId"])
+    .index("byCreatorAndLikedAt", ["creatorId", "likedAt"]),
+
   stripeConnectAccounts: defineTable({
     creatorId: v.id("creators"),
     accountId: v.string(),

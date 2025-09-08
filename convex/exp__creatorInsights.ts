@@ -9,6 +9,7 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  mutation,
   query,
 } from "./_generated/server";
 import { api, internal } from "./_generated/api";
@@ -660,11 +661,42 @@ export const exp__generateHooks = action({
       .sort((a, b) => (b.views || 0) - (a.views || 0)) // Sort by views, highest first
       .slice(0, 3); // Use top 3 most viewed videos with transcripts
 
+    // Get previously liked hooks for AI learning
+    const likedHooks = await ctx.runQuery(
+      api.exp__creatorInsights.exp__getLikedHooks,
+      {
+        creatorId: args.creatorId,
+        limit: 20, // Get up to 20 most recent liked hooks
+      },
+    );
+
     const prompt = `You are an expert copywriter specializing in creating engaging hooks for social media content.
 
 Generate 10 unique and compelling hooks that will inspire new, original content ideas for this creator. Do NOT base hooks on their previous videos - instead, create fresh angles and topics that align with their style and niche while pushing into new territory.
 
-CRITICAL: The hooks must match the creator's EXACT speaking style, tone, and hook patterns. Study their transcripts carefully to understand:
+CRITICAL HOOK FORMAT REQUIREMENTS:
+- Each hook MUST be exactly ONE sentence
+- Keep hooks SHORT and punchy (maximum 15-20 words)
+- No multiple sentences or follow-up questions
+- No "What if..." followed by another "What if..." - pick ONE concept per hook
+- Make them immediately attention-grabbing and curiosity-inducing
+
+PERFECT HOOK EXAMPLES:
+✅ "Here's the truth about being a trophy wife"
+✅ "If you want to travel to over 20 countries this year for under $1000, stop scrolling!"
+✅ "This is why your morning routine is keeping you broke"
+✅ "I tried the 5AM club for 30 days and here's what happened"
+✅ "Nobody talks about this side effect of working from home"
+✅ "This grocery store hack saved me $200 last month"
+✅ "Your therapist won't tell you this about anxiety"
+
+BAD HOOK EXAMPLES (TOO LONG):
+❌ "What if you could rewrite your brain's default settings? What if you could choose confidence over doubt, or calm over chaos?"
+❌ "Have you ever wondered why some people seem to have it all figured out while others struggle with the same problems over and over again?"
+❌ "I want to talk to you about something that's been on my mind lately, and I think it's something that affects all of us in different ways."
+
+HOOK STYLE REQUIREMENTS:
+The hooks must match the creator's EXACT speaking style, tone, and hook patterns. Study their transcripts carefully to understand:
 - How they typically open their videos (their hook patterns)
 - Their vocabulary choices and specific phrases
 - Their tone (casual/formal, energetic/calm, conversational/authoritative)
@@ -706,26 +738,63 @@ Note: No transcripts available for this creator. Generate hooks based on their c
 }
 
 ${
+  likedHooks.length > 0
+    ? `
+PREVIOUSLY LIKED HOOKS ANALYSIS:
+This creator has previously liked the following hooks. Use these as reference to understand their preferences, but DO NOT copy them directly. Instead, analyze the patterns, styles, and themes that resonate with them:
+
+${likedHooks
+  .map(
+    (hook, index) => `
+${index + 1}. "${hook.hookText}"
+   Category: ${hook.hookCategory}
+   Why it worked: ${hook.hookReasoning}
+   ${hook.originalDirection ? `Original Theme: ${hook.originalDirection}` : ""}
+`,
+  )
+  .join("")}
+
+LEARNING INSIGHTS: Based on the liked hooks above, identify the common patterns in:
+- Hook structure and style preferences
+- Topics and themes that resonate
+- Emotional triggers that work well
+- Language patterns and vocabulary choices
+- Categories they prefer (questions, stories, controversy, etc.)
+
+Use these insights to generate new hooks that follow similar successful patterns while being completely original and fresh. The goal is to create hooks that will likely resonate based on their demonstrated preferences, but avoid repetition.`
+    : ""
+}
+
+${
   args.direction
     ? `Focus Theme: "${args.direction}". Generate hooks that specifically address this topic or theme in new and unexpected ways. For example, if the theme is "breakups", create fresh angles on dealing with relationship endings, moving on, and personal growth. If it's "family time", develop novel approaches to exploring family bonds, quality time, and creating memories together. Ensure the hooks maintain the creator's style while pushing into unexplored territory within this theme.`
     : ""
 }
 
 Please generate 10 hooks that:
-1. Sound EXACTLY like ${creatorProfile.name} speaking - use their specific vocabulary, phrases, and opening patterns from the transcripts
-2. Match their established tone, energy level, and way of addressing their audience
-3. Follow the same hook structure patterns they use in their actual videos
-4. Focus on their main content niches but explore completely new topics and angles${
+1. Are EXACTLY ONE SENTENCE each (maximum 15-20 words)
+2. Sound EXACTLY like ${creatorProfile.name} speaking - use their specific vocabulary, phrases, and opening patterns from the transcripts
+3. Match their established tone, energy level, and way of addressing their audience
+4. Follow the same hook structure patterns they use in their actual videos
+5. Focus on their main content niches but explore completely new topics and angles${
       args.direction ? ` while incorporating the theme "${args.direction}"` : ""
     }
-5. Use proven copywriting techniques while maintaining their authentic voice
-6. Are unique and varied in structure, but consistent with their speaking style
-7. Would resonate with their specific audience demographics and interests
-8. Maintain consistency with their engagement style and typical opening phrases
-9. Push boundaries into fresh, unexplored content areas within their niche
-10. Sound natural and authentic to their voice - as if they wrote them themselves
+6. Use proven copywriting techniques while maintaining their authentic voice
+7. Are unique and varied in structure, but consistent with their speaking style
+8. Would resonate with their specific audience demographics and interests
+9. Maintain consistency with their engagement style and typical opening phrases
+10. Push boundaries into fresh, unexplored content areas within their niche
+11. Sound natural and authentic to their voice - as if they wrote them themselves
+12. Are SHORT, punchy, and immediately grab attention
 
-REMEMBER: Each hook should be indistinguishable from how ${creatorProfile.name} would naturally open a video. Study their transcript patterns closely and mirror their exact style.`;
+CRITICAL REMINDER:
+- ONE sentence only
+- Maximum 15-20 words
+- No follow-up questions or multiple concepts
+- Make every word count
+- Create immediate curiosity or intrigue
+
+Each hook should be indistinguishable from how ${creatorProfile.name} would naturally open a video, but in a concise, punchy format. Study their transcript patterns closely and mirror their exact style while keeping it SHORT.`;
 
     const response = await openRouter.chat.completions.create({
       model: "google/gemini-2.5-flash",
@@ -749,7 +818,8 @@ REMEMBER: Each hook should be indistinguishable from how ${creatorProfile.name} 
                     text: {
                       type: "string",
                       description:
-                        "The actual hook text - must be complete and engaging",
+                        "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging",
+                      maxLength: 150, // Enforce reasonable character limit
                     },
                     category: {
                       type: "string",
@@ -995,6 +1065,98 @@ Return the variations in order of quality (best first).`;
       console.error("Raw content:", response.choices[0].message.content);
       throw new ConvexError("Failed to parse AI response. Please try again.");
     }
+  },
+});
+
+// Mutation to like a hook
+export const exp__likeHook = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+    hookCategory: v.string(),
+    hookReasoning: v.string(),
+    potentialPaths: v.optional(v.array(v.string())),
+    originalDirection: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    // Check if this hook is already liked by this creator
+    const existingLike = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (existingLike) {
+      // Already liked, return the existing ID
+      return existingLike._id;
+    }
+
+    // Create new liked hook
+    return await ctx.db.insert("exp__likedHooks", {
+      creatorId: args.creatorId,
+      hookText: args.hookText,
+      hookCategory: args.hookCategory,
+      hookReasoning: args.hookReasoning,
+      potentialPaths: args.potentialPaths,
+      originalDirection: args.originalDirection,
+      likedAt: Date.now(),
+    });
+  },
+});
+
+// Mutation to unlike a hook
+export const exp__unlikeHook = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.delete(likedHook._id);
+      return true;
+    }
+    return false;
+  },
+});
+
+// Query to get liked hooks for a creator
+export const exp__getLikedHooks = query({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const limit = args.limit || 50;
+    return await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorAndLikedAt", (q) =>
+        q.eq("creatorId", args.creatorId),
+      )
+      .order("desc")
+      .take(limit);
+  },
+});
+
+// Query to check if a specific hook is liked
+export const exp__isHookLiked = query({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    return !!likedHook;
   },
 });
 
