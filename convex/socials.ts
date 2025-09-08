@@ -1194,9 +1194,9 @@ export const retrieveTTProfileVideos = action({
 
     const input = {
       profiles: [args.handle],
-      resultsPerPage: 10,
+      resultsPerPage: 5,
       profileScrapeSections: ["videos"],
-      profileSorting: "popular",
+      profileSorting: "latest",
       excludePinnedPosts: false,
       shouldDownloadCovers: false,
       shouldDownloadSlideshowImages: false,
