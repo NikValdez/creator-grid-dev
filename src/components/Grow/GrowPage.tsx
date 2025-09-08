@@ -700,7 +700,7 @@ export const GrowPage = () => {
                   </Button>
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Best performing content from this creator's profile
+                  Best recent performing content from this creator's profile
                 </p>
               </CardHeader>
               {showTopVideos && (

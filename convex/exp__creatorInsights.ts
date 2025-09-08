@@ -15,13 +15,7 @@ import {
 import { api, internal } from "./_generated/api";
 
 import { Id } from "./_generated/dataModel";
-import OpenAI from "openai";
 import { getAuthUserId } from "@convex-dev/auth/server";
-
-const openRouter = new OpenAI({
-  baseURL: "https://openrouter.ai/api/v1",
-  apiKey: process.env.OPENROUTER_API_KEY,
-});
 
 export const exp__processCreatorProfileYT = action({
   args: {
@@ -435,6 +429,10 @@ export const exp__generateCreatorInsights = internalAction({
 
     console.log("Creator Videos", creatorVideos);
 
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
     const prompt = `You are an expert content analyst. I will provide you with a creator's profile and video data. Please analyze it and provide insights.
 
 CRITICAL INSTRUCTIONS:
@@ -469,14 +467,7 @@ IMPORTANT: Write the full analysis without cutting off. Complete every sentence.
 - What resonates most
 IMPORTANT: Write the full analysis without cutting off. Complete every sentence.
 
-	Example output:
-	{
-		"contentNiche": ["Technology", "Reviews"],
-		"topContentTopics": ["Smartphone Reviews", "AI Technology", "Gaming Hardware", "Software Tutorials", "Tech News"],
-		"contentStyle": "TechReview Pro employs a sophisticated blend of educational depth and entertainment value, consistently delivering comprehensive product analyses that go beyond surface-level specifications. The creator's signature approach involves methodical testing protocols, often spanning weeks or months, with detailed breakdowns of real-world performance metrics. Videos typically follow a structured format: compelling hook (usually a bold claim or surprising revelation), contextual background, systematic feature analysis, comparative benchmarking against competitors, practical use-case scenarios, and honest pros/cons assessment. The presentation style is conversational yet authoritative, using accessible language to explain complex technical concepts without dumbing down the content. Visual storytelling is heavily emphasized through high-quality B-roll, detailed close-ups, side-by-side comparisons, and custom graphics that illustrate performance data. The creator frequently incorporates personal anecdotes and real-world testing scenarios (like 'I used this as my daily driver for 30 days') to build credibility and relatability. Content pacing is deliberately measured, allowing viewers to absorb technical information while maintaining engagement through strategic use of humor, unexpected insights, and 'aha moments.' The creator consistently challenges conventional wisdom and isn't afraid to contradict popular opinions when data supports alternative conclusions, which has built a reputation for unbiased, trustworthy reviews.",
-		"audienceAnalysis": "Based on comment analysis, the audience frequently asks about real-world battery life, camera performance in low light, and whether devices are worth upgrading from their current setup. Many viewers mention they're students or work in tech-related jobs, often comparing prices and asking for budget alternatives. Common pain points include devices breaking after warranty expires, frustration with planned obsolescence, and confusion about marketing claims vs actual performance. The community shows strong loyalty, with many commenting 'been watching for years' and 'always trust your reviews before buying.' Viewers often share their own experiences with products, creating detailed discussions about long-term durability and software update experiences. There's frequent debate about Android vs iOS, with passionate advocates on both sides sharing personal use cases. Many comments reveal people are researching purchases for family members or asking about compatibility with existing setups. The audience appreciates honest criticism and often thanks the creator for 'saving them money' by pointing out flaws. Gaming-related content generates comments about frame rates, thermal performance, and compatibility with specific games. Viewers frequently request follow-up videos, comparisons with competitors, and updates on long-term usage. The comment section shows a mix of tech enthusiasts who understand technical jargon and casual users asking for simple explanations. Many express frustration with other reviewers who seem biased or sponsored, praising this channel for transparency."
-	}
-	Here is the creator data:
+Here is the creator data:
 
 Creator Profile:
 ${JSON.stringify(creatorProfile, null, 2)}
@@ -486,55 +477,46 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
 
     console.log("Prompt", prompt);
 
-    const response = await openRouter.chat.completions.create({
-      model: "anthropic/claude-3.5-sonnet:beta",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 8000, // Increased to ensure complete responses
-      temperature: 0.7,
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "creator_insights",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              contentNiche: {
-                type: "array",
-                description:
-                  "Primary content categories/niches as an array of strings (max 2). MUST be an array, not a single string.",
-                items: { type: "string" },
-                maxItems: 2,
-                minItems: 1,
-              },
-              topContentTopics: {
-                type: "array",
-                description:
-                  "Most prominent topics/themes covered in content (max 5)",
-                items: { type: "string" },
-                maxItems: 5,
-              },
-              contentStyle: {
-                type: "string",
-                description:
-                  "COMPLETE detailed analysis of exactly 250-300 words about content creation style. Include video structure, presentation, production quality, storytelling, and engagement methods. NEVER truncate or cut off this response. Write the full analysis.",
-                minLength: 200,
-              },
-              audienceAnalysis: {
-                type: "string",
-                description:
-                  "COMPLETE detailed analysis of exactly 250-300 words about the audience. Include demographics, engagement patterns, and what resonates most. NEVER truncate or cut off this response. Write the full analysis.",
-                minLength: 200,
-              },
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: createUserContent([prompt]),
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            contentNiche: {
+              type: "array",
+              description:
+                "Primary content categories/niches as an array of strings (max 2). MUST be an array, not a single string.",
+              items: { type: "string" },
+              maxItems: 2,
+              minItems: 1,
             },
-            required: [
-              "contentNiche",
-              "topContentTopics",
-              "contentStyle",
-              "audienceAnalysis",
-            ],
-            additionalProperties: false,
+            topContentTopics: {
+              type: "array",
+              description:
+                "Most prominent topics/themes covered in content (max 5)",
+              items: { type: "string" },
+              maxItems: 5,
+            },
+            contentStyle: {
+              type: "string",
+              description:
+                "COMPLETE detailed analysis of exactly 250-300 words about content creation style. Include video structure, presentation, production quality, storytelling, and engagement methods. NEVER truncate or cut off this response. Write the full analysis.",
+            },
+            audienceAnalysis: {
+              type: "string",
+              description:
+                "COMPLETE detailed analysis of exactly 250-300 words about the audience. Include demographics, engagement patterns, and what resonates most. NEVER truncate or cut off this response. Write the full analysis.",
+            },
           },
+          required: [
+            "contentNiche",
+            "topContentTopics",
+            "contentStyle",
+            "audienceAnalysis",
+          ],
         },
       },
     });
@@ -543,7 +525,7 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
 
     let insights;
     try {
-      const content = response.choices[0].message.content;
+      const content = response.text;
       if (typeof content !== "string") {
         throw new Error("Response content is not a string");
       }
@@ -589,7 +571,7 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
       }
     } catch (error) {
       console.error("Failed to parse insights:", error);
-      console.error("Raw content:", response.choices[0].message.content);
+      console.error("Raw content:", response.text);
       throw new ConvexError("Failed to parse AI response. Please try again.");
     }
     await ctx.runMutation(
@@ -801,62 +783,56 @@ CRITICAL REMINDER:
 
 Each hook should be indistinguishable from how ${creatorProfile.name} would naturally open a video, but in a concise, punchy format. Study their transcript patterns closely and mirror their exact style while keeping it SHORT.`;
 
-    const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 6000, // Ensure enough tokens for 20 complete hooks
-      temperature: 0.8,
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "content_hooks",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              hooks: {
-                type: "array",
-                description: "Array of 10 unique and compelling hooks",
-                items: {
-                  type: "object",
-                  properties: {
-                    text: {
-                      type: "string",
-                      description:
-                        "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging",
-                      maxLength: 150, // Enforce reasonable character limit
-                    },
-                    category: {
-                      type: "string",
-                      description:
-                        "Type of hook (e.g., Question Hook, Story Hook, Controversy Hook)",
-                    },
-                    reasoning: {
-                      type: "string",
-                      description:
-                        "Complete explanation of why this hook would resonate with the audience - must not be cut off",
-                    },
-                    potentialPaths: {
-                      type: "array",
-                      description: "Short 2-3 word content directions",
-                      items: {
-                        type: "string",
-                        maxLength: 30,
-                      },
-                      minItems: 3,
-                      maxItems: 5,
-                    },
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: createUserContent([prompt]),
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            hooks: {
+              type: "array",
+              description: "Array of 10 unique and compelling hooks",
+              items: {
+                type: "object",
+                properties: {
+                  text: {
+                    type: "string",
+                    description:
+                      "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging",
                   },
-                  required: ["text", "category", "reasoning", "potentialPaths"],
-                  additionalProperties: false,
+                  category: {
+                    type: "string",
+                    description:
+                      "Type of hook (e.g., Question Hook, Story Hook, Controversy Hook)",
+                  },
+                  reasoning: {
+                    type: "string",
+                    description:
+                      "Complete explanation of why this hook would resonate with the audience - must not be cut off",
+                  },
+                  potentialPaths: {
+                    type: "array",
+                    description: "Short 2-3 word content directions",
+                    items: {
+                      type: "string",
+                    },
+                    minItems: 3,
+                    maxItems: 5,
+                  },
                 },
-                minItems: 10,
-                maxItems: 10,
+                required: ["text", "category", "reasoning", "potentialPaths"],
               },
+              minItems: 10,
+              maxItems: 10,
             },
-            required: ["hooks"],
-            additionalProperties: false,
           },
+          required: ["hooks"],
         },
       },
     });
@@ -864,7 +840,7 @@ Each hook should be indistinguishable from how ${creatorProfile.name} would natu
     console.log("Response", response);
 
     try {
-      const content = response.choices[0].message.content;
+      const content = response.text;
       if (typeof content !== "string") {
         throw new Error("Response content is not a string");
       }
@@ -880,7 +856,7 @@ Each hook should be indistinguishable from how ${creatorProfile.name} would natu
       };
     } catch (error) {
       console.error("Failed to parse hooks:", error);
-      console.error("Raw content:", response.choices[0].message.content);
+      console.error("Raw content:", response.text);
       throw new ConvexError("Failed to parse AI response. Please try again.");
     }
   },
@@ -1026,35 +1002,34 @@ COMPLETENESS REQUIREMENT: The generated content must be a complete, usable piece
 
 Return the variations in order of quality (best first).`;
 
-    const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash",
-      messages: [{ role: "user", content: prompt }],
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "script_section",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              variations: {
-                type: "array",
-                description:
-                  "4 variations of the script section, ordered by quality",
-                items: { type: "string" },
-                minItems: 4,
-                maxItems: 4,
-              },
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: createUserContent([prompt]),
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            variations: {
+              type: "array",
+              description:
+                "4 variations of the script section, ordered by quality",
+              items: { type: "string" },
+              minItems: 4,
+              maxItems: 4,
             },
-            required: ["variations"],
-            additionalProperties: false,
           },
+          required: ["variations"],
         },
       },
     });
 
     try {
-      const content = response.choices[0].message.content;
+      const content = response.text;
       if (typeof content !== "string") {
         throw new Error("Response content is not a string");
       }
@@ -1067,7 +1042,7 @@ Return the variations in order of quality (best first).`;
       };
     } catch (error) {
       console.error("Failed to parse script generation response:", error);
-      console.error("Raw content:", response.choices[0].message.content);
+      console.error("Raw content:", response.text);
       throw new ConvexError("Failed to parse AI response. Please try again.");
     }
   },
@@ -1257,12 +1232,16 @@ IMPORTANT: This should sound like ${creatorProfile.name} speaking directly to th
 
 Return only the rewritten text, nothing else.`;
 
-    const response = await openRouter.chat.completions.create({
-      model: "google/gemini-2.5-flash",
-      messages: [{ role: "user", content: prompt }],
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
     });
 
-    const rewrittenText = response.choices[0].message.content?.trim();
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: createUserContent([prompt]),
+    });
+
+    const rewrittenText = response.text?.trim();
 
     if (!rewrittenText) {
       throw new ConvexError(
@@ -1434,120 +1413,6 @@ export const exp__processCreatorProfileInstagram = action({
   },
 });
 
-// Helper function to get Instagram video stats when auth tokens are available
-const getInstagramVideoInsights = async (
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  ctx: { runQuery: Function },
-  videoUrl: string,
-  creatorId: Id<"creators"> | undefined,
-): Promise<{ views: number; likes: number; shares: number } | null> => {
-  if (!creatorId) {
-    return null; // No creator linked, can't get auth tokens
-  }
-
-  try {
-    // Get the creator's auth tokens
-    const creatorAuthTokens = await ctx.runQuery(
-      internal.creators.getCreatorAuthTokens,
-      { creatorId: creatorId },
-    );
-
-    if (!creatorAuthTokens?.instagram?.length) {
-      return null; // No Instagram auth tokens
-    }
-
-    // Extract shortcode from Instagram URL
-    const urlParts = videoUrl.split("/");
-    const shortcode = urlParts[4];
-
-    if (!shortcode) {
-      return null;
-    }
-
-    // Try each Instagram account until we find the media
-    for (const account of creatorAuthTokens.instagram) {
-      try {
-        // Find media ID by shortcode (similar to getVideoStats in socials.ts)
-        let mediaId = null;
-        let after = null;
-        let hasMore = true;
-
-        while (hasMore && !mediaId) {
-          const url = new URL(`https://graph.instagram.com/me/media`);
-          url.searchParams.set(
-            "fields",
-            "id,caption,media_type,timestamp,permalink,shortcode",
-          );
-          url.searchParams.set("access_token", account.accessToken);
-          url.searchParams.set("limit", "50");
-
-          if (after) {
-            url.searchParams.set("after", after);
-          }
-
-          const allMediaResponse = await fetch(url.toString());
-
-          if (!allMediaResponse.ok) {
-            break; // Try next account
-          }
-
-          const allMedia = await allMediaResponse.json();
-
-          const matchingMedia = allMedia.data?.find(
-            (media: { shortcode: string }) => media.shortcode === shortcode,
-          );
-
-          if (matchingMedia) {
-            mediaId = matchingMedia.id;
-            break;
-          }
-
-          hasMore = allMedia.paging?.next ? true : false;
-          after = allMedia.paging?.cursors?.after || null;
-
-          if (hasMore) {
-            await new Promise((resolve) => setTimeout(resolve, 500));
-          }
-        }
-
-        if (mediaId) {
-          // Get insights for this media
-          const insightsResponse = await fetch(
-            `https://graph.instagram.com/v22.0/${mediaId}/insights?metric=comments,likes,saved,shares,views&period=lifetime&access_token=${account.accessToken}`,
-          );
-
-          if (insightsResponse.ok) {
-            const insightsData = await insightsResponse.json();
-
-            return {
-              views:
-                insightsData.data.find(
-                  (metric: { name: string }) => metric.name === "views",
-                )?.values[0]?.value || 0,
-              likes:
-                insightsData.data.find(
-                  (metric: { name: string }) => metric.name === "likes",
-                )?.values[0]?.value || 0,
-              shares:
-                insightsData.data.find(
-                  (metric: { name: string }) => metric.name === "shares",
-                )?.values[0]?.value || 0,
-            };
-          }
-        }
-      } catch (error) {
-        console.warn(`Error getting insights for ${account.handle}:`, error);
-        continue;
-      }
-    }
-
-    return null;
-  } catch (error) {
-    console.warn("Could not get Instagram insights:", error);
-    return null;
-  }
-};
-
 export const exp__processCreatorVideosInstagram = internalAction({
   args: {
     videos: v.array(v.any()), // Instagram video objects
@@ -1570,7 +1435,7 @@ export const exp__processCreatorVideosInstagram = internalAction({
 
     for (const video of args.videos) {
       try {
-        console.log("Processing Instagram video", video.url);
+        console.log("Processing Instagram video", video.videoUrl);
 
         // Download the video directly using headers for better compatibility
         const headers = {
@@ -1581,11 +1446,11 @@ export const exp__processCreatorVideosInstagram = internalAction({
           Connection: "keep-alive",
         };
 
-        const response = await fetch(video.url, { headers });
+        const response = await fetch(video.videoUrl, { headers });
         if (!response.ok) {
           console.warn(
             `Failed to download video: ${response.status} ${response.statusText}`,
-            video.url,
+            video.videoUrl,
           );
           continue;
         }
@@ -1630,7 +1495,7 @@ export const exp__processCreatorVideosInstagram = internalAction({
           }
         } else {
           // Try to infer from URL if no content type
-          const urlLower = video.url.toLowerCase();
+          const urlLower = video.videoUrl.toLowerCase();
           if (urlLower.includes(".mov")) {
             cleanContentType = "video/quicktime";
           } else if (urlLower.includes(".avi")) {
@@ -1652,7 +1517,7 @@ export const exp__processCreatorVideosInstagram = internalAction({
         });
 
         if (!uploadedFile.uri || !uploadedFile.mimeType || !uploadedFile.name) {
-          console.warn("Failed to upload video to Gemini:", video.url);
+          console.warn("Failed to upload video to Gemini:", video.videoUrl);
           continue;
         }
 
@@ -1667,13 +1532,13 @@ export const exp__processCreatorVideosInstagram = internalAction({
           attempts++;
 
           if (fileStatus.state === "FAILED") {
-            console.warn("File processing failed for:", video.url);
+            console.warn("File processing failed for:", video.videoUrl);
             break;
           }
         }
 
         if (fileStatus.state !== "ACTIVE") {
-          console.warn("File processing timed out for:", video.url);
+          console.warn("File processing timed out for:", video.videoUrl);
           continue;
         }
 
@@ -1758,20 +1623,8 @@ Keep it concise and focused on content that helps understand the creator's messa
           ) || [];
 
         // Try to get Instagram insights if available
-        let videoViews = video.likesCount || 0; // Use likes as proxy for engagement
-        let videoLikes = video.likesCount || 0;
-
-        const insights = await getInstagramVideoInsights(
-          ctx,
-          video.url,
-          creatorProfile.creatorId,
-        );
-
-        if (insights) {
-          videoViews = insights.views;
-          videoLikes = insights.likes;
-          // Note: shares data would be available here if insights are retrieved
-        }
+        const videoViews = video.videoViewCount || 0;
+        const videoLikes = video.likesCount || 0;
 
         const videoData = {
           videoUrl: video.url,
@@ -1799,7 +1652,11 @@ Keep it concise and focused on content that helps understand the creator's messa
           console.warn("Failed to delete uploaded file:", error);
         }
       } catch (error) {
-        console.error("Error processing Instagram video:", video.url, error);
+        console.error(
+          "Error processing Instagram video:",
+          video.videoUrl,
+          error,
+        );
         continue;
       }
     }
