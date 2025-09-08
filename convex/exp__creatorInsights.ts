@@ -355,6 +355,7 @@ export const exp__getAllCreatorVideos = internalQuery({
 export const exp__getTopCreatorVideos = query({
   args: {
     creatorId: v.id("exp__creatorProfile"),
+    platform: v.optional(v.string()),
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
@@ -365,8 +366,13 @@ export const exp__getTopCreatorVideos = query({
       .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
       .collect();
 
+    // Filter by platform if specified
+    const filteredVideos = args.platform
+      ? videos.filter((video) => video.platform === args.platform)
+      : videos;
+
     // Sort by views (descending) and take top N
-    return videos
+    return filteredVideos
       .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, limit);
   },
@@ -661,14 +667,18 @@ export const exp__generateHooks = action({
 
 Generate 10 unique and compelling hooks that will inspire new, original content ideas for this creator. Do NOT base hooks on their previous videos - instead, create fresh angles and topics that align with their style and niche while pushing into new territory.
 
+🚨 CRITICAL: These hooks are the EXACT FIRST SENTENCE the creator will say when they start recording their video. NOT abstract thoughts or concepts - but the literal opening words they speak to their camera/audience.
+
 CRITICAL HOOK FORMAT REQUIREMENTS:
-- Each hook MUST be exactly ONE sentence
+- Each hook MUST be exactly ONE sentence that sounds like natural speech
+- These are the LITERAL FIRST WORDS the creator says when they hit record
 - Keep hooks SHORT and punchy (maximum 15-20 words)
 - No multiple sentences or follow-up questions
 - No "What if..." followed by another "What if..." - pick ONE concept per hook
 - Make them immediately attention-grabbing and curiosity-inducing
+- Must sound like someone actually speaking, not writing
 
-PERFECT HOOK EXAMPLES:
+PERFECT HOOK EXAMPLES (these are the EXACT FIRST WORDS creators say on camera):
 ✅ "Here's the truth about being a trophy wife"
 ✅ "If you want to travel to over 20 countries this year for under $1000, stop scrolling!"
 ✅ "This is why your morning routine is keeping you broke"
@@ -712,14 +722,15 @@ Transcript: ${t.transcript?.slice(0, 800)}${(t.transcript?.length || 0) > 800 ? 
   )
   .join("\n")}
 
-HOOK STYLE ANALYSIS: Based on the transcripts above, analyze how this creator typically opens their videos:
-- What words/phrases do they use to grab attention?
-- How do they structure their opening statements?
-- What's their typical tone and energy level?
-- How do they connect with their audience in the first few seconds?
-- Do they use questions, statements, stories, or other patterns?
+🎯 OPENING LINE ANALYSIS: Based on the transcripts above, analyze the EXACT FIRST SENTENCES this creator uses to open their videos:
+- What are the literal first words they say when they start talking?
+- How do they structure their very first sentence to grab attention?
+- What's their typical tone and energy level in those opening moments?
+- How do they address their audience in the first few seconds?
+- Do they use questions, statements, stories, or other patterns as opening lines?
+- What specific phrases or sentence starters do they use repeatedly?
 
-The hooks you generate MUST sound like ${creatorProfile.name} wrote them, using their exact vocabulary, tone, and opening patterns.`
+The hooks you generate MUST be the EXACT type of opening sentence ${creatorProfile.name} would naturally say when they hit record, using their precise vocabulary, tone, and opening patterns.`
     : `
 Note: No transcripts available for this creator. Generate hooks based on their content style and niche, using engaging copywriting techniques.`
 }
@@ -759,10 +770,10 @@ ${
 }
 
 Please generate 10 hooks that:
-1. Are EXACTLY ONE SENTENCE each (maximum 15-20 words)
+1. Are EXACTLY ONE SENTENCE each (maximum 15-20 words) - the LITERAL FIRST SENTENCE they say on camera
 2. Sound EXACTLY like ${creatorProfile.name} speaking - use their specific vocabulary, phrases, and opening patterns from the transcripts
 3. Match their established tone, energy level, and way of addressing their audience
-4. Follow the same hook structure patterns they use in their actual videos
+4. Follow the same hook structure patterns they use in their actual video openings
 5. Focus on their main content niches but explore completely new topics and angles${
       args.direction ? ` while incorporating the theme "${args.direction}"` : ""
     }
@@ -771,17 +782,18 @@ Please generate 10 hooks that:
 8. Would resonate with their specific audience demographics and interests
 9. Maintain consistency with their engagement style and typical opening phrases
 10. Push boundaries into fresh, unexplored content areas within their niche
-11. Sound natural and authentic to their voice - as if they wrote them themselves
+11. Sound natural and authentic to their voice - as if they actually said them on camera
 12. Are SHORT, punchy, and immediately grab attention
 
-CRITICAL REMINDER:
-- ONE sentence only
+🚨 CRITICAL REMINDER - THESE ARE SPOKEN OPENING LINES:
+- ONE sentence only - the FIRST thing they say when they start recording
 - Maximum 15-20 words
 - No follow-up questions or multiple concepts
 - Make every word count
 - Create immediate curiosity or intrigue
+- Must sound like natural speech, not written copy
 
-Each hook should be indistinguishable from how ${creatorProfile.name} would naturally open a video, but in a concise, punchy format. Study their transcript patterns closely and mirror their exact style while keeping it SHORT.`;
+Each hook should be indistinguishable from the EXACT FIRST SENTENCE ${creatorProfile.name} would naturally say when they hit record and start talking to their camera. Study their transcript opening patterns closely and mirror their precise speaking style and opening phrases.`;
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY || "",
@@ -804,7 +816,7 @@ Each hook should be indistinguishable from how ${creatorProfile.name} would natu
                   text: {
                     type: "string",
                     description:
-                      "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging",
+                      "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging. This should be the LITERAL FIRST SENTENCE the creator says when they start recording their video, not an abstract concept.",
                   },
                   category: {
                     type: "string",
