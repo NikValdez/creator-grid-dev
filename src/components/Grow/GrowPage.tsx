@@ -4,13 +4,17 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
+  Globe,
   Instagram,
   Loader2,
+  Search,
   Settings,
   Sparkles,
   ThumbsUp,
@@ -30,6 +34,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EditableText } from "./EditableText";
+import { HookDetailDialog } from "./HookDetailDialog";
 import { Id } from "~/convex/_generated/dataModel";
 import { Link } from "@tanstack/react-router";
 import { Textarea } from "@/components/ui/textarea";
@@ -52,6 +58,12 @@ interface Hook {
   reasoning: string;
   potentialPaths?: string[];
   isLiked?: boolean;
+  sources?: Array<{
+    id: number;
+    title: string;
+    url: string;
+    snippet: string;
+  }>;
 }
 
 const getPlatformIcon = (platform: string) => {
@@ -72,7 +84,8 @@ export const GrowPage = () => {
   const [selectedAccount, setSelectedAccount] = useState<string>("");
   const [customPrompt, setCustomPrompt] = useState("");
   const [isGeneratingHooks, setIsGeneratingHooks] = useState(false);
-  const [generatedHooks, setGeneratedHooks] = useState<Hook[]>([]);
+  const [displayedHooks, setDisplayedHooks] = useState<Hook[]>([]);
+  const [remainingHooks, setRemainingHooks] = useState<Hook[]>([]);
   const [creatorProfile, setCreatorProfile] = useState<{
     _id: Id<"exp__creatorProfile">;
     handle: string;
@@ -93,6 +106,20 @@ export const GrowPage = () => {
   const [likedHooks, setLikedHooks] = useState<Set<string>>(new Set());
   const [showTopVideos, setShowTopVideos] = useState(false);
   const [activeTab, setActiveTab] = useState("generate");
+  const [selectedHook, setSelectedHook] = useState<Hook | null>(null);
+  const [isHookDialogOpen, setIsHookDialogOpen] = useState(false);
+  const [isGeneratingWithSearch, setIsGeneratingWithSearch] = useState(false);
+  const [searchResults, setSearchResults] = useState<{
+    queries: string[];
+    summary: string;
+    sources: Array<{
+      id: number;
+      title: string;
+      url: string;
+      snippet: string;
+    }>;
+  } | null>(null);
+  const [isSearchEnabled, setIsSearchEnabled] = useState(false);
 
   // Actions for backend processing
   const processYouTubeProfile = useAction(
@@ -106,6 +133,9 @@ export const GrowPage = () => {
   );
   const generateHooksAction = useAction(
     api.exp__creatorInsights.exp__generateHooks,
+  );
+  const generateHooksWithSearchAction = useAction(
+    api.exp__creatorInsights.exp__generateHooksWithSearch,
   );
 
   // Mutations for liking/unliking hooks
@@ -205,8 +235,9 @@ export const GrowPage = () => {
       setProfilePlatform("");
       setCreatorProfile(null);
     }
-    // Always reset generated hooks when switching accounts
-    setGeneratedHooks([]);
+    // Always reset hooks when switching accounts
+    setDisplayedHooks([]);
+    setRemainingHooks([]);
   }, [selectedAccountData]);
 
   // Update creator profile when existing profile data is loaded or reset when none found
@@ -280,44 +311,137 @@ export const GrowPage = () => {
       return;
     }
 
-    setIsGeneratingHooks(true);
+    // Check if search is enabled and custom prompt is required
+    if (isSearchEnabled && !customPrompt.trim()) {
+      toast({
+        title: "Topic Required for Search",
+        description:
+          "Please enter a specific topic when using search-powered generation.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const isUsingSearch = isSearchEnabled && customPrompt.trim();
+
+    if (isUsingSearch) {
+      setIsGeneratingWithSearch(true);
+    } else {
+      setIsGeneratingHooks(true);
+    }
+    setSearchResults(null); // Clear previous search results
 
     try {
-      const result = await generateHooksAction({
-        creatorId: creatorProfile._id,
-        direction: customPrompt || undefined,
-      });
+      let result;
 
-      const hooksWithIds = result.hooks.slice(0, 10).map(
+      if (isUsingSearch) {
+        result = await generateHooksWithSearchAction({
+          creatorId: creatorProfile._id,
+          direction: customPrompt,
+        });
+      } else {
+        result = await generateHooksAction({
+          creatorId: creatorProfile._id,
+          direction: customPrompt || undefined,
+        });
+      }
+
+      const hooksWithIds = result.hooks.map(
         (
           hook: {
             text: string;
             category: string;
             reasoning: string;
             potentialPaths?: string[];
+            sources?: Array<{
+              id: number;
+              title: string;
+              url: string;
+              snippet: string;
+            }>;
           },
           index: number,
         ) => ({
           ...hook,
-          id: `hook_${index + 1}`,
+          id: `hook_${isUsingSearch ? "search_" : ""}${Date.now()}_${index}`,
         }),
       );
 
-      setGeneratedHooks(hooksWithIds); // Limit to 10 hooks as requested
+      // Display first 10, keep remaining 10 in reserve
+      setDisplayedHooks(hooksWithIds.slice(0, 10));
+      setRemainingHooks(hooksWithIds.slice(10));
+
+      // Store search results if using search
+      if (isUsingSearch && "searchQueries" in result) {
+        const searchResult = result as {
+          hooks: Array<{
+            text: string;
+            category: string;
+            reasoning: string;
+            potentialPaths: string[];
+            sources?: Array<{
+              id: number;
+              title: string;
+              url: string;
+              snippet: string;
+            }>;
+          }>;
+          searchQueries: string[];
+          searchResults: string;
+          sources: Array<{
+            id: number;
+            title: string;
+            url: string;
+            snippet: string;
+          }>;
+        };
+
+        // If no sources are returned but we have search queries, create placeholder sources
+        let finalSources = searchResult.sources || [];
+        if (
+          finalSources.length === 0 &&
+          searchResult.searchQueries.length > 0
+        ) {
+          finalSources = [
+            {
+              id: 1,
+              title: "Web Search Results",
+              url: "#",
+              snippet: "AI used real-time web search to generate factual hooks",
+            },
+          ];
+        }
+
+        setSearchResults({
+          queries: searchResult.searchQueries,
+          summary: searchResult.searchResults,
+          sources: finalSources,
+        });
+      }
 
       toast({
-        title: "Hooks Generated!",
-        description: `Generated ${hooksWithIds.length} unique content hooks.`,
+        title: isUsingSearch
+          ? "Search-Powered Hooks Generated! 🔍"
+          : "Hooks Generated!",
+        description: isUsingSearch
+          ? `Generated ${hooksWithIds.length} fact-based hooks using real-time search data.`
+          : `Generated ${hooksWithIds.length} unique content hooks.`,
       });
     } catch (error) {
       console.error("Error generating hooks:", error);
       toast({
-        title: "Hook Generation Failed",
+        title: isUsingSearch
+          ? "Search-Powered Generation Failed"
+          : "Hook Generation Failed",
         description: "Failed to generate hooks. Please try again.",
         variant: "destructive",
       });
     } finally {
-      setIsGeneratingHooks(false);
+      if (isUsingSearch) {
+        setIsGeneratingWithSearch(false);
+      } else {
+        setIsGeneratingHooks(false);
+      }
     }
   };
 
@@ -413,6 +537,153 @@ export const GrowPage = () => {
         description: "Failed to remove hook. Please try again.",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleHookTextUpdate = (hookId: string, newText: string) => {
+    setDisplayedHooks((prev) =>
+      prev.map((hook) =>
+        hook.id === hookId ? { ...hook, text: newText } : hook,
+      ),
+    );
+    toast({
+      title: "Hook updated",
+      description: "Your hook text has been updated.",
+    });
+  };
+
+  const handleOpenHookDialog = (hook: Hook) => {
+    setSelectedHook(hook);
+    setIsHookDialogOpen(true);
+  };
+
+  const handleRemoveHook = async (hookId: string) => {
+    // Remove the hook immediately - Framer Motion will handle the animation
+    setDisplayedHooks((prev) => prev.filter((hook) => hook.id !== hookId));
+
+    // Add a new hook from the queue with a slight delay for better visual flow
+    setTimeout(() => {
+      if (remainingHooks.length > 0) {
+        const nextHook = remainingHooks[0];
+        setRemainingHooks((prev) => prev.slice(1));
+        setDisplayedHooks((prev) => [...prev, nextHook]);
+      }
+
+      // Check if we need to generate more hooks (when we have 3 or fewer remaining)
+      if (remainingHooks.length <= 3 && !isGeneratingHooks) {
+        generateMoreHooks();
+      }
+    }, 200); // Small delay for better visual timing
+  };
+
+  const generateMoreHooks = async () => {
+    if (!creatorProfile || isGeneratingHooks || isGeneratingWithSearch) return;
+
+    const isUsingSearch = isSearchEnabled && customPrompt.trim();
+
+    try {
+      if (isUsingSearch) {
+        setIsGeneratingWithSearch(true);
+      } else {
+        setIsGeneratingHooks(true);
+      }
+
+      let result;
+
+      if (isUsingSearch) {
+        result = await generateHooksWithSearchAction({
+          creatorId: creatorProfile._id,
+          direction: customPrompt,
+        });
+      } else {
+        result = await generateHooksAction({
+          creatorId: creatorProfile._id,
+          direction: customPrompt || undefined,
+        });
+      }
+
+      const hooksWithIds = result.hooks.map(
+        (
+          hook: {
+            text: string;
+            category: string;
+            reasoning: string;
+            potentialPaths?: string[];
+            sources?: Array<{
+              id: number;
+              title: string;
+              url: string;
+              snippet: string;
+            }>;
+          },
+          index: number,
+        ) => ({
+          ...hook,
+          id: `hook_${isUsingSearch ? "search_" : ""}${Date.now()}_${index}`,
+        }),
+      );
+
+      // Add all new hooks to remaining hooks
+      setRemainingHooks((prev) => [...prev, ...hooksWithIds]);
+
+      // Update search results if using search
+      if (isUsingSearch && "searchQueries" in result) {
+        const searchResult = result as {
+          hooks: Array<{
+            text: string;
+            category: string;
+            reasoning: string;
+            potentialPaths: string[];
+            sources?: Array<{
+              id: number;
+              title: string;
+              url: string;
+              snippet: string;
+            }>;
+          }>;
+          searchQueries: string[];
+          searchResults: string;
+          sources: Array<{
+            id: number;
+            title: string;
+            url: string;
+            snippet: string;
+          }>;
+        };
+        // If no sources are returned but we have search queries, create placeholder sources
+        let finalSources = searchResult.sources || [];
+        if (
+          finalSources.length === 0 &&
+          searchResult.searchQueries.length > 0
+        ) {
+          finalSources = [
+            {
+              id: 1,
+              title: "Web Search Results",
+              url: "#",
+              snippet: "AI used real-time web search to generate factual hooks",
+            },
+          ];
+        }
+
+        setSearchResults({
+          queries: searchResult.searchQueries,
+          summary: searchResult.searchResults,
+          sources: finalSources,
+        });
+      } else if (!isUsingSearch) {
+        // Clear search results if not using search
+        setSearchResults(null);
+      }
+    } catch (error) {
+      console.error("Error generating more hooks:", error);
+      // Silently fail - user can still use existing hooks
+    } finally {
+      if (isUsingSearch) {
+        setIsGeneratingWithSearch(false);
+      } else {
+        setIsGeneratingHooks(false);
+      }
     }
   };
 
@@ -870,16 +1141,12 @@ export const GrowPage = () => {
               </CardHeader>
               <CardContent>
                 <Tabs value={activeTab} onValueChange={setActiveTab}>
-                  <TabsList
-                    className={`grid w-full ${previouslyLikedHooks && previouslyLikedHooks.length > 0 ? "grid-cols-2" : "grid-cols-1"}`}
-                  >
+                  <TabsList className={`grid w-full grid-cols-2`}>
                     <TabsTrigger value="generate">Generate Hooks</TabsTrigger>
-                    {previouslyLikedHooks &&
-                      previouslyLikedHooks.length > 0 && (
-                        <TabsTrigger value="liked">
-                          Liked Hooks ({previouslyLikedHooks.length})
-                        </TabsTrigger>
-                      )}
+
+                    <TabsTrigger value="liked">
+                      Liked Hooks ({previouslyLikedHooks?.length || 0})
+                    </TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="generate" className="space-y-4 mt-6">
@@ -896,100 +1163,423 @@ export const GrowPage = () => {
                         rows={3}
                       />
                     </div>
+                    {/* Search Toggle */}
+                    {customPrompt.trim() && (
+                      <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <Globe
+                            className={`w-4 h-4 ${isSearchEnabled ? "text-blue-600 dark:text-blue-400" : "text-gray-400"}`}
+                          />
+                          <div className="flex flex-col">
+                            <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                              Search the web
+                            </span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                              Get real-time information for more accurate hooks.{" "}
+                              <br />
+                              We recommend enabling this when generating hooks
+                              about current events or trending topics where the
+                              AI will benefit from first researching the topic.
+                            </span>
+                          </div>
+                        </div>
+                        <motion.button
+                          onClick={() => setIsSearchEnabled(!isSearchEnabled)}
+                          className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${
+                            isSearchEnabled
+                              ? "bg-blue-600"
+                              : "bg-gray-300 dark:bg-gray-600"
+                          }`}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          <motion.div
+                            className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-sm"
+                            animate={{
+                              x: isSearchEnabled ? 20 : 0,
+                            }}
+                            transition={{
+                              type: "spring",
+                              stiffness: 500,
+                              damping: 30,
+                            }}
+                          />
+                        </motion.button>
+                      </div>
+                    )}
 
                     {/* Generate Button */}
-                    <Button
-                      onClick={handleGenerateHooks}
-                      disabled={isGeneratingHooks || !creatorProfile}
-                      className="w-full"
+                    <motion.div
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
                     >
-                      {isGeneratingHooks ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Generating Hooks...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-4 h-4 mr-2" />
-                          Generate 10 Content Hooks
-                        </>
-                      )}
-                    </Button>
+                      <Button
+                        onClick={handleGenerateHooks}
+                        disabled={
+                          isGeneratingHooks ||
+                          isGeneratingWithSearch ||
+                          !creatorProfile
+                        }
+                        className={`w-full ${
+                          isSearchEnabled && customPrompt.trim()
+                            ? "bg-blue-600 hover:bg-blue-700 text-white"
+                            : ""
+                        }`}
+                      >
+                        {isGeneratingHooks || isGeneratingWithSearch ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            {isGeneratingWithSearch
+                              ? "Searching & Generating..."
+                              : "Generating Hooks..."}
+                          </>
+                        ) : (
+                          <>
+                            {isSearchEnabled && customPrompt.trim() ? (
+                              <Search className="w-4 h-4 mr-2" />
+                            ) : (
+                              <Sparkles className="w-4 h-4 mr-2" />
+                            )}
+                            {isSearchEnabled && customPrompt.trim()
+                              ? "Generate with Real-Time Search"
+                              : "Generate Content Hooks"}
+                          </>
+                        )}
+                      </Button>
+                    </motion.div>
+
+                    {/* Search Results Display */}
+                    {searchResults && (
+                      <>
+                        <motion.div
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mt-4"
+                        >
+                          <div className="flex items-start gap-3">
+                            <Search className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                            <div className="flex-1">
+                              <h4 className="font-medium text-blue-900 dark:text-blue-100 mb-1">
+                                Search-Powered Generation
+                              </h4>
+                              <p className="text-sm text-blue-700 dark:text-blue-300">
+                                {searchResults.summary}
+                              </p>
+                            </div>
+                          </div>
+                        </motion.div>
+                      </>
+                    )}
 
                     {/* Generated Hooks */}
-                    {generatedHooks.length > 0 && (
+                    {displayedHooks.length > 0 && (
                       <div className="space-y-4 mt-6">
-                        <h3 className="text-lg font-semibold">
-                          Generated Hooks
-                        </h3>
-                        <div className="grid gap-4">
-                          {generatedHooks.map((hook, index) => (
-                            <div
-                              key={hook.id}
-                              className={`border rounded-lg p-4 transition-all duration-200 ${
-                                likedHooks.has(hook.text)
-                                  ? "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20"
-                                  : "hover:bg-gray-50 dark:hover:bg-gray-800"
-                              }`}
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-lg font-semibold">
+                            {searchResults
+                              ? "Search-Powered Hooks"
+                              : "Generated Hooks"}
+                          </h3>
+                          <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                            <motion.span
+                              key={remainingHooks.length}
+                              initial={{ scale: 1.1, opacity: 0.7 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              transition={{ duration: 0.2 }}
                             >
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="flex-1">
-                                  <div className="flex items-center gap-2 mb-2">
-                                    <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
-                                      #{index + 1}
-                                    </span>
-                                    <Badge
-                                      variant="secondary"
-                                      className="text-xs"
+                              {remainingHooks.length} more in queue
+                            </motion.span>
+                            <AnimatePresence>
+                              {isGeneratingHooks &&
+                                remainingHooks.length <= 3 && (
+                                  <motion.div
+                                    initial={{ opacity: 0, x: -10 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: -10 }}
+                                    className="flex items-center gap-1"
+                                  >
+                                    <motion.div
+                                      animate={{ rotate: 360 }}
+                                      transition={{
+                                        duration: 1,
+                                        repeat: Infinity,
+                                        ease: "linear",
+                                      }}
                                     >
-                                      {hook.category}
-                                    </Badge>
+                                      <Loader2 className="w-3 h-3" />
+                                    </motion.div>
+                                    <span className="text-xs">
+                                      generating more...
+                                    </span>
+                                  </motion.div>
+                                )}
+                            </AnimatePresence>
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <AnimatePresence mode="popLayout">
+                            {displayedHooks.map((hook, index) => (
+                              <motion.div
+                                key={hook.id}
+                                layout
+                                initial={{
+                                  opacity: 0,
+                                  y: 30,
+                                  scale: 0.9,
+                                  filter: "blur(8px)",
+                                }}
+                                animate={{
+                                  opacity: 1,
+                                  y: [0, -0.5, 0], // Combined initial animation and floating
+                                  scale: 1,
+                                  filter: "blur(0px)",
+                                  transition: {
+                                    opacity: {
+                                      duration: 0.6,
+                                      delay: index * 0.05,
+                                      ease: [0.4, 0, 0.2, 1],
+                                    },
+                                    scale: {
+                                      type: "spring",
+                                      stiffness: 300,
+                                      damping: 30,
+                                      delay: index * 0.05,
+                                    },
+                                    filter: {
+                                      duration: 0.6,
+                                      delay: index * 0.05,
+                                      ease: [0.4, 0, 0.2, 1],
+                                    },
+                                    y: {
+                                      duration: 4 + index * 0.3,
+                                      repeat: Infinity,
+                                      ease: "easeInOut",
+                                      delay: index * 0.05 + 1, // Start floating after initial animation
+                                    },
+                                  },
+                                }}
+                                exit={{
+                                  opacity: 0,
+                                  y: -30,
+                                  scale: 0.9,
+                                  filter: "blur(8px)",
+                                  transition: {
+                                    duration: 0.5,
+                                    ease: [0.4, 0, 0.2, 1],
+                                  },
+                                }}
+                                transition={{
+                                  layout: {
+                                    duration: 0.5,
+                                    ease: [0.4, 0, 0.2, 1],
+                                  },
+                                }}
+                                whileHover={{
+                                  y: -4,
+                                  scale: 1.02,
+                                  boxShadow:
+                                    "0 20px 40px -10px rgba(0, 0, 0, 0.15), 0 10px 20px -5px rgba(0, 0, 0, 0.1)",
+                                  transition: {
+                                    type: "spring",
+                                    stiffness: 400,
+                                    damping: 25,
+                                  },
+                                }}
+                                className={`border rounded-lg p-4 cursor-pointer transition-all duration-200 ${
+                                  likedHooks.has(hook.text)
+                                    ? "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20"
+                                    : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                                } hover:shadow-md`}
+                                onClick={() => handleOpenHookDialog(hook)}
+                              >
+                                <div className="flex items-start justify-between gap-4">
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2 mb-2">
+                                      <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                                        #{index + 1}
+                                      </span>
+                                      <Badge
+                                        variant="secondary"
+                                        className="text-xs"
+                                      >
+                                        {hook.category}
+                                      </Badge>
+                                    </div>
+                                    <div
+                                      className="mb-2"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <EditableText
+                                        text={hook.text}
+                                        onSave={(newText) =>
+                                          handleHookTextUpdate(hook.id, newText)
+                                        }
+                                        className="font-medium text-gray-900 dark:text-gray-100"
+                                        placeholder="Enter your hook text..."
+                                      />
+                                    </div>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                                      {hook.reasoning}
+                                    </p>
+
+                                    {/* Hook Sources */}
+                                    {hook.sources &&
+                                      hook.sources.length > 0 && (
+                                        <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                                          <div className="flex items-start gap-2">
+                                            <Globe className="w-4 h-4 text-gray-500 dark:text-gray-400 mt-0.5 flex-shrink-0" />
+                                            <div className="flex-1">
+                                              <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                Sources used:
+                                              </p>
+                                              <div className="flex flex-wrap gap-1">
+                                                {hook.sources.map((source) => {
+                                                  const isClickableLink =
+                                                    source.url &&
+                                                    source.url !== "#";
+                                                  const Component =
+                                                    isClickableLink
+                                                      ? "a"
+                                                      : "span";
+                                                  const componentProps =
+                                                    isClickableLink
+                                                      ? {
+                                                          href: source.url,
+                                                          target: "_blank",
+                                                          rel: "noopener noreferrer",
+                                                        }
+                                                      : {};
+
+                                                  return (
+                                                    <Component
+                                                      key={source.id}
+                                                      {...componentProps}
+                                                      className={`inline-flex items-center gap-1 px-2 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded text-xs transition-colors ${
+                                                        isClickableLink
+                                                          ? "hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer"
+                                                          : ""
+                                                      }`}
+                                                      onClick={(e) =>
+                                                        e.stopPropagation()
+                                                      }
+                                                    >
+                                                      <span className="truncate max-w-[120px]">
+                                                        {source.title}
+                                                      </span>
+                                                      {isClickableLink && (
+                                                        <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                                                      )}
+                                                    </Component>
+                                                  );
+                                                })}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      )}
                                   </div>
-                                  <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
-                                    {hook.text}
-                                  </p>
-                                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                                    {hook.reasoning}
-                                  </p>
-                                </div>
-                                <div className="flex gap-2">
-                                  <Button
-                                    variant={
-                                      likedHooks.has(hook.text)
-                                        ? "default"
-                                        : "outline"
-                                    }
-                                    size="sm"
-                                    onClick={() => handleLikeHook(hook)}
-                                    className={`transition-all duration-200 ${
-                                      likedHooks.has(hook.text)
-                                        ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md"
-                                        : "hover:border-blue-400 hover:text-blue-600"
-                                    }`}
+                                  <div
+                                    className="flex gap-2"
+                                    onClick={(e) => e.stopPropagation()}
                                   >
-                                    <ThumbsUp
-                                      className={`w-3 h-3 mr-1 transition-all duration-200 ${
-                                        likedHooks.has(hook.text)
-                                          ? "fill-current scale-110"
-                                          : ""
-                                      }`}
-                                    />
-                                    {likedHooks.has(hook.text)
-                                      ? "Liked"
-                                      : "Like"}
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => copyToClipboard(hook.text)}
-                                  >
-                                    <Copy className="w-3 h-3 mr-1" />
-                                    Copy
-                                  </Button>
+                                    <motion.div
+                                      whileHover={{ scale: 1.05 }}
+                                      whileTap={{ scale: 0.95 }}
+                                      transition={{
+                                        type: "spring",
+                                        stiffness: 400,
+                                        damping: 25,
+                                      }}
+                                    >
+                                      <Button
+                                        variant={
+                                          likedHooks.has(hook.text)
+                                            ? "default"
+                                            : "outline"
+                                        }
+                                        size="sm"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleLikeHook(hook);
+                                        }}
+                                        className={`transition-all duration-200 ${
+                                          likedHooks.has(hook.text)
+                                            ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md"
+                                            : "hover:border-blue-400 hover:text-blue-600"
+                                        }`}
+                                      >
+                                        <motion.div
+                                          animate={
+                                            likedHooks.has(hook.text)
+                                              ? { scale: [1, 1.2, 1] }
+                                              : {}
+                                          }
+                                          transition={{ duration: 0.3 }}
+                                        >
+                                          <ThumbsUp
+                                            className={`w-3 h-3 mr-1 transition-all duration-200 ${
+                                              likedHooks.has(hook.text)
+                                                ? "fill-current"
+                                                : ""
+                                            }`}
+                                          />
+                                        </motion.div>
+                                        {likedHooks.has(hook.text)
+                                          ? "Liked"
+                                          : "Like"}
+                                      </Button>
+                                    </motion.div>
+                                    <motion.div
+                                      whileHover={{ scale: 1.05 }}
+                                      whileTap={{ scale: 0.95 }}
+                                      transition={{
+                                        type: "spring",
+                                        stiffness: 400,
+                                        damping: 25,
+                                      }}
+                                    >
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          copyToClipboard(hook.text);
+                                        }}
+                                      >
+                                        <Copy className="w-3 h-3 mr-1" />
+                                        Copy
+                                      </Button>
+                                    </motion.div>
+                                    <motion.div
+                                      whileHover={{ scale: 1.05 }}
+                                      whileTap={{ scale: 0.95 }}
+                                      transition={{
+                                        type: "spring",
+                                        stiffness: 400,
+                                        damping: 25,
+                                      }}
+                                    >
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRemoveHook(hook.id);
+                                        }}
+                                        className="text-red-600 hover:text-red-700 hover:border-red-300"
+                                      >
+                                        <motion.div
+                                          whileHover={{ rotate: [0, -5, 5, 0] }}
+                                          transition={{ duration: 0.3 }}
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </motion.div>
+                                      </Button>
+                                    </motion.div>
+                                  </div>
                                 </div>
-                              </div>
-                            </div>
-                          ))}
+                              </motion.div>
+                            ))}
+                          </AnimatePresence>
                         </div>
                       </div>
                     )}
@@ -1098,6 +1688,17 @@ export const GrowPage = () => {
               </CardContent>
             </Card>
           )}
+
+        {/* Hook Detail Dialog */}
+        <HookDetailDialog
+          open={isHookDialogOpen}
+          onOpenChange={setIsHookDialogOpen}
+          hook={selectedHook}
+          creatorProfileId={creatorProfile?._id || null}
+          onLikeHook={handleLikeHook}
+          onCopyHook={copyToClipboard}
+          likedHooks={likedHooks}
+        />
       </div>
     </div>
   );
