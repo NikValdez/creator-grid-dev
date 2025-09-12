@@ -660,94 +660,30 @@ export const generateHooksForCampaign = action({
       throw new ConvexError("App not found");
     }
 
-    const prompt = `You are an expert copywriter and social media strategist specializing in creating viral, high-converting content hooks for creator marketing campaigns.
+    const prompt = `Create 20 viral opening lines for creators promoting ${app.name}.
 
-Generate 20 unique and compelling OPENING LINES that creators will actually SAY as their first sentence in their videos. These are not video titles - they are the actual spoken words that grab attention within the first 3 seconds and make viewers stop scrolling.
+APP INFO:
+- Name: ${app.name}
+- What it does: ${app.description}
+- Campaign: ${campaign.name}
+${campaign.creatorBrief ? `- Brief: ${campaign.creatorBrief}` : ""}
 
-CRITICAL REQUIREMENT: Every hook MUST be specifically tailored to ${app.name} and its actual functionality. Do NOT create generic hooks that could apply to any app.
+REQUIREMENTS:
+• Each hook is the EXACT FIRST SENTENCE creators say on camera
+• Must be specific to ${app.name} - mention its unique features
+• 10-20 words max
+• Create mystery and intrigue
+• Sound natural when spoken aloud
 
-BAD EXAMPLES (never do this):
-- "This app is free for a limited time, go download it now!"
-- "You need to try this app right now!"
-- "This app will change your life!"
-- "Download this before it's too late!"
+MYSTERY EXAMPLES:
+✅ "This budgeting app just found $300 I was wasting and I had no idea"
+✅ "I tested this photo editor's new feature and it's honestly terrifying"
+✅ "This meal tracker revealed why I've been gaining weight every month"
 
-GOOD EXAMPLES (app-specific functionality):
-- "I've been meal prepping for years, but this calorie tracker just showed me I was eating 800 calories more than I thought."
-- "So I connected my bank account to this budgeting app and it found $400 I was wasting on subscriptions I forgot about."
-- "This photo editing app has a feature that removes backgrounds in one tap, and it's better than Photoshop's AI."
+❌ Avoid generic: "This app will change your life"
+❌ Don't be salesy: "Download now before it's too late"
 
-IMPORTANT: Each hook should be a complete, natural sentence that a creator would confidently speak directly to their audience at the start of their video, AND it must reference specific functionality, benefits, or use cases of ${app.name}.
-
-CAMPAIGN CONTEXT:
-- App Name: ${app.name}
-- App Description: ${app.description}
-- Campaign Type: ${campaign.type}
-- Campaign Name: ${campaign.name}
-${campaign.creatorBrief ? `- Creator Brief: ${campaign.creatorBrief}` : ""}
-${campaign.validationRequirements ? `- Requirements: ${campaign.validationRequirements}` : ""}
-
-MANDATORY REQUIREMENTS FOR EACH HOOK:
-1. Must reference specific features, benefits, or functionality of ${app.name}
-2. Must incorporate details from the app description above
-3. Must sound natural when spoken aloud by a real person
-4. Must avoid generic promotional language that could apply to any app
-5. Must create curiosity about ${app.name}'s specific value proposition
-6. Must flow naturally into demonstrating ${app.name}'s unique capabilities
-7. Must be contextually relevant to what ${app.name} actually does
-
-HOOK TYPES TO USE (vary across different types, but always app-specific):
-
-1. QUESTION HOOKS - Start with intriguing questions about specific app functionality
-   Example: "What if I told you this free app could help you lose 20 pounds without counting calories?"
-
-2. BOLD CLAIM HOOKS - Make surprising statements about specific app performance
-   Example: "I tested 30 budgeting apps and this one made me save $3,000 in six months."
-
-3. STORY/PERSONAL HOOKS - Begin with relatable experiences using the specific app
-   Example: "Six months ago, I was terrible at taking photos, but this app turned me into an Instagram photographer."
-
-4. PROBLEM/PAIN POINT HOOKS - Address specific frustrations this app solves
-   Example: "If you're tired of awkward silences in group chats, this messaging app will change everything."
-
-5. TRANSFORMATION HOOKS - Show dramatic before/after scenarios using this app
-   Example: "I went from gaining weight every month to losing 15 pounds just by using this calorie tracker."
-
-6. SECRET/INSIDER HOOKS - Reveal hidden knowledge about this specific app
-   Example: "There's a travel booking trick that flight attendants use to save hundreds on every trip."
-
-7. CONTROVERSY/DEBATE HOOKS - Challenge opinions specifically about this app category
-   Example: "Everyone's using expensive photo editors, but this free app produces better results than Photoshop."
-
-8. TIME-SENSITIVE HOOKS - Create urgency around specific app benefits
-   Example: "This shopping app is about to save you serious money, but only if you download it before Black Friday."
-
-9. SOCIAL PROOF HOOKS - Leverage popularity with specific app metrics
-   Example: "Two million people deleted their old fitness apps last month and switched to this one."
-
-10. COMPARISON HOOKS - Position against specific alternatives with real differentiators
-    Example: "Forget Spotify - this music app pays artists 10x more and costs half the price."
-
-SPEAKING STYLE REQUIREMENTS:
-1. Each hook must sound natural when spoken aloud
-2. Use conversational language, not formal or written text
-3. Include natural speech patterns and contractions (I'm, you're, don't, etc.)
-4. Make it feel like the creator is talking directly to a friend
-5. Avoid overly salesy or promotional language
-6. Use "I," "you," and "this" to create personal connection
-7. Each hook should flow naturally into explaining ${app.name}'s specific features
-8. Length: 8-25 words - long enough to include specific details, short enough to grab attention
-9. End with natural stopping points that make viewers want to hear more about ${app.name}
-10. Sound authentic and believable, not scripted or fake
-
-Generate 20 opening lines that span across different hook types, emotions, and angles. Each should be designed to stop the scroll and compel immediate viewing while naturally leading to showcasing ${app.name}'s specific functionality as an essential solution.
-
-CRITICAL: Every hook must be impossible to use for any other app because it specifically references ${app.name}'s unique features, benefits, or use cases. If a hook could work for multiple apps, it's not specific enough.
-
-Examples of the natural speaking style we want (note how each is app-specific):
-- "Okay, so I've been using this meal planning app for three weeks, and it just told me exactly why I've been gaining weight."
-- "You guys, I have to show you this budgeting feature that automatically negotiates my bills down."
-- "I'm about to reveal how this photo app's AI face-swap feature is so realistic it's actually scary."`;
+Focus on specific ${app.name} functionality that creates curiosity without revealing everything.`;
 
     const genResponse = await ai.models.generateContent({
       model: "gemini-2.0-flash",

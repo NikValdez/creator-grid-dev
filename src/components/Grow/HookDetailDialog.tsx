@@ -1,12 +1,14 @@
-import { AnimatePresence, motion } from "framer-motion";
 import {
+  Check,
   Copy,
+  Edit3,
   Loader2,
   RefreshCw,
   Shuffle,
   ThumbsUp,
   Trash2,
   Wand2,
+  X,
 } from "lucide-react";
 import {
   Dialog,
@@ -15,14 +17,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAction, useMutation } from "convex/react";
+import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Id } from "~/convex/_generated/dataModel";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "~/convex/_generated/api";
-import { useAction } from "convex/react";
-import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface Hook {
@@ -34,14 +37,26 @@ interface Hook {
   isLiked?: boolean;
 }
 
+interface GeneratedHooksData {
+  hooks: Hook[];
+  currentVariationType: "variations" | "same_topic" | "same_structure" | null;
+  guidance: string;
+}
+
 interface HookDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   hook: Hook | null;
   creatorProfileId: Id<"exp__creatorProfile"> | null;
-  onLikeHook: (hook: Hook) => Promise<void>;
-  onCopyHook: (text: string) => Promise<void>;
+  onLikeHook: (hook: Hook) => void;
+  onCopyHook: (text: string) => void;
   likedHooks: Set<string>;
+  generatedHooksData: GeneratedHooksData;
+  onGeneratedHooksUpdate: (
+    updater: (current: GeneratedHooksData) => GeneratedHooksData,
+  ) => void;
+  onClearGeneratedHooks: () => void;
+  onUpdateHook?: (originalText: string, newText: string) => void;
 }
 
 export const HookDetailDialog = ({
@@ -52,26 +67,39 @@ export const HookDetailDialog = ({
   onLikeHook,
   onCopyHook,
   likedHooks,
+  generatedHooksData,
+  onGeneratedHooksUpdate,
+  onClearGeneratedHooks,
+  onUpdateHook,
 }: HookDetailDialogProps) => {
   const { toast } = useToast();
-  const [guidance, setGuidance] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generatedHooks, setGeneratedHooks] = useState<Hook[]>([]);
-  const [currentVariationType, setCurrentVariationType] = useState<
-    "variations" | "same_topic" | "same_structure" | null
-  >(null);
+  const [autoReplenishEnabled, setAutoReplenishEnabled] = useState(true);
+  const [editingHookId, setEditingHookId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const [localGuidance, setLocalGuidance] = useState("");
+
+  // Use the external state
+  const {
+    hooks: generatedHooks,
+    currentVariationType,
+    guidance,
+  } = generatedHooksData;
 
   const generateHookVariations = useAction(
     api.exp__creatorInsights.exp__generateHookVariations,
   );
+  const updateLikedHookText = useMutation(
+    api.exp__creatorInsights.exp__updateLikedHookText,
+  );
 
   const handleGenerateVariations = async (
     variationType: "variations" | "same_topic" | "same_structure",
+    isAutoReplenish = false,
   ) => {
     if (!hook || !creatorProfileId) return;
 
     setIsGenerating(true);
-    setCurrentVariationType(variationType);
 
     try {
       const result = await generateHookVariations({
@@ -83,7 +111,7 @@ export const HookDetailDialog = ({
           potentialPaths: hook.potentialPaths,
         },
         variationType,
-        guidance: guidance || undefined,
+        guidance: localGuidance || undefined,
       });
 
       const hooksWithIds = result.hooks.map(
@@ -101,7 +129,17 @@ export const HookDetailDialog = ({
         }),
       );
 
-      setGeneratedHooks(hooksWithIds);
+      // Update the external state
+      onGeneratedHooksUpdate((current) => ({
+        ...current,
+        hooks: isAutoReplenish
+          ? [...current.hooks, ...hooksWithIds]
+          : hooksWithIds,
+        currentVariationType: isAutoReplenish
+          ? current.currentVariationType
+          : variationType,
+        guidance: isAutoReplenish ? current.guidance : localGuidance,
+      }));
 
       const variationTypeLabels = {
         variations: "variations",
@@ -109,32 +147,151 @@ export const HookDetailDialog = ({
         same_structure: "structure variations",
       };
 
-      toast({
-        title: "Variations Generated!",
-        description: `Generated 10 ${variationTypeLabels[variationType]} for your hook.`,
-      });
+      if (!isAutoReplenish) {
+        toast({
+          title: "Variations Generated!",
+          description: `Generated 5 ${variationTypeLabels[variationType]} for your hook.`,
+        });
+      }
     } catch (error) {
       console.error("Error generating hook variations:", error);
-      toast({
-        title: "Generation Failed",
-        description: "Failed to generate variations. Please try again.",
-        variant: "destructive",
-      });
+      if (!isAutoReplenish) {
+        toast({
+          title: "Generation Failed",
+          description: "Failed to generate variations. Please try again.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsGenerating(false);
     }
   };
 
   const handleRemoveVariation = (hookId: string) => {
-    setGeneratedHooks((prev) => prev.filter((h) => h.id !== hookId));
+    onGeneratedHooksUpdate((current) => ({
+      ...current,
+      hooks: current.hooks.filter((h) => h.id !== hookId),
+    }));
+  };
+
+  const handleStartEdit = (hookId: string, currentText: string) => {
+    setEditingHookId(hookId);
+    setEditingText(currentText);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingHookId(null);
+    setEditingText("");
+  };
+
+  const handleSaveEdit = async (hookId: string, originalText: string) => {
+    if (!editingText.trim() || !creatorProfileId) return;
+
+    try {
+      // Update the hook in the local state
+      if (hookId === "original" && hook) {
+        // If this hook is liked, update it in the backend
+        if (likedHooks.has(originalText)) {
+          await updateLikedHookText({
+            creatorId: creatorProfileId,
+            originalHookText: originalText,
+            newHookText: editingText.trim(),
+          });
+        }
+
+        // Update the hook through the parent component if callback is provided
+        if (onUpdateHook) {
+          onUpdateHook(originalText, editingText.trim());
+        }
+      } else {
+        // Update generated hook
+        onGeneratedHooksUpdate((current) => ({
+          ...current,
+          hooks: current.hooks.map((h) =>
+            h.id === hookId ? { ...h, text: editingText.trim() } : h,
+          ),
+        }));
+
+        // If this generated hook is liked, update it in the backend
+        if (likedHooks.has(originalText)) {
+          await updateLikedHookText({
+            creatorId: creatorProfileId,
+            originalHookText: originalText,
+            newHookText: editingText.trim(),
+          });
+        }
+      }
+
+      toast({
+        title: "Hook Updated",
+        description: "Hook text has been updated successfully.",
+      });
+
+      setEditingHookId(null);
+      setEditingText("");
+    } catch (error) {
+      console.error("Error updating hook:", error);
+      toast({
+        title: "Update Failed",
+        description: "Failed to update hook text. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const resetDialog = () => {
-    setGuidance("");
-    setGeneratedHooks([]);
-    setCurrentVariationType(null);
     setIsGenerating(false);
+    setAutoReplenishEnabled(true);
+    setEditingHookId(null);
+    setEditingText("");
+    // Note: We no longer reset the generated hooks here - they persist across sessions
   };
+
+  // Sync local guidance with external state when dialog opens
+  useEffect(() => {
+    if (open && guidance) {
+      setLocalGuidance(guidance);
+    } else if (open) {
+      setLocalGuidance("");
+    }
+  }, [open, guidance]);
+
+  // Auto-generate variations when dialog opens with a hook (only if no hooks exist)
+  useEffect(() => {
+    if (
+      open &&
+      hook &&
+      creatorProfileId &&
+      generatedHooks.length === 0 &&
+      !isGenerating
+    ) {
+      // Start with "variations" type as default
+      handleGenerateVariations("variations");
+    }
+  }, [open, hook, creatorProfileId]);
+
+  // Auto-replenish hooks when count goes below 7
+  useEffect(() => {
+    if (
+      autoReplenishEnabled &&
+      generatedHooks.length > 0 &&
+      generatedHooks.length < 7 &&
+      !isGenerating &&
+      currentVariationType &&
+      hook &&
+      creatorProfileId
+    ) {
+      // Trigger auto-replenishment with the same variation type as the last generation
+      handleGenerateVariations(currentVariationType, true);
+    }
+  }, [
+    generatedHooks.length,
+    autoReplenishEnabled,
+    isGenerating,
+    currentVariationType,
+    hook,
+    creatorProfileId,
+  ]);
 
   return (
     <Dialog
@@ -147,37 +304,83 @@ export const HookDetailDialog = ({
         }
       }}
     >
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Wand2 className="w-5 h-5" />
-            Hook Variations & Alternatives
-          </DialogTitle>
-          <DialogDescription>
-            Generate different variations, explore the same topic with different
-            structures, or apply the same pattern to other topics.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0">
+        <div className="p-6 pb-0">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Wand2 className="w-5 h-5" />
+              Hook Variations & Alternatives
+            </DialogTitle>
+            <DialogDescription>
+              Generate different variations, explore the same topic with
+              different structures, or apply the same pattern to other topics.
+            </DialogDescription>
+          </DialogHeader>
+        </div>
 
         {hook && (
-          <div className="overflow-y-auto max-h-[calc(90vh-8rem)] pr-2 scrollbar-hide">
+          <div className="overflow-y-auto max-h-[calc(90vh-10rem)] px-6 pb-6 scrollbar-hide">
             <div className="space-y-4">
               {/* Original Hook */}
               <div className="border rounded-lg p-4 bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
-                    Original Hook
-                  </span>
-                  <Badge variant="secondary" className="text-xs">
-                    {hook.category}
-                  </Badge>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                      Original Hook
+                    </span>
+                    <Badge variant="secondary" className="text-xs">
+                      {hook.category}
+                    </Badge>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleStartEdit("original", hook.text)}
+                    disabled={editingHookId === "original"}
+                    className="h-8 w-8 p-0"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                  </Button>
                 </div>
-                <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
-                  {hook.text}
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {hook.reasoning}
-                </p>
+
+                {editingHookId === "original" ? (
+                  <div className="space-y-2">
+                    <Input
+                      value={editingText}
+                      onChange={(e) => setEditingText(e.target.value)}
+                      className="font-medium"
+                      placeholder="Edit hook text..."
+                      autoFocus
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => handleSaveEdit("original", hook.text)}
+                        disabled={!editingText.trim()}
+                      >
+                        <Check className="w-3 h-3 mr-1" />
+                        Save
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleCancelEdit}
+                      >
+                        <X className="w-3 h-3 mr-1" />
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+                      {hook.text}
+                    </p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      {hook.reasoning}
+                    </p>
+                  </>
+                )}
               </div>
 
               {/* Guidance Input */}
@@ -187,19 +390,18 @@ export const HookDetailDialog = ({
                 </label>
                 <Textarea
                   placeholder="e.g., 'Make them more casual' or 'Focus on actionable tips' or 'Add more urgency'"
-                  value={guidance}
-                  onChange={(e) => setGuidance(e.target.value)}
+                  value={localGuidance}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                    setLocalGuidance(e.target.value)
+                  }
                   className="resize-none"
                   rows={2}
                 />
               </div>
 
-              {/* Generation Buttons */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
+              {/* Clear and Generation Buttons */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <Button
                     onClick={() => handleGenerateVariations("variations")}
                     disabled={isGenerating}
@@ -220,12 +422,7 @@ export const HookDetailDialog = ({
                       </div>
                     </div>
                   </Button>
-                </motion.div>
 
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
                   <Button
                     onClick={() => handleGenerateVariations("same_topic")}
                     disabled={isGenerating}
@@ -246,12 +443,7 @@ export const HookDetailDialog = ({
                       </div>
                     </div>
                   </Button>
-                </motion.div>
 
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
                   <Button
                     onClick={() => handleGenerateVariations("same_structure")}
                     disabled={isGenerating}
@@ -273,8 +465,24 @@ export const HookDetailDialog = ({
                       </div>
                     </div>
                   </Button>
-                </motion.div>
+                </div>
               </div>
+              {generatedHooks.length > 0 && (
+                <div className="flex justify-end">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClearGeneratedHooks();
+                      setLocalGuidance("");
+                    }}
+                    className="text-red-600 hover:text-red-700 hover:border-red-300"
+                  >
+                    <Trash2 className="w-3 h-3 mr-1" />
+                    Clear All Variations
+                  </Button>
+                </div>
+              )}
 
               {/* Generated Hooks */}
               {(generatedHooks.length > 0 || isGenerating) && (
@@ -283,11 +491,28 @@ export const HookDetailDialog = ({
                     <h3 className="text-lg font-semibold">
                       {isGenerating ? "Generating..." : "Generated Variations"}
                     </h3>
-                    {generatedHooks.length > 0 && (
-                      <span className="text-sm text-gray-500 dark:text-gray-400">
-                        {generatedHooks.length} hooks
-                      </span>
-                    )}
+                    <div className="flex items-center gap-3">
+                      {generatedHooks.length > 0 && (
+                        <span className="text-sm text-gray-500 dark:text-gray-400">
+                          {generatedHooks.length} hooks
+                        </span>
+                      )}
+                      {generatedHooks.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <label className="text-xs text-gray-600 dark:text-gray-400">
+                            Auto-refill
+                          </label>
+                          <input
+                            type="checkbox"
+                            checked={autoReplenishEnabled}
+                            onChange={(e) =>
+                              setAutoReplenishEnabled(e.target.checked)
+                            }
+                            className="w-3 h-3 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-3">
@@ -298,127 +523,153 @@ export const HookDetailDialog = ({
                           Generating Variations
                         </p>
                         <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Creating 10 new hooks tailored to your style...
+                          Creating 5 new hooks tailored to your style...
                         </p>
                       </div>
                     )}
 
-                    <AnimatePresence mode="popLayout">
-                      {generatedHooks.map((generatedHook, index) => (
-                        <motion.div
-                          key={generatedHook.id}
-                          layout
-                          initial={{
-                            opacity: 0,
-                            y: 20,
-                            scale: 0.95,
-                          }}
-                          animate={{
-                            opacity: 1,
-                            y: 0,
-                            scale: 1,
-                          }}
-                          exit={{
-                            opacity: 0,
-                            y: -20,
-                            scale: 0.95,
-                          }}
-                          transition={{
-                            duration: 0.3,
-                            delay: index * 0.05,
-                          }}
-                          whileHover={{
-                            scale: 1.01,
-                            boxShadow:
-                              "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
-                          }}
-                          className={`border rounded-lg p-4 ${
-                            likedHooks.has(generatedHook.text)
-                              ? "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20"
-                              : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-2">
-                                <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
-                                  #{index + 1}
-                                </span>
-                                <Badge variant="secondary" className="text-xs">
-                                  {generatedHook.category}
-                                </Badge>
+                    {isGenerating && generatedHooks.length > 0 && (
+                      <div className="text-center py-4 border rounded-lg bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
+                        <div className="flex items-center justify-center gap-2">
+                          <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                          <p className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                            Auto-generating 5 more variations...
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {generatedHooks.map((generatedHook, index) => (
+                      <div
+                        key={generatedHook.id}
+                        className={`border rounded-lg p-4 ${
+                          likedHooks.has(generatedHook.text)
+                            ? "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20"
+                            : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                                #{index + 1}
+                              </span>
+                              <Badge variant="secondary" className="text-xs">
+                                {generatedHook.category}
+                              </Badge>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  handleStartEdit(
+                                    generatedHook.id,
+                                    generatedHook.text,
+                                  )
+                                }
+                                disabled={editingHookId === generatedHook.id}
+                                className="h-6 w-6 p-0 ml-auto"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                              </Button>
+                            </div>
+
+                            {editingHookId === generatedHook.id ? (
+                              <div className="space-y-2">
+                                <Input
+                                  value={editingText}
+                                  onChange={(e) =>
+                                    setEditingText(e.target.value)
+                                  }
+                                  className="font-medium"
+                                  placeholder="Edit hook text..."
+                                  autoFocus
+                                />
+                                <div className="flex gap-2">
+                                  <Button
+                                    size="sm"
+                                    onClick={() =>
+                                      handleSaveEdit(
+                                        generatedHook.id,
+                                        generatedHook.text,
+                                      )
+                                    }
+                                    disabled={!editingText.trim()}
+                                  >
+                                    <Check className="w-3 h-3 mr-1" />
+                                    Save
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleCancelEdit}
+                                  >
+                                    <X className="w-3 h-3 mr-1" />
+                                    Cancel
+                                  </Button>
+                                </div>
                               </div>
-                              <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
-                                {generatedHook.text}
-                              </p>
-                              <p className="text-sm text-gray-600 dark:text-gray-400">
-                                {generatedHook.reasoning}
-                              </p>
-                            </div>
-                            <div className="flex gap-2">
-                              <motion.div
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                              >
-                                <Button
-                                  variant={
-                                    likedHooks.has(generatedHook.text)
-                                      ? "default"
-                                      : "outline"
-                                  }
-                                  size="sm"
-                                  onClick={() => onLikeHook(generatedHook)}
-                                  className={`transition-all duration-200 ${
-                                    likedHooks.has(generatedHook.text)
-                                      ? "bg-blue-600 hover:bg-blue-700 text-white"
-                                      : "hover:border-blue-400 hover:text-blue-600"
-                                  }`}
-                                >
-                                  <ThumbsUp
-                                    className={`w-3 h-3 mr-1 ${
-                                      likedHooks.has(generatedHook.text)
-                                        ? "fill-current"
-                                        : ""
-                                    }`}
-                                  />
-                                  {likedHooks.has(generatedHook.text)
-                                    ? "Liked"
-                                    : "Like"}
-                                </Button>
-                              </motion.div>
-                              <motion.div
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                              >
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => onCopyHook(generatedHook.text)}
-                                >
-                                  <Copy className="w-3 h-3 mr-1" />
-                                  Copy
-                                </Button>
-                              </motion.div>
-                              <motion.div
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                              >
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleRemoveVariation(generatedHook.id)
-                                  }
-                                  className="text-red-600 hover:text-red-700 hover:border-red-300"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </Button>
-                              </motion.div>
-                            </div>
+                            ) : (
+                              <>
+                                <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+                                  {generatedHook.text}
+                                </p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">
+                                  {generatedHook.reasoning}
+                                </p>
+                              </>
+                            )}
                           </div>
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
+
+                          {editingHookId !== generatedHook.id && (
+                            <div className="flex gap-2">
+                              <Button
+                                variant={
+                                  likedHooks.has(generatedHook.text)
+                                    ? "default"
+                                    : "outline"
+                                }
+                                size="sm"
+                                onClick={() => onLikeHook(generatedHook)}
+                                className={`${
+                                  likedHooks.has(generatedHook.text)
+                                    ? "bg-blue-600 hover:bg-blue-700 text-white"
+                                    : "hover:border-blue-400 hover:text-blue-600"
+                                }`}
+                              >
+                                <ThumbsUp
+                                  className={`w-3 h-3 mr-1 ${
+                                    likedHooks.has(generatedHook.text)
+                                      ? "fill-current"
+                                      : ""
+                                  }`}
+                                />
+                                {likedHooks.has(generatedHook.text)
+                                  ? "Liked"
+                                  : "Like"}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onCopyHook(generatedHook.text)}
+                              >
+                                <Copy className="w-3 h-3 mr-1" />
+                                Copy
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  handleRemoveVariation(generatedHook.id)
+                                }
+                                className="text-red-600 hover:text-red-700 hover:border-red-300"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

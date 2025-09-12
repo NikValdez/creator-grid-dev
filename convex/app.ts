@@ -25,7 +25,7 @@ export const getCurrentUser = query({
         .first(),
     ]);
 
-    let creatorSocials: Partial<Doc<"creatorAuthTokens">> | undefined;
+    let creatorSocials = {};
     let creatorPartnerships: (Doc<"creatorContracts"> & {
       campaign: Doc<"campaigns">;
       app: Doc<"apps">;
@@ -36,12 +36,29 @@ export const getCurrentUser = query({
         .query("creatorAuthTokens")
         .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
         .first();
-
       if (creatorAuthTokens) {
         creatorSocials = {
-          instagram: creatorAuthTokens.instagram,
-          tiktok: creatorAuthTokens.tiktok,
-          youtube: creatorAuthTokens.youtube,
+          instagram: creatorAuthTokens.instagram?.map((instagram) => ({
+            handle: instagram.handle,
+            isPublic: instagram.isPublic,
+            followerCount: instagram.followerCount,
+            postCount: instagram.postCount,
+            trackAutomatically: instagram.trackAutomatically,
+          })),
+          tiktok: creatorAuthTokens.tiktok?.map((tiktok) => ({
+            handle: tiktok.handle,
+            isPublic: tiktok.isPublic,
+            followerCount: tiktok.followerCount,
+            postCount: tiktok.postCount,
+            trackAutomatically: tiktok.trackAutomatically,
+          })),
+          youtube: creatorAuthTokens.youtube?.map((youtube) => ({
+            handle: youtube.handle,
+            isPublic: youtube.isPublic,
+            followerCount: youtube.followerCount,
+            postCount: youtube.postCount,
+            trackAutomatically: youtube.trackAutomatically,
+          })),
         };
       }
 

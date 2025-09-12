@@ -7,7 +7,9 @@ import { CreatorSettings } from "@/components/Creators/CreatorSettings";
 import { api } from "~/convex/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
 import { useAccount } from "@/state/useAccount";
+import { useAction } from "convex/react";
 import { useDoubleCheck } from "@/components/ui/use-double-check";
+import { useEffect } from "react";
 import { useSignOut } from "@/utils/misc";
 
 export const Route = createFileRoute("/_app/_auth/dashboard/_layout/settings/")(
@@ -29,6 +31,58 @@ export default function DashboardSettings() {
     mutationFn: useConvexMutation(api.app.deleteCurrentUserAccount),
   });
   const { doubleCheck, getButtonProps } = useDoubleCheck();
+
+  // Mutations for profile analysis
+  const processYouTubeProfile = useAction(
+    api.exp__creatorInsights.exp__processCreatorProfileYT,
+  );
+
+  const processInstagramProfile = useAction(
+    api.exp__creatorInsights.exp__processCreatorProfileInstagram,
+  );
+  const processTikTokProfile = useAction(
+    api.exp__creatorInsights.exp__processCreatorProfileTikTok,
+  );
+
+  // Function to trigger profile analysis for connected social accounts
+  const triggerProfileAnalysis = async () => {
+    if (!user?.creator) return;
+
+    try {
+      for (const youtube of user.creatorSocials.youtube || []) {
+        await processYouTubeProfile({ handle: youtube.handle });
+      }
+      for (const instagram of user.creatorSocials.instagram || []) {
+        await processInstagramProfile({ handle: instagram.handle });
+      }
+      for (const tiktok of user.creatorSocials.tiktok || []) {
+        await processTikTokProfile({ handle: tiktok.handle });
+      }
+    } catch (error) {
+      console.error("Error during profile analysis:", error);
+    }
+  };
+
+  // Trigger profile analysis when user visits settings page
+  useEffect(() => {
+    if (user?.creator) {
+      // Check if profile analysis has already been run
+      const profileAnalysisKey = `profile_analysis_completed_${user._id}`;
+      const hasAnalysisBeenRun = localStorage.getItem(profileAnalysisKey);
+
+      if (!hasAnalysisBeenRun) {
+        // Set flag immediately to prevent multiple runs
+        localStorage.setItem(profileAnalysisKey, "true");
+
+        // Add 1 second delay before triggering analysis
+        const timer = setTimeout(() => {
+          triggerProfileAnalysis();
+        }, 1000);
+
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [user?.creator]);
 
   const handleDeleteAccount = async () => {
     await deleteCurrentUserAccount({});

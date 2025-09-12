@@ -686,9 +686,12 @@ const schema = defineSchema({
     // Store the original generation context for better AI learning
     originalDirection: v.optional(v.string()), // The custom direction used when generating this hook
     likedAt: v.number(), // Timestamp when liked
+    isFilmed: v.optional(v.boolean()), // Whether this hook has been filmed
+    filmedAt: v.optional(v.number()), // Timestamp when marked as filmed
   })
     .index("byCreatorId", ["creatorId"])
-    .index("byCreatorAndLikedAt", ["creatorId", "likedAt"]),
+    .index("byCreatorAndLikedAt", ["creatorId", "likedAt"])
+    .index("byCreatorAndFilmed", ["creatorId", "isFilmed"]),
 
   stripeConnectAccounts: defineTable({
     creatorId: v.id("creators"),

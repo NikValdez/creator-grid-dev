@@ -443,9 +443,12 @@ export const exp__generateCreatorInsights = internalAction({
 
 CRITICAL INSTRUCTIONS:
 - Write COMPLETE responses for all fields
-- NEVER truncate or cut off your analysis mid-sentence
-- Each analysis section must be exactly 250-300 words
-- Finish every sentence and paragraph completely
+- NEVER truncate or cut off your analysis
+- Use simple, clear language like you're talking to a middle schooler
+- Write in second person ("you" instead of "the creator")
+- For content style and audience analysis, provide detailed bullet points instead of paragraphs
+- Each bullet point should be clear, concise and complete
+- Aim for 6-8 bullet points for each analysis section
 
 ANALYSIS REQUIREMENTS:
 
@@ -453,25 +456,25 @@ ANALYSIS REQUIREMENTS:
 
 2. Top Content Topics: List most prominent topics/themes covered in their content as an ARRAY of strings (Maximum 5). Example: ["Mental Health", "Success Tips", "Relationships", "Self-Improvement", "Mindset"]
 
-3. Content Style Analysis: Write a COMPLETE 250-300 word detailed analysis of their content creation style. Must include:
-- Video structure and format
-- Presentation approach
-- Production quality
-- Storytelling techniques
-- Unique stylistic elements
-- How they build credibility
-- Pacing and engagement methods
-IMPORTANT: Write the full analysis without cutting off. Complete every sentence.
+3. Content Style Analysis: Provide 6-8 detailed bullet points covering:
+- How you structure your videos
+- Your presentation style
+- Your video quality and setup
+- How you tell stories
+- What makes your content unique
+- How you build trust with viewers
+- Your pacing and energy
+IMPORTANT: Use "you" and simple language. Each bullet point should be a complete thought.
 
-4. Audience Analysis: Write a COMPLETE 250-300 word detailed analysis of their audience. Must include:
-- Common questions/comments
-- Pain points and needs
-- Demographics hints
-- Engagement patterns
-- Community behavior
-- Knowledge level
-- What resonates most
-IMPORTANT: Write the full analysis without cutting off. Complete every sentence.
+4. Audience Analysis: Provide 6-8 detailed bullet points covering:
+- What your viewers commonly ask about
+- What problems they're dealing with
+- Who your typical viewer is
+- How they engage with your content
+- What your community is like
+- How much they already know about your topics
+- What content gets them most excited
+IMPORTANT: Use "you" and simple language. Each bullet point should be a complete thought.
 
 Here is the creator data:
 
@@ -507,14 +510,20 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
               maxItems: 5,
             },
             contentStyle: {
-              type: "string",
+              type: "array",
               description:
-                "COMPLETE detailed analysis of exactly 250-300 words about content creation style. Include video structure, presentation, production quality, storytelling, and engagement methods. NEVER truncate or cut off this response. Write the full analysis.",
+                "Array of 6-8 detailed bullet points analyzing content creation style using simple language and 'you'. Each bullet point should be a complete thought.",
+              items: { type: "string" },
+              minItems: 6,
+              maxItems: 8,
             },
             audienceAnalysis: {
-              type: "string",
+              type: "array",
               description:
-                "COMPLETE detailed analysis of exactly 250-300 words about the audience. Include demographics, engagement patterns, and what resonates most. NEVER truncate or cut off this response. Write the full analysis.",
+                "Array of 6-8 detailed bullet points analyzing the audience using simple language and 'you'. Each bullet point should be a complete thought.",
+              items: { type: "string" },
+              minItems: 6,
+              maxItems: 8,
             },
           },
           required: [
@@ -540,39 +549,22 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
       insights = JSON.parse(content) as {
         contentNiche: string[];
         topContentTopics: string[];
-        contentStyle: string;
-        audienceAnalysis: string;
+        contentStyle: string[];
+        audienceAnalysis: string[];
       };
 
-      // Validate that responses are complete (not truncated)
-      const isContentStyleComplete =
-        insights.contentStyle &&
-        insights.contentStyle.length > 200 &&
-        !insights.contentStyle.endsWith("...") &&
-        insights.contentStyle.split(" ").length > 30;
-
-      const isAudienceAnalysisComplete =
-        insights.audienceAnalysis &&
-        insights.audienceAnalysis.length > 200 &&
-        !insights.audienceAnalysis.endsWith("...") &&
-        insights.audienceAnalysis.split(" ").length > 30;
-
-      if (!isContentStyleComplete) {
+      // Validate that we have enough bullet points
+      if (insights.contentStyle.length < 6) {
         console.warn(
-          "Content style analysis appears truncated:",
-          insights.contentStyle?.slice(-100),
+          "Content style analysis has too few bullet points:",
+          insights.contentStyle.length,
         );
-        console.warn("Content style length:", insights.contentStyle?.length);
       }
 
-      if (!isAudienceAnalysisComplete) {
+      if (insights.audienceAnalysis.length < 6) {
         console.warn(
-          "Audience analysis appears truncated:",
-          insights.audienceAnalysis?.slice(-100),
-        );
-        console.warn(
-          "Audience analysis length:",
-          insights.audienceAnalysis?.length,
+          "Audience analysis has too few bullet points:",
+          insights.audienceAnalysis.length,
         );
       }
     } catch (error) {
@@ -580,6 +572,7 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
       console.error("Raw content:", response.text);
       throw new ConvexError("Failed to parse AI response. Please try again.");
     }
+
     await ctx.runMutation(
       internal.exp__creatorInsights.exp__createUpdateCreatorProfile,
       {
@@ -595,8 +588,8 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
           image: creatorProfile.image,
           contentNiche: insights.contentNiche,
           topContentTopics: insights.topContentTopics,
-          contentStyle: insights.contentStyle,
-          audienceAnalysis: insights.audienceAnalysis,
+          contentStyle: insights.contentStyle.join("\n• "),
+          audienceAnalysis: insights.audienceAnalysis.join("\n• "),
         },
       },
     );
@@ -686,151 +679,76 @@ export const exp__generateHooksWithSearch = action({
       googleSearch: {},
     };
 
-    const prompt = `You are an expert copywriter specializing in creating engaging hooks for social media content. You have access to Google Search to find real-time information and facts.
+    const prompt = `You are an expert copywriter creating viral opening lines for ${creatorProfile.name}. Use Google Search to find current facts about "${args.direction}".
 
-Generate 20 unique and compelling hooks about "${args.direction}" that will inspire new, original content ideas for this creator. Use Google Search to find current, factual information about this topic to ensure your hooks are accurate, timely, and backed by real data.
+Generate 20 hooks that are the EXACT FIRST SENTENCE this creator says when they hit record.
 
-🚨 CRITICAL: These hooks are the EXACT FIRST SENTENCE the creator will say when they start recording their video. NOT abstract thoughts or concepts - but the literal opening words they speak to their camera/audience.
-
-SEARCH AND FACT-CHECKING REQUIREMENTS:
-- Search for current information about "${args.direction}"
-- Find recent news, statistics, trends, or developments
-- Verify any claims or facts you want to include in hooks
-- Use real data points, numbers, or recent events when relevant
-- Ensure hooks reference accurate, up-to-date information
-
-CRITICAL HOOK FORMAT REQUIREMENTS:
-- Each hook MUST be exactly ONE sentence that sounds like natural speech
-- These are the LITERAL FIRST WORDS the creator says when they hit record
-- Keep hooks SHORT and punchy (maximum 15-20 words)
-- No multiple sentences or follow-up questions
-- No "What if..." followed by another "What if..." - pick ONE concept per hook
-- Make them immediately attention-grabbing and curiosity-inducing
-- Must sound like someone actually speaking, not writing
-- Include specific facts, numbers, or recent developments when relevant
-
-PERFECT HOOK EXAMPLES (these are the EXACT FIRST WORDS creators say on camera):
-✅ "Here's the truth about being a trophy wife"
-✅ "If you want to travel to over 20 countries this year for under $1000, stop scrolling!"
-✅ "This is why your morning routine is keeping you broke"
-✅ "I tried the 5AM club for 30 days and here's what happened"
-✅ "Nobody talks about this side effect of working from home"
-✅ "This grocery store hack saved me $200 last month"
-✅ "Your therapist won't tell you this about anxiety"
-
-HOOK STYLE REQUIREMENTS:
-The hooks must match the creator's EXACT speaking style, tone, and hook patterns. Study their transcripts carefully to understand:
-- How they typically open their videos (their hook patterns)
-- Their vocabulary choices and specific phrases
-- Their tone (casual/formal, energetic/calm, conversational/authoritative)
-- How they address their audience
-- Their sentence structure and rhythm
-- Any catchphrases, expressions, or unique speaking patterns
-
-Here is the creator profile:
-
-Name: ${creatorProfile.name}
-Content Niche: ${creatorProfile.contentNiche?.join(", ")}
-Content Style: ${creatorProfile.contentStyle}
-Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
-Audience Analysis: ${creatorProfile.audienceAnalysis}
+CREATOR PROFILE:
+- Name: ${creatorProfile.name}
+- Niche: ${creatorProfile.contentNiche?.join(", ")}
+- Style: ${creatorProfile.contentStyle}
+- Audience: ${creatorProfile.audienceAnalysis}
 
 ${
   transcripts.length > 0
-    ? `
-CREATOR'S ACTUAL SPEAKING STYLE (from their top-performing videos):
+    ? `THEIR ACTUAL SPEAKING STYLE:
 ${transcripts
   .map(
     (t, index) => `
-Video ${index + 1}: "${t.title}" (${t.views?.toLocaleString()} views)
-Transcript: ${t.transcript?.slice(0, 800)}${(t.transcript?.length || 0) > 800 ? "..." : ""}
-`,
-  )
-  .join("\n")}
-
-🎯 OPENING LINE ANALYSIS: Based on the transcripts above, analyze the EXACT FIRST SENTENCES this creator uses to open their videos:
-- What are the literal first words they say when they start talking?
-- How do they structure their very first sentence to grab attention?
-- What's their typical tone and energy level in those opening moments?
-- How do they address their audience in the first few seconds?
-- Do they use questions, statements, stories, or other patterns as opening lines?
-- What specific phrases or sentence starters do they use repeatedly?
-
-The hooks you generate MUST be the EXACT type of opening sentence ${creatorProfile.name} would naturally say when they hit record, using their precise vocabulary, tone, and opening patterns.`
-    : `
-Note: No transcripts available for this creator. Generate hooks based on their content style and niche, using engaging copywriting techniques.`
-}
-
-${
-  likedHooks.length > 0
-    ? `
-PREVIOUSLY LIKED HOOKS ANALYSIS:
-This creator has previously liked the following hooks. Use these as reference to understand their preferences, but DO NOT copy them directly. Instead, analyze the patterns, styles, and themes that resonate with them:
-
-${likedHooks
-  .map(
-    (hook, index) => `
-${index + 1}. "${hook.hookText}"
-   Category: ${hook.hookCategory}
-   Why it worked: ${hook.hookReasoning}
-   ${hook.originalDirection ? `Original Theme: ${hook.originalDirection}` : ""}
+Video ${index + 1}: "${t.title}"
+Opening: ${t.transcript?.slice(0, 200)}...
 `,
   )
   .join("")}
 
-LEARNING INSIGHTS: Based on the liked hooks above, identify the common patterns in:
-- Hook structure and style preferences
-- Topics and themes that resonate
-- Emotional triggers that work well
-- Language patterns and vocabulary choices
-- Categories they prefer (questions, stories, controversy, etc.)
-
-Use these insights to generate new hooks that follow similar successful patterns while being completely original and fresh. The goal is to create hooks that will likely resonate based on their demonstrated preferences, but avoid repetition.`
+Match their exact vocabulary, tone, and opening patterns from above.`
     : ""
 }
 
-Focus Theme: "${args.direction}". Use Google Search to find current, factual information about this topic. Generate hooks that specifically address this topic with real, verified information. For example, if the theme is about recent elections, search for actual results and developments. If it's about trending topics, find current statistics and facts. Ensure the hooks maintain the creator's style while incorporating accurate, up-to-date information.
+${
+  likedHooks.length > 0
+    ? `HOOKS THEY'VE LIKED:
+${likedHooks
+  .slice(0, 5)
+  .map((hook, index) => `${index + 1}. "${hook.hookText}"`)
+  .join("\n")}
 
-Please generate 20 hooks that:
-1. Are EXACTLY ONE SENTENCE each (maximum 15-20 words) - the LITERAL FIRST SENTENCE they say on camera
-2. Sound EXACTLY like ${creatorProfile.name} speaking - use their specific vocabulary, phrases, and opening patterns from the transcripts
-3. Match their established tone, energy level, and way of addressing their audience
-4. Follow the same hook structure patterns they use in their actual video openings
-5. Focus on the theme "${args.direction}" with factual, current information found through search
-6. Use proven copywriting techniques while maintaining their authentic voice
-7. Are unique and varied in structure, but consistent with their speaking style
-8. Would resonate with their specific audience demographics and interests
-9. Maintain consistency with their engagement style and typical opening phrases
-10. Include specific facts, statistics, or recent developments when relevant
-11. Sound natural and authentic to their voice - as if they actually said them on camera
-12. Are SHORT, punchy, and immediately grab attention
+Create similar vibes but completely new content.`
+    : ""
+}
 
-🚨 CRITICAL REMINDER - THESE ARE SPOKEN OPENING LINES:
-- ONE sentence only - the FIRST thing they say when they start recording
-- Maximum 15-20 words
-- No follow-up questions or multiple concepts
-- Make every word count
-- Create immediate curiosity or intrigue
-- Must sound like natural speech, not written copy
-- Include real facts and current information when relevant
+TOPIC FOCUS: "${args.direction}"
+Search for current facts, trends, and recent developments about this topic. Use real information but keep it mysterious.
 
-Each hook should be indistinguishable from the EXACT FIRST SENTENCE ${creatorProfile.name} would naturally say when they hit record and start talking to their camera. Study their transcript opening patterns closely and mirror their precise speaking style and opening phrases while incorporating factual information about "${args.direction}".
+HOOK REQUIREMENTS:
+• ONE sentence only (10-15 words max)
+• Create MYSTERY - hint at facts but never reveal them
+• Sound like natural speech
+• Use current information found through search
+• Make viewers desperate to keep watching
+• Focus on their specific niche
 
-RESPONSE FORMAT: Return your response as a valid JSON object with the following structure:
+MYSTERY EXAMPLES:
+✅ "This shocking study about sleep just changed everything I thought I knew"
+✅ "Something happened last week that proves everything about money is wrong"
+✅ "Scientists just discovered why your brain sabotages you every morning"
+
+❌ Don't reveal facts: "Recent studies show 73% of people sleep poorly due to stress"
+❌ Don't be too long: "What if I told you there's new research that shows..."
+
+Search for real facts about "${args.direction}" then create mysterious hooks that hint at these discoveries without revealing them. Sound EXACTLY like ${creatorProfile.name} would naturally say them on camera.
+
+RESPONSE FORMAT: Return valid JSON only:
 {
   "hooks": [
     {
-      "text": "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging. This should be the LITERAL FIRST SENTENCE the creator says when they start recording their video, not an abstract concept.",
-      "category": "Type of hook (e.g., Question Hook, Story Hook, Controversy Hook, Fact Hook)",
-      "reasoning": "Complete explanation of why this hook would resonate with the audience, including any factual basis - must not be cut off",
-      "potentialPaths": ["Array of 3-4 potential follow-up directions for the video content"]
+      "text": "One sentence hook (10-15 words max)",
+      "category": "Hook type",
+      "reasoning": "Why this would work with factual basis",
+      "potentialPaths": ["3-4 follow-up directions"]
     }
   ]
-}
-
-Make sure to return exactly 20 hooks in the hooks array. Each hook must be complete with all required fields.
-
-CRITICAL: You MUST return ONLY valid JSON. Do not include any explanatory text, markdown formatting, or code blocks. Start your response directly with { and end with }.`;
+}`;
 
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
@@ -1027,149 +945,84 @@ export const exp__generateHooks = action({
         transcript: video.transcript,
         views: video.views,
       }))
-      .sort((a, b) => (b.views || 0) - (a.views || 0)) // Sort by views, highest first
-      .slice(0, 3); // Use top 3 most viewed videos with transcripts
+      .sort((a, b) => (b.views || 0) - (a.views || 0)); // Sort by views, highest first
 
     // Get previously liked hooks for AI learning
     const likedHooks = await ctx.runQuery(
       api.exp__creatorInsights.exp__getLikedHooks,
       {
         creatorId: args.creatorId,
-        limit: 20, // Get up to 20 most recent liked hooks
+        limit: 50, // Get up to 50 most recent liked hooks
       },
     );
 
-    const prompt = `You are an expert copywriter specializing in creating engaging hooks for social media content.
+    const prompt = `You are an expert copywriter creating viral opening lines for ${creatorProfile.name}.
 
-Generate 20 unique and compelling hooks that will inspire new, original content ideas for this creator. Do NOT base hooks on their previous videos - instead, create fresh angles and topics that align with their style and niche while pushing into new territory.
+Generate 10 hooks that are the EXACT FIRST SENTENCE this creator says when they hit record.
 
-🚨 CRITICAL: These hooks are the EXACT FIRST SENTENCE the creator will say when they start recording their video. NOT abstract thoughts or concepts - but the literal opening words they speak to their camera/audience.
-
-CRITICAL HOOK FORMAT REQUIREMENTS:
-- Each hook MUST be exactly ONE sentence that sounds like natural speech
-- These are the LITERAL FIRST WORDS the creator says when they hit record
-- Keep hooks SHORT and punchy (maximum 15-20 words)
-- No multiple sentences or follow-up questions
-- No "What if..." followed by another "What if..." - pick ONE concept per hook
-- Make them immediately attention-grabbing and curiosity-inducing
-- Must sound like someone actually speaking, not writing
-
-PERFECT HOOK EXAMPLES (these are the EXACT FIRST WORDS creators say on camera):
-✅ "Here's the truth about being a trophy wife"
-✅ "If you want to travel to over 20 countries this year for under $1000, stop scrolling!"
-✅ "This is why your morning routine is keeping you broke"
-✅ "I tried the 5AM club for 30 days and here's what happened"
-✅ "Nobody talks about this side effect of working from home"
-✅ "This grocery store hack saved me $200 last month"
-✅ "Your therapist won't tell you this about anxiety"
-
-BAD HOOK EXAMPLES (TOO LONG):
-❌ "What if you could rewrite your brain's default settings? What if you could choose confidence over doubt, or calm over chaos?"
-❌ "Have you ever wondered why some people seem to have it all figured out while others struggle with the same problems over and over again?"
-❌ "I want to talk to you about something that's been on my mind lately, and I think it's something that affects all of us in different ways."
-
-HOOK STYLE REQUIREMENTS:
-The hooks must match the creator's EXACT speaking style, tone, and hook patterns. Study their transcripts carefully to understand:
-- How they typically open their videos (their hook patterns)
-- Their vocabulary choices and specific phrases
-- Their tone (casual/formal, energetic/calm, conversational/authoritative)
-- How they address their audience
-- Their sentence structure and rhythm
-- Any catchphrases, expressions, or unique speaking patterns
-
-Here is the creator profile:
-
-Name: ${creatorProfile.name}
-Content Niche: ${creatorProfile.contentNiche?.join(", ")}
-Content Style: ${creatorProfile.contentStyle}
-Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
-Audience Analysis: ${creatorProfile.audienceAnalysis}
+CREATOR PROFILE:
+- Name: ${creatorProfile.name}
+- Niche: ${creatorProfile.contentNiche?.join(", ")}
+- Style: ${creatorProfile.contentStyle}
+- Audience: ${creatorProfile.audienceAnalysis}
 
 ${
   transcripts.length > 0
-    ? `
-CREATOR'S ACTUAL SPEAKING STYLE (from their top-performing videos):
+    ? `THEIR ACTUAL SPEAKING STYLE:
 ${transcripts
   .map(
     (t, index) => `
-Video ${index + 1}: "${t.title}" (${t.views?.toLocaleString()} views)
-Transcript: ${t.transcript?.slice(0, 800)}${(t.transcript?.length || 0) > 800 ? "..." : ""}
-`,
-  )
-  .join("\n")}
-
-🎯 OPENING LINE ANALYSIS: Based on the transcripts above, analyze the EXACT FIRST SENTENCES this creator uses to open their videos:
-- What are the literal first words they say when they start talking?
-- How do they structure their very first sentence to grab attention?
-- What's their typical tone and energy level in those opening moments?
-- How do they address their audience in the first few seconds?
-- Do they use questions, statements, stories, or other patterns as opening lines?
-- What specific phrases or sentence starters do they use repeatedly?
-
-The hooks you generate MUST be the EXACT type of opening sentence ${creatorProfile.name} would naturally say when they hit record, using their precise vocabulary, tone, and opening patterns.`
-    : `
-Note: No transcripts available for this creator. Generate hooks based on their content style and niche, using engaging copywriting techniques.`
-}
-
-${
-  likedHooks.length > 0
-    ? `
-PREVIOUSLY LIKED HOOKS ANALYSIS:
-This creator has previously liked the following hooks. Use these as reference to understand their preferences, but DO NOT copy them directly. Instead, analyze the patterns, styles, and themes that resonate with them:
-
-${likedHooks
-  .map(
-    (hook, index) => `
-${index + 1}. "${hook.hookText}"
-   Category: ${hook.hookCategory}
-   Why it worked: ${hook.hookReasoning}
-   ${hook.originalDirection ? `Original Theme: ${hook.originalDirection}` : ""}
+Video ${index + 1}: "${t.title}"
+Opening: ${t.transcript?.slice(0, 200)}...
 `,
   )
   .join("")}
 
-LEARNING INSIGHTS: Based on the liked hooks above, identify the common patterns in:
-- Hook structure and style preferences
-- Topics and themes that resonate
-- Emotional triggers that work well
-- Language patterns and vocabulary choices
-- Categories they prefer (questions, stories, controversy, etc.)
-
-Use these insights to generate new hooks that follow similar successful patterns while being completely original and fresh. The goal is to create hooks that will likely resonate based on their demonstrated preferences, but avoid repetition.`
+Match their exact vocabulary, tone, and opening patterns from above.`
     : ""
 }
 
 ${
-  args.direction
-    ? `Focus Theme: "${args.direction}". Generate hooks that specifically address this topic or theme in new and unexpected ways. For example, if the theme is "breakups", create fresh angles on dealing with relationship endings, moving on, and personal growth. If it's "family time", develop novel approaches to exploring family bonds, quality time, and creating memories together. Ensure the hooks maintain the creator's style while pushing into unexplored territory within this theme.`
+  likedHooks.length > 0
+    ? `HOOKS THEY'VE LIKED:
+${likedHooks
+  .map((hook, index) => `${index + 1}. "${hook.hookText}"`)
+  .join("\n")}
+
+Create similar vibes but completely new content.`
     : ""
 }
 
-Please generate 20 hooks that:
-1. Are EXACTLY ONE SENTENCE each (maximum 15-20 words) - the LITERAL FIRST SENTENCE they say on camera
-2. Sound EXACTLY like ${creatorProfile.name} speaking - use their specific vocabulary, phrases, and opening patterns from the transcripts
-3. Match their established tone, energy level, and way of addressing their audience
-4. Follow the same hook structure patterns they use in their actual video openings
-5. Focus on their main content niches but explore completely new topics and angles${
-      args.direction ? ` while incorporating the theme "${args.direction}"` : ""
-    }
-6. Use proven copywriting techniques while maintaining their authentic voice
-7. Are unique and varied in structure, but consistent with their speaking style
-8. Would resonate with their specific audience demographics and interests
-9. Maintain consistency with their engagement style and typical opening phrases
-10. Push boundaries into fresh, unexplored content areas within their niche
-11. Sound natural and authentic to their voice - as if they actually said them on camera
-12. Are SHORT, punchy, and immediately grab attention
+${args.direction ? `TOPIC FOCUS: "${args.direction}"` : ""}
 
-🚨 CRITICAL REMINDER - THESE ARE SPOKEN OPENING LINES:
-- ONE sentence only - the FIRST thing they say when they start recording
-- Maximum 15-20 words
-- No follow-up questions or multiple concepts
-- Make every word count
-- Create immediate curiosity or intrigue
-- Must sound like natural speech, not written copy
+HOOK REQUIREMENTS:
+• ONE sentence only (10-15 words max)
+• Create MYSTERY - hint but never reveal
+• Sound like natural speech
+• Make viewers desperate to keep watching
+• Focus on their specific niche
 
-Each hook should be indistinguishable from the EXACT FIRST SENTENCE ${creatorProfile.name} would naturally say when they hit record and start talking to their camera. Study their transcript opening patterns closely and mirror their precise speaking style and opening phrases.`;
+🔥 MYSTERY & INTRIGUE REQUIREMENTS (MOST IMPORTANT):
+- NEVER give away the answer or solution in the hook
+- Create maximum curiosity gap - hint at something without revealing what it is
+- Use vague but compelling language: "this thing", "something", "the reason", "what I discovered"
+- Build tension and mystery around the topic without explaining it
+- Make viewers feel they MUST watch to find out what you're talking about
+- Prioritize intrigue over clarity - being mysterious is more important than being informative
+
+PERFECT HOOK EXAMPLES (these are the EXACT FIRST WORDS creators say on camera):
+✅ "This ONE thing is destroying your potential and nobody's talking about it"
+✅ "I discovered something that will change how you think about money forever"
+✅ "Your morning routine is sabotaging you - here's the hidden reason why"
+✅ "I tried this for 30 days and the results shocked everyone around me"
+✅ "There's a dangerous side effect of working from home that nobody warns you about"
+✅ "This simple trick saved me hundreds - but most people ignore it completely"
+✅ "Your therapist is hiding something crucial about anxiety from you"
+
+❌ Don't reveal answers: "Meditation reduces anxiety by 40% according to studies"
+❌ Don't be too long: "What if I told you there's something really important..."
+
+Generate hooks that sound EXACTLY like ${creatorProfile.name} would naturally say them on camera.`;
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY || "",
@@ -1185,7 +1038,7 @@ Each hook should be indistinguishable from the EXACT FIRST SENTENCE ${creatorPro
           properties: {
             hooks: {
               type: "array",
-              description: "Array of 20 unique and compelling hooks",
+              description: "Array of 10 unique and compelling hooks",
               items: {
                 type: "object",
                 properties: {
@@ -1216,8 +1069,8 @@ Each hook should be indistinguishable from the EXACT FIRST SENTENCE ${creatorPro
                 },
                 required: ["text", "category", "reasoning", "potentialPaths"],
               },
-              minItems: 20,
-              maxItems: 20,
+              minItems: 10,
+              maxItems: 10,
             },
           },
           required: ["hooks"],
@@ -1528,6 +1381,96 @@ export const exp__isHookLiked = query({
   },
 });
 
+// Mutation to mark a hook as filmed
+export const exp__markHookAsFilmed = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
+        isFilmed: true,
+        filmedAt: Date.now(),
+      });
+      return true;
+    }
+    return false;
+  },
+});
+
+// Mutation to unmark a hook as filmed
+export const exp__unmarkHookAsFilmed = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
+        isFilmed: false,
+        filmedAt: undefined,
+      });
+      return true;
+    }
+    return false;
+  },
+});
+
+// Mutation to update the text of a liked hook
+export const exp__updateLikedHookText = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    originalHookText: v.string(),
+    newHookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.originalHookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
+        hookText: args.newHookText,
+      });
+      return true;
+    }
+    return false;
+  },
+});
+
+// Query to get filmed hooks for a creator
+export const exp__getFilmedHooks = query({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const limit = args.limit || 50;
+    return await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorAndFilmed", (q) =>
+        q.eq("creatorId", args.creatorId).eq("isFilmed", true),
+      )
+      .order("desc")
+      .take(limit);
+  },
+});
+
 export const exp__generateHookVariations = action({
   args: {
     creatorId: v.id("exp__creatorProfile"),
@@ -1584,109 +1527,49 @@ export const exp__generateHookVariations = action({
       .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, 3);
 
-    // Get previously liked hooks for AI learning
-    const likedHooks = await ctx.runQuery(
-      api.exp__creatorInsights.exp__getLikedHooks,
-      {
-        creatorId: args.creatorId,
-        limit: 20,
-      },
-    );
-
     const variationPrompts = {
-      variations: `Generate 10 different variations of the EXACT SAME HOOK concept, keeping the core message and topic identical but rewording it in different ways. Each variation should:
-- Express the same core idea as the original hook
-- Maintain the same emotional impact and curiosity gap
-- Use different wording, phrasing, or sentence structure
-- Stay true to ${creatorProfile.name}'s speaking style
-- Be the LITERAL FIRST SENTENCE they would say when recording
+      variations: `Rewrite this hook 5 different ways using different words but keeping the same meaning and mystery:
 
-Original Hook: "${args.originalHook.text}"
-Category: ${args.originalHook.category}
-Reasoning: ${args.originalHook.reasoning}
+Original: "${args.originalHook.text}"
 
-Focus on creating variations that say the same thing in different ways - like having 10 different ways to express the exact same concept.`,
+Same concept, different wording. Keep it mysterious and under 15 words.`,
 
-      same_topic: `Generate 10 hooks about the SAME TOPIC as the original hook, but using completely different hook structures and approaches. Each hook should:
-- Address the same subject matter or theme
-- Use different hook categories (questions, stories, controversies, statements, etc.)
-- Approach the topic from different angles
-- Maintain ${creatorProfile.name}'s speaking style
-- Be the LITERAL FIRST SENTENCE they would say when recording
+      same_topic: `Create 5 hooks about the same topic but using different structures:
 
-Original Hook: "${args.originalHook.text}"
-Original Category: ${args.originalHook.category}
-Topic/Theme: Extract the core topic from the original hook and create different structural approaches to the same subject.
+Original: "${args.originalHook.text}"
 
-Create hooks using different structures like: question hooks, story hooks, controversy hooks, statement hooks, number hooks, etc.`,
+Same topic, different approaches: questions, stories, statements, controversies, etc.`,
 
-      same_structure: `Generate 10 hooks using the SAME STRUCTURE/PATTERN as the original hook, but applied to different topics relevant to ${creatorProfile.name}'s content niche. Each hook should:
-- Follow the exact same sentence structure and pattern
-- Apply this structure to different topics from their content areas
-- Maintain the same hook category and approach
-- Stay relevant to their audience and niche
-- Be the LITERAL FIRST SENTENCE they would say when recording
+      same_structure: `Use the exact same sentence pattern but apply it to different ${creatorProfile.contentNiche?.join(", ")} topics:
 
-Original Hook: "${args.originalHook.text}"
-Original Category: ${args.originalHook.category}
-Structure Pattern: Identify the structural pattern (e.g., "You're not X, you're Y" or "Here's what happens when..." or "I tried X for Y days and...") and apply it to different topics.
+Original: "${args.originalHook.text}"
 
-Content Areas: ${creatorProfile.topContentTopics?.join(", ")}
-Content Niche: ${creatorProfile.contentNiche?.join(", ")}`,
+Keep the same structure, change the topic. Stay in their niche: ${creatorProfile.topContentTopics?.join(", ")}`,
     };
 
-    const transcriptContext =
-      transcripts.length > 0
-        ? `\n\nCreator's Speaking Style (from their top-performing videos):
-${transcripts
-  .map(
-    (t, index) => `
-Video ${index + 1}: "${t.title}" (${t.views?.toLocaleString()} views)
-Transcript: ${t.transcript?.slice(0, 800)}${(t.transcript?.length || 0) > 800 ? "..." : ""}
-`,
-  )
-  .join("\n")}`
-        : "";
-
-    const likedHooksContext =
-      likedHooks.length > 0
-        ? `\n\nPREVIOUSLY LIKED HOOKS (use these patterns for reference):
-${likedHooks
-  .map(
-    (hook, index) => `
-${index + 1}. "${hook.hookText}"
-   Category: ${hook.hookCategory}
-   Why it worked: ${hook.hookReasoning}
-`,
-  )
-  .join("")}`
-        : "";
-
-    const guidanceContext = args.guidance
-      ? `\n\nSPECIFIC GUIDANCE: "${args.guidance}"\nIncorporate this guidance into the hook generation while maintaining the variation type requirements.`
-      : "";
-
-    const prompt = `You are an expert copywriter specializing in creating engaging hooks for ${creatorProfile.contentNiche?.join(", ")} content.
+    const prompt = `Create hook variations for ${creatorProfile.name} (${creatorProfile.contentNiche?.join(", ")} creator).
 
 ${variationPrompts[args.variationType]}
 
-🚨 CRITICAL HOOK FORMAT REQUIREMENTS:
-- Each hook MUST be exactly ONE sentence (maximum 15-20 words)
-- These are the LITERAL FIRST WORDS the creator says when they hit record
-- Keep hooks SHORT and punchy
-- No multiple sentences or follow-up questions
-- Make them immediately attention-grabbing and curiosity-inducing
-- Must sound like someone actually speaking, not writing
+${
+  transcripts.length > 0
+    ? `Their speaking style:
+${transcripts
+  .map(
+    (t, index) =>
+      `Video ${index + 1}: "${t.title}" - Opening: ${t.transcript?.slice(0, 150)}...`,
+  )
+  .join("\n")}`
+    : ""
+}
 
-Creator Profile:
-- Name: ${creatorProfile.name}
-- Content Style: ${creatorProfile.contentStyle}
-- Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
-- Audience: ${creatorProfile.audienceAnalysis}
+${args.guidance ? `Note: ${args.guidance}` : ""}
 
-${transcriptContext}${likedHooksContext}${guidanceContext}
-
-Generate 10 hooks that sound EXACTLY like ${creatorProfile.name} would naturally say them when they start recording. Study their transcript patterns and mirror their precise speaking style.`;
+Requirements:
+• 10-15 words max per hook
+• Sound exactly like them speaking
+• Create mystery and intrigue
+• One sentence only`;
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY || "",
@@ -1702,7 +1585,7 @@ Generate 10 hooks that sound EXACTLY like ${creatorProfile.name} would naturally
           properties: {
             hooks: {
               type: "array",
-              description: "Array of 10 hook variations",
+              description: "Array of 5 hook variations",
               items: {
                 type: "object",
                 properties: {
@@ -1733,8 +1616,8 @@ Generate 10 hooks that sound EXACTLY like ${creatorProfile.name} would naturally
                 },
                 required: ["text", "category", "reasoning", "potentialPaths"],
               },
-              minItems: 10,
-              maxItems: 10,
+              minItems: 5,
+              maxItems: 5,
             },
           },
           required: ["hooks"],
