@@ -511,7 +511,7 @@ function ContentProducerPage() {
         toast({
           title: "Hook liked! 👍",
           description:
-            "Added to your liked hooks. This will help improve future AI suggestions.",
+            "Added to your liked hooks. This will help improve your future suggestions.",
         });
       }
     } catch (error) {
@@ -618,6 +618,105 @@ function ContentProducerPage() {
     }
     // Note: The useEffect will handle auto-refilling if displayedHooks becomes empty
     // and will also trigger more generation when remainingHooks gets low
+  };
+
+  // Drag and drop handlers
+  const handleMoveHookToLiked = async (hook: Hook) => {
+    if (!creatorProfile) return;
+
+    try {
+      // Like the hook (same as clicking the like button)
+      await likeHookMutation({
+        creatorId: creatorProfile._id,
+        hookText: hook.text,
+        hookCategory: hook.category,
+        hookReasoning: hook.reasoning,
+        potentialPaths: hook.potentialPaths,
+        originalDirection: customPrompt || undefined,
+      });
+
+      setLikedHooks((prev) => new Set(prev).add(hook.text));
+
+      // Remove the hook from displayed hooks and add a new one from the queue
+      setDisplayedHooks((prev) => prev.filter((h) => h.id !== hook.id));
+
+      // Add a new hook from the queue
+      setTimeout(() => {
+        if (remainingHooks.length > 0) {
+          const nextHook = remainingHooks[0];
+          setRemainingHooks((prev) => prev.slice(1));
+          setDisplayedHooks((prev) => [...prev, nextHook]);
+        }
+      }, 200);
+
+      toast({
+        title: "Hook moved to liked! 👍",
+        description: "Hook has been moved to your liked column.",
+      });
+    } catch (error) {
+      console.error("Error moving hook to liked:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move hook. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleMoveHookToFilmed = async (hookText: string) => {
+    if (!creatorProfile) return;
+
+    try {
+      // Mark as filmed (same as clicking the film button)
+      await markAsFilmedMutation({
+        creatorId: creatorProfile._id,
+        hookText: hookText,
+      });
+
+      setFilmedHooks((prev) => new Set(prev).add(hookText));
+
+      toast({
+        title: "Hook moved to filmed! 🎬",
+        description: "Hook has been moved to your filmed column.",
+      });
+    } catch (error) {
+      console.error("Error moving hook to filmed:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move hook. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleMoveFilmedToLiked = async (hookText: string) => {
+    if (!creatorProfile) return;
+
+    try {
+      // Unmark as filmed (same as clicking the unmark button)
+      await unmarkAsFilmedMutation({
+        creatorId: creatorProfile._id,
+        hookText: hookText,
+      });
+
+      setFilmedHooks((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(hookText);
+        return newSet;
+      });
+
+      toast({
+        title: "Hook moved back to liked! 👍",
+        description: "Hook has been moved back to your liked column.",
+      });
+    } catch (error) {
+      console.error("Error moving filmed hook to liked:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move hook. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const generateMoreHooks = async () => {
@@ -805,7 +904,7 @@ function ContentProducerPage() {
             Content Producer
           </h1>
           <p className="text-lg text-gray-600 dark:text-gray-400">
-            AI-powered content hooks for your social media
+            Personalised content hooks for your social media
           </p>
         </div>
 
@@ -834,7 +933,7 @@ function ContentProducerPage() {
           Content Producer
         </h1>
         <p className="text-lg text-gray-600 dark:text-gray-400">
-          AI-powered content hooks for your social media
+          Personalised content hooks for your social media
         </p>
       </div>
 
@@ -864,6 +963,9 @@ function ContentProducerPage() {
             ),
           );
         }}
+        onMoveHookToLiked={handleMoveHookToLiked}
+        onMoveHookToFilmed={handleMoveHookToFilmed}
+        onMoveFilmedToLiked={handleMoveFilmedToLiked}
         filmedHooks={filmedHooks}
       />
     </div>

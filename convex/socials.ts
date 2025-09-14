@@ -1201,7 +1201,7 @@ export const retrieveTTProfileVideos = action({
       shouldDownloadCovers: false,
       shouldDownloadSlideshowImages: false,
       shouldDownloadSubtitles: false,
-      shouldDownloadVideos: false,
+      shouldDownloadVideos: true,
     };
 
     const run = await client.actor("OtzYfK1ndEGdwWFKQ").call(input);

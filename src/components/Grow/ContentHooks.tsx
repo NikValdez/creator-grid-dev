@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Copy,
   Film,
+  GripVertical,
   Loader2,
   Pencil,
   Search,
@@ -23,7 +24,11 @@ import { Button } from "@/components/ui/button";
 import { HookDetailDialog } from "./HookDetailDialog";
 import { Id } from "~/convex/_generated/dataModel";
 import { Textarea } from "@/components/ui/textarea";
+import { VideoUrlDialog } from "./VideoUrlDialog";
+import { api } from "~/convex/_generated/api";
+import { useMutation } from "convex/react";
 import { useState } from "react";
+import { useToast } from "@/components/ui/use-toast";
 
 interface Hook {
   id: string;
@@ -86,6 +91,9 @@ interface ContentHooksProps {
     originalText: string,
     newText: string,
   ) => void;
+  onMoveHookToLiked?: (hook: Hook) => void;
+  onMoveHookToFilmed?: (hookText: string) => void;
+  onMoveFilmedToLiked?: (hookText: string) => void;
 }
 
 export const ContentHooks = ({
@@ -104,16 +112,65 @@ export const ContentHooks = ({
   onGenerateHooks,
   onLikeHook,
   onUnlikeFromLikedList,
-  onMarkAsFilmed,
   onUnmarkAsFilmed,
   onCopyToClipboard,
   onRemoveHook,
   onUpdateDisplayedHook,
+  onMoveHookToLiked,
+  onMoveHookToFilmed,
+  onMoveFilmedToLiked,
 }: ContentHooksProps) => {
   const [selectedHook, setSelectedHook] = useState<Hook | null>(null);
   const [isHookDialogOpen, setIsHookDialogOpen] = useState(false);
   const [isDirectionDialogOpen, setIsDirectionDialogOpen] = useState(false);
   const [tempDirection, setTempDirection] = useState("");
+  const [selectedLikedHook, setSelectedLikedHook] = useState<{
+    _id: string;
+    hookText: string;
+    hookCategory: string;
+    hookReasoning: string;
+    originalDirection?: string;
+    likedAt: number;
+    isFilmed?: boolean;
+    scriptContent?: string;
+    videoUrl?: string;
+    videoAddedAt?: number;
+  } | null>(null);
+  const [hookDialogStage, setHookDialogStage] = useState<
+    "generate" | "liked" | "filmed"
+  >("generate");
+  const [isVideoUrlDialogOpen, setIsVideoUrlDialogOpen] = useState(false);
+  const [hookToFilm, setHookToFilm] = useState<{
+    _id: string;
+    hookText: string;
+    hookCategory: string;
+    hookReasoning: string;
+    originalDirection?: string;
+    likedAt: number;
+    isFilmed?: boolean;
+    scriptContent?: string;
+    videoUrl?: string;
+    videoAddedAt?: number;
+  } | null>(null);
+
+  const { toast } = useToast();
+  const addVideoUrlToHook = useMutation(
+    api.exp__creatorInsights.exp__addVideoUrlToHook,
+  );
+  const [draggedItem, setDraggedItem] = useState<{
+    type: "generated" | "liked" | "filmed";
+    data:
+      | Hook
+      | {
+          _id: string;
+          hookText: string;
+          hookCategory: string;
+          hookReasoning: string;
+          originalDirection?: string;
+          likedAt: number;
+          isFilmed?: boolean;
+        };
+  } | null>(null);
 
   // State for generated hook variations - persists across dialog sessions
   const [generatedHooksPerOriginal, setGeneratedHooksPerOriginal] = useState<
@@ -178,8 +235,11 @@ export const ContentHooks = ({
     });
   };
 
-  const handleOpenHookDialog = (
-    hook:
+  // Drag handlers
+  const handleDragStart = (
+    e: React.DragEvent,
+    type: "generated" | "liked" | "filmed",
+    data:
       | Hook
       | {
           _id: string;
@@ -191,8 +251,78 @@ export const ContentHooks = ({
           isFilmed?: boolean;
         },
   ) => {
+    setDraggedItem({ type, data });
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = (
+    e: React.DragEvent,
+    targetColumn: "generated" | "liked" | "filmed",
+  ) => {
+    e.preventDefault();
+    if (!draggedItem) return;
+
+    const { type: sourceColumn, data } = draggedItem;
+
+    // Don't do anything if dropping in the same column
+    if (sourceColumn === targetColumn) {
+      setDraggedItem(null);
+      return;
+    }
+
+    // Handle different drop scenarios
+    if (sourceColumn === "generated" && targetColumn === "liked") {
+      // Generated -> Liked
+      if (onMoveHookToLiked && "id" in data) {
+        onMoveHookToLiked(data as Hook);
+      }
+    } else if (sourceColumn === "liked" && targetColumn === "filmed") {
+      // Liked -> Filmed - require video URL
+      if ("hookText" in data) {
+        setHookToFilm(data);
+        setIsVideoUrlDialogOpen(true);
+      }
+    } else if (sourceColumn === "filmed" && targetColumn === "liked") {
+      // Filmed -> Liked
+      if (onMoveFilmedToLiked && "hookText" in data) {
+        onMoveFilmedToLiked(data.hookText);
+      }
+    }
+
+    setDraggedItem(null);
+  };
+
+  const handleOpenHookDialog = (
+    hook:
+      | Hook
+      | {
+          _id: string;
+          hookText: string;
+          hookCategory: string;
+          hookReasoning: string;
+          originalDirection?: string;
+          likedAt: number;
+          isFilmed?: boolean;
+          scriptContent?: string;
+          videoUrl?: string;
+          videoAddedAt?: number;
+        },
+  ) => {
     // Convert liked hook format to Hook format if needed
     if ("_id" in hook) {
+      // Determine stage based on hook state
+      if (hook.isFilmed || hook.videoUrl) {
+        setHookDialogStage("filmed");
+      } else {
+        setHookDialogStage("liked");
+      }
+
+      setSelectedLikedHook(hook);
       setSelectedHook({
         id: hook._id,
         text: hook.hookText,
@@ -200,9 +330,60 @@ export const ContentHooks = ({
         reasoning: hook.hookReasoning,
       });
     } else {
+      setHookDialogStage("generate");
       setSelectedHook(hook);
+      setSelectedLikedHook(null);
     }
     setIsHookDialogOpen(true);
+  };
+
+  // Handle video URL submission for moving to filmed
+  const handleVideoUrlSubmit = async (videoUrl: string) => {
+    if (!hookToFilm || !creatorProfile) return;
+
+    try {
+      await addVideoUrlToHook({
+        creatorId: creatorProfile._id,
+        hookText: hookToFilm.hookText,
+        videoUrl: videoUrl,
+      });
+
+      if (onMoveHookToFilmed) {
+        onMoveHookToFilmed(hookToFilm.hookText);
+      }
+
+      toast({
+        title: "Hook Moved to Filmed!",
+        description: "Video URL added and hook marked as filmed.",
+      });
+
+      setIsVideoUrlDialogOpen(false);
+      setHookToFilm(null);
+    } catch (error) {
+      console.error("Error adding video URL:", error);
+      toast({
+        title: "Failed to Add Video",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle marking hook as filmed with video URL requirement
+  const handleMarkAsFilmedClick = (hook: {
+    _id: string;
+    hookText: string;
+    hookCategory: string;
+    hookReasoning: string;
+    originalDirection?: string;
+    likedAt: number;
+    isFilmed?: boolean;
+    scriptContent?: string;
+    videoUrl?: string;
+    videoAddedAt?: number;
+  }) => {
+    setHookToFilm(hook);
+    setIsVideoUrlDialogOpen(true);
   };
 
   // Separate liked hooks into filmed and not filmed
@@ -216,9 +397,19 @@ export const ContentHooks = ({
   const renderHookCard = (hook: Hook, index: number, showNumber = true) => (
     <div
       key={hook.id}
-      className="group border rounded-lg p-4 cursor-pointer bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 relative"
+      className="group border rounded-lg pt-4 pb-8 px-4 cursor-pointer bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 relative"
       onClick={() => handleOpenHookDialog(hook)}
+      draggable
+      onDragStart={(e) => handleDragStart(e, "generated", hook)}
     >
+      {/* Drag handle */}
+      <div
+        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripVertical className="w-4 h-4 text-gray-400" />
+      </div>
+
       {/* Top icons */}
       <div
         className="absolute top-2 right-2 flex gap-1"
@@ -231,7 +422,7 @@ export const ContentHooks = ({
             e.stopPropagation();
             onLikeHook(hook);
           }}
-          className="text-green-600 hover:text-green-700 hover:border-green-300 p-2"
+          className="text-blue-600 hover:text-blue-700 hover:border-blue-300 p-2"
         >
           <ThumbsUp className="w-3 h-3" />
         </Button>
@@ -268,7 +459,7 @@ export const ContentHooks = ({
 
       {/* Bottom right copy icon */}
       <div
-        className="absolute bottom-2 right-2"
+        className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100"
         onClick={(e) => e.stopPropagation()}
       >
         <Button
@@ -284,7 +475,7 @@ export const ContentHooks = ({
         </Button>
       </div>
 
-      <div className="pr-20 pb-12 pl-4">
+      <div className="pr-4 pl-4">
         {showNumber && (
           <div className="flex items-center gap-2 mb-2">
             <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
@@ -313,9 +504,19 @@ export const ContentHooks = ({
   ) => (
     <div
       key={likedHook._id}
-      className="border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20 rounded-lg p-4 cursor-pointer relative"
+      className="border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20 rounded-lg p-4 cursor-pointer relative group"
       onClick={() => handleOpenHookDialog(likedHook)}
+      draggable
+      onDragStart={(e) => handleDragStart(e, "liked", likedHook)}
     >
+      {/* Drag handle */}
+      <div
+        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripVertical className="w-4 h-4 text-gray-400" />
+      </div>
+
       {/* Top icons */}
       <div
         className="absolute top-2 right-2 flex gap-1"
@@ -324,7 +525,7 @@ export const ContentHooks = ({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => onMarkAsFilmed(likedHook.hookText)}
+          onClick={() => handleMarkAsFilmedClick(likedHook)}
           className="text-purple-600 hover:text-purple-700 hover:border-purple-300 p-2"
         >
           <Film className="w-3 h-3" />
@@ -341,7 +542,7 @@ export const ContentHooks = ({
 
       {/* Bottom right copy icon */}
       <div
-        className="absolute bottom-2 right-2"
+        className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100"
         onClick={(e) => e.stopPropagation()}
       >
         <Button
@@ -354,7 +555,7 @@ export const ContentHooks = ({
         </Button>
       </div>
 
-      <div className="pr-20 pb-12">
+      <div className="pr-4">
         <p className="font-medium text-gray-900 dark:text-gray-100 text-base leading-relaxed mb-2">
           {likedHook.hookText}
         </p>
@@ -379,9 +580,19 @@ export const ContentHooks = ({
   ) => (
     <div
       key={filmedHook._id}
-      className="border border-purple-200 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/20 rounded-lg p-4 cursor-pointer relative"
+      className="border border-purple-200 bg-purple-50 dark:border-purple-800 dark:bg-purple-950/20 rounded-lg p-4 cursor-pointer relative group"
       onClick={() => handleOpenHookDialog(filmedHook)}
+      draggable
+      onDragStart={(e) => handleDragStart(e, "filmed", filmedHook)}
     >
+      {/* Drag handle */}
+      <div
+        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripVertical className="w-4 h-4 text-gray-400" />
+      </div>
+
       {/* Top right unmark icon (if available) */}
       {onUnmarkAsFilmed && (
         <div
@@ -401,7 +612,7 @@ export const ContentHooks = ({
 
       {/* Bottom right copy icon */}
       <div
-        className="absolute bottom-2 right-2"
+        className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100"
         onClick={(e) => e.stopPropagation()}
       >
         <Button
@@ -414,7 +625,7 @@ export const ContentHooks = ({
         </Button>
       </div>
 
-      <div className={`${onUnmarkAsFilmed ? "pr-16" : "pr-4"} pb-12`}>
+      <div className="pr-4">
         <p className="font-medium text-gray-900 dark:text-gray-100 text-base leading-relaxed mb-2">
           {filmedHook.hookText}
         </p>
@@ -467,7 +678,11 @@ export const ContentHooks = ({
           {/* Kanban Board */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Column 1: Generate */}
-            <div className="space-y-4">
+            <div
+              className="space-y-4"
+              onDragOver={handleDragOver}
+              onDrop={(e) => handleDrop(e, "generated")}
+            >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-gray-600" />
@@ -611,12 +826,22 @@ export const ContentHooks = ({
             </div>
 
             {/* Column 2: Liked */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <ThumbsUp className="w-5 h-5 text-blue-600 fill-current" />
-                  Liked ({likedButNotFilmedHooks.length})
-                </h3>
+            <div
+              className="space-y-4"
+              onDragOver={handleDragOver}
+              onDrop={(e) => handleDrop(e, "liked")}
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold flex items-center gap-2">
+                    <ThumbsUp className="w-5 h-5 text-blue-600 fill-current" />
+                    Liked ({likedButNotFilmedHooks.length})
+                  </h3>
+                </div>
+                <div className="text-xs text-gray-500 dark:text-gray-400 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-md p-2">
+                  💡 The more hooks you like, the better we'll become at
+                  generating hooks tailored to your style!
+                </div>
               </div>
               <div className="space-y-3 min-h-[400px] max-h-[600px] overflow-y-auto scrollbar-hide">
                 {likedButNotFilmedHooks.map((likedHook, index) =>
@@ -632,7 +857,11 @@ export const ContentHooks = ({
             </div>
 
             {/* Column 3: Filmed */}
-            <div className="space-y-4">
+            <div
+              className="space-y-4"
+              onDragOver={handleDragOver}
+              onDrop={(e) => handleDrop(e, "filmed")}
+            >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
                   <Film className="w-5 h-5 text-purple-600 fill-current" />
@@ -665,17 +894,17 @@ export const ContentHooks = ({
         onCopyHook={onCopyToClipboard}
         likedHooks={likedHooks}
         generatedHooksData={
-          selectedHook
+          selectedHook && hookDialogStage === "generate"
             ? getGeneratedHooksForOriginal(selectedHook.text)
             : { hooks: [], currentVariationType: null, guidance: "" }
         }
         onGeneratedHooksUpdate={(updater) => {
-          if (selectedHook) {
+          if (selectedHook && hookDialogStage === "generate") {
             updateGeneratedHooksForOriginal(selectedHook.text, updater);
           }
         }}
         onClearGeneratedHooks={() => {
-          if (selectedHook) {
+          if (selectedHook && hookDialogStage === "generate") {
             clearGeneratedHooksForOriginal(selectedHook.text);
           }
         }}
@@ -689,6 +918,21 @@ export const ContentHooks = ({
             onUpdateDisplayedHook(selectedHook.id, originalText, newText);
           }
         }}
+        stage={hookDialogStage}
+        likedHookData={selectedLikedHook}
+        onMarkAsFilmed={(hookText) => {
+          // Handle marking as filmed from within the dialog
+          if (onMoveHookToFilmed) {
+            onMoveHookToFilmed(hookText);
+          }
+        }}
+      />
+
+      {/* Video URL Dialog */}
+      <VideoUrlDialog
+        open={isVideoUrlDialogOpen}
+        onOpenChange={setIsVideoUrlDialogOpen}
+        onSubmit={handleVideoUrlSubmit}
       />
     </div>
   );
