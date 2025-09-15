@@ -2679,7 +2679,7 @@ export const exp__generateHookScript = action({
         ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t: any) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
         : "";
 
-    const prompt = `You are an expert viral content creator specializing in short-form videos for TikTok/Instagram Reels.
+    const prompt = `You are an expert TikTok/Instagram Reels copywriter who understands viral short-form content.
 
 Creator Profile:
 - Name: ${creatorProfile.name}
@@ -2691,40 +2691,63 @@ Hook: "${args.hookText}"
 
 ${transcriptContext}
 
-Task: Create a SHORT, punchy script that can be filmed in 30-60 seconds. This is for viral social media content, NOT YouTube videos.
+Task: Write a complete TikTok script that maintains ${creatorProfile.name}'s unique voice while being conversational. This should feel like their authentic content, not generic social media.
 
-CRITICAL REQUIREMENTS:
-1. **TOTAL LENGTH: 50-80 words maximum** - anything longer won't go viral
-2. Start with the exact hook provided
-3. Make every word count - no filler
-4. Use simple, conversational language
-5. Create urgency and excitement
-6. Focus on ONE main point, not multiple
-7. End with a compelling reason to follow/engage
+TIKTOK COPYWRITING RULES:
+1. **Natural Voice**: Blend ${creatorProfile.name}'s speaking style with casual conversation
+2. **Hook-Driven**: Start with the exact hook provided to stop the scroll
+3. **Visual-First**: Include visual cues in [brackets] for what's on screen
+4. **Speech Rhythm**: Use ellipses, dashes, line breaks to match ${creatorProfile.name}'s natural cadence
+5. **Authentic CTAs**: End with calls-to-action that match their style
+6. **Story Flow**: Create a natural progression that fits their content style
+
+SCRIPT LENGTH: 120-180 words (30-60 seconds of natural speech)
+
+TIKTOK SCRIPT STRUCTURE:
+**Hook (3-5 seconds):** [Exact hook provided]
+
+**Story/Value (20-40 seconds):** [Problem → Insight → Solution with creator's expertise]
+
+**CTA (5-10 seconds):** [Natural engagement prompt in creator's voice]
+
+LANGUAGE STYLE:
+- Match ${creatorProfile.name}'s vocabulary and expressions
+- Keep their level of formality/casualness
+- Use their typical transitions and emphasis patterns
+- Include their signature phrases or speaking patterns
+- Maintain their unique way of connecting with audience
+- Blend their expertise with conversational tone
+
+VISUAL ELEMENTS (include in [brackets]):
+- [Point to screen] [Cut to before/after] [Overlay text: 'Key Point']
+- [Hold up product] [Show transformation] [React to results]
+- [Zoom in for emphasis] [Quick montage] [Text appears]
+
+STORYTELLING APPROACH:
+Choose the framework that best matches ${creatorProfile.name}'s style:
+- Expert Insight → Problem → Solution → Proof
+- Personal Story → Learning → Application → Results
+- Question → Discovery → Surprise → Takeaway
+- Common Issue → Expert Take → Better Method → Evidence
 
 ${guidanceInstruction}
 
-VIRAL SCRIPT STRUCTURE (keep it short!):
-**Hook:** [Exact hook provided - creates curiosity]
-**Quick Reveal:** [1-2 sentences that deliver on the promise immediately]
-**Value/Proof:** [1-2 sentences with specific example or surprising fact]
-**CTA:** [Quick engagement hook - "Follow for more" or "Try this today"]
+IMPORTANT: Format the output using proper HTML tags for rich text display:
+- Use <h3> for section headers
+- Use <p> for paragraphs (with empty lines between them)
+- Use <ul> and <li> for lists
+- Use TWO line breaks between sections for clear visual separation
+- Bold key points with <strong>
+- Italicize emphasis with <em>
 
-TONE GUIDELINES:
-- Sound like you're talking to a friend
-- Use "you" to make it personal
-- Include 1-2 short pauses for emphasis
-- No formal language or long explanations
-- High energy and enthusiasm
+CRITICAL FORMATTING INSTRUCTIONS:
+1. Add TWO blank lines between each paragraph (<p>) tag
+2. Add TWO blank lines before and after each header (<h3>) tag
+3. Add TWO blank lines before and after each list (<ul>) tag
+4. Ensure each sentence within paragraphs has a line break after it
+5. Use extra line breaks for dramatic pauses or emphasis
 
-FORMATTING:
-- Write as natural speech
-- Use **bold** only for 1-2 key words
-- Add line breaks for natural pauses
-- No section headers in the final output
-- Ready to say on camera immediately
-
-Remember: If it takes more than 45 seconds to say out loud, it's too long for viral content!`;
+Write the complete script now, ensuring it sounds exactly like ${creatorProfile.name} while maintaining their credibility and expertise. The script should feel like their best content - authentic, valuable, and naturally engaging.`;
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY || "",

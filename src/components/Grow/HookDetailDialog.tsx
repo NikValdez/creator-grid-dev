@@ -308,6 +308,15 @@ export const HookDetailDialog = ({
     }
   }, [open, hook, creatorProfileId, stage]);
 
+  // Auto-open analytics for filmed hooks
+  useEffect(() => {
+    if (open && stage === "filmed") {
+      setCurrentView("analytics");
+    } else if (open && stage !== "filmed") {
+      setCurrentView("main");
+    }
+  }, [open, stage]);
+
   // Auto-replenish hooks when count goes below 7 (only in generate stage)
   useEffect(() => {
     if (
@@ -395,7 +404,6 @@ export const HookDetailDialog = ({
         <HookAnalytics
           hook={likedHookData}
           creatorProfileId={creatorProfileId}
-          onBack={() => setCurrentView("main")}
         />
       );
     }
@@ -553,22 +561,6 @@ export const HookDetailDialog = ({
                 </div>
               </div>
             </Button>
-
-            {likedHookData?.scriptContent && (
-              <Button
-                variant="outline"
-                onClick={() => setCurrentView("script")}
-                className="w-full h-auto p-4 flex flex-col items-center gap-2"
-              >
-                <Edit3 className="w-6 h-6" />
-                <div className="text-center">
-                  <div className="font-medium">View Script</div>
-                  <div className="text-xs text-muted-foreground">
-                    Review the script used for this video
-                  </div>
-                </div>
-              </Button>
-            )}
           </div>
         </div>
       </div>
