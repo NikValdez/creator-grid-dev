@@ -688,10 +688,49 @@ const schema = defineSchema({
     likedAt: v.number(), // Timestamp when liked
     isFilmed: v.optional(v.boolean()), // Whether this hook has been filmed
     filmedAt: v.optional(v.number()), // Timestamp when marked as filmed
+    // Script content for liked hooks
+    scriptContent: v.optional(v.string()), // Generated script for this hook
+    scriptGeneratedAt: v.optional(v.number()), // When script was generated
+    // Video URL and analytics when moved to filmed
+    videoUrl: v.optional(v.string()), // URL of the posted video
+    videoAddedAt: v.optional(v.number()), // When video URL was added
   })
     .index("byCreatorId", ["creatorId"])
     .index("byCreatorAndLikedAt", ["creatorId", "likedAt"])
-    .index("byCreatorAndFilmed", ["creatorId", "isFilmed"]),
+    .index("byCreatorAndFilmed", ["creatorId", "isFilmed"])
+    .index("byVideoUrl", ["videoUrl"]),
+
+  // Table to store video analytics for filmed hooks
+  exp__hookVideoAnalytics: defineTable({
+    hookId: v.id("exp__likedHooks"), // Reference to the liked hook
+    creatorId: v.id("exp__creatorProfile"),
+    videoUrl: v.string(),
+    platform: v.string(), // "youtube", "tiktok", "instagram", "youtube-shorts"
+    title: v.optional(v.string()),
+    postDate: v.optional(v.number()),
+    views: v.optional(v.number()),
+    likes: v.optional(v.number()),
+    comments: v.optional(v.number()),
+    shares: v.optional(v.number()),
+    bookmarks: v.optional(v.number()),
+    lastUpdated: v.optional(v.number()), // Last time analytics were fetched
+    analyticsHistory: v.optional(
+      v.array(
+        v.object({
+          date: v.number(),
+          views: v.optional(v.number()),
+          likes: v.optional(v.number()),
+          comments: v.optional(v.number()),
+          shares: v.optional(v.number()),
+          bookmarks: v.optional(v.number()),
+        }),
+      ),
+    ), // Historical analytics data for trend tracking
+  })
+    .index("byHookId", ["hookId"])
+    .index("byCreatorId", ["creatorId"])
+    .index("byVideoUrl", ["videoUrl"])
+    .index("byCreatorAndPlatform", ["creatorId", "platform"]),
 
   stripeConnectAccounts: defineTable({
     creatorId: v.id("creators"),

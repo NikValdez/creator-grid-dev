@@ -373,7 +373,7 @@ export const exp__getTopCreatorVideos = query({
 
     // Sort by views (descending) and take top N
     return filteredVideos
-      .sort((a, b) => (b.views || 0) - (a.views || 0))
+      .sort((a: any, b: any) => (b.views || 0) - (a.views || 0))
       .slice(0, limit);
   },
 });
@@ -448,7 +448,7 @@ CRITICAL INSTRUCTIONS:
 - Write in second person ("you" instead of "the creator")
 - For content style and audience analysis, provide detailed bullet points instead of paragraphs
 - Each bullet point should be clear, concise and complete
-- Aim for 6-8 bullet points for each analysis section
+- Aim for 4-6 bullet points for each analysis section
 
 ANALYSIS REQUIREMENTS:
 
@@ -456,7 +456,7 @@ ANALYSIS REQUIREMENTS:
 
 2. Top Content Topics: List most prominent topics/themes covered in their content as an ARRAY of strings (Maximum 5). Example: ["Mental Health", "Success Tips", "Relationships", "Self-Improvement", "Mindset"]
 
-3. Content Style Analysis: Provide 6-8 detailed bullet points covering:
+3. Content Style Analysis: Provide 4-6 detailed bullet points covering:
 - How you structure your videos
 - Your presentation style
 - Your video quality and setup
@@ -466,7 +466,7 @@ ANALYSIS REQUIREMENTS:
 - Your pacing and energy
 IMPORTANT: Use "you" and simple language. Each bullet point should be a complete thought.
 
-4. Audience Analysis: Provide 6-8 detailed bullet points covering:
+4. Audience Analysis: Provide 4-6 detailed bullet points covering:
 - What your viewers commonly ask about
 - What problems they're dealing with
 - Who your typical viewer is
@@ -514,16 +514,16 @@ ${JSON.stringify(creatorVideos, null, 2)}`;
               description:
                 "Array of 6-8 detailed bullet points analyzing content creation style using simple language and 'you'. Each bullet point should be a complete thought.",
               items: { type: "string" },
-              minItems: 6,
-              maxItems: 8,
+              minItems: 4,
+              maxItems: 6,
             },
             audienceAnalysis: {
               type: "array",
               description:
                 "Array of 6-8 detailed bullet points analyzing the audience using simple language and 'you'. Each bullet point should be a complete thought.",
               items: { type: "string" },
-              minItems: 6,
-              maxItems: 8,
+              minItems: 4,
+              maxItems: 6,
             },
           },
           required: [
@@ -652,13 +652,13 @@ export const exp__generateHooksWithSearch = action({
 
     // Get transcripts for style analysis
     const transcripts = creatorVideos
-      .filter((video) => video.transcript && video.transcript.length > 100)
-      .map((video) => ({
+      .filter((video: any) => video.transcript && video.transcript.length > 100)
+      .map((video: any) => ({
         title: video.title,
         transcript: video.transcript,
         views: video.views,
       }))
-      .sort((a, b) => (b.views || 0) - (a.views || 0)) // Sort by views, highest first
+      .sort((a: any, b: any) => (b.views || 0) - (a.views || 0)) // Sort by views, highest first
       .slice(0, 3); // Use top 3 most viewed videos with transcripts
 
     // Get previously liked hooks for AI learning
@@ -694,7 +694,7 @@ ${
     ? `THEIR ACTUAL SPEAKING STYLE:
 ${transcripts
   .map(
-    (t, index) => `
+    (t: any, index: number) => `
 Video ${index + 1}: "${t.title}"
 Opening: ${t.transcript?.slice(0, 200)}...
 `,
@@ -710,7 +710,7 @@ ${
     ? `HOOKS THEY'VE LIKED:
 ${likedHooks
   .slice(0, 5)
-  .map((hook, index) => `${index + 1}. "${hook.hookText}"`)
+  .map((hook: any, index: number) => `${index + 1}. "${hook.hookText}"`)
   .join("\n")}
 
 Create similar vibes but completely new content.`
@@ -939,13 +939,13 @@ export const exp__generateHooks = action({
 
     // Get transcripts for style analysis
     const transcripts = creatorVideos
-      .filter((video) => video.transcript && video.transcript.length > 100)
-      .map((video) => ({
+      .filter((video: any) => video.transcript && video.transcript.length > 100)
+      .map((video: any) => ({
         title: video.title,
         transcript: video.transcript,
         views: video.views,
       }))
-      .sort((a, b) => (b.views || 0) - (a.views || 0)); // Sort by views, highest first
+      .sort((a: any, b: any) => (b.views || 0) - (a.views || 0)); // Sort by views, highest first
 
     // Get previously liked hooks for AI learning
     const likedHooks = await ctx.runQuery(
@@ -971,7 +971,7 @@ ${
     ? `THEIR ACTUAL SPEAKING STYLE:
 ${transcripts
   .map(
-    (t, index) => `
+    (t: any, index: number) => `
 Video ${index + 1}: "${t.title}"
 Opening: ${t.transcript?.slice(0, 200)}...
 `,
@@ -986,7 +986,7 @@ ${
   likedHooks.length > 0
     ? `HOOKS THEY'VE LIKED:
 ${likedHooks
-  .map((hook, index) => `${index + 1}. "${hook.hookText}"`)
+  .map((hook: any, index: number) => `${index + 1}. "${hook.hookText}"`)
   .join("\n")}
 
 Create similar vibes but completely new content.`
@@ -1164,8 +1164,8 @@ export const exp__generateScript = action({
     );
 
     const transcripts = creatorVideos
-      .filter((video) => video.transcript && video.transcript.length > 100)
-      .map((video) => ({
+      .filter((video: any) => video.transcript && video.transcript.length > 100)
+      .map((video: any) => ({
         title: video.title,
         transcript: video.transcript,
       }))
@@ -1198,7 +1198,7 @@ export const exp__generateScript = action({
 
     const transcriptContext =
       transcripts.length > 0
-        ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
+        ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t: any) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
         : "";
 
     const prompt = `You are an expert script writer specializing in ${creatorProfile.contentNiche?.join(", ")} content.
@@ -1313,7 +1313,7 @@ export const exp__likeHook = mutation({
     }
 
     // Create new liked hook
-    return await ctx.db.insert("exp__likedHooks", {
+    const hookId = await ctx.db.insert("exp__likedHooks", {
       creatorId: args.creatorId,
       hookText: args.hookText,
       hookCategory: args.hookCategory,
@@ -1322,6 +1322,19 @@ export const exp__likeHook = mutation({
       originalDirection: args.originalDirection,
       likedAt: Date.now(),
     });
+
+    // Auto-generate script for the liked hook
+    ctx.scheduler.runAfter(
+      0,
+      internal.exp__creatorInsights.exp__autoGenerateHookScript,
+      {
+        hookId: hookId,
+        creatorId: args.creatorId,
+        hookText: args.hookText,
+      },
+    );
+
+    return hookId;
   },
 });
 
@@ -1518,13 +1531,13 @@ export const exp__generateHookVariations = action({
 
     // Get transcripts for style analysis
     const transcripts = creatorVideos
-      .filter((video) => video.transcript && video.transcript.length > 100)
-      .map((video) => ({
+      .filter((video: any) => video.transcript && video.transcript.length > 100)
+      .map((video: any) => ({
         title: video.title,
         transcript: video.transcript,
         views: video.views,
       }))
-      .sort((a, b) => (b.views || 0) - (a.views || 0))
+      .sort((a: any, b: any) => (b.views || 0) - (a.views || 0))
       .slice(0, 3);
 
     const variationPrompts = {
@@ -1686,8 +1699,8 @@ export const exp__rewriteSection = action({
     );
 
     const transcripts = creatorVideos
-      .filter((video) => video.transcript && video.transcript.length > 100)
-      .map((video) => ({
+      .filter((video: any) => video.transcript && video.transcript.length > 100)
+      .map((video: any) => ({
         title: video.title,
         transcript: video.transcript,
       }))
@@ -1699,7 +1712,7 @@ export const exp__rewriteSection = action({
 
     const transcriptContext =
       transcripts.length > 0
-        ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
+        ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t: any) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
         : "";
 
     const prompt = `You are an expert script writer helping to improve a ${args.sectionType} section.
@@ -2216,6 +2229,8 @@ export const exp__processCreatorProfileTikTok = action({
       },
     );
 
+    console.log("TikTok videos", tiktokVideos);
+
     if (!tiktokVideos || tiktokVideos.length === 0) {
       throw new ConvexError("No TikTok videos found for this creator");
     }
@@ -2260,6 +2275,499 @@ export const exp__processCreatorProfileTikTok = action({
   },
 });
 
+// Mutation to save/update script content for a liked hook
+export const exp__saveHookScript = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+    scriptContent: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
+        scriptContent: args.scriptContent,
+        scriptGeneratedAt: Date.now(),
+      });
+      return true;
+    }
+    return false;
+  },
+});
+
+// Mutation to add video URL to a filmed hook
+export const exp__addVideoUrlToHook = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+    videoUrl: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
+        videoUrl: args.videoUrl,
+        videoAddedAt: Date.now(),
+        isFilmed: true,
+        filmedAt: Date.now(),
+      });
+      return likedHook._id;
+    }
+    return null;
+  },
+});
+
+// Action to fetch and store video analytics
+export const exp__fetchVideoAnalytics = action({
+  args: {
+    hookId: v.id("exp__likedHooks"),
+    videoUrl: v.string(),
+  },
+  handler: async (ctx, args): Promise<any> => {
+    // Get the hook to find the creator
+    const hook = await ctx.runQuery(
+      api.exp__creatorInsights.exp__getLikedHookById,
+      {
+        hookId: args.hookId,
+      },
+    );
+
+    if (!hook) {
+      throw new ConvexError("Hook not found");
+    }
+
+    try {
+      // Get the creator profile to access the actual creator ID
+      const creatorProfile = await ctx.runQuery(
+        api.exp__creatorInsights.exp__getCreatorProfile,
+        { creatorId: hook.creatorId },
+      );
+
+      if (!creatorProfile?.creatorId) {
+        throw new ConvexError(
+          "Creator profile not found or has no linked creator",
+        );
+      }
+
+      // Use existing socials API to get video stats
+      const videoStats: any = await ctx.runAction(
+        internal.socials.getVideoStats,
+        {
+          url: args.videoUrl,
+          creatorId: creatorProfile.creatorId, // Use the actual creator ID from the profile
+        },
+      );
+
+      if (videoStats) {
+        // Check if analytics already exist for this hook
+        const existingAnalytics = await ctx.runQuery(
+          api.exp__creatorInsights.exp__getHookVideoAnalytics,
+          {
+            hookId: args.hookId,
+          },
+        );
+
+        if (existingAnalytics) {
+          // Update existing analytics
+          await ctx.runMutation(
+            api.exp__creatorInsights.exp__updateHookVideoAnalytics,
+            {
+              analyticsId: existingAnalytics._id,
+              analytics: videoStats,
+            },
+          );
+        } else {
+          // Create new analytics record
+          await ctx.runMutation(
+            api.exp__creatorInsights.exp__createHookVideoAnalytics,
+            {
+              hookId: args.hookId,
+              creatorId: hook.creatorId,
+              videoUrl: args.videoUrl,
+              analytics: videoStats,
+            },
+          );
+        }
+
+        return videoStats;
+      }
+      return null;
+    } catch (error) {
+      console.error("Failed to fetch video analytics:", error);
+      throw new ConvexError("Failed to fetch video analytics");
+    }
+  },
+});
+
+// Query to get a liked hook by ID
+export const exp__getLikedHookById = query({
+  args: {
+    hookId: v.id("exp__likedHooks"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.hookId);
+  },
+});
+
+// Internal query to get hook video analytics
+export const exp__getHookVideoAnalytics = query({
+  args: {
+    hookId: v.id("exp__likedHooks"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("exp__hookVideoAnalytics")
+      .withIndex("byHookId", (q) => q.eq("hookId", args.hookId))
+      .unique();
+  },
+});
+
+// Internal mutation to create hook video analytics
+export const exp__createHookVideoAnalytics = mutation({
+  args: {
+    hookId: v.id("exp__likedHooks"),
+    creatorId: v.id("exp__creatorProfile"),
+    videoUrl: v.string(),
+    analytics: v.object({
+      title: v.string(),
+      postDate: v.number(),
+      platform: v.string(),
+      views: v.number(),
+      likes: v.number(),
+      shares: v.optional(v.number()),
+      bookmarks: v.optional(v.number()),
+      comments: v.number(),
+    }),
+  },
+  handler: async (ctx, args) => {
+    // Store current analytics in history
+    const historyEntry = {
+      date: Date.now(),
+      views: args.analytics.views,
+      likes: args.analytics.likes,
+      comments: args.analytics.comments,
+      shares: args.analytics.shares,
+      bookmarks: args.analytics.bookmarks,
+    };
+
+    return await ctx.db.insert("exp__hookVideoAnalytics", {
+      hookId: args.hookId,
+      creatorId: args.creatorId,
+      videoUrl: args.videoUrl,
+      platform: args.analytics.platform,
+      title: args.analytics.title,
+      postDate: args.analytics.postDate,
+      views: args.analytics.views,
+      likes: args.analytics.likes,
+      comments: args.analytics.comments,
+      shares: args.analytics.shares,
+      bookmarks: args.analytics.bookmarks,
+      lastUpdated: Date.now(),
+      analyticsHistory: [historyEntry],
+    });
+  },
+});
+
+// Internal mutation to update hook video analytics
+export const exp__updateHookVideoAnalytics = mutation({
+  args: {
+    analyticsId: v.id("exp__hookVideoAnalytics"),
+    analytics: v.object({
+      title: v.string(),
+      postDate: v.number(),
+      platform: v.string(),
+      views: v.number(),
+      likes: v.number(),
+      shares: v.optional(v.number()),
+      bookmarks: v.optional(v.number()),
+      comments: v.number(),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.analyticsId);
+    if (!existing) return;
+
+    // Create new history entry
+    const historyEntry = {
+      date: Date.now(),
+      views: args.analytics.views,
+      likes: args.analytics.likes,
+      comments: args.analytics.comments,
+      shares: args.analytics.shares,
+      bookmarks: args.analytics.bookmarks,
+    };
+
+    // Add to history (keep last 30 entries)
+    const updatedHistory = [
+      ...(existing.analyticsHistory || []),
+      historyEntry,
+    ].slice(-30);
+
+    await ctx.db.patch(args.analyticsId, {
+      title: args.analytics.title,
+      postDate: args.analytics.postDate,
+      views: args.analytics.views,
+      likes: args.analytics.likes,
+      comments: args.analytics.comments,
+      shares: args.analytics.shares,
+      bookmarks: args.analytics.bookmarks,
+      lastUpdated: Date.now(),
+      analyticsHistory: updatedHistory,
+    });
+  },
+});
+
+// Action to generate script for liked hook (similar to existing script generation)
+// Internal action to auto-generate script when hook is liked
+export const exp__autoGenerateHookScript = internalAction({
+  args: {
+    hookId: v.id("exp__likedHooks"),
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    try {
+      // Generate the script using the existing hook script generation logic
+      const scriptContent = await ctx.runAction(
+        api.exp__creatorInsights.exp__generateHookScript,
+        {
+          creatorId: args.creatorId,
+          hookText: args.hookText,
+        },
+      );
+
+      // Format the script content as rich text with proper HTML formatting
+      const formattedScript = formatScriptAsRichText(scriptContent);
+
+      // Save the script to the hook
+      await ctx.runMutation(api.exp__creatorInsights.exp__saveHookScript, {
+        creatorId: args.creatorId,
+        hookText: args.hookText,
+        scriptContent: formattedScript,
+      });
+    } catch (error) {
+      console.error("Error auto-generating script:", error);
+      // Don't throw error to avoid disrupting the hook liking process
+    }
+  },
+});
+
+// Helper function to format script content as rich text
+const formatScriptAsRichText = (content: string): string => {
+  // Convert plain text to rich text format with proper HTML tags
+  let formatted = content.trim();
+
+  // First, handle markdown-style formatting if present
+  formatted = formatted.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  formatted = formatted.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+  // Split content into sections by double line breaks
+  const sections = formatted.split(/\n\s*\n/);
+  const formattedSections = sections
+    .map((section) => {
+      const trimmedSection = section.trim();
+      if (!trimmedSection) return "";
+
+      // Check if this is a section header (ends with colon, all caps, or starts with numbers/bullets)
+      if (
+        trimmedSection.match(
+          /^(Hook|Introduction|Main Content|Conclusion|Call.to.Action|CTA):/i,
+        ) ||
+        trimmedSection.match(/^(HOOK|INTRODUCTION|MAIN|CONCLUSION|CTA):/i) ||
+        trimmedSection.match(/^\d+\.\s*[A-Z]/)
+      ) {
+        return `<h3><strong>${trimmedSection}</strong></h3>`;
+      }
+
+      // Handle bullet points or numbered lists
+      if (trimmedSection.includes("\n- ") || trimmedSection.includes("\n• ")) {
+        const lines = trimmedSection.split("\n");
+        const listItems = lines
+          .map((line) => {
+            const trimmedLine = line.trim();
+            if (trimmedLine.startsWith("- ") || trimmedLine.startsWith("• ")) {
+              return `<li>${trimmedLine.substring(2)}</li>`;
+            }
+            return trimmedLine ? `<p>${trimmedLine}</p>` : "";
+          })
+          .filter(Boolean);
+
+        if (listItems.some((item) => item.startsWith("<li>"))) {
+          return `<ul>${listItems.join("")}</ul>`;
+        }
+      }
+
+      // Handle regular paragraphs with line breaks
+      const lines = trimmedSection
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (lines.length === 1) {
+        return `<p>${lines[0]}</p>`;
+      } else if (lines.length > 1) {
+        return `<p>${lines.join("<br>")}</p>`;
+      }
+
+      return `<p>${trimmedSection}</p>`;
+    })
+    .filter(Boolean);
+
+  // Join all sections
+  formatted = formattedSections.join("");
+
+  // Clean up any issues
+  formatted = formatted.replace(/<p><\/p>/g, "");
+  formatted = formatted.replace(/<br><br>/g, "<br>");
+  formatted = formatted.replace(/(<\/h3>)(<p>)/g, "$1\n$2");
+  formatted = formatted.replace(/(<\/p>)(<h3>)/g, "$1\n$2");
+  formatted = formatted.replace(/(<\/ul>)(<p>)/g, "$1\n$2");
+  formatted = formatted.replace(/(<\/p>)(<ul>)/g, "$1\n$2");
+
+  return formatted;
+};
+
+export const exp__generateHookScript = action({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+    guidance: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<string> => {
+    const creatorProfile = await ctx.runQuery(
+      api.exp__creatorInsights.exp__getCreatorProfile,
+      {
+        creatorId: args.creatorId,
+      },
+    );
+
+    if (!creatorProfile) {
+      throw new ConvexError("Creator profile not found");
+    }
+
+    // Get creator's video transcripts for voice analysis
+    const creatorVideos = await ctx.runQuery(
+      internal.exp__creatorInsights.exp__getAllCreatorVideos,
+      {
+        creatorId: args.creatorId,
+      },
+    );
+
+    const transcripts = creatorVideos
+      .filter((video: any) => video.transcript && video.transcript.length > 100)
+      .map((video: any) => ({
+        title: video.title,
+        transcript: video.transcript,
+      }))
+      .slice(0, 3);
+
+    const guidanceInstruction = args.guidance
+      ? `\n\nSpecific guidance: "${args.guidance}"`
+      : "";
+
+    const transcriptContext =
+      transcripts.length > 0
+        ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t: any) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
+        : "";
+
+    const prompt = `You are an expert TikTok/Instagram Reels copywriter who understands viral short-form content.
+
+Creator Profile:
+- Name: ${creatorProfile.name}
+- Content Style: ${creatorProfile.contentStyle}
+- Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
+- Audience: ${creatorProfile.audienceAnalysis}
+
+Hook: "${args.hookText}"
+
+${transcriptContext}
+
+Task: Write a complete TikTok script that maintains ${creatorProfile.name}'s unique voice while being conversational. This should feel like their authentic content, not generic social media.
+
+TIKTOK COPYWRITING RULES:
+1. **Natural Voice**: Blend ${creatorProfile.name}'s speaking style with casual conversation
+2. **Hook-Driven**: Start with the exact hook provided to stop the scroll
+3. **Visual-First**: Include visual cues in [brackets] for what's on screen
+4. **Speech Rhythm**: Use ellipses, dashes, line breaks to match ${creatorProfile.name}'s natural cadence
+5. **Authentic CTAs**: End with calls-to-action that match their style
+6. **Story Flow**: Create a natural progression that fits their content style
+
+SCRIPT LENGTH: 120-180 words (30-60 seconds of natural speech)
+
+TIKTOK SCRIPT STRUCTURE:
+**Hook (3-5 seconds):** [Exact hook provided]
+
+**Story/Value (20-40 seconds):** [Problem → Insight → Solution with creator's expertise]
+
+**CTA (5-10 seconds):** [Natural engagement prompt in creator's voice]
+
+LANGUAGE STYLE:
+- Match ${creatorProfile.name}'s vocabulary and expressions
+- Keep their level of formality/casualness
+- Use their typical transitions and emphasis patterns
+- Include their signature phrases or speaking patterns
+- Maintain their unique way of connecting with audience
+- Blend their expertise with conversational tone
+
+VISUAL ELEMENTS (include in [brackets]):
+- [Point to screen] [Cut to before/after] [Overlay text: 'Key Point']
+- [Hold up product] [Show transformation] [React to results]
+- [Zoom in for emphasis] [Quick montage] [Text appears]
+
+STORYTELLING APPROACH:
+Choose the framework that best matches ${creatorProfile.name}'s style:
+- Expert Insight → Problem → Solution → Proof
+- Personal Story → Learning → Application → Results
+- Question → Discovery → Surprise → Takeaway
+- Common Issue → Expert Take → Better Method → Evidence
+
+${guidanceInstruction}
+
+IMPORTANT: Format the output using proper HTML tags for rich text display:
+- Use <h3> for section headers
+- Use <p> for paragraphs (with empty lines between them)
+- Use <ul> and <li> for lists
+- Use TWO line breaks between sections for clear visual separation
+- Bold key points with <strong>
+- Italicize emphasis with <em>
+
+CRITICAL FORMATTING INSTRUCTIONS:
+1. Add TWO blank lines between each paragraph (<p>) tag
+2. Add TWO blank lines before and after each header (<h3>) tag
+3. Add TWO blank lines before and after each list (<ul>) tag
+4. Ensure each sentence within paragraphs has a line break after it
+5. Use extra line breaks for dramatic pauses or emphasis
+
+Write the complete script now, ensuring it sounds exactly like ${creatorProfile.name} while maintaining their credibility and expertise. The script should feel like their best content - authentic, valuable, and naturally engaging.`;
+
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: createUserContent([prompt]),
+    });
+
+    const scriptContent = response.text?.trim();
+
+    if (!scriptContent) {
+      throw new ConvexError("Failed to generate script. Please try again.");
+    }
+
+    return scriptContent;
+  },
+});
+
 export const exp__processCreatorVideosTikTok = internalAction({
   args: {
     videos: v.array(v.any()), // TikTok video objects
@@ -2275,17 +2783,7 @@ export const exp__processCreatorVideosTikTok = internalAction({
         console.log("Processing TikTok video", video.webVideoUrl);
 
         // Get download URL for the video
-        const downloadUrl = await ctx.runAction(api.socials.getDownloadUrl, {
-          url: video.webVideoUrl,
-        });
-
-        if (!downloadUrl) {
-          console.warn(
-            "Could not get download URL for video:",
-            video.webVideoUrl,
-          );
-          continue;
-        }
+        const downloadUrl = video.mediaUrls[0];
 
         // Download the video
         const response = await fetch(downloadUrl);

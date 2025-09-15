@@ -67,8 +67,11 @@ export const GrowSidebar = ({
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isProfileActive}>
-                  <Link to="/grow">
+                <SidebarMenuButton asChild>
+                  <Link
+                    to="/grow"
+                    className={`${isProfileActive ? "bg-muted" : ""}`}
+                  >
                     <User className="w-4 h-4" />
                     <span>My Profile</span>
                   </Link>
@@ -84,8 +87,11 @@ export const GrowSidebar = ({
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isContentProducerActive}>
-                  <Link to="/grow/content-producer">
+                <SidebarMenuButton asChild>
+                  <Link
+                    to="/grow/content-producer"
+                    className={`${isContentProducerActive ? "bg-muted" : ""}`}
+                  >
                     <Sparkles className="w-4 h-4" />
                     <span>Content Producer</span>
                   </Link>

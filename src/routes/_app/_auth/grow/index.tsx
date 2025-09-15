@@ -159,8 +159,8 @@ function GrowIndexPage() {
             Get Started
           </h3>
           <p className="text-blue-700 dark:text-blue-300 mb-4">
-            Connect your social media accounts and explore the AI-powered tools
-            in the sidebar.
+            Connect your social media accounts and explore the creator tools in
+            the sidebar.
           </p>
           <p className="text-sm text-blue-600 dark:text-blue-400">
             Use the profile selector in the sidebar to get started.
