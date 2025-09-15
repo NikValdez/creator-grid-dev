@@ -881,14 +881,15 @@ export const ProfileAnalysis = ({
             <div className="text-center py-12">
               <div className="max-w-md mx-auto">
                 <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-                  <span className="text-white text-2xl font-bold">AI</span>
+                  <span className="text-white text-2xl font-bold">@</span>
                 </div>
                 <p className="text-gray-500 dark:text-gray-400 mb-4">
                   Click "Analyze Profile" to generate your personalized creator
                   mind map
                 </p>
                 <p className="text-xs text-gray-400 dark:text-gray-500">
-                  Our AI will create a visual network of your content insights
+                  Our platform will create a visual network of your content
+                  insights
                 </p>
               </div>
             </div>
