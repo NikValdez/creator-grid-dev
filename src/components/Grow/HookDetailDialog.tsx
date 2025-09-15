@@ -293,21 +293,22 @@ export const HookDetailDialog = ({
     }
   }, [open, guidance]);
 
-  // Auto-generate variations when dialog opens with a hook (only if no hooks exist)
+  // Auto-generate variations when dialog opens with a hook (only if no hooks exist and in generate stage)
   useEffect(() => {
     if (
       open &&
       hook &&
       creatorProfileId &&
       generatedHooks.length === 0 &&
-      !isGenerating
+      !isGenerating &&
+      stage === "generate" // Only auto-generate in generate stage
     ) {
       // Start with "variations" type as default
       handleGenerateVariations("variations");
     }
-  }, [open, hook, creatorProfileId]);
+  }, [open, hook, creatorProfileId, stage]);
 
-  // Auto-replenish hooks when count goes below 7
+  // Auto-replenish hooks when count goes below 7 (only in generate stage)
   useEffect(() => {
     if (
       autoReplenishEnabled &&
@@ -316,7 +317,8 @@ export const HookDetailDialog = ({
       !isGenerating &&
       currentVariationType &&
       hook &&
-      creatorProfileId
+      creatorProfileId &&
+      stage === "generate" // Only auto-replenish in generate stage
     ) {
       // Trigger auto-replenishment with the same variation type as the last generation
       handleGenerateVariations(currentVariationType, true);
@@ -328,6 +330,7 @@ export const HookDetailDialog = ({
     currentVariationType,
     hook,
     creatorProfileId,
+    stage,
   ]);
 
   // Handle adding video URL to filmed hook
@@ -943,7 +946,14 @@ export const HookDetailDialog = ({
         }
       }}
     >
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0">
+      <DialogContent
+        className={`max-w-4xl max-h-[90vh] p-0 ${
+          (stage === "liked" && currentView === "script") ||
+          (stage === "filmed" && currentView === "analytics")
+            ? "overflow-auto"
+            : "overflow-hidden"
+        }`}
+      >
         {currentView === "main" && (
           <div className="p-6 pb-0">
             <DialogHeader>

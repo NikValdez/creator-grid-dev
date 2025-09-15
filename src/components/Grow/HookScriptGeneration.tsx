@@ -1,5 +1,5 @@
+import { ArrowLeft, Copy, Edit3, Loader2, Save, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Copy, Edit3, Loader2, Save, Sparkles } from "lucide-react";
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
@@ -91,20 +91,20 @@ export const HookScriptGeneration = ({
     });
   };
 
-  // Load existing script or generate new one on mount
+  // Load existing script on mount
   useEffect(() => {
     if (isEditingExisting && hook.scriptContent) {
       // Load existing script content and sanitize it
       const sanitizedContent = sanitizeHTML(hook.scriptContent);
       setScriptContent(sanitizedContent);
       setLastSavedContent(sanitizedContent);
+      setIsGeneratingScript(false);
     } else {
-      // Set placeholder text initially
-      setScriptContent("Your script will appear here...");
-      // Generate new script
+      // Script doesn't exist yet, generate it
+      setIsGeneratingScript(true);
       handleGenerateScript();
     }
-  }, []);
+  }, [hook.scriptContent]);
 
   // Add document-level event listener for text selection
   useEffect(() => {
@@ -412,57 +412,30 @@ export const HookScriptGeneration = ({
     scriptContent !== "Your script will appear here...";
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Edit3 className="w-6 h-6" />
-            Script Generation
-          </h2>
-          <p className="text-muted-foreground">
-            Generate and edit your script for this hook
-            {hasUnsavedChanges && (
-              <span className="text-orange-500 ml-2">• Unsaved changes</span>
-            )}
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={onBack}>
-            Back
+    <div className="script-generation-container space-y-6 h-full flex flex-col overflow-y-auto max-h-[80vh] p-4 scrollbar-hide">
+      <div className="flex items-center justify-between flex-shrink-0">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" onClick={onBack} className="p-2">
+            <ArrowLeft className="w-4 h-4" />
           </Button>
-          <Button
-            variant="outline"
-            onClick={handleGenerateScript}
-            disabled={isGeneratingScript}
-            className="flex items-center gap-2"
-          >
-            <Sparkles className="w-4 h-4" />
-            Regenerate Script
-          </Button>
-          <Button
-            variant="outline"
-            onClick={copyToClipboard}
-            disabled={isGeneratingScript || !scriptContent}
-            className="flex items-center gap-2"
-          >
-            <Copy className="w-4 h-4" />
-            Copy Script
-          </Button>
-          <Button
-            onClick={handleSaveScript}
-            disabled={!hasUnsavedChanges}
-            className="flex items-center gap-2"
-          >
-            <Save className="w-4 h-4" />
-            Save Script
-          </Button>
+          <div>
+            <h2 className="text-2xl font-bold flex items-center gap-2">
+              <Edit3 className="w-6 h-6" />
+              Script Generation
+            </h2>
+            <p className="text-muted-foreground">
+              Generate and edit your script for this hook
+              {hasUnsavedChanges && (
+                <span className="text-orange-500 ml-2">• Unsaved changes</span>
+              )}
+            </p>
+          </div>
         </div>
       </div>
 
       {/* Hook Card */}
-      <Card>
-        <CardHeader>
+      <Card className="flex-shrink-0">
+        <CardHeader className="pb-2">
           <CardTitle className="text-lg">Hook</CardTitle>
         </CardHeader>
         <CardContent>
@@ -478,16 +451,46 @@ export const HookScriptGeneration = ({
       </Card>
 
       {/* Script Editor */}
-      <Card className="min-h-[500px]">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5" />
-            Your Script
-          </CardTitle>
+      <Card className="flex flex-col ">
+        <CardHeader className="flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5" />
+              Your Script
+            </CardTitle>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={handleGenerateScript}
+                disabled={isGeneratingScript}
+                className="flex items-center gap-2"
+              >
+                <Sparkles className="w-4 h-4" />
+                Regenerate Script
+              </Button>
+              <Button
+                variant="outline"
+                onClick={copyToClipboard}
+                disabled={isGeneratingScript || !scriptContent}
+                className="flex items-center gap-2"
+              >
+                <Copy className="w-4 h-4" />
+                Copy Script
+              </Button>
+              <Button
+                onClick={handleSaveScript}
+                disabled={!hasUnsavedChanges}
+                className="flex items-center gap-2"
+              >
+                <Save className="w-4 h-4" />
+                Save Script
+              </Button>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex-1 flex flex-col min-h-0 p-0">
           {isGeneratingScript ? (
-            <div className="flex items-center justify-center py-20">
+            <div className="flex items-center justify-center flex-1 p-6">
               <div className="text-center space-y-4">
                 <Loader2 className="w-8 h-8 animate-spin mx-auto" />
                 <h3 className="text-lg font-semibold">
@@ -499,19 +502,23 @@ export const HookScriptGeneration = ({
               </div>
             </div>
           ) : (
-            <div data-editor-container className="min-h-[400px]">
+            <div
+              data-editor-container
+              className="flex-1 flex flex-col min-h-0 p-6 overflow-auto scrollbar-hide"
+            >
               <RichTextEditor
                 value={scriptContent}
                 onChange={handleContentChange}
                 placeholder="Your script will appear here..."
-                className="min-h-[400px]"
+                className="flex-1 min-h-[300px] max-h-[400px]"
               />
             </div>
           )}
 
           {scriptContent &&
-            scriptContent !== "Your script will appear here..." && (
-              <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+            scriptContent !== "Your script will appear here..." &&
+            scriptContent !== "Generating your script..." && (
+              <div className="mt-4 p-4 bg-muted/50 rounded-lg flex-shrink-0">
                 <p className="text-sm text-muted-foreground">
                   <strong>💡 Tip:</strong> Use the formatting toolbar to style
                   your script. Select any text to get AI assistance with

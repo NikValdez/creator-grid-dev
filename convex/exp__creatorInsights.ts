@@ -1313,7 +1313,7 @@ export const exp__likeHook = mutation({
     }
 
     // Create new liked hook
-    return await ctx.db.insert("exp__likedHooks", {
+    const hookId = await ctx.db.insert("exp__likedHooks", {
       creatorId: args.creatorId,
       hookText: args.hookText,
       hookCategory: args.hookCategory,
@@ -1322,6 +1322,19 @@ export const exp__likeHook = mutation({
       originalDirection: args.originalDirection,
       likedAt: Date.now(),
     });
+
+    // Auto-generate script for the liked hook
+    ctx.scheduler.runAfter(
+      0,
+      internal.exp__creatorInsights.exp__autoGenerateHookScript,
+      {
+        hookId: hookId,
+        creatorId: args.creatorId,
+        hookText: args.hookText,
+      },
+    );
+
+    return hookId;
   },
 });
 
@@ -2515,6 +2528,114 @@ export const exp__updateHookVideoAnalytics = mutation({
 });
 
 // Action to generate script for liked hook (similar to existing script generation)
+// Internal action to auto-generate script when hook is liked
+export const exp__autoGenerateHookScript = internalAction({
+  args: {
+    hookId: v.id("exp__likedHooks"),
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    try {
+      // Generate the script using the existing hook script generation logic
+      const scriptContent = await ctx.runAction(
+        api.exp__creatorInsights.exp__generateHookScript,
+        {
+          creatorId: args.creatorId,
+          hookText: args.hookText,
+        },
+      );
+
+      // Format the script content as rich text with proper HTML formatting
+      const formattedScript = formatScriptAsRichText(scriptContent);
+
+      // Save the script to the hook
+      await ctx.runMutation(api.exp__creatorInsights.exp__saveHookScript, {
+        creatorId: args.creatorId,
+        hookText: args.hookText,
+        scriptContent: formattedScript,
+      });
+    } catch (error) {
+      console.error("Error auto-generating script:", error);
+      // Don't throw error to avoid disrupting the hook liking process
+    }
+  },
+});
+
+// Helper function to format script content as rich text
+const formatScriptAsRichText = (content: string): string => {
+  // Convert plain text to rich text format with proper HTML tags
+  let formatted = content.trim();
+
+  // First, handle markdown-style formatting if present
+  formatted = formatted.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  formatted = formatted.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+  // Split content into sections by double line breaks
+  const sections = formatted.split(/\n\s*\n/);
+  const formattedSections = sections
+    .map((section) => {
+      const trimmedSection = section.trim();
+      if (!trimmedSection) return "";
+
+      // Check if this is a section header (ends with colon, all caps, or starts with numbers/bullets)
+      if (
+        trimmedSection.match(
+          /^(Hook|Introduction|Main Content|Conclusion|Call.to.Action|CTA):/i,
+        ) ||
+        trimmedSection.match(/^(HOOK|INTRODUCTION|MAIN|CONCLUSION|CTA):/i) ||
+        trimmedSection.match(/^\d+\.\s*[A-Z]/)
+      ) {
+        return `<h3><strong>${trimmedSection}</strong></h3>`;
+      }
+
+      // Handle bullet points or numbered lists
+      if (trimmedSection.includes("\n- ") || trimmedSection.includes("\n• ")) {
+        const lines = trimmedSection.split("\n");
+        const listItems = lines
+          .map((line) => {
+            const trimmedLine = line.trim();
+            if (trimmedLine.startsWith("- ") || trimmedLine.startsWith("• ")) {
+              return `<li>${trimmedLine.substring(2)}</li>`;
+            }
+            return trimmedLine ? `<p>${trimmedLine}</p>` : "";
+          })
+          .filter(Boolean);
+
+        if (listItems.some((item) => item.startsWith("<li>"))) {
+          return `<ul>${listItems.join("")}</ul>`;
+        }
+      }
+
+      // Handle regular paragraphs with line breaks
+      const lines = trimmedSection
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (lines.length === 1) {
+        return `<p>${lines[0]}</p>`;
+      } else if (lines.length > 1) {
+        return `<p>${lines.join("<br>")}</p>`;
+      }
+
+      return `<p>${trimmedSection}</p>`;
+    })
+    .filter(Boolean);
+
+  // Join all sections
+  formatted = formattedSections.join("");
+
+  // Clean up any issues
+  formatted = formatted.replace(/<p><\/p>/g, "");
+  formatted = formatted.replace(/<br><br>/g, "<br>");
+  formatted = formatted.replace(/(<\/h3>)(<p>)/g, "$1\n$2");
+  formatted = formatted.replace(/(<\/p>)(<h3>)/g, "$1\n$2");
+  formatted = formatted.replace(/(<\/ul>)(<p>)/g, "$1\n$2");
+  formatted = formatted.replace(/(<\/p>)(<ul>)/g, "$1\n$2");
+
+  return formatted;
+};
+
 export const exp__generateHookScript = action({
   args: {
     creatorId: v.id("exp__creatorProfile"),
@@ -2558,7 +2679,7 @@ export const exp__generateHookScript = action({
         ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t: any) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
         : "";
 
-    const prompt = `You are an expert script writer creating a complete video script for ${creatorProfile.name}.
+    const prompt = `You are an expert viral content creator specializing in short-form videos for TikTok/Instagram Reels.
 
 Creator Profile:
 - Name: ${creatorProfile.name}
@@ -2570,26 +2691,40 @@ Hook: "${args.hookText}"
 
 ${transcriptContext}
 
-Task: Create a complete, engaging video script that starts with the provided hook and delivers on its promise. The script should:
+Task: Create a SHORT, punchy script that can be filmed in 30-60 seconds. This is for viral social media content, NOT YouTube videos.
 
-1. Start with the exact hook provided
-2. Build on the mystery/curiosity created by the hook
-3. Provide valuable, actionable content that fulfills the promise
-4. Sound exactly like ${creatorProfile.name} would speak
-5. Use their vocabulary, tone, and speaking patterns from the transcripts
-6. Be engaging and maintain viewer attention throughout
-7. Include natural transitions and their typical expressions
-8. End with a strong conclusion and call-to-action
+CRITICAL REQUIREMENTS:
+1. **TOTAL LENGTH: 50-80 words maximum** - anything longer won't go viral
+2. Start with the exact hook provided
+3. Make every word count - no filler
+4. Use simple, conversational language
+5. Create urgency and excitement
+6. Focus on ONE main point, not multiple
+7. End with a compelling reason to follow/engage
 
 ${guidanceInstruction}
 
-Structure the script with clear sections:
-- Hook (already provided)
-- Introduction/Context
-- Main Content (deliver on the promise)
-- Conclusion/Call-to-Action
+VIRAL SCRIPT STRUCTURE (keep it short!):
+**Hook:** [Exact hook provided - creates curiosity]
+**Quick Reveal:** [1-2 sentences that deliver on the promise immediately]
+**Value/Proof:** [1-2 sentences with specific example or surprising fact]
+**CTA:** [Quick engagement hook - "Follow for more" or "Try this today"]
 
-Make it sound conversational and authentic to their voice. The script should be ready to film immediately.`;
+TONE GUIDELINES:
+- Sound like you're talking to a friend
+- Use "you" to make it personal
+- Include 1-2 short pauses for emphasis
+- No formal language or long explanations
+- High energy and enthusiasm
+
+FORMATTING:
+- Write as natural speech
+- Use **bold** only for 1-2 key words
+- Add line breaks for natural pauses
+- No section headers in the final output
+- Ready to say on camera immediately
+
+Remember: If it takes more than 45 seconds to say out loud, it's too long for viral content!`;
 
     const ai = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY || "",
