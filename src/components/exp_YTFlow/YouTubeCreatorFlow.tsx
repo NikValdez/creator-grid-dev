@@ -48,7 +48,7 @@ export const YouTubeCreatorFlow = () => {
   const processCreatorProfile = useAction(
     api.exp__creatorInsights.exp__processCreatorProfileYT,
   );
-  const generateHooks = useAction(api.exp__creatorInsights.exp__generateHooks);
+  const generateHooks = useAction(api.generate.exp__generateHooks);
 
   // Query for creator data
   const creatorData = useQuery(

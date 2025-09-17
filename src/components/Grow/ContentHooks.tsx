@@ -3,6 +3,7 @@ import {
   Copy,
   Film,
   GripVertical,
+  Lightbulb,
   Link,
   Loader2,
   Pencil,
@@ -775,20 +776,20 @@ export const ContentHooks = ({
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5" />
-              AI Content Hooks
+              <Lightbulb className="w-5 h-5" />
+              Content Ideas
             </div>
             <div className="flex items-center gap-4 text-sm">
               <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                <ThumbsUp className="w-4 h-4 fill-current" />
+                <ThumbsUp className="w-4 h-4" />
                 <span>{likedButNotFilmedHooks.length} liked</span>
               </div>
               <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
-                <Film className="w-4 h-4 fill-current" />
+                <Film className="w-4 h-4" />
                 <span>{filmedButNotPostedHooks.length} filmed</span>
               </div>
               <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
-                <Film className="w-4 h-4 fill-current" />
+                <Link className="w-4 h-4" />
                 <span>{postedHooksList.length} posted</span>
               </div>
             </div>
@@ -822,7 +823,7 @@ export const ContentHooks = ({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-gray-600" />
+                  <Sparkles className="w-5 h-5 text-amber-600" />
                   Generate
                 </h3>
                 <div className="flex items-center gap-2">
@@ -971,7 +972,7 @@ export const ContentHooks = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <ThumbsUp className="w-5 h-5 text-blue-600 fill-current" />
+                    <ThumbsUp className="w-5 h-5 text-blue-600" />
                     Liked ({likedButNotFilmedHooks.length})
                   </h3>
                 </div>

@@ -78,11 +78,9 @@ function ContentProducerPage() {
   const [isSearchEnabled, setIsSearchEnabled] = useState(false);
 
   // Actions for backend processing
-  const generateHooksAction = useAction(
-    api.exp__creatorInsights.exp__generateHooks,
-  );
+  const generateHooksAction = useAction(api.generate.exp__generateHooks);
   const generateHooksWithSearchAction = useAction(
-    api.exp__creatorInsights.exp__generateHooksWithSearch,
+    api.generate.exp__generateHooksWithSearch,
   );
 
   // Mutations for liking/unliking hooks

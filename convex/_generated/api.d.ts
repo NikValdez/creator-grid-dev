@@ -29,6 +29,7 @@ import type * as email_templates_founderEmail from "../email/templates/founderEm
 import type * as email_templates_subscriptionEmail from "../email/templates/subscriptionEmail.js";
 import type * as env from "../env.js";
 import type * as exp__creatorInsights from "../exp__creatorInsights.js";
+import type * as generate from "../generate.js";
 import type * as helpers from "../helpers.js";
 import type * as hooks from "../hooks.js";
 import type * as http from "../http.js";
@@ -83,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   "email/templates/subscriptionEmail": typeof email_templates_subscriptionEmail;
   env: typeof env;
   exp__creatorInsights: typeof exp__creatorInsights;
+  generate: typeof generate;
   helpers: typeof helpers;
   hooks: typeof hooks;
   http: typeof http;

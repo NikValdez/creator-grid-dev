@@ -175,9 +175,7 @@ export const ScriptGeneration = ({
   const generateScript = useAction(
     api.exp__creatorInsights.exp__generateScript,
   );
-  const rewriteSection = useAction(
-    api.exp__creatorInsights.exp__rewriteSection,
-  );
+  const rewriteSection = useAction(api.generate.exp__rewriteSection);
 
   // Initialize sections when format is selected
   useEffect(() => {

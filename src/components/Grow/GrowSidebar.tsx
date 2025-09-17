@@ -3,7 +3,6 @@ import { MoreHorizontal, Sparkles, User } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -58,6 +57,17 @@ export const GrowSidebar = ({
           onAccountChange={onAccountChange}
           hasConnectedAccounts={hasConnectedAccounts}
         />
+        <div className="flex flex-col gap-4">
+          <a
+            href="https://creatorgrid.io/dashboard/partnerships/apply"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full px-4 py-3 text-center font-semibold rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-green-500 hover:to-yellow-400 text-black shadow-lg hover:shadow-xl transition-all duration-200 transform hover:-translate-y-0.5"
+          >
+            🤑 Monetize Your Content
+          </a>
+          <ThemeSwitcher />
+        </div>
       </SidebarHeader>
 
       <SidebarContent>
@@ -109,9 +119,6 @@ export const GrowSidebar = ({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-4">
-        <ThemeSwitcher />
-      </SidebarFooter>
     </Sidebar>
   );
 };

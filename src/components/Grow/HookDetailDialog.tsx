@@ -123,7 +123,7 @@ export const HookDetailDialog = ({
   } = generatedHooksData;
 
   const generateHookVariations = useAction(
-    api.exp__creatorInsights.exp__generateHookVariations,
+    api.generate.exp__generateHookVariations,
   );
   const updateLikedHookText = useMutation(
     api.exp__creatorInsights.exp__updateLikedHookText,
@@ -395,7 +395,6 @@ export const HookDetailDialog = ({
         <HookScriptGeneration
           hook={likedHookData}
           creatorProfileId={creatorProfileId}
-          onBack={() => setCurrentView("main")}
         />
       );
     }

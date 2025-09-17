@@ -1,5 +1,5 @@
-import { ArrowLeft, Copy, Edit3, Loader2, Save, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Copy, Edit3, Loader2, Save, Sparkles } from "lucide-react";
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
@@ -32,13 +32,11 @@ interface FloatingButtonPosition {
 interface HookScriptGenerationProps {
   hook: Hook;
   creatorProfileId: Id<"exp__creatorProfile">;
-  onBack: () => void;
 }
 
 export const HookScriptGeneration = ({
   hook,
   creatorProfileId,
-  onBack,
 }: HookScriptGenerationProps) => {
   const [scriptContent, setScriptContent] = useState("");
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
@@ -56,16 +54,12 @@ export const HookScriptGeneration = ({
   // Ref for the floating popup
   const popupRef = useRef<HTMLDivElement>(null);
 
-  const generateHookScript = useAction(
-    api.exp__creatorInsights.exp__generateHookScript,
-  );
-  const rewriteSection = useAction(
-    api.exp__creatorInsights.exp__rewriteSection,
-  );
+  const generateHookScript = useAction(api.generate.exp__generateHookScript);
+  const rewriteSection = useAction(api.generate.exp__rewriteSection);
   const saveScript = useMutation(api.exp__creatorInsights.exp__saveHookScript);
   const { toast } = useToast();
 
-  // Check if we're editing an existing script or creating a new one
+  // Check if we're editing an existing outline or creating a new one
   const isEditingExisting = hook.scriptContent;
 
   // Sanitize HTML content to prevent XSS attacks
@@ -91,20 +85,29 @@ export const HookScriptGeneration = ({
     });
   };
 
-  // Load existing script on mount
+  // Load existing outline on mount and when hook changes
   useEffect(() => {
+    // Reset state when hook changes
+    setIsRegenerating(false);
+    setSelectedText("");
+    setSelectedRange(null);
+    setGenerationGuidance("");
+    setButtonPosition({ x: 0, y: 0, visible: false });
+
     if (isEditingExisting && hook.scriptContent) {
-      // Load existing script content and sanitize it
+      // Load existing outline content and sanitize it
       const sanitizedContent = sanitizeHTML(hook.scriptContent);
       setScriptContent(sanitizedContent);
       setLastSavedContent(sanitizedContent);
       setIsGeneratingScript(false);
-    } else {
-      // Script doesn't exist yet, generate it
+    } else if (!isGeneratingScript) {
+      // Only generate if we aren't already generating
+      setScriptContent(""); // Clear any previous content
+      setLastSavedContent("");
       setIsGeneratingScript(true);
       handleGenerateScript();
     }
-  }, [hook.scriptContent]);
+  }, [hook._id]); // Only depend on hook ID to avoid double triggers
 
   // Add document-level event listener for text selection
   useEffect(() => {
@@ -198,9 +201,9 @@ export const HookScriptGeneration = ({
       setScriptContent(sanitizedScript);
 
       toast({
-        title: "Script Generated!",
+        title: "Content Outline Generated!",
         description:
-          "Your script is ready. Select any text to edit it with AI assistance.",
+          "Your content outline is ready. Select any text to edit it with AI assistance.",
       });
     } catch (error) {
       console.error("Error generating script:", error);
@@ -218,11 +221,11 @@ export const HookScriptGeneration = ({
           variant: "destructive",
         });
       } else {
-        const errorMsg = "Failed to generate script. Please try again.";
+        const errorMsg = "Failed to generate outline. Please try again.";
         setScriptContent(errorMsg);
         toast({
           title: "Generation Failed",
-          description: "Failed to generate script. Please try again.",
+          description: "Failed to generate content outline. Please try again.",
           variant: "destructive",
         });
       }
@@ -238,7 +241,7 @@ export const HookScriptGeneration = ({
     }
 
     // Handle placeholder text
-    if (content === "Your script will appear here...") {
+    if (content === "Your content outline will appear here...") {
       return;
     }
 
@@ -348,12 +351,12 @@ export const HookScriptGeneration = ({
       await navigator.clipboard.writeText(plainText);
       toast({
         title: "Copied!",
-        description: "Script copied to clipboard.",
+        description: "Content outline copied to clipboard.",
       });
     } catch (error) {
       toast({
         title: "Copy Failed",
-        description: "Failed to copy script to clipboard.",
+        description: "Failed to copy content outline to clipboard.",
         variant: "destructive",
       });
     }
@@ -372,14 +375,14 @@ export const HookScriptGeneration = ({
       setLastSavedContent(scriptContent);
 
       toast({
-        title: "Script Saved",
-        description: "Your script has been saved successfully.",
+        title: "Outline Saved",
+        description: "Your content outline has been saved successfully.",
       });
     } catch (error) {
       console.error("Error saving script:", error);
       toast({
         title: "Save Failed",
-        description: "Failed to save script. Please try again.",
+        description: "Failed to save content outline. Please try again.",
         variant: "destructive",
       });
     }
@@ -392,7 +395,7 @@ export const HookScriptGeneration = ({
       scriptContent === lastSavedContent ||
       isGeneratingScript ||
       isRegenerating ||
-      scriptContent === "Your script will appear here..."
+      scriptContent === "Your content outline will appear here..."
     ) {
       return;
     }
@@ -409,22 +412,19 @@ export const HookScriptGeneration = ({
   const hasUnsavedChanges =
     scriptContent !== lastSavedContent &&
     scriptContent.trim() &&
-    scriptContent !== "Your script will appear here...";
+    scriptContent !== "Your content outline will appear here...";
 
   return (
     <div className="script-generation-container space-y-6 h-full flex flex-col overflow-y-auto max-h-[80vh] p-4 scrollbar-hide">
       <div className="flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={onBack} className="p-2">
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
           <div>
             <h2 className="text-2xl font-bold flex items-center gap-2">
               <Edit3 className="w-6 h-6" />
-              Script Generation
+              Content Outline
             </h2>
             <p className="text-muted-foreground">
-              Generate and edit your script for this hook
+              Generate and edit your content outline for this hook
               {hasUnsavedChanges && (
                 <span className="text-orange-500 ml-2">• Unsaved changes</span>
               )}
@@ -456,7 +456,7 @@ export const HookScriptGeneration = ({
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="w-5 h-5" />
-              Your Script
+              Your Content Outline
             </CardTitle>
             <div className="flex gap-2">
               <Button
@@ -466,7 +466,7 @@ export const HookScriptGeneration = ({
                 className="flex items-center gap-2"
               >
                 <Sparkles className="w-4 h-4" />
-                Regenerate Script
+                Regenerate Outline
               </Button>
               <Button
                 variant="outline"
@@ -475,7 +475,7 @@ export const HookScriptGeneration = ({
                 className="flex items-center gap-2"
               >
                 <Copy className="w-4 h-4" />
-                Copy Script
+                Copy Outline
               </Button>
               <Button
                 onClick={handleSaveScript}
@@ -483,7 +483,7 @@ export const HookScriptGeneration = ({
                 className="flex items-center gap-2"
               >
                 <Save className="w-4 h-4" />
-                Save Script
+                Save Outline
               </Button>
             </div>
           </div>
@@ -494,10 +494,11 @@ export const HookScriptGeneration = ({
               <div className="text-center space-y-4">
                 <Loader2 className="w-8 h-8 animate-spin mx-auto" />
                 <h3 className="text-lg font-semibold">
-                  Generating Your Script
+                  Generating Your Content Outline
                 </h3>
                 <p className="text-muted-foreground">
-                  Creating a complete script based on your hook...
+                  Creating a structured outline with talking points for your
+                  hook...
                 </p>
               </div>
             </div>
@@ -509,20 +510,20 @@ export const HookScriptGeneration = ({
               <RichTextEditor
                 value={scriptContent}
                 onChange={handleContentChange}
-                placeholder="Your script will appear here..."
+                placeholder="Your content outline will appear here..."
                 className="flex-1 min-h-[300px] max-h-[400px]"
               />
             </div>
           )}
 
           {scriptContent &&
-            scriptContent !== "Your script will appear here..." &&
-            scriptContent !== "Generating your script..." && (
+            scriptContent !== "Your content outline will appear here..." &&
+            scriptContent !== "Generating your content outline..." && (
               <div className="mt-4 p-4 bg-muted/50 rounded-lg flex-shrink-0">
                 <p className="text-sm text-muted-foreground">
-                  <strong>💡 Tip:</strong> Use the formatting toolbar to style
-                  your script. Select any text to get AI assistance with
-                  rewriting that specific section.
+                  <strong>💡 Tip:</strong> This is your content roadmap - use
+                  these talking points as a guide when filming. Select any text
+                  to get AI assistance with improving that section.
                   {hasUnsavedChanges && (
                     <span className="text-orange-500 ml-2">
                       Changes are auto-saved after 3 seconds of inactivity.
