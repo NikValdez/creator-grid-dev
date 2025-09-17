@@ -3,6 +3,7 @@ import {
   Copy,
   Film,
   GripVertical,
+  Link,
   Loader2,
   Pencil,
   Search,
@@ -60,6 +61,7 @@ interface ContentHooksProps {
   displayedHooks: Hook[];
   likedHooks: Set<string>;
   filmedHooks?: Set<string>;
+  postedHooks?: Set<string>;
   previouslyLikedHooks?: Array<{
     _id: string;
     hookText: string;
@@ -68,6 +70,8 @@ interface ContentHooksProps {
     originalDirection?: string;
     likedAt: number;
     isFilmed?: boolean;
+    isPosted?: boolean;
+    videoUrl?: string;
   }>;
   customPrompt: string;
   isGeneratingHooks: boolean;
@@ -83,7 +87,9 @@ interface ContentHooksProps {
   onLikeHook: (hook: Hook) => void;
   onUnlikeFromLikedList: (hookText: string) => void;
   onMarkAsFilmed: (hookText: string) => void;
+  onMarkAsPosted?: (hookText: string) => void;
   onUnmarkAsFilmed?: (hookText: string) => void;
+  onUnmarkAsPosted?: (hookText: string) => void;
   onCopyToClipboard: (text: string) => void;
   onRemoveHook: (hookId: string) => void;
   onUpdateDisplayedHook?: (
@@ -93,13 +99,16 @@ interface ContentHooksProps {
   ) => void;
   onMoveHookToLiked?: (hook: Hook) => void;
   onMoveHookToFilmed?: (hookText: string) => void;
+  onMoveHookToPosted?: (hookText: string) => void;
   onMoveFilmedToLiked?: (hookText: string) => void;
+  onMovePostedToFilmed?: (hookText: string) => void;
 }
 
 export const ContentHooks = ({
   displayedHooks,
   likedHooks,
   filmedHooks = new Set(),
+  postedHooks = new Set(),
   previouslyLikedHooks,
   customPrompt: _customPrompt,
   isGeneratingHooks,
@@ -113,12 +122,15 @@ export const ContentHooks = ({
   onLikeHook,
   onUnlikeFromLikedList,
   onUnmarkAsFilmed,
+  onUnmarkAsPosted,
   onCopyToClipboard,
   onRemoveHook,
   onUpdateDisplayedHook,
   onMoveHookToLiked,
   onMoveHookToFilmed,
+  onMoveHookToPosted,
   onMoveFilmedToLiked,
+  onMovePostedToFilmed,
 }: ContentHooksProps) => {
   const [selectedHook, setSelectedHook] = useState<Hook | null>(null);
   const [isHookDialogOpen, setIsHookDialogOpen] = useState(false);
@@ -132,12 +144,12 @@ export const ContentHooks = ({
     originalDirection?: string;
     likedAt: number;
     isFilmed?: boolean;
+    isPosted?: boolean;
     scriptContent?: string;
     videoUrl?: string;
-    videoAddedAt?: number;
   } | null>(null);
   const [hookDialogStage, setHookDialogStage] = useState<
-    "generate" | "liked" | "filmed"
+    "generate" | "liked" | "filmed" | "posted"
   >("generate");
   const [isVideoUrlDialogOpen, setIsVideoUrlDialogOpen] = useState(false);
   const [hookToFilm, setHookToFilm] = useState<{
@@ -148,9 +160,9 @@ export const ContentHooks = ({
     originalDirection?: string;
     likedAt: number;
     isFilmed?: boolean;
+    isPosted?: boolean;
     scriptContent?: string;
     videoUrl?: string;
-    videoAddedAt?: number;
   } | null>(null);
 
   const { toast } = useToast();
@@ -158,7 +170,7 @@ export const ContentHooks = ({
     api.exp__creatorInsights.exp__addVideoUrlToHook,
   );
   const [draggedItem, setDraggedItem] = useState<{
-    type: "generated" | "liked" | "filmed";
+    type: "generated" | "liked" | "filmed" | "posted";
     data:
       | Hook
       | {
@@ -169,6 +181,7 @@ export const ContentHooks = ({
           originalDirection?: string;
           likedAt: number;
           isFilmed?: boolean;
+          isPosted?: boolean;
         };
   } | null>(null);
 
@@ -238,7 +251,7 @@ export const ContentHooks = ({
   // Drag handlers
   const handleDragStart = (
     e: React.DragEvent,
-    type: "generated" | "liked" | "filmed",
+    type: "generated" | "liked" | "filmed" | "posted",
     data:
       | Hook
       | {
@@ -249,6 +262,7 @@ export const ContentHooks = ({
           originalDirection?: string;
           likedAt: number;
           isFilmed?: boolean;
+          isPosted?: boolean;
         },
   ) => {
     setDraggedItem({ type, data });
@@ -262,7 +276,7 @@ export const ContentHooks = ({
 
   const handleDrop = (
     e: React.DragEvent,
-    targetColumn: "generated" | "liked" | "filmed",
+    targetColumn: "generated" | "liked" | "filmed" | "posted",
   ) => {
     e.preventDefault();
     if (!draggedItem) return;
@@ -282,7 +296,12 @@ export const ContentHooks = ({
         onMoveHookToLiked(data as Hook);
       }
     } else if (sourceColumn === "liked" && targetColumn === "filmed") {
-      // Liked -> Filmed - require video URL
+      // Liked -> Filmed - directly move (no URL required anymore)
+      if (onMoveHookToFilmed && "hookText" in data) {
+        onMoveHookToFilmed(data.hookText);
+      }
+    } else if (sourceColumn === "filmed" && targetColumn === "posted") {
+      // Filmed -> Posted - require video URL
       if ("hookText" in data) {
         setHookToFilm(data);
         setIsVideoUrlDialogOpen(true);
@@ -291,6 +310,11 @@ export const ContentHooks = ({
       // Filmed -> Liked
       if (onMoveFilmedToLiked && "hookText" in data) {
         onMoveFilmedToLiked(data.hookText);
+      }
+    } else if (sourceColumn === "posted" && targetColumn === "filmed") {
+      // Posted -> Filmed
+      if (onMovePostedToFilmed && "hookText" in data) {
+        onMovePostedToFilmed(data.hookText);
       }
     }
 
@@ -308,15 +332,17 @@ export const ContentHooks = ({
           originalDirection?: string;
           likedAt: number;
           isFilmed?: boolean;
+          isPosted?: boolean;
           scriptContent?: string;
           videoUrl?: string;
-          videoAddedAt?: number;
         },
   ) => {
     // Convert liked hook format to Hook format if needed
     if ("_id" in hook) {
       // Determine stage based on hook state
-      if (hook.isFilmed || hook.videoUrl) {
+      if (hook.isPosted || (hook.isFilmed && hook.videoUrl)) {
+        setHookDialogStage("posted");
+      } else if (hook.isFilmed) {
         setHookDialogStage("filmed");
       } else {
         setHookDialogStage("liked");
@@ -337,7 +363,7 @@ export const ContentHooks = ({
     setIsHookDialogOpen(true);
   };
 
-  // Handle video URL submission for moving to filmed
+  // Handle video URL submission for moving to posted
   const handleVideoUrlSubmit = async (videoUrl: string) => {
     if (!hookToFilm || !creatorProfile) return;
 
@@ -348,13 +374,13 @@ export const ContentHooks = ({
         videoUrl: videoUrl,
       });
 
-      if (onMoveHookToFilmed) {
-        onMoveHookToFilmed(hookToFilm.hookText);
+      if (onMoveHookToPosted) {
+        onMoveHookToPosted(hookToFilm.hookText);
       }
 
       toast({
-        title: "Hook Moved to Filmed!",
-        description: "Video URL added and hook marked as filmed.",
+        title: "Hook Moved to Posted!",
+        description: "Video URL added and hook marked as posted.",
       });
 
       setIsVideoUrlDialogOpen(false);
@@ -369,8 +395,8 @@ export const ContentHooks = ({
     }
   };
 
-  // Handle marking hook as filmed with video URL requirement
-  const handleMarkAsFilmedClick = (hook: {
+  // Handle marking hook as posted with video URL requirement
+  const handleMarkAsPostedClick = (hook: {
     _id: string;
     hookText: string;
     hookCategory: string;
@@ -378,20 +404,27 @@ export const ContentHooks = ({
     originalDirection?: string;
     likedAt: number;
     isFilmed?: boolean;
+    isPosted?: boolean;
     scriptContent?: string;
     videoUrl?: string;
-    videoAddedAt?: number;
   }) => {
     setHookToFilm(hook);
     setIsVideoUrlDialogOpen(true);
   };
 
-  // Separate liked hooks into filmed and not filmed
+  // Separate liked hooks into different categories
   const likedButNotFilmedHooks =
-    previouslyLikedHooks?.filter((hook) => !filmedHooks.has(hook.hookText)) ||
-    [];
-  const filmedHooksList =
-    previouslyLikedHooks?.filter((hook) => filmedHooks.has(hook.hookText)) ||
+    previouslyLikedHooks?.filter(
+      (hook) =>
+        !filmedHooks.has(hook.hookText) && !postedHooks.has(hook.hookText),
+    ) || [];
+  const filmedButNotPostedHooks =
+    previouslyLikedHooks?.filter(
+      (hook) =>
+        filmedHooks.has(hook.hookText) && !postedHooks.has(hook.hookText),
+    ) || [];
+  const postedHooksList =
+    previouslyLikedHooks?.filter((hook) => postedHooks.has(hook.hookText)) ||
     [];
 
   const renderHookCard = (hook: Hook, index: number, showNumber = true) => (
@@ -525,7 +558,9 @@ export const ContentHooks = ({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => handleMarkAsFilmedClick(likedHook)}
+          onClick={() =>
+            onMoveHookToFilmed && onMoveHookToFilmed(likedHook.hookText)
+          }
           className="text-purple-600 hover:text-purple-700 hover:border-purple-300 p-2"
         >
           <Film className="w-3 h-3" />
@@ -575,6 +610,7 @@ export const ContentHooks = ({
       originalDirection?: string;
       likedAt: number;
       isFilmed?: boolean;
+      isPosted?: boolean;
     },
     _index: number,
   ) => (
@@ -593,12 +629,20 @@ export const ContentHooks = ({
         <GripVertical className="w-4 h-4 text-gray-400" />
       </div>
 
-      {/* Top right unmark icon (if available) */}
-      {onUnmarkAsFilmed && (
-        <div
-          className="absolute top-2 right-2"
-          onClick={(e) => e.stopPropagation()}
+      {/* Top icons */}
+      <div
+        className="absolute top-2 right-2 flex gap-1"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleMarkAsPostedClick(filmedHook)}
+          className="text-green-600 hover:text-green-700 hover:border-green-300 p-2"
         >
+          <Link className="w-3 h-3" />
+        </Button>
+        {onUnmarkAsFilmed && (
           <Button
             variant="outline"
             size="sm"
@@ -607,8 +651,8 @@ export const ContentHooks = ({
           >
             <ThumbsUp className="w-3 h-3" />
           </Button>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Bottom right copy icon */}
       <div
@@ -636,6 +680,95 @@ export const ContentHooks = ({
     </div>
   );
 
+  const renderPostedHookCard = (
+    postedHook: {
+      _id: string;
+      hookText: string;
+      hookCategory: string;
+      hookReasoning: string;
+      originalDirection?: string;
+      likedAt: number;
+      isFilmed?: boolean;
+      isPosted?: boolean;
+      videoUrl?: string;
+    },
+    _index: number,
+  ) => (
+    <div
+      key={postedHook._id}
+      className="border border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950/20 rounded-lg p-4 cursor-pointer relative group"
+      onClick={() => handleOpenHookDialog(postedHook)}
+      draggable
+      onDragStart={(e) => handleDragStart(e, "posted", postedHook)}
+    >
+      {/* Drag handle */}
+      <div
+        className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripVertical className="w-4 h-4 text-gray-400" />
+      </div>
+
+      {/* Top right unmark icon (if available) */}
+      {onUnmarkAsPosted && (
+        <div
+          className="absolute top-2 right-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onUnmarkAsPosted(postedHook.hookText)}
+            className="text-purple-600 hover:text-purple-700 hover:border-purple-300 p-2"
+          >
+            <Film className="w-3 h-3" />
+          </Button>
+        </div>
+      )}
+
+      {/* Bottom right copy icon */}
+      <div
+        className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onCopyToClipboard(postedHook.hookText)}
+          className="p-2"
+        >
+          <Copy className="w-3 h-3" />
+        </Button>
+      </div>
+
+      <div className="pr-4">
+        <p className="font-medium text-gray-900 dark:text-gray-100 text-base leading-relaxed mb-2">
+          {postedHook.hookText}
+        </p>
+        <div className="space-y-1">
+          {postedHook.videoUrl && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-green-600 dark:text-green-400">
+                Video:
+              </span>
+              <a
+                href={postedHook.videoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-blue-600 hover:text-blue-800 underline"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {postedHook.videoUrl.length > 30
+                  ? `${postedHook.videoUrl.substring(0, 30)}...`
+                  : postedHook.videoUrl}
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <Card>
@@ -652,7 +785,11 @@ export const ContentHooks = ({
               </div>
               <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
                 <Film className="w-4 h-4 fill-current" />
-                <span>{filmedHooksList.length} filmed</span>
+                <span>{filmedButNotPostedHooks.length} filmed</span>
+              </div>
+              <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+                <Film className="w-4 h-4 fill-current" />
+                <span>{postedHooksList.length} posted</span>
               </div>
             </div>
           </CardTitle>
@@ -676,7 +813,7 @@ export const ContentHooks = ({
           )}
 
           {/* Kanban Board */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
             {/* Column 1: Generate */}
             <div
               className="space-y-4"
@@ -864,18 +1001,43 @@ export const ContentHooks = ({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <Film className="w-5 h-5 text-purple-600 fill-current" />
-                  Filmed ({filmedHooksList.length})
+                  <Film className="w-5 h-5 text-purple-600" />
+                  Filmed ({filmedButNotPostedHooks.length})
                 </h3>
               </div>
               <div className="space-y-3 min-h-[400px] max-h-[600px] overflow-y-auto scrollbar-hide">
-                {filmedHooksList.map((filmedHook, index) =>
+                {filmedButNotPostedHooks.map((filmedHook, index) =>
                   renderFilmedHookCard(filmedHook, index),
                 )}
-                {filmedHooksList.length === 0 && (
+                {filmedButNotPostedHooks.length === 0 && (
                   <div className="text-center py-12 text-gray-500 dark:text-gray-400">
                     <Film className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                    <p className="text-sm">Mark liked hooks as filmed</p>
+                    <p className="text-sm">Move liked hooks to filmed</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Column 4: Posted */}
+            <div
+              className="space-y-4"
+              onDragOver={handleDragOver}
+              onDrop={(e) => handleDrop(e, "posted")}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <Link className="w-5 h-5 text-green-600 " />
+                  Posted ({postedHooksList.length})
+                </h3>
+              </div>
+              <div className="space-y-3 min-h-[400px] max-h-[600px] overflow-y-auto scrollbar-hide">
+                {postedHooksList.map((postedHook, index) =>
+                  renderPostedHookCard(postedHook, index),
+                )}
+                {postedHooksList.length === 0 && (
+                  <div className="text-center py-12 text-gray-500 dark:text-gray-400">
+                    <Film className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                    <p className="text-sm">Add video URL to filmed hooks</p>
                   </div>
                 )}
               </div>
@@ -921,9 +1083,15 @@ export const ContentHooks = ({
         stage={hookDialogStage}
         likedHookData={selectedLikedHook}
         onMarkAsFilmed={(hookText) => {
-          // Handle marking as filmed from within the dialog
+          // Handle marking as filmed from within the dialog (if needed)
           if (onMoveHookToFilmed) {
             onMoveHookToFilmed(hookText);
+          }
+        }}
+        onMarkAsPosted={(hookText) => {
+          // Handle marking as posted from within the dialog
+          if (onMoveHookToPosted) {
+            onMoveHookToPosted(hookText);
           }
         }}
       />

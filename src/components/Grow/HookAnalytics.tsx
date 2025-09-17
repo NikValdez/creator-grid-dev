@@ -31,7 +31,6 @@ interface Hook {
   likedAt: number;
   isFilmed?: boolean;
   videoUrl?: string;
-  videoAddedAt?: number;
 }
 
 interface HookAnalyticsProps {
@@ -506,9 +505,6 @@ export const HookAnalytics = ({ hook }: HookAnalyticsProps) => {
                   </p>
                   <div className="flex items-center gap-4 text-xs text-purple-600 dark:text-purple-400">
                     <span>Liked: {formatDate(hook.likedAt)}</span>
-                    {hook.videoAddedAt && (
-                      <span>Filmed: {formatDate(hook.videoAddedAt)}</span>
-                    )}
                   </div>
                 </div>
                 <div className="mt-4 flex gap-2">

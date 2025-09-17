@@ -96,6 +96,12 @@ function ContentProducerPage() {
   const unmarkAsFilmedMutation = useMutation(
     api.exp__creatorInsights.exp__unmarkHookAsFilmed,
   );
+  const markAsPostedMutation = useMutation(
+    api.exp__creatorInsights.exp__markHookAsPosted,
+  );
+  const unmarkAsPostedMutation = useMutation(
+    api.exp__creatorInsights.exp__unmarkHookAsPosted,
+  );
 
   // Query the creator profile if we have a handle and platform
   const existingProfile = useQuery(
@@ -113,8 +119,9 @@ function ContentProducerPage() {
       : "skip",
   );
 
-  // State for tracking filmed hooks
+  // State for tracking filmed and posted hooks
   const [filmedHooks, setFilmedHooks] = useState<Set<string>>(new Set());
+  const [postedHooks, setPostedHooks] = useState<Set<string>>(new Set());
 
   // Update profile handle when account selection changes - THIS IS KEY FOR FIXING THE ISSUE
   useEffect(() => {
@@ -170,10 +177,18 @@ function ContentProducerPage() {
       // Initialize filmed hooks
       const filmedHookTexts = new Set(
         previouslyLikedHooks
-          .filter((hook) => hook.isFilmed)
+          .filter((hook) => hook.isFilmed && !hook.isPosted)
           .map((hook) => hook.hookText),
       );
       setFilmedHooks(filmedHookTexts);
+
+      // Initialize posted hooks
+      const postedHookTexts = new Set(
+        previouslyLikedHooks
+          .filter((hook) => hook.isPosted)
+          .map((hook) => hook.hookText),
+      );
+      setPostedHooks(postedHookTexts);
     }
   }, [previouslyLikedHooks]);
 
@@ -719,6 +734,129 @@ function ContentProducerPage() {
     }
   };
 
+  const handleMoveHookToPosted = async (hookText: string) => {
+    if (!creatorProfile) return;
+
+    try {
+      // Mark as posted
+      await markAsPostedMutation({
+        creatorId: creatorProfile._id,
+        hookText: hookText,
+      });
+
+      setPostedHooks((prev) => new Set(prev).add(hookText));
+      // Remove from filmed hooks if it was there
+      setFilmedHooks((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(hookText);
+        return newSet;
+      });
+
+      toast({
+        title: "Hook moved to posted! 📱",
+        description: "Hook has been moved to your posted column.",
+      });
+    } catch (error) {
+      console.error("Error moving hook to posted:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move hook. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleMovePostedToFilmed = async (hookText: string) => {
+    if (!creatorProfile) return;
+
+    try {
+      // Unmark as posted (this will also delete analytics)
+      await unmarkAsPostedMutation({
+        creatorId: creatorProfile._id,
+        hookText: hookText,
+      });
+
+      setPostedHooks((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(hookText);
+        return newSet;
+      });
+      // Add back to filmed hooks
+      setFilmedHooks((prev) => new Set(prev).add(hookText));
+
+      toast({
+        title: "Hook moved back to filmed! 🎬",
+        description:
+          "Hook has been moved back to your filmed column and analytics have been removed.",
+      });
+    } catch (error) {
+      console.error("Error moving posted hook to filmed:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move hook. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleMarkAsPosted = async (hookText: string) => {
+    if (!creatorProfile) return;
+
+    try {
+      await markAsPostedMutation({
+        creatorId: creatorProfile._id,
+        hookText: hookText,
+      });
+      setPostedHooks((prev) => new Set(prev).add(hookText));
+      // Remove from filmed hooks if it was there
+      setFilmedHooks((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(hookText);
+        return newSet;
+      });
+      toast({
+        title: "Hook marked as posted! 📱",
+        description: "Moved to your posted hooks.",
+      });
+    } catch (error) {
+      console.error("Error marking hook as posted:", error);
+      toast({
+        title: "Error",
+        description: "Failed to mark hook as posted. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleUnmarkAsPosted = async (hookText: string) => {
+    if (!creatorProfile) return;
+
+    try {
+      await unmarkAsPostedMutation({
+        creatorId: creatorProfile._id,
+        hookText: hookText,
+      });
+      setPostedHooks((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(hookText);
+        return newSet;
+      });
+      // Add back to filmed hooks
+      setFilmedHooks((prev) => new Set(prev).add(hookText));
+      toast({
+        title: "Hook unmarked as posted",
+        description: "Moved back to filmed hooks and analytics removed.",
+      });
+    } catch (error) {
+      console.error("Error unmarking hook as posted:", error);
+      toast({
+        title: "Error",
+        description: "Failed to unmark hook as posted. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const generateMoreHooks = async () => {
     if (!creatorProfile || isGeneratingHooks || isGeneratingWithSearch) return;
 
@@ -940,6 +1078,8 @@ function ContentProducerPage() {
       <ContentHooks
         displayedHooks={displayedHooks}
         likedHooks={likedHooks}
+        filmedHooks={filmedHooks}
+        postedHooks={postedHooks}
         previouslyLikedHooks={previouslyLikedHooks}
         customPrompt={customPrompt}
         isGeneratingHooks={isGeneratingHooks}
@@ -953,7 +1093,9 @@ function ContentProducerPage() {
         onLikeHook={handleLikeHook}
         onUnlikeFromLikedList={handleUnlikeFromLikedList}
         onMarkAsFilmed={handleMarkAsFilmed}
+        onMarkAsPosted={handleMarkAsPosted}
         onUnmarkAsFilmed={handleUnmarkAsFilmed}
+        onUnmarkAsPosted={handleUnmarkAsPosted}
         onCopyToClipboard={copyToClipboard}
         onRemoveHook={handleRemoveHook}
         onUpdateDisplayedHook={(hookId, _originalText, newText) => {
@@ -965,8 +1107,9 @@ function ContentProducerPage() {
         }}
         onMoveHookToLiked={handleMoveHookToLiked}
         onMoveHookToFilmed={handleMoveHookToFilmed}
+        onMoveHookToPosted={handleMoveHookToPosted}
         onMoveFilmedToLiked={handleMoveFilmedToLiked}
-        filmedHooks={filmedHooks}
+        onMovePostedToFilmed={handleMovePostedToFilmed}
       />
     </div>
   );

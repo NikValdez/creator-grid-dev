@@ -4,6 +4,7 @@ import {
   Copy,
   Edit3,
   Film,
+  Link,
   Loader2,
   RefreshCw,
   Shuffle,
@@ -63,7 +64,7 @@ interface HookDetailDialogProps {
   onClearGeneratedHooks: () => void;
   onUpdateHook?: (originalText: string, newText: string) => void;
   // Stage-based props
-  stage?: "generate" | "liked" | "filmed";
+  stage?: "generate" | "liked" | "filmed" | "posted";
   likedHookData?: {
     _id: string;
     hookText: string;
@@ -72,11 +73,12 @@ interface HookDetailDialogProps {
     originalDirection?: string;
     likedAt: number;
     isFilmed?: boolean;
+    isPosted?: boolean;
     scriptContent?: string;
     videoUrl?: string;
-    videoAddedAt?: number;
   } | null;
   onMarkAsFilmed?: (hookText: string) => void;
+  onMarkAsPosted?: (hookText: string) => void;
 }
 
 export const HookDetailDialog = ({
@@ -93,7 +95,7 @@ export const HookDetailDialog = ({
   onUpdateHook,
   stage = "generate",
   likedHookData,
-  onMarkAsFilmed,
+  onMarkAsPosted,
 }: HookDetailDialogProps) => {
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
@@ -308,11 +310,13 @@ export const HookDetailDialog = ({
     }
   }, [open, hook, creatorProfileId, stage]);
 
-  // Auto-open analytics for filmed hooks
+  // Auto-open analytics for posted hooks, script for liked hooks
   useEffect(() => {
-    if (open && stage === "filmed") {
+    if (open && stage === "posted") {
       setCurrentView("analytics");
-    } else if (open && stage !== "filmed") {
+    } else if (open && stage === "liked") {
+      setCurrentView("script");
+    } else if (open && stage !== "posted" && stage !== "liked") {
       setCurrentView("main");
     }
   }, [open, stage]);
@@ -342,7 +346,7 @@ export const HookDetailDialog = ({
     stage,
   ]);
 
-  // Handle adding video URL to filmed hook
+  // Handle adding video URL to posted hook
   const handleAddVideoUrl = async (videoUrl: string) => {
     if (!creatorProfileId || !likedHookData) return;
 
@@ -354,13 +358,15 @@ export const HookDetailDialog = ({
         videoUrl: videoUrl,
       });
 
-      if (onMarkAsFilmed) {
-        onMarkAsFilmed(likedHookData.hookText);
+      // Always call onMarkAsPosted to move the hook to posted column
+      if (onMarkAsPosted) {
+        onMarkAsPosted(likedHookData.hookText);
       }
 
       toast({
         title: "Video Added!",
-        description: "Hook has been marked as filmed with video URL.",
+        description:
+          "Hook has been marked as posted with video URL and moved to the Posted column.",
       });
 
       setIsVideoUrlDialogOpen(false);
@@ -395,7 +401,7 @@ export const HookDetailDialog = ({
     }
 
     if (
-      stage === "filmed" &&
+      stage === "posted" &&
       currentView === "analytics" &&
       likedHookData &&
       creatorProfileId
@@ -408,7 +414,7 @@ export const HookDetailDialog = ({
       );
     }
 
-    // Main dialog content (variations for generated hooks, or main view for liked/filmed)
+    // Main dialog content (variations for generated hooks, or main view for liked/filmed/posted)
     return renderMainContent();
   };
 
@@ -419,6 +425,10 @@ export const HookDetailDialog = ({
 
     if (stage === "filmed" && likedHookData) {
       return renderFilmedHookContent();
+    }
+
+    if (stage === "posted" && likedHookData) {
+      return renderPostedHookContent();
     }
 
     // Default: render generate stage content
@@ -477,20 +487,6 @@ export const HookDetailDialog = ({
                 </div>
               </div>
             </Button>
-
-            <Button
-              variant="outline"
-              onClick={() => setIsVideoUrlDialogOpen(true)}
-              className="w-full h-auto p-4 flex flex-col items-center gap-2"
-            >
-              <Film className="w-6 h-6" />
-              <div className="text-center">
-                <div className="font-medium">Mark as Filmed</div>
-                <div className="text-xs text-muted-foreground">
-                  Add video URL and track analytics
-                </div>
-              </div>
-            </Button>
           </div>
         </div>
       </div>
@@ -518,9 +514,61 @@ export const HookDetailDialog = ({
           <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
             {likedHookData?.hookReasoning}
           </p>
+        </div>
+
+        {/* Post Actions */}
+        <div className="space-y-3">
+          <div className="text-center">
+            <h3 className="text-lg font-semibold mb-2">Ready to Post?</h3>
+            <p className="text-muted-foreground mb-4">
+              Add your video URL to move this to the Posted column and track
+              analytics.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3">
+            <Button
+              onClick={() => setIsVideoUrlDialogOpen(true)}
+              className="w-full h-auto p-4 flex flex-col items-center gap-2"
+            >
+              <Link className="w-6 h-6" />
+              <div className="text-center">
+                <div className="font-medium">Add Video URL</div>
+                <div className="text-xs opacity-80">
+                  Mark as posted and enable analytics tracking
+                </div>
+              </div>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderPostedHookContent = () => (
+    <div className="overflow-y-auto max-h-[calc(90vh-10rem)] px-6 pb-6 scrollbar-hide">
+      <div className="space-y-4">
+        {/* Posted Hook Display */}
+        <div className="border rounded-lg p-4 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-green-600 dark:text-green-400">
+                Posted Hook
+              </span>
+              <Badge variant="secondary" className="text-xs">
+                {likedHookData?.hookCategory}
+              </Badge>
+            </div>
+          </div>
+          <p className="font-medium text-gray-900 dark:text-gray-100 mb-2">
+            {likedHookData?.hookText}
+          </p>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+            {likedHookData?.hookReasoning}
+          </p>
           {likedHookData?.videoUrl && (
             <div className="flex items-center gap-2 mt-2">
-              <span className="text-xs text-purple-600 dark:text-purple-400">
+              <span className="text-xs text-green-600 dark:text-green-400">
                 Video URL:
               </span>
               <a
@@ -941,7 +989,7 @@ export const HookDetailDialog = ({
       <DialogContent
         className={`max-w-4xl max-h-[90vh] p-0 ${
           (stage === "liked" && currentView === "script") ||
-          (stage === "filmed" && currentView === "analytics")
+          (stage === "posted" && currentView === "analytics")
             ? "overflow-auto"
             : "overflow-hidden"
         }`}
@@ -957,6 +1005,11 @@ export const HookDetailDialog = ({
                   </>
                 ) : stage === "filmed" ? (
                   <>
+                    <Film className="w-5 h-5" />
+                    Add Video URL
+                  </>
+                ) : stage === "posted" ? (
+                  <>
                     <BarChart3 className="w-5 h-5" />
                     Video Analytics
                   </>
@@ -971,8 +1024,10 @@ export const HookDetailDialog = ({
                 {stage === "liked"
                   ? "Generate a complete script based on this hook and prepare for filming."
                   : stage === "filmed"
-                    ? "View analytics and performance metrics for your filmed content."
-                    : "Generate different variations, explore the same topic with different structures, or apply the same pattern to other topics."}
+                    ? "Add your video URL to move this hook to the Posted column and enable analytics tracking."
+                    : stage === "posted"
+                      ? "View analytics and performance metrics for your posted content."
+                      : "Generate different variations, explore the same topic with different structures, or apply the same pattern to other topics."}
               </DialogDescription>
             </DialogHeader>
           </div>

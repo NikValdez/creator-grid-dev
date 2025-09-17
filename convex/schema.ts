@@ -688,12 +688,12 @@ const schema = defineSchema({
     likedAt: v.number(), // Timestamp when liked
     isFilmed: v.optional(v.boolean()), // Whether this hook has been filmed
     filmedAt: v.optional(v.number()), // Timestamp when marked as filmed
+    isPosted: v.optional(v.boolean()), // Whether this hook has been posted with video URL
+    postedAt: v.optional(v.number()), // Timestamp when marked as posted
     // Script content for liked hooks
     scriptContent: v.optional(v.string()), // Generated script for this hook
-    scriptGeneratedAt: v.optional(v.number()), // When script was generated
-    // Video URL and analytics when moved to filmed
+    // Video URL and analytics when moved to posted
     videoUrl: v.optional(v.string()), // URL of the posted video
-    videoAddedAt: v.optional(v.number()), // When video URL was added
   })
     .index("byCreatorId", ["creatorId"])
     .index("byCreatorAndLikedAt", ["creatorId", "likedAt"])

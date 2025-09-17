@@ -1394,54 +1394,6 @@ export const exp__isHookLiked = query({
   },
 });
 
-// Mutation to mark a hook as filmed
-export const exp__markHookAsFilmed = mutation({
-  args: {
-    creatorId: v.id("exp__creatorProfile"),
-    hookText: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const likedHook = await ctx.db
-      .query("exp__likedHooks")
-      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
-      .filter((q) => q.eq(q.field("hookText"), args.hookText))
-      .unique();
-
-    if (likedHook) {
-      await ctx.db.patch(likedHook._id, {
-        isFilmed: true,
-        filmedAt: Date.now(),
-      });
-      return true;
-    }
-    return false;
-  },
-});
-
-// Mutation to unmark a hook as filmed
-export const exp__unmarkHookAsFilmed = mutation({
-  args: {
-    creatorId: v.id("exp__creatorProfile"),
-    hookText: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const likedHook = await ctx.db
-      .query("exp__likedHooks")
-      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
-      .filter((q) => q.eq(q.field("hookText"), args.hookText))
-      .unique();
-
-    if (likedHook) {
-      await ctx.db.patch(likedHook._id, {
-        isFilmed: false,
-        filmedAt: undefined,
-      });
-      return true;
-    }
-    return false;
-  },
-});
-
 // Mutation to update the text of a liked hook
 export const exp__updateLikedHookText = mutation({
   args: {
@@ -2292,7 +2244,6 @@ export const exp__saveHookScript = mutation({
     if (likedHook) {
       await ctx.db.patch(likedHook._id, {
         scriptContent: args.scriptContent,
-        scriptGeneratedAt: Date.now(),
       });
       return true;
     }
@@ -2300,7 +2251,7 @@ export const exp__saveHookScript = mutation({
   },
 });
 
-// Mutation to add video URL to a filmed hook
+// Mutation to add video URL to a hook and mark as posted
 export const exp__addVideoUrlToHook = mutation({
   args: {
     creatorId: v.id("exp__creatorProfile"),
@@ -2317,10 +2268,134 @@ export const exp__addVideoUrlToHook = mutation({
     if (likedHook) {
       await ctx.db.patch(likedHook._id, {
         videoUrl: args.videoUrl,
-        videoAddedAt: Date.now(),
+        isPosted: true,
+        postedAt: Date.now(),
+        // Keep filmed status if it was already filmed
+        isFilmed: likedHook.isFilmed || true,
+        filmedAt: likedHook.filmedAt || Date.now(),
+      });
+      return likedHook._id;
+    }
+    return null;
+  },
+});
+
+// Mutation to mark a hook as filmed (without video URL)
+export const exp__markHookAsFilmed = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
         isFilmed: true,
         filmedAt: Date.now(),
       });
+      return likedHook._id;
+    }
+    return null;
+  },
+});
+
+// Mutation to unmark a hook as filmed
+export const exp__unmarkHookAsFilmed = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
+        isFilmed: false,
+        filmedAt: undefined,
+      });
+      return likedHook._id;
+    }
+    return null;
+  },
+});
+
+// Mutation to unmark a hook as posted (move back to filmed)
+export const exp__unmarkHookAsPosted = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      await ctx.db.patch(likedHook._id, {
+        isPosted: false,
+        postedAt: undefined,
+        videoUrl: undefined,
+      });
+
+      // Also delete the associated video analytics
+      await ctx.runMutation(
+        api.exp__creatorInsights.exp__deleteHookVideoAnalytics,
+        {
+          hookId: likedHook._id,
+        },
+      );
+
+      return likedHook._id;
+    }
+    return null;
+  },
+});
+
+// Mutation to mark a hook as posted (when video URL is added)
+export const exp__markHookAsPosted = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    hookText: v.string(),
+    videoUrl: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const likedHook = await ctx.db
+      .query("exp__likedHooks")
+      .withIndex("byCreatorId", (q) => q.eq("creatorId", args.creatorId))
+      .filter((q) => q.eq(q.field("hookText"), args.hookText))
+      .unique();
+
+    if (likedHook) {
+      const updateData: {
+        isPosted: boolean;
+        postedAt: number;
+        isFilmed: boolean;
+        filmedAt: number;
+        videoUrl?: string;
+      } = {
+        isPosted: true,
+        postedAt: Date.now(),
+        // Keep filmed status if it was already filmed
+        isFilmed: likedHook.isFilmed || true,
+        filmedAt: likedHook.filmedAt || Date.now(),
+      };
+
+      if (args.videoUrl) {
+        updateData.videoUrl = args.videoUrl;
+      }
+
+      await ctx.db.patch(likedHook._id, updateData);
       return likedHook._id;
     }
     return null;
@@ -2524,6 +2599,25 @@ export const exp__updateHookVideoAnalytics = mutation({
       lastUpdated: Date.now(),
       analyticsHistory: updatedHistory,
     });
+  },
+});
+
+// Mutation to delete hook video analytics
+export const exp__deleteHookVideoAnalytics = mutation({
+  args: {
+    hookId: v.id("exp__likedHooks"),
+  },
+  handler: async (ctx, args) => {
+    const analytics = await ctx.db
+      .query("exp__hookVideoAnalytics")
+      .withIndex("byHookId", (q) => q.eq("hookId", args.hookId))
+      .unique();
+
+    if (analytics) {
+      await ctx.db.delete(analytics._id);
+      return true;
+    }
+    return false;
   },
 });
 
