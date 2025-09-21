@@ -54,16 +54,12 @@ function AuthLayout() {
           console.log("auth setting creatorId", user.creator._id);
           setCreatorId(user.creator._id);
 
-          // Don't redirect if user is trying to access specific routes like /grow
-          const allowedRoutesWithoutPartnerships = ["/grow"];
-          const allowedRoutesPrefixes = ["/dashboard/settings"];
+          const allowedRoutesPrefixes = ["/dashboard/settings", "/grow"];
           const currentPath = location.pathname;
 
-          const isAllowedRoute =
-            allowedRoutesWithoutPartnerships.includes(currentPath) ||
-            allowedRoutesPrefixes.some((prefix) =>
-              currentPath.startsWith(prefix),
-            );
+          const isAllowedRoute = allowedRoutesPrefixes.some((prefix) =>
+            currentPath.startsWith(prefix),
+          );
 
           if (!isAllowedRoute) {
             if (pendingCampaignId) {

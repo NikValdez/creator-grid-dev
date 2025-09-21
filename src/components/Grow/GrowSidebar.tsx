@@ -46,7 +46,11 @@ export const GrowSidebar = ({
   console.log(isProfileActive, isContentProducerActive);
 
   return (
-    <Sidebar variant="sidebar" collapsible="none" className="h-[100dvh]">
+    <Sidebar
+      variant="sidebar"
+      collapsible="none"
+      className="h-[100dvh] max-w-sm border-r-2"
+    >
       <SidebarHeader className="p-4">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">
           Grow Studio

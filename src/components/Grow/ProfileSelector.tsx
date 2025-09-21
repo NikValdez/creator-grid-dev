@@ -1,4 +1,3 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Instagram, Youtube } from "lucide-react";
 import {
   Select,
@@ -53,38 +52,14 @@ export const ProfileSelector = ({
 }: ProfileSelectorProps) => {
   if (!hasConnectedAccounts) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Connect Social Media Account</CardTitle>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            Connect your social media accounts to get personalized AI insights
-            and content hooks
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-            <div className="flex items-start gap-3">
-              <Settings className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
-              <div className="flex-1">
-                <h3 className="font-medium text-blue-900 dark:text-blue-100 mb-1">
-                  Connect Your Social Accounts
-                </h3>
-                <p className="text-sm text-blue-700 dark:text-blue-300 mb-3">
-                  To get AI insights and hooks that match your unique style, you
-                  need to connect your Instagram, YouTube, or TikTok accounts
-                  first.
-                </p>
-                <Link to="/dashboard/settings">
-                  <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
-                    <Settings className="w-4 h-4 mr-2" />
-                    Connect Social Accounts
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-3 items-center">
+        <Link to="/dashboard/settings" className="w-full">
+          <Button className="w-full">
+            <Settings className="w-4 h-4 mr-2" />
+            Connect Social Accounts
+          </Button>
+        </Link>
+      </div>
     );
   }
 
