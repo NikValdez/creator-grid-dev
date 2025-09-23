@@ -12,12 +12,7 @@ function GrowIndexPage() {
   const { toast } = useToast();
 
   // Get state from Zustand store
-  const {
-    getSelectedAccountData,
-    hasConnectedAccounts,
-    getCachedProfile,
-    setCachedProfile,
-  } = useGrowStore();
+  const { getSelectedAccountData, hasConnectedAccounts } = useGrowStore();
 
   // Get selected account data
   const selectedAccountData = getSelectedAccountData();
@@ -71,45 +66,31 @@ function GrowIndexPage() {
       : "skip",
   );
 
-  // Update profile handle when account selection changes - THIS IS KEY FOR FIXING THE ISSUE
+  // Update profile handle when account selection changes
   useEffect(() => {
     if (selectedAccountData) {
       const handle = selectedAccountData.handle.replace("@", "");
       setProfileHandle(handle);
       setProfilePlatform(selectedAccountData.platform);
 
-      // Check for cached profile data first
-      const cachedProfile = getCachedProfile(selectedAccountData.id);
-      if (cachedProfile) {
-        setCreatorProfile(cachedProfile);
-      } else {
-        // Clear existing profile data when switching accounts and no cache exists
-        setCreatorProfile(null);
-      }
+      // Clear existing profile data when switching accounts
+      setCreatorProfile(null);
     } else {
       setProfileHandle("");
       setProfilePlatform("");
       setCreatorProfile(null);
     }
-  }, [selectedAccountData, getCachedProfile]);
+  }, [selectedAccountData]);
 
   // Update creator profile when existing profile data is loaded or reset when none found
   useEffect(() => {
-    if (existingProfile && selectedAccountData) {
+    if (existingProfile) {
       setCreatorProfile(existingProfile);
-      // Cache the profile data
-      setCachedProfile(selectedAccountData.id, existingProfile);
     } else if (profileHandle && profilePlatform) {
       // If we have handle and platform but no existing profile, reset the state
       setCreatorProfile(null);
     }
-  }, [
-    existingProfile,
-    profileHandle,
-    profilePlatform,
-    selectedAccountData,
-    setCachedProfile,
-  ]);
+  }, [existingProfile, profileHandle, profilePlatform]);
 
   const handleAnalyzeAccount = async () => {
     if (!selectedAccountData) return;

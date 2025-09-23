@@ -31,14 +31,7 @@ function ContentProducerPage() {
   const { toast } = useToast();
 
   // Get state from Zustand store
-  const {
-    getSelectedAccountData,
-    getCachedHooks,
-    setCachedHooks,
-    clearCachedHooks,
-    getCachedProfile,
-    setCachedProfile,
-  } = useGrowStore();
+  const { getSelectedAccountData } = useGrowStore();
 
   // Get selected account data
   const selectedAccountData = getSelectedAccountData();
@@ -128,14 +121,8 @@ function ContentProducerPage() {
       setProfileHandle(handle);
       setProfilePlatform(selectedAccountData.platform);
 
-      // Check for cached profile data first
-      const cachedProfile = getCachedProfile(selectedAccountData.id);
-      if (cachedProfile) {
-        setCreatorProfile(cachedProfile);
-      } else {
-        // Clear existing profile data when switching accounts and no cache exists
-        setCreatorProfile(null);
-      }
+      // Clear existing profile data when switching accounts
+      setCreatorProfile(null);
     } else {
       setProfileHandle("");
       setProfilePlatform("");
@@ -144,25 +131,17 @@ function ContentProducerPage() {
     // Always reset hooks when switching accounts
     setDisplayedHooks([]);
     setRemainingHooks([]);
-  }, [selectedAccountData, getCachedProfile]);
+  }, [selectedAccountData]);
 
   // Update creator profile when existing profile data is loaded or reset when none found
   useEffect(() => {
-    if (existingProfile && selectedAccountData) {
+    if (existingProfile) {
       setCreatorProfile(existingProfile);
-      // Cache the profile data
-      setCachedProfile(selectedAccountData.id, existingProfile);
     } else if (profileHandle && profilePlatform) {
       // If we have handle and platform but no existing profile, reset the state
       setCreatorProfile(null);
     }
-  }, [
-    existingProfile,
-    profileHandle,
-    profilePlatform,
-    selectedAccountData,
-    setCachedProfile,
-  ]);
+  }, [existingProfile, profileHandle, profilePlatform]);
 
   // Initialize liked hooks when previously liked hooks are loaded
   useEffect(() => {
@@ -200,37 +179,9 @@ function ContentProducerPage() {
       displayedHooks.length === 0 &&
       remainingHooks.length === 0 &&
       !isGeneratingHooks &&
-      !isGeneratingWithSearch &&
-      selectedAccountData
+      !isGeneratingWithSearch
     ) {
-      // Check for cached hooks first
-      const cached = getCachedHooks(selectedAccountData.id);
-      if (cached && cached.length > 0) {
-        // Use cached hooks
-        const hooksWithIds = cached.slice(0, 5); // Take first 5
-        setDisplayedHooks(hooksWithIds);
-        setRemainingHooks(cached.slice(5)); // Store rest for later
-
-        // Generate more aggressively to reach 20 total cached hooks
-        if (
-          cached.length < 20 &&
-          !isGeneratingHooks &&
-          !isGeneratingWithSearch
-        ) {
-          setTimeout(() => {
-            // Double-check we still need more hooks and aren't generating
-            if (!isGeneratingHooks && !isGeneratingWithSearch) {
-              const currentCached = getCachedHooks(selectedAccountData.id);
-              if (currentCached && currentCached.length < 20) {
-                generateMoreHooks();
-              }
-            }
-          }, 1000); // Reduced delay to 1 second for faster generation
-        }
-        return;
-      }
-
-      // Generate new hooks if no cache available
+      // Generate new hooks
       handleGenerateHooks();
     }
   }, [
@@ -239,28 +190,18 @@ function ContentProducerPage() {
     remainingHooks.length,
     isGeneratingHooks,
     isGeneratingWithSearch,
-    selectedAccountData,
-    getCachedHooks,
   ]);
 
   // Auto-generate more hooks when running low (infinite scroll behavior)
   useEffect(() => {
     if (
       creatorProfile &&
-      remainingHooks.length <= 10 && // Generate when we have 10 or fewer remaining (increased threshold)
+      remainingHooks.length <= 5 && // Generate when we have 5 or fewer remaining
       !isGeneratingHooks &&
       !isGeneratingWithSearch &&
-      displayedHooks.length > 0 && // Only generate if we already have displayed hooks (not on initial load)
-      selectedAccountData
+      displayedHooks.length > 0 // Only generate if we already have displayed hooks (not on initial load)
     ) {
-      // Check total cached hooks to avoid over-generation
-      const totalCached = getCachedHooks(selectedAccountData.id)?.length || 0;
-      const totalCurrentHooks = displayedHooks.length + remainingHooks.length;
-
-      // Only generate if we have fewer than 20 total hooks (cached + current)
-      if (totalCached + totalCurrentHooks < 20) {
-        generateMoreHooks();
-      }
+      generateMoreHooks();
     }
   }, [
     remainingHooks.length,
@@ -268,8 +209,6 @@ function ContentProducerPage() {
     isGeneratingWithSearch,
     creatorProfile,
     displayedHooks.length,
-    selectedAccountData,
-    getCachedHooks,
   ]);
 
   // Auto-refill displayed hooks from remaining hooks when displayedHooks has less than 5
@@ -365,25 +304,6 @@ function ContentProducerPage() {
       // Display first 5, keep remaining in reserve
       setDisplayedHooks(hooksWithIds.slice(0, 5));
       setRemainingHooks(hooksWithIds.slice(5));
-
-      // Continue generating until we reach 20 total hooks (not using search)
-      if (!isUsingSearch && selectedAccountData) {
-        const currentCached = getCachedHooks(selectedAccountData.id);
-        const totalHooks = (currentCached?.length || 0) + hooksWithIds.length;
-
-        // Keep generating until we have 20 total hooks
-        if (totalHooks < 20) {
-          setTimeout(() => {
-            generateMoreHooks();
-          }, 500); // Short delay to allow UI to update, then continue generating
-        }
-      }
-
-      // Cache hooks in localStorage if we have a selected account
-      if (selectedAccountData && !isUsingSearch) {
-        // For the first generation, cache all hooks
-        setCachedHooks(selectedAccountData.id, hooksWithIds);
-      }
 
       // Store search results if using search
       if (isUsingSearch && "searchQueries" in result) {
@@ -617,11 +537,6 @@ function ContentProducerPage() {
   const handleRemoveHook = async (hookId: string) => {
     // Remove the hook immediately without animation delays
     setDisplayedHooks((prev) => prev.filter((hook) => hook.id !== hookId));
-
-    // Clear the cache so deleted hooks don't reappear on refresh
-    if (selectedAccountData) {
-      clearCachedHooks(selectedAccountData.id);
-    }
 
     // Immediately add a new hook from the queue if available
     if (remainingHooks.length > 0) {
@@ -858,17 +773,6 @@ function ContentProducerPage() {
   const generateMoreHooks = async () => {
     if (!creatorProfile || isGeneratingHooks || isGeneratingWithSearch) return;
 
-    // Check if we already have enough cached hooks to avoid over-generation
-    if (selectedAccountData) {
-      const totalCached = getCachedHooks(selectedAccountData.id)?.length || 0;
-      const totalCurrentHooks = displayedHooks.length + remainingHooks.length;
-
-      // Don't generate if we already have 20+ total hooks
-      if (totalCached + totalCurrentHooks >= 20) {
-        return;
-      }
-    }
-
     const isUsingSearch = isSearchEnabled && customPrompt.trim();
 
     try {
@@ -917,7 +821,6 @@ function ContentProducerPage() {
       setRemainingHooks((prev) => [...prev, ...hooksWithIds]);
 
       // If displayedHooks is empty OR less than 5, populate it to reach 5 hooks
-      // This fixes the bug where UI stays at less than 5 after generation finishes
       if (displayedHooks.length < 5) {
         const neededHooks = 5 - displayedHooks.length;
         const hooksToAdd = hooksWithIds.slice(0, neededHooks);
@@ -975,42 +878,6 @@ function ContentProducerPage() {
       } else if (!isUsingSearch) {
         // Clear search results if not using search
         setSearchResults(null);
-
-        // Update cache with the new hooks appended to existing ones
-        if (selectedAccountData) {
-          const existingCache = getCachedHooks(selectedAccountData.id) || [];
-          // Only add hooks that aren't already in the cache (dedupe by text)
-          const existingTexts = new Set(existingCache.map((h) => h.text));
-          const newUniqueHooks = hooksWithIds.filter(
-            (h) => !existingTexts.has(h.text),
-          );
-          const allHooks = [...existingCache, ...newUniqueHooks];
-          // Keep only the most recent 50 hooks to prevent cache from growing too large
-          const trimmedHooks = allHooks.slice(-50);
-          setCachedHooks(selectedAccountData.id, trimmedHooks);
-
-          // Continue generating until we have 20 total hooks
-          const totalCurrentHooks =
-            displayedHooks.length + remainingHooks.length + hooksWithIds.length;
-          if (
-            trimmedHooks.length + totalCurrentHooks < 20 &&
-            !isGeneratingHooks &&
-            !isGeneratingWithSearch
-          ) {
-            setTimeout(() => {
-              // Double-check we're not generating and still need hooks
-              if (!isGeneratingHooks && !isGeneratingWithSearch) {
-                const currentCached =
-                  getCachedHooks(selectedAccountData.id)?.length || 0;
-                const currentTotal =
-                  displayedHooks.length + remainingHooks.length;
-                if (currentCached + currentTotal < 20) {
-                  generateMoreHooks();
-                }
-              }
-            }, 500); // Continue generating after a short delay
-          }
-        }
       }
     } catch (error) {
       console.error("Error generating more hooks:", error);
