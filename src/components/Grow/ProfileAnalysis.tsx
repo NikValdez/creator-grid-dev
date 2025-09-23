@@ -2,11 +2,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  Edit2,
   Expand,
   ExternalLink,
   Eye,
@@ -14,6 +17,8 @@ import {
   Info,
   Loader2,
   Play,
+  Plus,
+  X,
 } from "lucide-react";
 import {
   Tooltip,
@@ -26,9 +31,13 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Id } from "~/convex/_generated/dataModel";
+import { Input } from "@/components/ui/input";
 import { VideoEmbed } from "@/components/ui/video-embed";
 import { api } from "@cvx/_generated/api";
-import { useQuery } from "convex/react";
+import { convexQuery } from "@convex-dev/react-query";
+import { useMutation } from "convex/react";
+import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/components/ui/use-toast";
 
 interface CreatorProfile {
   _id: Id<"exp__creatorProfile">;
@@ -38,7 +47,7 @@ interface CreatorProfile {
   bio: string;
   followers: number;
   videos: number;
-  image?: string;
+  image?: string | Id<"_storage">;
   contentNiche?: string[];
   topContentTopics?: string[];
   contentStyle?: string;
@@ -163,6 +172,51 @@ const formatNumber = (num: number) => {
   return new Intl.NumberFormat("en-US", { notation: "compact" }).format(num);
 };
 
+// Helper component to handle creator profile images (both URLs and storage IDs)
+const CreatorProfileImage = ({
+  image,
+  name,
+  className,
+}: {
+  image?: string | Id<"_storage">;
+  name: string;
+  className: string;
+}) => {
+  // Check if image is a storage ID or URL
+  const isStorageId =
+    image &&
+    typeof image === "string" &&
+    !image.startsWith("http") &&
+    !image.startsWith("data:");
+
+  const { data: imageUrl } = useQuery({
+    ...convexQuery(api.exp__creatorInsights.exp__getCreatorProfileImageUrl, {
+      storageId: image as Id<"_storage">,
+    }),
+    enabled: !!isStorageId,
+  });
+
+  const displayUrl = isStorageId
+    ? imageUrl
+    : typeof image === "string"
+      ? image
+      : undefined;
+
+  if (!displayUrl) {
+    return (
+      <div className={className}>
+        <div className="w-full h-full bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-900/50 dark:to-purple-900/50 flex items-center justify-center">
+          <span className="text-blue-600 dark:text-blue-400 font-bold text-lg">
+            {name.charAt(0).toUpperCase()}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return <img src={displayUrl} alt={name} className={className} />;
+};
+
 export const ProfileAnalysis = ({
   creatorProfile,
   topVideos,
@@ -170,12 +224,27 @@ export const ProfileAnalysis = ({
   onAnalyzeProfile,
   selectedAccountHandle,
 }: ProfileAnalysisProps) => {
+  const { toast } = useToast();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
   const [hoveredSection, setHoveredSection] = useState<string | null>(null);
   const [openDialog, setOpenDialog] = useState<string | null>(null);
 
-  const currentUser = useQuery(api.app.getCurrentUser, {});
+  // Edit state
+  const [isEditingNiche, setIsEditingNiche] = useState(false);
+  const [isEditingTopics, setIsEditingTopics] = useState(false);
+  const [editedNiche, setEditedNiche] = useState<string[]>([]);
+  const [editedTopics, setEditedTopics] = useState<string[]>([]);
+  const [newNicheInput, setNewNicheInput] = useState("");
+  const [newTopicInput, setNewTopicInput] = useState("");
+
+  // Mutations for updating profile
+  const updateContentNiche = useMutation(
+    api.exp__creatorInsights.exp__updateCreatorContentNiche,
+  );
+  const updateTopTopics = useMutation(
+    api.exp__creatorInsights.exp__updateCreatorTopTopics,
+  );
 
   // Draw connections on canvas
   const drawConnections = () => {
@@ -328,6 +397,145 @@ export const ProfileAnalysis = ({
     drawConnections();
   }, [creatorProfile, hoveredSection, canvasSize]);
 
+  // Initialize edit states when profile changes
+  useEffect(() => {
+    if (creatorProfile) {
+      setEditedNiche(creatorProfile.contentNiche || []);
+      setEditedTopics(creatorProfile.topContentTopics || []);
+    }
+  }, [creatorProfile]);
+
+  // Helper functions for editing
+  const handleStartEditNiche = () => {
+    setIsEditingNiche(true);
+    setEditedNiche([...(creatorProfile?.contentNiche || [])]);
+    setNewNicheInput("");
+  };
+
+  const handleStartEditTopics = () => {
+    setIsEditingTopics(true);
+    setEditedTopics([...(creatorProfile?.topContentTopics || [])]);
+    setNewTopicInput("");
+  };
+
+  const handleAddNiche = async () => {
+    if (newNicheInput.trim() && !editedNiche.includes(newNicheInput.trim())) {
+      const newNiche = [...editedNiche, newNicheInput.trim()];
+      setEditedNiche(newNiche);
+      setNewNicheInput("");
+
+      // Auto-save
+      if (creatorProfile) {
+        try {
+          await updateContentNiche({
+            creatorId: creatorProfile._id,
+            contentNiche: newNiche,
+          });
+
+          toast({
+            title: "Content Niche Updated!",
+            description: `Added "${newNicheInput.trim()}" to your content niche.`,
+          });
+        } catch (error) {
+          // Revert on error
+          setEditedNiche(editedNiche);
+          toast({
+            title: "Update Failed",
+            description: "Failed to add niche. Please try again.",
+            variant: "destructive",
+          });
+        }
+      }
+    }
+  };
+
+  const handleAddTopic = async () => {
+    if (newTopicInput.trim() && !editedTopics.includes(newTopicInput.trim())) {
+      const newTopics = [...editedTopics, newTopicInput.trim()];
+      setEditedTopics(newTopics);
+      setNewTopicInput("");
+
+      // Auto-save
+      if (creatorProfile) {
+        try {
+          await updateTopTopics({
+            creatorId: creatorProfile._id,
+            topContentTopics: newTopics,
+          });
+
+          toast({
+            title: "Top Topics Updated!",
+            description: `Added "${newTopicInput.trim()}" to your top topics.`,
+          });
+        } catch (error) {
+          // Revert on error
+          setEditedTopics(editedTopics);
+          toast({
+            title: "Update Failed",
+            description: "Failed to add topic. Please try again.",
+            variant: "destructive",
+          });
+        }
+      }
+    }
+  };
+
+  const handleRemoveNiche = async (niche: string) => {
+    const newNiche = editedNiche.filter((n) => n !== niche);
+    setEditedNiche(newNiche);
+
+    // Auto-save
+    if (creatorProfile) {
+      try {
+        await updateContentNiche({
+          creatorId: creatorProfile._id,
+          contentNiche: newNiche,
+        });
+
+        toast({
+          title: "Content Niche Updated!",
+          description: `Removed "${niche}" from your content niche.`,
+        });
+      } catch (error) {
+        // Revert on error
+        setEditedNiche(editedNiche);
+        toast({
+          title: "Update Failed",
+          description: "Failed to remove niche. Please try again.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const handleRemoveTopic = async (topic: string) => {
+    const newTopics = editedTopics.filter((t) => t !== topic);
+    setEditedTopics(newTopics);
+
+    // Auto-save
+    if (creatorProfile) {
+      try {
+        await updateTopTopics({
+          creatorId: creatorProfile._id,
+          topContentTopics: newTopics,
+        });
+
+        toast({
+          title: "Top Topics Updated!",
+          description: `Removed "${topic}" from your top topics.`,
+        });
+      } catch (error) {
+        // Revert on error
+        setEditedTopics(editedTopics);
+        toast({
+          title: "Update Failed",
+          description: "Failed to remove topic. Please try again.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Profile Analysis */}
@@ -365,42 +573,52 @@ export const ProfileAnalysis = ({
             <>
               {/* Spider Chart Container */}
               <div className="relative min-h-[600px] bg-gradient-to-br from-blue-50/30 to-purple-50/30 dark:from-blue-950/30 dark:to-purple-950/30">
-                {/* Canvas for connections */}
-                <canvas
-                  ref={canvasRef}
-                  className="absolute inset-0 pointer-events-none w-full h-full"
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    display: "block",
-                  }}
-                />
+                {/* Only show canvas and center avatar when analysis is complete */}
+                {creatorProfile.contentNiche &&
+                  creatorProfile.topContentTopics &&
+                  creatorProfile.contentStyle &&
+                  creatorProfile.audienceAnalysis &&
+                  !isAnalyzing && (
+                    <>
+                      {/* Canvas for connections */}
+                      <canvas
+                        ref={canvasRef}
+                        className="absolute inset-0 pointer-events-none w-full h-full"
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          display: "block",
+                        }}
+                      />
 
-                {/* Center Avatar */}
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10">
-                  <div className="relative">
-                    <div className="w-24 h-24 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 p-1 shadow-lg">
-                      <div className="w-full h-full rounded-full bg-white dark:bg-gray-900 flex items-center justify-center overflow-hidden">
-                        <img
-                          src={currentUser?.avatarUrl ?? ""}
-                          alt={currentUser?.name}
-                          className="w-full h-full object-cover"
-                        />
+                      {/* Center Avatar */}
+                      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-10">
+                        <div className="relative">
+                          <div className="w-24 h-24 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 p-1 shadow-lg">
+                            <div className="w-full h-full rounded-full bg-white dark:bg-gray-900 flex items-center justify-center overflow-hidden">
+                              <CreatorProfileImage
+                                image={creatorProfile.image}
+                                name={creatorProfile.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          </div>
+                          <div className="absolute -bottom-4 left-1/2 transform -translate-x-1/2 text-center">
+                            <p className="text-xs text-gray-600 dark:text-gray-400">
+                              @{creatorProfile.handle}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <div className="absolute -bottom-4 left-1/2 transform -translate-x-1/2 text-center">
-                      <p className="text-xs text-gray-600 dark:text-gray-400">
-                        @{creatorProfile.handle}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                    </>
+                  )}
 
                 {/* AI Analysis - Only show when complete */}
                 {creatorProfile.contentNiche &&
                 creatorProfile.topContentTopics &&
                 creatorProfile.contentStyle &&
-                creatorProfile.audienceAnalysis ? (
+                creatorProfile.audienceAnalysis &&
+                !isAnalyzing ? (
                   <>
                     {/* Audience Analysis - Bottom Right */}
                     <Dialog
@@ -501,9 +719,12 @@ export const ProfileAnalysis = ({
                     {/* Top Content Topics - Top Left */}
                     <Dialog
                       open={openDialog === "topics"}
-                      onOpenChange={(open) =>
-                        setOpenDialog(open ? "topics" : null)
-                      }
+                      onOpenChange={(open) => {
+                        setOpenDialog(open ? "topics" : null);
+                        if (!open) {
+                          setIsEditingTopics(false);
+                        }
+                      }}
                     >
                       <DialogTrigger asChild>
                         <div
@@ -537,31 +758,107 @@ export const ProfileAnalysis = ({
                       </DialogTrigger>
                       <DialogContent className="max-w-2xl">
                         <DialogHeader>
-                          <DialogTitle className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full bg-purple-500"></div>
-                            Top Content Topics
-                          </DialogTitle>
-                        </DialogHeader>
-                        <div className="space-y-4">
-                          <div className="flex flex-wrap gap-2">
-                            {creatorProfile.topContentTopics?.map(
-                              (topic: string, index: number) => (
-                                <Badge
-                                  key={index}
-                                  variant="outline"
-                                  className="text-sm"
-                                >
-                                  {topic}
-                                </Badge>
-                              ),
+                          <DialogTitle className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="w-3 h-3 rounded-full bg-purple-500"></div>
+                              Top Content Topics
+                            </div>
+                            {!isEditingTopics && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleStartEditTopics}
+                                className="flex items-center gap-1 mr-4"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                                Edit
+                              </Button>
                             )}
-                          </div>
-                          <p className="text-sm text-gray-600 dark:text-gray-400">
+                          </DialogTitle>
+                          <DialogDescription>
                             These are the most frequently discussed subjects in
                             your content, helping to attract viewers interested
                             in these specific topics.
-                          </p>
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          {isEditingTopics ? (
+                            <>
+                              <div className="space-y-3">
+                                <div className="flex flex-wrap gap-2">
+                                  {editedTopics.map(
+                                    (topic: string, index: number) => (
+                                      <div
+                                        key={index}
+                                        className="flex items-center gap-1"
+                                      >
+                                        <Badge
+                                          variant="outline"
+                                          className="text-sm pr-1"
+                                        >
+                                          {topic}
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                              handleRemoveTopic(topic)
+                                            }
+                                            className="h-4 w-4 p-0 ml-1 hover:bg-destructive hover:text-destructive-foreground"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </Button>
+                                        </Badge>
+                                      </div>
+                                    ),
+                                  )}
+                                </div>
+                                <div className="flex gap-2">
+                                  <Input
+                                    placeholder="Add new topic..."
+                                    value={newTopicInput}
+                                    onChange={(e) =>
+                                      setNewTopicInput(e.target.value)
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        handleAddTopic();
+                                      }
+                                    }}
+                                    className="flex-1"
+                                  />
+                                  <Button
+                                    onClick={handleAddTopic}
+                                    disabled={!newTopicInput.trim()}
+                                    size="sm"
+                                  >
+                                    <Plus className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {creatorProfile.topContentTopics?.map(
+                                (topic: string, index: number) => (
+                                  <Badge
+                                    key={index}
+                                    variant="outline"
+                                    className="text-sm"
+                                  >
+                                    {topic}
+                                  </Badge>
+                                ),
+                              )}
+                            </div>
+                          )}
                         </div>
+                        {isEditingTopics && (
+                          <DialogFooter>
+                            <Button onClick={() => setIsEditingTopics(false)}>
+                              Done
+                            </Button>
+                          </DialogFooter>
+                        )}
                       </DialogContent>
                     </Dialog>
 
@@ -809,9 +1106,12 @@ export const ProfileAnalysis = ({
                     {/* Content Niche - Top Right */}
                     <Dialog
                       open={openDialog === "niche"}
-                      onOpenChange={(open) =>
-                        setOpenDialog(open ? "niche" : null)
-                      }
+                      onOpenChange={(open) => {
+                        setOpenDialog(open ? "niche" : null);
+                        if (!open) {
+                          setIsEditingNiche(false);
+                        }
+                      }}
                     >
                       <DialogTrigger asChild>
                         <div
@@ -845,36 +1145,115 @@ export const ProfileAnalysis = ({
                       </DialogTrigger>
                       <DialogContent className="max-w-2xl">
                         <DialogHeader>
-                          <DialogTitle className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                            Content Niche Analysis
-                          </DialogTitle>
-                        </DialogHeader>
-                        <div className="space-y-4">
-                          <div className="flex flex-wrap gap-2">
-                            {creatorProfile.contentNiche?.map(
-                              (niche: string, index: number) => (
-                                <Badge
-                                  key={index}
-                                  variant="secondary"
-                                  className="text-sm"
-                                >
-                                  {niche}
-                                </Badge>
-                              ),
+                          <DialogTitle className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                              Content Niche Analysis
+                            </div>
+                            {!isEditingNiche && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleStartEditNiche}
+                                className="flex items-center gap-1 mr-4"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                                Edit
+                              </Button>
                             )}
-                          </div>
-                          <p className="text-sm text-gray-600 dark:text-gray-400">
+                          </DialogTitle>
+                          <DialogDescription>
                             These are the primary content categories that define
                             your channel's focus and help audience discovery.
-                          </p>
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          {isEditingNiche ? (
+                            <>
+                              <div className="space-y-3">
+                                <div className="flex flex-wrap gap-2">
+                                  {editedNiche.map(
+                                    (niche: string, index: number) => (
+                                      <div
+                                        key={index}
+                                        className="flex items-center gap-1"
+                                      >
+                                        <Badge
+                                          variant="secondary"
+                                          className="text-sm pr-1"
+                                        >
+                                          {niche}
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                              handleRemoveNiche(niche)
+                                            }
+                                            className="h-4 w-4 p-0 ml-1 hover:bg-destructive hover:text-destructive-foreground"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </Button>
+                                        </Badge>
+                                      </div>
+                                    ),
+                                  )}
+                                </div>
+                                <div className="flex gap-2">
+                                  <Input
+                                    placeholder="Add new niche..."
+                                    value={newNicheInput}
+                                    onChange={(e) =>
+                                      setNewNicheInput(e.target.value)
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        handleAddNiche();
+                                      }
+                                    }}
+                                    className="flex-1"
+                                  />
+                                  <Button
+                                    onClick={handleAddNiche}
+                                    disabled={!newNicheInput.trim()}
+                                    size="sm"
+                                  >
+                                    <Plus className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {creatorProfile.contentNiche?.map(
+                                (niche: string, index: number) => (
+                                  <Badge
+                                    key={index}
+                                    variant="secondary"
+                                    className="text-sm"
+                                  >
+                                    {niche}
+                                  </Badge>
+                                ),
+                              )}
+                            </div>
+                          )}
                         </div>
+                        {isEditingNiche && (
+                          <DialogFooter>
+                            <Button onClick={() => setIsEditingNiche(false)}>
+                              Done
+                            </Button>
+                          </DialogFooter>
+                        )}
                       </DialogContent>
                     </Dialog>
                   </>
                 ) : (
                   <AnalysisLoadingScreen />
                 )}
+
+                {/* Show loading screen when analyzing */}
+                {isAnalyzing && <AnalysisLoadingScreen />}
               </div>
             </>
           ) : (

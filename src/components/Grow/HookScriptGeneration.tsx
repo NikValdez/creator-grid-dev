@@ -194,6 +194,10 @@ export const HookScriptGeneration = ({
       const generatedScript = await generateHookScript({
         creatorId: creatorProfileId,
         hookText: hook.hookText,
+        previousOutline:
+          scriptContent && scriptContent !== "Your outline will appear here..."
+            ? scriptContent
+            : undefined,
       });
 
       // Sanitize AI-generated content before setting it

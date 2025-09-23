@@ -14,6 +14,7 @@ interface Hook {
   category: string;
   reasoning: string;
   potentialPaths?: string[];
+  topic?: string;
   isLiked?: boolean;
   sources?: Array<{
     id: number;
@@ -39,7 +40,6 @@ function ContentProducerPage() {
   const [customPrompt, setCustomPrompt] = useState("");
   const [isGeneratingHooks, setIsGeneratingHooks] = useState(false);
   const [displayedHooks, setDisplayedHooks] = useState<Hook[]>([]);
-  const [remainingHooks, setRemainingHooks] = useState<Hook[]>([]);
   const [creatorProfile, setCreatorProfile] = useState<{
     _id: Id<"exp__creatorProfile">;
     handle: string;
@@ -130,7 +130,6 @@ function ContentProducerPage() {
     }
     // Always reset hooks when switching accounts
     setDisplayedHooks([]);
-    setRemainingHooks([]);
   }, [selectedAccountData]);
 
   // Update creator profile when existing profile data is loaded or reset when none found
@@ -177,59 +176,35 @@ function ContentProducerPage() {
       creatorProfile?.contentStyle &&
       creatorProfile?.audienceAnalysis &&
       displayedHooks.length === 0 &&
-      remainingHooks.length === 0 &&
       !isGeneratingHooks &&
       !isGeneratingWithSearch
     ) {
-      // Generate new hooks
+      // Generate initial 10 hooks
       handleGenerateHooks();
     }
   }, [
     creatorProfile,
     displayedHooks.length,
-    remainingHooks.length,
     isGeneratingHooks,
     isGeneratingWithSearch,
   ]);
 
-  // Auto-generate more hooks when running low (infinite scroll behavior)
+  // Auto-generate more hooks when running low
   useEffect(() => {
     if (
       creatorProfile &&
-      remainingHooks.length <= 5 && // Generate when we have 5 or fewer remaining
+      displayedHooks.length > 0 && // Only if we have some hooks already
+      displayedHooks.length < 5 && // Generate when under 5 hooks
       !isGeneratingHooks &&
-      !isGeneratingWithSearch &&
-      displayedHooks.length > 0 // Only generate if we already have displayed hooks (not on initial load)
+      !isGeneratingWithSearch
     ) {
       generateMoreHooks();
     }
   }, [
-    remainingHooks.length,
+    displayedHooks.length,
     isGeneratingHooks,
     isGeneratingWithSearch,
     creatorProfile,
-    displayedHooks.length,
-  ]);
-
-  // Auto-refill displayed hooks from remaining hooks when displayedHooks has less than 5
-  useEffect(() => {
-    if (
-      displayedHooks.length < 5 &&
-      remainingHooks.length > 0 &&
-      !isGeneratingHooks &&
-      !isGeneratingWithSearch
-    ) {
-      // Take enough hooks from remaining to reach 5 total
-      const neededHooks = 5 - displayedHooks.length;
-      const hooksToAdd = remainingHooks.slice(0, neededHooks);
-      setDisplayedHooks((prev) => [...prev, ...hooksToAdd]);
-      setRemainingHooks((prev) => prev.slice(neededHooks));
-    }
-  }, [
-    displayedHooks.length,
-    remainingHooks.length,
-    isGeneratingHooks,
-    isGeneratingWithSearch,
   ]);
 
   const handleGenerateHooks = async (direction?: string) => {
@@ -301,18 +276,18 @@ function ContentProducerPage() {
         }),
       );
 
-      // Display first 5, keep remaining in reserve
-      setDisplayedHooks(hooksWithIds.slice(0, 5));
-      setRemainingHooks(hooksWithIds.slice(5));
+      // Set the first 10 hooks as displayed
+      setDisplayedHooks(hooksWithIds.slice(0, 10));
 
       // Store search results if using search
       if (isUsingSearch && "searchQueries" in result) {
-        const searchResult = result as {
+        const searchResult = result as unknown as {
           hooks: Array<{
             text: string;
             category: string;
             reasoning: string;
             potentialPaths: string[];
+            topic: string;
             sources?: Array<{
               id: number;
               title: string;
@@ -424,22 +399,13 @@ function ContentProducerPage() {
           hookCategory: hook.category,
           hookReasoning: hook.reasoning,
           potentialPaths: hook.potentialPaths,
+          hookTopic: hook.topic,
           originalDirection: customPrompt || undefined,
         });
         setLikedHooks((prev) => new Set(prev).add(hook.text));
 
-        // Remove the hook from displayed hooks and add a new one from the queue
+        // Remove the hook from displayed hooks
         setDisplayedHooks((prev) => prev.filter((h) => h.id !== hook.id));
-
-        // Add a new hook from the queue with a slight delay for better visual flow
-        setTimeout(() => {
-          if (remainingHooks.length > 0) {
-            const nextHook = remainingHooks[0];
-            setRemainingHooks((prev) => prev.slice(1));
-            setDisplayedHooks((prev) => [...prev, nextHook]);
-          }
-          // Note: No need to manually check for generating more hooks - the useEffect will handle it automatically
-        }, 200); // Small delay for better visual timing
 
         toast({
           title: "Hook liked! 👍",
@@ -535,17 +501,8 @@ function ContentProducerPage() {
   };
 
   const handleRemoveHook = async (hookId: string) => {
-    // Remove the hook immediately without animation delays
+    // Remove the hook immediately
     setDisplayedHooks((prev) => prev.filter((hook) => hook.id !== hookId));
-
-    // Immediately add a new hook from the queue if available
-    if (remainingHooks.length > 0) {
-      const nextHook = remainingHooks[0];
-      setRemainingHooks((prev) => prev.slice(1));
-      setDisplayedHooks((prev) => [...prev, nextHook]);
-    }
-    // Note: The useEffect will handle auto-refilling if displayedHooks becomes empty
-    // and will also trigger more generation when remainingHooks gets low
   };
 
   // Drag and drop handlers
@@ -565,17 +522,8 @@ function ContentProducerPage() {
 
       setLikedHooks((prev) => new Set(prev).add(hook.text));
 
-      // Remove the hook from displayed hooks and add a new one from the queue
+      // Remove the hook from displayed hooks
       setDisplayedHooks((prev) => prev.filter((h) => h.id !== hook.id));
-
-      // Add a new hook from the queue
-      setTimeout(() => {
-        if (remainingHooks.length > 0) {
-          const nextHook = remainingHooks[0];
-          setRemainingHooks((prev) => prev.slice(1));
-          setDisplayedHooks((prev) => [...prev, nextHook]);
-        }
-      }, 200);
 
       toast({
         title: "Hook moved to liked! 👍",
@@ -817,27 +765,18 @@ function ContentProducerPage() {
         }),
       );
 
-      // Add all new hooks to remaining hooks
-      setRemainingHooks((prev) => [...prev, ...hooksWithIds]);
-
-      // If displayedHooks is empty OR less than 5, populate it to reach 5 hooks
-      if (displayedHooks.length < 5) {
-        const neededHooks = 5 - displayedHooks.length;
-        const hooksToAdd = hooksWithIds.slice(0, neededHooks);
-        const hooksToKeep = hooksWithIds.slice(neededHooks);
-
-        setDisplayedHooks((prev) => [...prev, ...hooksToAdd]);
-        setRemainingHooks((prev) => [...hooksToKeep, ...prev]);
-      }
+      // Append the first 10 new hooks to existing displayed hooks
+      setDisplayedHooks((prev) => [...prev, ...hooksWithIds.slice(0, 10)]);
 
       // Update search results if using search
       if (isUsingSearch && "searchQueries" in result) {
-        const searchResult = result as {
+        const searchResult = result as unknown as {
           hooks: Array<{
             text: string;
             category: string;
             reasoning: string;
             potentialPaths: string[];
+            topic: string;
             sources?: Array<{
               id: number;
               title: string;

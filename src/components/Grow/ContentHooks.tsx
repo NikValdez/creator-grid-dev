@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Copy,
+  Edit2,
   Film,
   GripVertical,
   Lightbulb,
@@ -22,6 +23,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HookDetailDialog } from "./HookDetailDialog";
 import { Id } from "~/convex/_generated/dataModel";
@@ -29,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { VideoUrlDialog } from "./VideoUrlDialog";
 import { api } from "~/convex/_generated/api";
 import { useMutation } from "convex/react";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -38,6 +41,7 @@ interface Hook {
   category: string;
   reasoning: string;
   potentialPaths?: string[];
+  topic?: string;
   isLiked?: boolean;
   sources?: Array<{
     id: number;
@@ -81,6 +85,8 @@ interface ContentHooksProps {
   searchResults: SearchResults | null;
   creatorProfile: {
     _id: Id<"exp__creatorProfile">;
+    topContentTopics?: string[];
+    contentNiche?: string[];
   } | null;
   onCustomPromptChange: (value: string) => void;
   onSearchEnabledChange: (enabled: boolean) => void;
@@ -133,6 +139,7 @@ export const ContentHooks = ({
   onMoveFilmedToLiked,
   onMovePostedToFilmed,
 }: ContentHooksProps) => {
+  const navigate = useNavigate();
   const [selectedHook, setSelectedHook] = useState<Hook | null>(null);
   const [isHookDialogOpen, setIsHookDialogOpen] = useState(false);
   const [isDirectionDialogOpen, setIsDirectionDialogOpen] = useState(false);
@@ -185,6 +192,7 @@ export const ContentHooks = ({
           isPosted?: boolean;
         };
   } | null>(null);
+  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
 
   // State for generated hook variations - persists across dialog sessions
   const [generatedHooksPerOriginal, setGeneratedHooksPerOriginal] = useState<
@@ -270,9 +278,18 @@ export const ContentHooks = ({
     e.dataTransfer.effectAllowed = "move";
   };
 
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleDragOver = (e: React.DragEvent, targetColumn: string) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
+    setDragOverColumn(targetColumn);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    // Only clear drag over if we're leaving the column entirely
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setDragOverColumn(null);
+    }
   };
 
   const handleDrop = (
@@ -280,6 +297,7 @@ export const ContentHooks = ({
     targetColumn: "generated" | "liked" | "filmed" | "posted",
   ) => {
     e.preventDefault();
+    setDragOverColumn(null);
     if (!draggedItem) return;
 
     const { type: sourceColumn, data } = draggedItem;
@@ -301,6 +319,12 @@ export const ContentHooks = ({
       if (onMoveHookToFilmed && "hookText" in data) {
         onMoveHookToFilmed(data.hookText);
       }
+    } else if (sourceColumn === "liked" && targetColumn === "posted") {
+      // Liked -> Posted - require video URL (same as filmed -> posted)
+      if ("hookText" in data) {
+        setHookToFilm(data);
+        setIsVideoUrlDialogOpen(true);
+      }
     } else if (sourceColumn === "filmed" && targetColumn === "posted") {
       // Filmed -> Posted - require video URL
       if ("hookText" in data) {
@@ -320,6 +344,50 @@ export const ContentHooks = ({
     }
 
     setDraggedItem(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedItem(null);
+    setDragOverColumn(null);
+  };
+
+  // Helper function to determine if a drop is valid
+  const isValidDrop = (sourceColumn: string, targetColumn: string) => {
+    if (sourceColumn === targetColumn) return false;
+
+    // Define valid transitions
+    const validTransitions: Record<string, string[]> = {
+      generated: ["liked"],
+      liked: ["filmed", "posted"], // Allow direct liked → posted
+      filmed: ["posted", "liked"],
+      posted: ["filmed"],
+    };
+
+    return validTransitions[sourceColumn]?.includes(targetColumn) || false;
+  };
+
+  // Helper function to get drop zone message
+  const getDropZoneMessage = (sourceColumn: string, targetColumn: string) => {
+    if (!isValidDrop(sourceColumn, targetColumn)) return null;
+
+    const messages: Record<string, Record<string, string>> = {
+      generated: {
+        liked: "Drop to like this hook",
+      },
+      liked: {
+        filmed: "Drop to mark as filmed",
+        posted: "Drop to mark as posted",
+      },
+      filmed: {
+        posted: "Drop to mark as posted",
+        liked: "Drop to move back to liked",
+      },
+      posted: {
+        filmed: "Drop to move back to filmed",
+      },
+    };
+
+    return messages[sourceColumn]?.[targetColumn] || null;
   };
 
   const handleOpenHookDialog = (
@@ -435,6 +503,7 @@ export const ContentHooks = ({
       onClick={() => handleOpenHookDialog(hook)}
       draggable
       onDragStart={(e) => handleDragStart(e, "generated", hook)}
+      onDragEnd={handleDragEnd}
     >
       {/* Drag handle */}
       <div
@@ -517,9 +586,14 @@ export const ContentHooks = ({
             </span>
           </div>
         )}
-        <p className="font-medium text-gray-900 dark:text-gray-100 text-base leading-relaxed">
+        <p className="font-medium text-gray-900 dark:text-gray-100 text-base leading-relaxed mb-2">
           {hook.text}
         </p>
+        {hook.topic && (
+          <Badge variant="secondary" className="text-xs">
+            {hook.topic}
+          </Badge>
+        )}
       </div>
     </div>
   );
@@ -530,6 +604,7 @@ export const ContentHooks = ({
       hookText: string;
       hookCategory: string;
       hookReasoning: string;
+      hookTopic?: string;
       originalDirection?: string;
       likedAt: number;
       isFilmed?: boolean;
@@ -542,6 +617,7 @@ export const ContentHooks = ({
       onClick={() => handleOpenHookDialog(likedHook)}
       draggable
       onDragStart={(e) => handleDragStart(e, "liked", likedHook)}
+      onDragEnd={handleDragEnd}
     >
       {/* Drag handle */}
       <div
@@ -595,6 +671,11 @@ export const ContentHooks = ({
         <p className="font-medium text-gray-900 dark:text-gray-100 text-base leading-relaxed mb-2">
           {likedHook.hookText}
         </p>
+        {likedHook.hookTopic && (
+          <Badge variant="secondary" className="text-xs mb-2">
+            {likedHook.hookTopic}
+          </Badge>
+        )}
         <p className="text-xs text-gray-500 dark:text-gray-500">
           Liked on {new Date(likedHook.likedAt).toLocaleDateString()}
         </p>
@@ -621,6 +702,7 @@ export const ContentHooks = ({
       onClick={() => handleOpenHookDialog(filmedHook)}
       draggable
       onDragStart={(e) => handleDragStart(e, "filmed", filmedHook)}
+      onDragEnd={handleDragEnd}
     >
       {/* Drag handle */}
       <div
@@ -701,6 +783,7 @@ export const ContentHooks = ({
       onClick={() => handleOpenHookDialog(postedHook)}
       draggable
       onDragStart={(e) => handleDragStart(e, "posted", postedHook)}
+      onDragEnd={handleDragEnd}
     >
       {/* Drag handle */}
       <div
@@ -817,10 +900,28 @@ export const ContentHooks = ({
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
             {/* Column 1: Generate */}
             <div
-              className="space-y-4"
-              onDragOver={handleDragOver}
+              className={`space-y-4 border-2 rounded-lg p-4 transition-all duration-200 ${
+                dragOverColumn === "generated" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "generated")
+                  ? "border-amber-400 bg-amber-50 dark:bg-amber-900/20"
+                  : "border-gray-200 dark:border-gray-700"
+              }`}
+              onDragOver={(e) => handleDragOver(e, "generated")}
+              onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, "generated")}
             >
+              {/* Drop zone indicator */}
+              {dragOverColumn === "generated" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "generated") && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-amber-100 dark:bg-amber-900/30 border-2 border-dashed border-amber-400 rounded-lg z-10 pointer-events-none">
+                    <div className="text-amber-700 dark:text-amber-300 font-medium text-center">
+                      <Sparkles className="w-8 h-8 mx-auto mb-2" />
+                      {getDropZoneMessage(draggedItem.type, "generated")}
+                    </div>
+                  </div>
+                )}
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-amber-600" />
@@ -950,25 +1051,100 @@ export const ContentHooks = ({
                   </Dialog>
                 </div>
               </div>
+
+              {/* Topic/Niche Quick Filters */}
+              {creatorProfile &&
+                (creatorProfile.topContentTopics ||
+                  creatorProfile.contentNiche) && (
+                  <div className="space-y-2 relative bottom-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Generate for specific topics:
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          // Navigate to profile analysis page
+                          navigate({ to: "/grow" });
+                        }}
+                        className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                      >
+                        <Edit2 className="w-3 h-3 mr-1" />
+                        Edit Topics
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        creatorProfile.topContentTopics ||
+                        creatorProfile.contentNiche ||
+                        []
+                      ).map((topic, index) => (
+                        <Badge
+                          key={index}
+                          variant="outline"
+                          className="cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors text-xs"
+                          onClick={() => {
+                            const direction = `Create hooks focused on ${topic}`;
+                            onCustomPromptChange(direction);
+                            onGenerateHooks(direction);
+                          }}
+                        >
+                          {topic}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
               <div className="space-y-3 min-h-[400px] max-h-[600px] overflow-y-auto scrollbar-hide">
                 {displayedHooks.map((hook, index) =>
                   renderHookCard(hook, index),
                 )}
-                {displayedHooks.length === 0 && !isGeneratingHooks && (
-                  <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                    <Sparkles className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                    <p className="text-sm">Generate hooks to get started</p>
-                  </div>
-                )}
+                {displayedHooks.length === 0 &&
+                  !isGeneratingHooks &&
+                  !isGeneratingWithSearch && (
+                    <div className="text-center py-12 text-gray-500 dark:text-gray-400">
+                      <Sparkles className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                      <p className="text-sm">Generate hooks to get started</p>
+                    </div>
+                  )}
+                {displayedHooks.length < 5 &&
+                  displayedHooks.length > 0 &&
+                  (isGeneratingHooks || isGeneratingWithSearch) && (
+                    <div className="text-center py-4 text-gray-500 dark:text-gray-400">
+                      <div className="flex items-center justify-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span className="text-sm">Loading more hooks...</span>
+                      </div>
+                    </div>
+                  )}
               </div>
             </div>
 
             {/* Column 2: Liked */}
             <div
-              className="space-y-4"
-              onDragOver={handleDragOver}
+              className={`space-y-4 border-2 rounded-lg p-4 transition-all duration-200 relative ${
+                dragOverColumn === "liked" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "liked")
+                  ? "border-blue-400 bg-blue-50 dark:bg-blue-900/20"
+                  : "border-gray-200 dark:border-gray-700"
+              }`}
+              onDragOver={(e) => handleDragOver(e, "liked")}
+              onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, "liked")}
             >
+              {/* Drop zone indicator */}
+              {dragOverColumn === "liked" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "liked") && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-blue-100 dark:bg-blue-900/30 border-2 border-dashed border-blue-400 rounded-lg z-10 pointer-events-none">
+                    <div className="text-blue-700 dark:text-blue-300 font-medium text-center">
+                      <ThumbsUp className="w-8 h-8 mx-auto mb-2" />
+                      {getDropZoneMessage(draggedItem.type, "liked")}
+                    </div>
+                  </div>
+                )}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
@@ -996,10 +1172,28 @@ export const ContentHooks = ({
 
             {/* Column 3: Filmed */}
             <div
-              className="space-y-4"
-              onDragOver={handleDragOver}
+              className={`space-y-4 border-2 rounded-lg p-4 transition-all duration-200 relative ${
+                dragOverColumn === "filmed" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "filmed")
+                  ? "border-purple-400 bg-purple-50 dark:bg-purple-900/20"
+                  : "border-gray-200 dark:border-gray-700"
+              }`}
+              onDragOver={(e) => handleDragOver(e, "filmed")}
+              onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, "filmed")}
             >
+              {/* Drop zone indicator */}
+              {dragOverColumn === "filmed" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "filmed") && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-purple-100 dark:bg-purple-900/30 border-2 border-dashed border-purple-400 rounded-lg z-10 pointer-events-none">
+                    <div className="text-purple-700 dark:text-purple-300 font-medium text-center">
+                      <Film className="w-8 h-8 mx-auto mb-2" />
+                      {getDropZoneMessage(draggedItem.type, "filmed")}
+                    </div>
+                  </div>
+                )}
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
                   <Film className="w-5 h-5 text-purple-600" />
@@ -1021,10 +1215,28 @@ export const ContentHooks = ({
 
             {/* Column 4: Posted */}
             <div
-              className="space-y-4"
-              onDragOver={handleDragOver}
+              className={`space-y-4 border-2 rounded-lg p-4 transition-all duration-200 relative ${
+                dragOverColumn === "posted" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "posted")
+                  ? "border-green-400 bg-green-50 dark:bg-green-900/20"
+                  : "border-gray-200 dark:border-gray-700"
+              }`}
+              onDragOver={(e) => handleDragOver(e, "posted")}
+              onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, "posted")}
             >
+              {/* Drop zone indicator */}
+              {dragOverColumn === "posted" &&
+                draggedItem &&
+                isValidDrop(draggedItem.type, "posted") && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-green-100 dark:bg-green-900/30 border-2 border-dashed border-green-400 rounded-lg z-10 pointer-events-none">
+                    <div className="text-green-700 dark:text-green-300 font-medium text-center">
+                      <Link className="w-8 h-8 mx-auto mb-2" />
+                      {getDropZoneMessage(draggedItem.type, "posted")}
+                    </div>
+                  </div>
+                )}
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
                   <Link className="w-5 h-5 text-green-600 " />

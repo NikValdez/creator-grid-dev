@@ -663,7 +663,7 @@ const schema = defineSchema({
     handle: v.string(),
     platform: v.string(), // "youtube", "instagram", "tiktok"
     name: v.string(),
-    image: v.optional(v.string()),
+    image: v.optional(v.union(v.string(), v.id("_storage"))), // Support both URL strings and storage IDs
     bio: v.string(),
     followers: v.number(),
     videos: v.number(),
@@ -683,6 +683,8 @@ const schema = defineSchema({
     hookCategory: v.string(),
     hookReasoning: v.string(),
     potentialPaths: v.optional(v.array(v.string())),
+    // Topic/niche labeling
+    hookTopic: v.optional(v.string()), // The content topic/niche this hook belongs to
     // Store the original generation context for better AI learning
     originalDirection: v.optional(v.string()), // The custom direction used when generating this hook
     likedAt: v.number(), // Timestamp when liked

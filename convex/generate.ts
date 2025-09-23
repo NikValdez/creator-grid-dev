@@ -233,6 +233,67 @@ const generateWithSearchAI = async (
   };
 };
 
+// Helper function to format rewritten text as rich text (minimal processing to preserve structure)
+const formatRewrittenTextAsRichText = (content: string): string => {
+  let formatted = content.trim();
+
+  // Handle basic markdown formatting
+  formatted = formatted.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  formatted = formatted.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+  // Very simple approach: just handle the most common patterns
+  const lines = formatted.split("\n");
+  const processedLines: string[] = [];
+  let currentList: string[] = [];
+  let inList = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+
+    if (!line) {
+      // Empty line - close any open list and add line break
+      if (inList && currentList.length > 0) {
+        processedLines.push(`<ul>${currentList.join("")}</ul>`);
+        currentList = [];
+        inList = false;
+      }
+      processedLines.push(""); // Keep empty lines for spacing
+      continue;
+    }
+
+    if (line.startsWith("• ") || line.startsWith("- ")) {
+      // Bullet point
+      if (!inList) {
+        inList = true;
+      }
+      currentList.push(`<li>${line.substring(2)}</li>`);
+    } else {
+      // Regular text line
+      if (inList && currentList.length > 0) {
+        // Close the current list first
+        processedLines.push(`<ul>${currentList.join("")}</ul>`);
+        currentList = [];
+        inList = false;
+      }
+      processedLines.push(`<p>${line}</p>`);
+    }
+  }
+
+  // Close any remaining list
+  if (inList && currentList.length > 0) {
+    processedLines.push(`<ul>${currentList.join("")}</ul>`);
+  }
+
+  // Join and clean up
+  formatted = processedLines.join("");
+
+  // Remove empty paragraphs and fix spacing
+  formatted = formatted.replace(/<p><\/p>/g, "");
+  formatted = formatted.replace(/<\/ul><ul>/g, ""); // Merge adjacent lists
+
+  return formatted;
+};
+
 // Helper function to format script content as rich text
 const formatScriptAsRichText = (content: string): string => {
   // Convert plain text to rich text format with proper HTML tags
@@ -323,6 +384,7 @@ export const exp__autoGenerateHookScript = internalAction({
         {
           creatorId: args.creatorId,
           hookText: args.hookText,
+          // No previousOutline for auto-generation since it's the first generation
         },
       );
 
@@ -347,6 +409,7 @@ export const exp__generateHookScript = action({
     creatorId: v.id("exp__creatorProfile"),
     hookText: v.string(),
     guidance: v.optional(v.string()),
+    previousOutline: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<string> => {
     const userId = await getAuthUserId(ctx);
@@ -403,6 +466,10 @@ export const exp__generateHookScript = action({
       ? `\n\nSpecific guidance: "${args.guidance}"`
       : "";
 
+    const previousOutlineContext = args.previousOutline
+      ? `\n\nPREVIOUS OUTLINE TO AVOID REPEATING:\n${args.previousOutline}\n\nIMPORTANT: Generate completely different angles, examples, and approaches. Do NOT repeat the same main points or structure from the previous outline above.`
+      : "";
+
     const transcriptContext =
       transcripts.length > 0
         ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t: VideoTranscript) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
@@ -413,7 +480,7 @@ export const exp__generateHookScript = action({
   Creator: ${creatorProfile.name}
   Hook: "${args.hookText}"
 
-  ${transcriptContext}
+  ${transcriptContext}${previousOutlineContext}
 
   Create a scannable content outline that helps ${creatorProfile.name} quickly reference what to say next while filming. Focus on brevity, clarity, and flow.
 
@@ -458,6 +525,9 @@ export const exp__generateHookScript = action({
   - Include 2-3 main points maximum
   - Make transitions smooth and natural
   - Match ${creatorProfile.name}'s typical voice and topics
+  ${args.previousOutline ? "- CRITICAL: Generate completely different angles, examples, and talking points than the previous outline" : ""}
+  ${args.previousOutline ? "- Explore alternative perspectives, different benefits, or contrasting approaches to the same hook" : ""}
+  ${args.previousOutline ? "- Use fresh examples, different emotional angles, or new supporting evidence" : ""}
 
   FORMATTING RULES:
   - Use <h3> for section headers with emojis
@@ -679,6 +749,7 @@ export const exp__generateHooks = action({
       category: string;
       reasoning: string;
       potentialPaths: string[];
+      topic: string;
     }>;
   }> => {
     const userId = await getAuthUserId(ctx);
@@ -723,7 +794,7 @@ export const exp__generateHooks = action({
       throw new ConvexError("Creator videos not found");
     }
 
-    // Get transcripts for style analysis
+    // Get transcripts for style analysis - focus on most successful videos
     const transcripts = creatorVideos
       .filter(
         (video: VideoTranscript) =>
@@ -737,7 +808,8 @@ export const exp__generateHooks = action({
       .sort(
         (a: VideoTranscript, b: VideoTranscript) =>
           (b.views || 0) - (a.views || 0),
-      ); // Sort by views, highest first
+      ) // Sort by views, highest first
+      .slice(0, 5); // Take top 5 most successful videos for better pattern analysis
 
     // Get previously liked hooks for AI learning
     const likedHooks = await ctx.runQuery(
@@ -748,73 +820,82 @@ export const exp__generateHooks = action({
       },
     );
 
-    const prompt = `You are an expert copywriter creating viral opening lines for ${creatorProfile.name}.
+    const prompt = `You are creating viral opening hooks for ${creatorProfile.name}.
 
-  Generate 10 hooks that are the EXACT FIRST SENTENCE this creator says when they hit record.
+Generate 10 hooks that are the EXACT FIRST SENTENCE this creator says when they hit record.
 
-  CREATOR PROFILE:
-  - Name: ${creatorProfile.name}
-  - Niche: ${creatorProfile.contentNiche?.join(", ")}
-  - Style: ${creatorProfile.contentStyle}
-  - Audience: ${creatorProfile.audienceAnalysis}
+CREATOR PROFILE:
+- Name: ${creatorProfile.name}
+- Niche: ${creatorProfile.contentNiche?.join(", ")}
+- Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
+- Style: ${creatorProfile.contentStyle}
+- Audience: ${creatorProfile.audienceAnalysis}
 
-  ${
-    transcripts.length > 0
-      ? `THEIR ACTUAL SPEAKING STYLE:
-  ${transcripts
-    .map(
-      (t: VideoTranscript, index: number) => `
-  Video ${index + 1}: "${t.title}"
-  Opening: ${t.transcript?.slice(0, 200)}...
-  `,
-    )
-    .join("")}
+${
+  transcripts.length > 0
+    ? `STUDY THEIR ACTUAL VIDEOS:
+${transcripts
+  .map(
+    (t: VideoTranscript, index: number) => `
+Video ${index + 1}: "${t.title}"
+Opening: ${t.transcript?.slice(0, 200)}...
+`,
+  )
+  .join("")}
 
-  Match their exact vocabulary, tone, and opening patterns from above.`
-      : ""
-  }
+CRITICAL: Analyze how they actually speak and what content formats they use (lists, tutorials, reviews, storytellings, etc.).`
+    : ""
+}
 
-  ${
-    likedHooks.length > 0
-      ? `HOOKS THEY'VE LIKED:
-  ${likedHooks
-    .map((hook: LikedHook, index: number) => `${index + 1}. "${hook.hookText}"`)
-    .join("\n")}
+${
+  likedHooks.length > 0
+    ? `🎯 HOOKS THEY'VE LIKED (LEARN FROM PATTERNS - DO NOT COPY):
 
-  Create similar vibes but completely new content.`
-      : ""
-  }
+${likedHooks
+  .map((hook: LikedHook, index: number) => `${index + 1}. "${hook.hookText}"`)
+  .join("\n")}
 
-  ${args.direction ? `TOPIC FOCUS: "${args.direction}"` : ""}
+CRITICAL PATTERN ANALYSIS (DO NOT GENERATE EXACT COPIES):
+- Study the STYLE and STRUCTURE patterns in these liked hooks
+- Identify the TONE, ENERGY LEVEL, and FORMAT preferences
+- Notice if they prefer questions, statements, numbers, controversy, etc.
+- Understand what makes these hooks appealing (curiosity gaps, emotional triggers, etc.)
+- Generate COMPLETELY NEW hooks that use similar patterns but with different topics/content
+- NEVER repeat the exact same hook text or just change 1-2 words
+- Create original hooks that FEEL similar but are entirely different content
 
-  HOOK REQUIREMENTS:
-  • ONE sentence only (10-15 words max)
-  • Create MYSTERY - hint but never reveal
-  • Sound like natural speech
-  • Make viewers desperate to keep watching
-  • Focus on their specific niche
+FORBIDDEN: Do not copy, paraphrase, or slightly modify any of the liked hooks above. Use them only to understand preferred patterns and styles.`
+    : ""
+}
 
-  🔥 MYSTERY & INTRIGUE REQUIREMENTS (MOST IMPORTANT):
-  - NEVER give away the answer or solution in the hook
-  - Create maximum curiosity gap - hint at something without revealing what it is
-  - Use vague but compelling language: "this thing", "something", "the reason", "what I discovered"
-  - Build tension and mystery around the topic without explaining it
-  - Make viewers feel they MUST watch to find out what you're talking about
-  - Prioritize intrigue over clarity - being mysterious is more important than being informative
+${args.direction ? `FOCUS ON: "${args.direction}"` : ""}
 
-  PERFECT HOOK EXAMPLES (these are the EXACT FIRST WORDS creators say on camera):
-  ✅ "This ONE thing is destroying your potential and nobody's talking about it"
-  ✅ "I discovered something that will change how you think about money forever"
-  ✅ "Your morning routine is sabotaging you - here's the hidden reason why"
-  ✅ "I tried this for 30 days and the results shocked everyone around me"
-  ✅ "There's a dangerous side effect of working from home that nobody warns you about"
-  ✅ "This simple trick saved me hundreds - but most people ignore it completely"
-  ✅ "Your therapist is hiding something crucial about anxiety from you"
+REQUIREMENTS (IN ORDER OF PRIORITY):
+${
+  likedHooks.length > 0
+    ? `1. ORIGINALITY (HIGHEST PRIORITY) - Create completely new hooks that are NOT copies of liked hooks
+2. PATTERN MATCHING - Use similar style/structure patterns from liked hooks but with fresh content
+3. CREATOR AUTHENTICITY - Sound exactly like ${creatorProfile.name} would say it
+4. FORMAT REQUIREMENTS - One sentence, 10-15 words max, create mystery
+5. CONTENT VARIETY - Ensure each hook covers different topics/angles`
+    : `1. Sound EXACTLY like ${creatorProfile.name} would say it
+2. Follow their content format patterns (if they make lists, hint at lists, etc.)
+3. One sentence, 10-15 words max
+4. Create mystery - never reveal the answer
+5. Use their vocabulary and speaking style from the transcripts`
+}
 
-  ❌ Don't reveal answers: "Meditation reduces anxiety by 40% according to studies"
-  ❌ Don't be too long: "What if I told you there's something really important..."
+Generate hooks that ${
+      likedHooks.length > 0
+        ? "are inspired by the patterns of liked hooks but are completely original and sound like"
+        : "are indistinguishable from"
+    } ${creatorProfile.name}'s actual video openings.
 
-  Generate hooks that sound EXACTLY like ${creatorProfile.name} would naturally say them on camera.`;
+${
+  likedHooks.length > 0
+    ? `FINAL ORIGINALITY CHECK: Before finalizing each hook, verify it is NOT a copy or close variation of any liked hook listed above. Each hook must be genuinely new content.`
+    : ""
+}`;
 
     const schema = {
       type: "object",
@@ -828,7 +909,7 @@ export const exp__generateHooks = action({
               text: {
                 type: "string",
                 description:
-                  "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging. This should be the LITERAL FIRST SENTENCE the creator says when they start recording their video, not an abstract concept.",
+                  "The actual hook text - must be exactly ONE sentence, maximum 15-20 words, complete and engaging. This should be the LITERAL FIRST SENTENCE the creator says when they start recording their video, not an abstract concept. MUST be completely original and not a copy of any previously liked hooks.",
               },
               category: {
                 type: "string",
@@ -849,8 +930,19 @@ export const exp__generateHooks = action({
                 minItems: 3,
                 maxItems: 5,
               },
+              topic: {
+                type: "string",
+                description:
+                  "The content topic/niche this hook belongs to, selected from the creator's topContentTopics or contentNiche. Must be one of the existing topics from the creator's profile.",
+              },
             },
-            required: ["text", "category", "reasoning", "potentialPaths"],
+            required: [
+              "text",
+              "category",
+              "reasoning",
+              "potentialPaths",
+              "topic",
+            ],
           },
           minItems: 10,
           maxItems: 10,
@@ -879,6 +971,7 @@ export const exp__generateHooks = action({
           category: string;
           reasoning: string;
           potentialPaths: string[];
+          topic: string;
         }>;
       };
     } catch (error) {
@@ -903,6 +996,7 @@ export const exp__generateHooksWithSearch = action({
       category: string;
       reasoning: string;
       potentialPaths: string[];
+      topic: string;
       sources?: Array<{
         id: number;
         title: string;
@@ -976,7 +1070,7 @@ export const exp__generateHooksWithSearch = action({
         (a: VideoTranscript, b: VideoTranscript) =>
           (b.views || 0) - (a.views || 0),
       ) // Sort by views, highest first
-      .slice(0, 3); // Use top 3 most viewed videos with transcripts
+      .slice(0, 5); // Use top 5 most viewed videos with transcripts for better pattern analysis
 
     // Get previously liked hooks for AI learning
     const likedHooks = await ctx.runQuery(
@@ -989,52 +1083,74 @@ export const exp__generateHooksWithSearch = action({
 
     const prompt = `You are an expert copywriter creating viral opening lines for ${creatorProfile.name}. Use Google Search to find current facts about "${args.direction}".
 
-  Generate 20 hooks that are the EXACT FIRST SENTENCE this creator says when they hit record.
+  Generate 10 hooks that are the EXACT FIRST SENTENCE this creator says when they hit record.
 
   CREATOR PROFILE:
   - Name: ${creatorProfile.name}
   - Niche: ${creatorProfile.contentNiche?.join(", ")}
+  - Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
   - Style: ${creatorProfile.contentStyle}
   - Audience: ${creatorProfile.audienceAnalysis}
 
   ${
     transcripts.length > 0
-      ? `THEIR ACTUAL SPEAKING STYLE:
+      ? `🎯 CRITICAL: ANALYZE THEIR ACTUAL VIDEO PATTERNS (Most Important Section):
+
+  Study these ${transcripts.length} most successful videos and identify their EXACT patterns:
   ${transcripts
     .map(
       (t: VideoTranscript, index: number) => `
-  Video ${index + 1}: "${t.title}"
-  Opening: ${t.transcript?.slice(0, 200)}...
+
+  📹 Video ${index + 1} (${t.views?.toLocaleString() || "Unknown"} views): "${t.title}"
+  Full Opening: ${t.transcript?.slice(0, 400)}...
+
   `,
     )
     .join("")}
 
-  Match their exact vocabulary, tone, and opening patterns from above.`
+  🔍 PATTERN ANALYSIS REQUIREMENTS:
+  1. What specific words/phrases does ${creatorProfile.name} ALWAYS use to start videos?
+  2. Do they follow a consistent structure? (question → statement, story → lesson, etc.)
+  3. What's their signature speaking rhythm and tone?
+  4. How do they create curiosity? (specific patterns, not generic advice)
+  5. What topics do their HIGHEST-PERFORMING videos focus on?
+  6. Do they use specific formatting? (lists, numbers, comparisons, etc.)
+
+  ⚠️ CRITICAL RULE: The hooks you generate MUST sound like ${creatorProfile.name} actually recorded them. Use their exact vocabulary, sentence structure, and opening patterns from the transcripts above.`
       : ""
   }
 
   ${
     likedHooks.length > 0
-      ? `HOOKS THEY'VE LIKED:
+      ? `🎯 HOOKS THEY'VE LIKED (LEARN PATTERNS - DO NOT COPY):
   ${likedHooks
     .slice(0, 5)
     .map((hook: LikedHook, index: number) => `${index + 1}. "${hook.hookText}"`)
     .join("\n")}
 
-  Create similar vibes but completely new content.`
+  PATTERN ANALYSIS ONLY: Study the style, tone, and structure patterns above. Generate completely new hooks with similar energy/format but entirely different content. NEVER copy or slightly modify these hooks.`
       : ""
   }
 
   TOPIC FOCUS: "${args.direction}"
   Search for current facts, trends, and recent developments about this topic. Use real information but keep it mysterious.
 
-  HOOK REQUIREMENTS:
+  🎯 HOOK REQUIREMENTS (IN ORDER OF IMPORTANCE):
+
+  1. 🔥 CREATOR AUTHENTICITY (HIGHEST PRIORITY):
+  • Sound EXACTLY like ${creatorProfile.name} would naturally say it
+  • Use their specific vocabulary and speech patterns from the transcripts
+  • Match their proven successful video opening structures
+  • Mirror their tone, rhythm, and style from high-performing content
+
+  2. 📏 FORMAT REQUIREMENTS:
   • ONE sentence only (10-15 words max)
   • Create MYSTERY - hint at facts but never reveal them
   • Sound like natural speech
   • Use current information found through search
   • Make viewers desperate to keep watching
   • Focus on their specific niche
+  • Each hook must be assigned to one of their content topics: ${creatorProfile.topContentTopics?.join(", ") || creatorProfile.contentNiche?.join(", ") || "General"}
 
   MYSTERY EXAMPLES:
   ✅ "This shocking study about sleep just changed everything I thought I knew"
@@ -1044,7 +1160,16 @@ export const exp__generateHooksWithSearch = action({
   ❌ Don't reveal facts: "Recent studies show 73% of people sleep poorly due to stress"
   ❌ Don't be too long: "What if I told you there's new research that shows..."
 
-  Search for real facts about "${args.direction}" then create mysterious hooks that hint at these discoveries without revealing them. Sound EXACTLY like ${creatorProfile.name} would naturally say them on camera.
+  🎬 FINAL INSTRUCTION:
+  Search for real facts about "${args.direction}" then create hooks using ${creatorProfile.name}'s authentic voice and patterns. Before generating each hook, ask yourself: "Does this sound like something ${creatorProfile.name} would actually say based on their transcripts above?" If not, rewrite it using their authentic voice and patterns.
+
+  ${
+    likedHooks.length > 0
+      ? `ORIGINALITY VERIFICATION: After generating each hook, verify it is NOT a copy or close paraphrase of any liked hook listed above. Each hook must be completely original content that only draws inspiration from the patterns.`
+      : ""
+  }
+
+  Generate hooks that are indistinguishable from ${creatorProfile.name}'s actual video openings, enhanced with current factual information.
 
   RESPONSE FORMAT: Return valid JSON only:
   {
@@ -1099,6 +1224,7 @@ export const exp__generateHooksWithSearch = action({
           category: string;
           reasoning: string;
           potentialPaths: string[];
+          topic: string;
         }>;
       };
 
@@ -1424,51 +1550,47 @@ export const exp__rewriteSection = action({
       }))
       .slice(0, 3); // Use up to 3 most recent videos
 
-    const guidanceInstruction = args.guidance
-      ? `\n\nSpecific guidance: "${args.guidance}"`
-      : "";
-
     const transcriptContext =
       transcripts.length > 0
         ? `\n\nCreator's Speaking Style (from recent videos):\n${transcripts.map((t: VideoTranscript) => `"${t.title}": ${t.transcript}`).join("\n\n")}`
         : "";
 
-    const prompt = `You are an expert script writer helping to improve a ${args.sectionType} section.
+    const prompt = `You are an expert short-form video content writer helping ${creatorProfile.name} improve their video outline.
 
-  Creator Profile:
-  - Name: ${creatorProfile.name}
-  - Content Style: ${creatorProfile.contentStyle}
-  - Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
-  - Audience: ${creatorProfile.audienceAnalysis}
+  Context: This is a content outline for a short-form video (TikTok/YouTube Shorts/Instagram Reels). The outline helps the creator know what to say while filming, with quick reference points and talking points.
 
-  CRITICAL: You must rewrite in ${creatorProfile.name}'s exact voice and speaking style. Study their transcripts below to understand:
-  - Their vocabulary choices and phrases they commonly use
-  - How they structure sentences and thoughts
-  - Their tone (casual/formal, energetic/calm, etc.)
-  - Specific words, expressions, or catchphrases they use
-  - How they address their audience
-  - Their pacing and rhythm of speech
-  - Any unique speaking patterns or mannerisms
-
+  Creator: ${creatorProfile.name}
   ${transcriptContext}
 
-  Full section context: "${args.fullSectionContent}"
+  FULL VIDEO OUTLINE CONTEXT:
+  "${args.fullSectionContent}"
 
-  Original text to rewrite: "${args.originalText}"${guidanceInstruction}
+  SELECTED SECTION TO REWRITE:
+  "${args.originalText}"
 
-  Task: Rewrite ONLY the selected text to be more engaging, clear, and aligned with the creator's style. The rewritten text should:
-  1. Sound EXACTLY like ${creatorProfile.name} would say it
-  2. Use their specific vocabulary, phrases, and speaking patterns from the transcripts
-  3. Maintain the same general meaning and purpose
-  4. Flow naturally within the full section context
-  5. Match their tone, energy level, and way of addressing the audience
-  6. Be more compelling and engaging
-  7. Follow any specific guidance provided
-  8. Include their typical expressions or transitions if appropriate
+  ${
+    args.guidance
+      ? `USER'S SPECIFIC INSTRUCTIONS: "${args.guidance}"
 
-  IMPORTANT: This should sound like ${creatorProfile.name} speaking directly to their audience, not like a generic rewrite. Pay close attention to how they naturally speak in the transcripts provided.
+  TASK: Rewrite the selected section according to the user's specific instructions above, while preserving the exact formatting structure.`
+      : `TASK: Rewrite the selected section to improve it while preserving the exact formatting structure.`
+  }
 
-  Return only the rewritten text, nothing else.`;
+  CONTEXT GUIDELINES (only apply if relevant to user's instructions):
+  - This is for short-form video content, so keep language appropriate for that format
+  - Maintain the creator's authentic voice and style
+  - Ensure content flows well with the rest of the outline
+
+  FORMATTING RULES:
+  1. Keep ALL formatting exactly as it appears (bullet points, headers, emojis, bold text)
+  2. Preserve line breaks and spacing
+  3. If there are bullet points (• or -), keep them
+  4. If there are headers with emojis (like 💡 Insight #1:), keep them identical
+  5. If there are labels (like "Reframe:", "Example:", "Personal:", "Takeaway:"), keep the labels but rewrite what follows
+  6. Use **text** for bold formatting where the original had bold text
+  7. Maintain the same number of lines and sections
+
+  Return ONLY the rewritten selected section with perfect formatting preservation.`;
 
     const rewrittenText = await generateWithAI({
       prompt,
@@ -1480,6 +1602,9 @@ export const exp__rewriteSection = action({
       );
     }
 
-    return rewrittenText;
+    // Format the rewritten text as rich text with proper HTML formatting
+    const formattedRewrittenText = formatRewrittenTextAsRichText(rewrittenText);
+
+    return formattedRewrittenText;
   },
 });

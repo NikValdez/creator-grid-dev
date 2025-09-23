@@ -23,6 +23,41 @@ const rateLimiter = new RateLimiter(components.rateLimiter, {
   processCreatorProfile: { kind: "fixed window", rate: 20, period: HOUR },
 });
 
+// Helper function to download and store an image from URL
+export const exp__downloadAndStoreImage = internalAction({
+  args: {
+    imageUrl: v.string(),
+    filename: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<Id<"_storage"> | null> => {
+    try {
+      console.log(`Attempting to download image from: ${args.imageUrl}`);
+
+      // Download the image
+      const response = await fetch(args.imageUrl);
+      if (!response.ok) {
+        console.error(
+          `Failed to download image: ${response.status} ${response.statusText}`,
+        );
+        return null;
+      }
+
+      // Convert response to blob
+      const blob = await response.blob();
+      console.log(`Image blob size: ${blob.size} bytes, type: ${blob.type}`);
+
+      // Store in Convex storage
+      const storageId = await ctx.storage.store(blob);
+      console.log(`Successfully stored image with ID: ${storageId}`);
+
+      return storageId;
+    } catch (error) {
+      console.error("Error downloading and storing image:", error);
+      return null;
+    }
+  },
+});
+
 export const exp__processCreatorProfileYT = action({
   args: {
     handle: v.string(),
@@ -92,12 +127,28 @@ export const exp__processCreatorProfileYT = action({
 
     console.log("Channel", channel);
 
+    // Download and store the profile image
+    let imageStorageId: Id<"_storage"> | null = null;
+    if (channel.snippet.thumbnails?.high?.url) {
+      console.log(
+        `Downloading profile image for ${args.handle} from: ${channel.snippet.thumbnails.high.url}`,
+      );
+      imageStorageId = await ctx.runAction(
+        internal.exp__creatorInsights.exp__downloadAndStoreImage,
+        {
+          imageUrl: channel.snippet.thumbnails.high.url,
+          filename: `${args.handle}-profile.jpg`,
+        },
+      );
+      console.log(`Image storage result for ${args.handle}:`, imageStorageId);
+    }
+
     const profileData = {
       creatorId: creatorId,
       handle: args.handle,
       platform: "youtube",
       name: channel.snippet.title,
-      image: channel.snippet.thumbnails.high.url,
+      image: imageStorageId || channel.snippet.thumbnails.high.url, // Fall back to URL if storage fails
       bio: channel.snippet.description,
       followers: parseInt(channel.statistics.subscriberCount),
       videos: parseInt(channel.statistics.videoCount),
@@ -158,7 +209,7 @@ export const exp__createUpdateCreatorProfile = internalMutation({
       bio: v.string(),
       followers: v.number(),
       videos: v.number(),
-      image: v.optional(v.string()),
+      image: v.optional(v.union(v.string(), v.id("_storage"))),
       contentNiche: v.optional(v.array(v.string())),
       topContentTopics: v.optional(v.array(v.string())),
       contentStyle: v.optional(v.string()),
@@ -423,9 +474,25 @@ export const exp__getCreatorProfile = query({
           .eq("handle", handle as string)
           .eq("platform", args.platform as string),
       )
+      .order("desc")
       .unique();
 
     return profile;
+  },
+});
+
+export const exp__getCreatorProfileImageUrl = query({
+  args: {
+    storageId: v.id("_storage"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    return await ctx.storage.getUrl(args.storageId);
   },
 });
 
@@ -628,6 +695,7 @@ export const exp__likeHook = mutation({
     hookCategory: v.string(),
     hookReasoning: v.string(),
     potentialPaths: v.optional(v.array(v.string())),
+    hookTopic: v.optional(v.string()),
     originalDirection: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -650,6 +718,7 @@ export const exp__likeHook = mutation({
       hookCategory: args.hookCategory,
       hookReasoning: args.hookReasoning,
       potentialPaths: args.potentialPaths,
+      hookTopic: args.hookTopic,
       originalDirection: args.originalDirection,
       likedAt: Date.now(),
     });
@@ -895,6 +964,26 @@ export const exp__processCreatorProfileInstagram = action({
 
     // Extract basic profile info, prioritizing Graph API data over Apify data
     const firstVideo = instagramVideos[0];
+
+    // Download and store the profile image
+    let imageStorageId: Id<"_storage"> | null = null;
+    const imageUrl =
+      instagramProfileData?.image ||
+      firstVideo.latestComments?.[0]?.ownerProfilePicUrl ||
+      "";
+    if (imageUrl) {
+      console.log(
+        `Downloading profile image for ${args.handle} from: ${imageUrl}`,
+      );
+      imageStorageId = await ctx.runAction(
+        internal.exp__creatorInsights.exp__downloadAndStoreImage,
+        {
+          imageUrl: imageUrl,
+          filename: `${args.handle}-profile.jpg`,
+        },
+      );
+      console.log(`Image storage result for ${args.handle}:`, imageStorageId);
+    }
     const profileData = {
       creatorId: creatorId,
       handle: args.handle,
@@ -904,7 +993,7 @@ export const exp__processCreatorProfileInstagram = action({
         firstVideo.ownerFullName ||
         firstVideo.ownerUsername ||
         args.handle,
-      image: instagramProfileData?.image || "",
+      image: imageStorageId || imageUrl, // Use storage ID if available, fallback to URL
       bio: instagramProfileData?.bio || firstVideo.caption || "",
       followers: instagramProfileData?.followers || 0,
       videos: instagramProfileData?.videos || instagramVideos.length,
@@ -1254,14 +1343,31 @@ export const exp__processCreatorProfileTikTok = action({
       throw new ConvexError("No TikTok videos found for this creator");
     }
 
-    // Extract basic profile info from the first video
+    // Download and store the profile image
+    let imageStorageId: Id<"_storage"> | null = null;
     const firstVideo = tiktokVideos[0];
+    const imageUrl = firstVideo.authorMeta.avatar || "";
+    if (imageUrl) {
+      console.log(
+        `Downloading profile image for ${args.handle} from: ${imageUrl}`,
+      );
+      imageStorageId = await ctx.runAction(
+        internal.exp__creatorInsights.exp__downloadAndStoreImage,
+        {
+          imageUrl: imageUrl,
+          filename: `${args.handle}-profile.jpg`,
+        },
+      );
+      console.log(`Image storage result for ${args.handle}:`, imageStorageId);
+    }
+
+    // Extract basic profile info from the first video
     const profileData = {
       creatorId: creatorId,
       handle: args.handle,
       platform: "tiktok",
       name: firstVideo.authorMeta.name || firstVideo.authorMeta.nickName,
-      image: firstVideo.authorMeta.avatar || "",
+      image: imageStorageId || imageUrl, // Use storage ID if available, fallback to URL
       bio: firstVideo.authorMeta.signature || "",
       followers: firstVideo.authorMeta.fans || 0,
       videos: firstVideo.authorMeta.video || tiktokVideos.length,
@@ -1860,5 +1966,71 @@ Keep it concise and focused on content that helps understand the creator's messa
     await ctx.runAction(internal.generate.exp__generateCreatorInsights, {
       creatorId: args.creatorId,
     });
+  },
+});
+
+// New mutations for updating creator profile content niche and topics
+export const exp__updateCreatorContentNiche = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    contentNiche: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Update the creator profile with new content niche
+    await ctx.db.patch(args.creatorId, {
+      contentNiche: args.contentNiche,
+    });
+
+    return args.creatorId;
+  },
+});
+
+export const exp__updateCreatorTopTopics = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    topContentTopics: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Update the creator profile with new top content topics
+    await ctx.db.patch(args.creatorId, {
+      topContentTopics: args.topContentTopics,
+    });
+
+    return args.creatorId;
+  },
+});
+
+export const exp__updateCreatorContentNicheAndTopics = mutation({
+  args: {
+    creatorId: v.id("exp__creatorProfile"),
+    contentNiche: v.array(v.string()),
+    topContentTopics: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Update the creator profile with both content niche and topics
+    await ctx.db.patch(args.creatorId, {
+      contentNiche: args.contentNiche,
+      topContentTopics: args.topContentTopics,
+    });
+
+    return args.creatorId;
   },
 });

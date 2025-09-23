@@ -306,6 +306,7 @@ export const getPreviousScripts = query({
 export const generateCompleteScript = action({
   args: {
     hookId: v.id("creatorHooks"),
+    previousScript: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<string> => {
     const userId = await getAuthUserId(ctx);
@@ -386,6 +387,11 @@ export const generateCompleteScript = action({
       }
     }
 
+    // Add previous script context if provided
+    const previousScriptContext = args.previousScript
+      ? `\n\nPREVIOUS SCRIPT TO AVOID REPEATING:\n${args.previousScript}\n\nIMPORTANT: Generate a completely different script with new angles, examples, and approaches. Do NOT repeat the same structure, examples, or talking points from the previous script above.`
+      : "";
+
     // Generate a complete short-form script using AI
     const prompt = `You are an expert content creator. Generate a complete, engaging short-form video script that starts with the opening line provided below:
 
@@ -403,14 +409,14 @@ ${
     ? `\nCAMPAIGN CONTEXT:
 ${campaignInfo}`
     : ""
-}
+}${previousScriptContext}
 
 REQUIREMENTS:
 1. Start with the opening line exactly as provided (no quotation marks around it)
 2. Continue naturally: Hook → Problem(s) → Solution → Call to Action
 3. Keep it conversational and authentic
 4. Use the exact app name: "${appInfo.split('"')[1] || "the app"}"
-5. End with natural download encouragement (no "link in bio" or promo codes)
+5. End with natural download encouragement (no "link in bio" or promo codes)${args.previousScript ? "\n6. CRITICAL: Create a completely different approach, use new examples, different emotional angles, and fresh supporting evidence" : ""}
 
 CRITICAL FORMATTING RULES:
 - 95% of your script should be NORMAL TEXT (no em tags, no italics)

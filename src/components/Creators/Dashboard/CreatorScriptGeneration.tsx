@@ -211,6 +211,10 @@ export default function CreatorScriptGeneration({
     try {
       const generatedScript = await generateCompleteScript({
         hookId: hook._id,
+        previousScript:
+          scriptContent && scriptContent !== "Your script will appear here..."
+            ? scriptContent
+            : undefined,
       });
 
       // Sanitize AI-generated content before setting it
