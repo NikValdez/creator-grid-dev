@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { VideoUrlDialog } from "./VideoUrlDialog";
 import { api } from "~/convex/_generated/api";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useToast } from "@/components/ui/use-toast";
 
 interface Hook {
@@ -98,6 +99,7 @@ export const HookDetailDialog = ({
   onMarkAsPosted,
 }: HookDetailDialogProps) => {
   const { toast } = useToast();
+  const { track } = useMixpanel();
   const [isGenerating, setIsGenerating] = useState(false);
   const [autoReplenishEnabled, setAutoReplenishEnabled] = useState(true);
   const [editingHookId, setEditingHookId] = useState<string | null>(null);
@@ -134,6 +136,19 @@ export const HookDetailDialog = ({
     isAutoReplenish = false,
   ) => {
     if (!hook || !creatorProfileId) return;
+
+    // Track hook variation generation start
+    track("User generated variations of a hook", {
+      creator_profile_id: creatorProfileId,
+      original_hook_text: hook.text,
+      original_hook_category: hook.category,
+      variation_type: variationType,
+      has_custom_guidance: !!localGuidance.trim(),
+      guidance_length: localGuidance.trim().length,
+      is_auto_replenish: isAutoReplenish,
+      existing_variations_count: generatedHooks.length,
+      stage: stage,
+    });
 
     setIsGenerating(true);
 

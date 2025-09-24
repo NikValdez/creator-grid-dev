@@ -3,6 +3,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useEffect, useMemo } from "react";
 
 import { GrowSidebar } from "@/components/Grow/GrowSidebar";
+import { SupportWidget } from "@/components/Generic/SupportWidget";
 import { api } from "~/convex/_generated/api";
 import { useGrowStore } from "@/state/useGrowStore";
 import { useQuery } from "convex/react";
@@ -86,6 +87,7 @@ function GrowLayout() {
           <Outlet />
         </div>
       </SidebarInset>
+      <SupportWidget />
     </SidebarProvider>
   );
 }

@@ -6,6 +6,7 @@ import { Id } from "~/convex/_generated/dataModel";
 import { api } from "~/convex/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
 import { useGrowStore } from "@/state/useGrowStore";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useToast } from "@/components/ui/use-toast";
 
 interface Hook {
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/_app/_auth/grow/content-producer")({
 
 function ContentProducerPage() {
   const { toast } = useToast();
+  const { track } = useMixpanel();
 
   // Get state from Zustand store
   const { getSelectedAccountData } = useGrowStore();
@@ -233,6 +235,18 @@ function ContentProducerPage() {
 
     const isUsingSearch = isSearchEnabled && promptToUse.trim();
 
+    // Track hook generation start
+    track("User generated a batch of hooks", {
+      creator_profile_id: creatorProfile._id,
+      creator_handle: creatorProfile.handle,
+      creator_platform: creatorProfile.platform,
+      content_niche: creatorProfile.contentNiche,
+      has_custom_direction: !!promptToUse.trim(),
+      custom_direction_length: promptToUse.trim().length,
+      is_using_search: isUsingSearch,
+      existing_hooks_count: displayedHooks.length,
+    });
+
     if (isUsingSearch) {
       setIsGeneratingWithSearch(true);
     } else {
@@ -327,6 +341,25 @@ function ContentProducerPage() {
           sources: finalSources,
         });
       }
+
+      // Track successful hook generation
+      track("Hook Generation Completed", {
+        creator_profile_id: creatorProfile._id,
+        creator_handle: creatorProfile.handle,
+        creator_platform: creatorProfile.platform,
+        content_niche: creatorProfile.contentNiche,
+        has_custom_direction: !!promptToUse.trim(),
+        custom_direction_length: promptToUse.trim().length,
+        is_using_search: isUsingSearch,
+        hooks_generated_count: hooksWithIds.length,
+        hooks_displayed_count: hooksWithIds.slice(0, 10).length,
+        has_search_results: isUsingSearch && !!searchResults,
+        search_queries_count:
+          isUsingSearch && "searchQueries" in result
+            ? (result as { searchQueries?: string[] }).searchQueries?.length ||
+              0
+            : 0,
+      });
 
       toast({
         title: isUsingSearch
@@ -767,6 +800,22 @@ function ContentProducerPage() {
 
       // Append the first 10 new hooks to existing displayed hooks
       setDisplayedHooks((prev) => [...prev, ...hooksWithIds.slice(0, 10)]);
+
+      // Track successful additional hook generation
+      track("Additional Hook Generation Completed", {
+        creator_profile_id: creatorProfile._id,
+        creator_handle: creatorProfile.handle,
+        creator_platform: creatorProfile.platform,
+        content_niche: creatorProfile.contentNiche,
+        has_custom_direction: !!customPrompt.trim(),
+        custom_direction_length: customPrompt.trim().length,
+        is_using_search: isUsingSearch,
+        hooks_generated_count: hooksWithIds.length,
+        hooks_added_count: hooksWithIds.slice(0, 10).length,
+        total_hooks_after:
+          displayedHooks.length + hooksWithIds.slice(0, 10).length,
+        trigger: "auto_refill",
+      });
 
       // Update search results if using search
       if (isUsingSearch && "searchQueries" in result) {
