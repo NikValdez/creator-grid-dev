@@ -19,8 +19,6 @@ export const initMixpanel = () => {
       persistence: "localStorage",
       // Add error handling for blocked requests
       ignore_dnt: false, // Respect Do Not Track
-      // Use custom API host to bypass ad blockers
-      api_host: import.meta.env.PROD ? "https://creatorgrid.io/mp" : undefined,
     });
 
     mixpanelWorking = true; // Set to true after successful initialization
