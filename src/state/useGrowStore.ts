@@ -15,9 +15,13 @@ interface GrowState {
   selectedAccount: string;
   hasConnectedAccounts: boolean;
 
+  // Onboarding state
+  hasSeenWelcome: boolean;
+
   // Actions
   setSocialAccounts: (accounts: SocialAccount[]) => void;
   setSelectedAccount: (accountId: string) => void;
+  setHasSeenWelcome: (seen: boolean) => void;
   getSelectedAccountData: () => SocialAccount | undefined;
   resetStore: () => void;
 }
@@ -26,6 +30,7 @@ const initialState = {
   socialAccounts: [],
   selectedAccount: "",
   hasConnectedAccounts: false,
+  hasSeenWelcome: false,
 };
 
 export const useGrowStore = create<GrowState>()(
@@ -73,6 +78,10 @@ export const useGrowStore = create<GrowState>()(
 
       setSelectedAccount: (accountId) => {
         set({ selectedAccount: accountId }, false, "setSelectedAccount");
+      },
+
+      setHasSeenWelcome: (seen) => {
+        set({ hasSeenWelcome: seen }, false, "setHasSeenWelcome");
       },
 
       resetStore: () => {

@@ -73,7 +73,7 @@ export const ProfileSelector = ({
           <SelectItem key={account.id} value={account.id}>
             <div className="flex items-center gap-3">
               {getPlatformIcon(account.platform)}
-              <div className="flex flex-col">
+              <div className="flex flex-col items-start">
                 <span className="font-medium">{account.handle}</span>
                 <span className="text-xs text-gray-500 dark:text-gray-400">
                   {formatNumber(account.followers)} followers • {account.posts}{" "}

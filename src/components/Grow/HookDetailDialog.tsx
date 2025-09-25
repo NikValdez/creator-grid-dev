@@ -1,24 +1,24 @@
 import {
-  BarChart3,
-  Check,
-  Copy,
-  Edit3,
-  Film,
-  Link,
-  Loader2,
-  RefreshCw,
-  Shuffle,
-  ThumbsUp,
-  Trash2,
-  Wand2,
-  X,
+	BarChart3,
+	Check,
+	Copy,
+	Edit3,
+	Film,
+	Link,
+	Loader2,
+	RefreshCw,
+	Shuffle,
+	ThumbsUp,
+	Trash2,
+	Wand2,
+	X,
 } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
 } from "@/components/ui/dialog";
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
@@ -219,6 +219,27 @@ export const HookDetailDialog = ({
   };
 
   const handleRemoveVariation = (hookId: string) => {
+    const hookToRemove = generatedHooks.find((h) => h.id === hookId);
+
+    // Track hook removal
+    if (hookToRemove) {
+      track("Hook Action Taken", {
+        action: "remove_variation",
+        hook_text: hookToRemove.text,
+        hook_category: hookToRemove.category,
+        hook_id: hookId,
+        creator_profile_id: creatorProfileId,
+        timestamp: new Date().toISOString(),
+        source_stage: stage,
+        interaction_type: "dialog_button",
+        dialog_stage: stage,
+        current_view: currentView,
+        variation_type: currentVariationType,
+        is_variation: true,
+        remaining_variations: generatedHooks.length - 1,
+      });
+    }
+
     onGeneratedHooksUpdate((current) => ({
       ...current,
       hooks: current.hooks.filter((h) => h.id !== hookId),
@@ -484,7 +505,19 @@ export const HookDetailDialog = ({
 
           <div className="grid grid-cols-1 gap-3">
             <Button
-              onClick={() => setCurrentView("script")}
+              onClick={() => {
+                // Track view change
+                track("Dialog View Changed", {
+                  from_view: currentView,
+                  to_view: "script",
+                  stage: stage,
+                  creator_profile_id: creatorProfileId,
+                  timestamp: new Date().toISOString(),
+                  hook_text: likedHookData?.hookText,
+                  has_existing_script: !!likedHookData?.scriptContent,
+                });
+                setCurrentView("script");
+              }}
               className="w-full h-auto p-4 flex flex-col items-center gap-2"
             >
               <Edit3 className="w-6 h-6" />
@@ -612,7 +645,19 @@ export const HookDetailDialog = ({
 
           <div className="grid grid-cols-1 gap-3">
             <Button
-              onClick={() => setCurrentView("analytics")}
+              onClick={() => {
+                // Track view change to analytics
+                track("Dialog View Changed", {
+                  from_view: currentView,
+                  to_view: "analytics",
+                  stage: stage,
+                  creator_profile_id: creatorProfileId,
+                  timestamp: new Date().toISOString(),
+                  hook_text: likedHookData?.hookText,
+                  has_video_url: !!likedHookData?.videoUrl,
+                });
+                setCurrentView("analytics");
+              }}
               className="w-full h-auto p-4 flex flex-col items-center gap-2"
             >
               <BarChart3 className="w-6 h-6" />
@@ -961,7 +1006,24 @@ export const HookDetailDialog = ({
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => onCopyHook(generatedHook.text)}
+                            onClick={() => {
+                              // Track copy action from dialog
+                              track("Hook Action Taken", {
+                                action: "copy_from_dialog",
+                                hook_text: generatedHook.text,
+                                hook_category: generatedHook.category,
+                                hook_id: generatedHook.id,
+                                creator_profile_id: creatorProfileId,
+                                timestamp: new Date().toISOString(),
+                                source_stage: stage,
+                                interaction_type: "dialog_button",
+                                dialog_stage: stage,
+                                current_view: currentView,
+                                variation_type: currentVariationType,
+                                is_variation: true,
+                              });
+                              onCopyHook(generatedHook.text);
+                            }}
                           >
                             <Copy className="w-3 h-3 mr-1" />
                             Copy

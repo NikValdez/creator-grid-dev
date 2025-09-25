@@ -235,7 +235,17 @@ function ContentProducerPage() {
 
     const isUsingSearch = isSearchEnabled && promptToUse.trim();
 
-    // Track hook generation start
+    // Track hook generation start with daily tracking
+    const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD format
+    const dailyBatchCountKey = `hookBatchCount_${today}_${creatorProfile._id}`;
+    const lastGenerationDateKey = `lastHookGenerationDate_${creatorProfile._id}`;
+
+    const currentBatchCount = parseInt(
+      localStorage.getItem(dailyBatchCountKey) || "0",
+    );
+    const lastGenerationDate = localStorage.getItem(lastGenerationDateKey);
+    const isFirstBatchToday = lastGenerationDate !== today;
+
     track("User generated a batch of hooks", {
       creator_profile_id: creatorProfile._id,
       creator_handle: creatorProfile.handle,
@@ -245,6 +255,11 @@ function ContentProducerPage() {
       custom_direction_length: promptToUse.trim().length,
       is_using_search: isUsingSearch,
       existing_hooks_count: displayedHooks.length,
+      // Daily tracking fields
+      generation_date: today,
+      daily_batch_number: currentBatchCount + 1,
+      is_first_batch_today: isFirstBatchToday,
+      is_daily_goal_met: currentBatchCount >= 0, // At least 1 batch per day
     });
 
     if (isUsingSearch) {
@@ -342,6 +357,11 @@ function ContentProducerPage() {
         });
       }
 
+      // Update daily batch count
+      const newBatchCount = currentBatchCount + 1;
+      localStorage.setItem(dailyBatchCountKey, newBatchCount.toString());
+      localStorage.setItem(lastGenerationDateKey, today);
+
       // Track successful hook generation
       track("Hook Generation Completed", {
         creator_profile_id: creatorProfile._id,
@@ -359,6 +379,11 @@ function ContentProducerPage() {
             ? (result as { searchQueries?: string[] }).searchQueries?.length ||
               0
             : 0,
+        // Daily tracking fields
+        generation_date: today,
+        daily_batch_number: newBatchCount,
+        is_first_batch_today: isFirstBatchToday,
+        total_batches_today: newBatchCount,
       });
 
       toast({
@@ -389,6 +414,18 @@ function ContentProducerPage() {
 
   const copyToClipboard = async (text: string) => {
     try {
+      // Track hook copy action
+      track("Hook Action Taken", {
+        action: "copy_to_clipboard",
+        hook_text: text,
+        creator_profile_id: creatorProfile?._id,
+        creator_handle: creatorProfile?.handle,
+        creator_platform: creatorProfile?.platform,
+        timestamp: new Date().toISOString(),
+        source_stage: "unknown", // Could be from any stage
+        interaction_type: "copy",
+      });
+
       await navigator.clipboard.writeText(text);
       toast({
         title: "Copied to clipboard!",
@@ -408,6 +445,23 @@ function ContentProducerPage() {
 
     try {
       const isCurrentlyLiked = likedHooks.has(hook.text);
+
+      // Track hook action
+      track("Hook Action Taken", {
+        action: isCurrentlyLiked ? "unlike" : "like",
+        hook_text: hook.text,
+        hook_category: hook.category,
+        hook_id: hook.id,
+        creator_profile_id: creatorProfile._id,
+        creator_handle: creatorProfile.handle,
+        creator_platform: creatorProfile.platform,
+        timestamp: new Date().toISOString(),
+        source_stage: "generated",
+        target_stage: isCurrentlyLiked ? "generated" : "liked",
+        has_custom_direction: !!customPrompt?.trim(),
+        hook_sources: hook.sources?.length || 0,
+        is_search_generated: hook.id.includes("search_"),
+      });
 
       if (isCurrentlyLiked) {
         // Unlike the hook
@@ -460,6 +514,18 @@ function ContentProducerPage() {
     if (!creatorProfile) return;
 
     try {
+      // Track hook action
+      track("Hook Action Taken", {
+        action: "mark_as_filmed",
+        hook_text: hookText,
+        creator_profile_id: creatorProfile._id,
+        creator_handle: creatorProfile.handle,
+        creator_platform: creatorProfile.platform,
+        timestamp: new Date().toISOString(),
+        source_stage: "liked",
+        target_stage: "filmed",
+      });
+
       await markAsFilmedMutation({
         creatorId: creatorProfile._id,
         hookText: hookText,
@@ -543,6 +609,24 @@ function ContentProducerPage() {
     if (!creatorProfile) return;
 
     try {
+      // Track hook action
+      track("Hook Action Taken", {
+        action: "drag_to_liked",
+        hook_text: hook.text,
+        hook_category: hook.category,
+        hook_id: hook.id,
+        creator_profile_id: creatorProfile._id,
+        creator_handle: creatorProfile.handle,
+        creator_platform: creatorProfile.platform,
+        timestamp: new Date().toISOString(),
+        source_stage: "generated",
+        target_stage: "liked",
+        interaction_type: "drag_and_drop",
+        has_custom_direction: !!customPrompt?.trim(),
+        hook_sources: hook.sources?.length || 0,
+        is_search_generated: hook.id.includes("search_"),
+      });
+
       // Like the hook (same as clicking the like button)
       await likeHookMutation({
         creatorId: creatorProfile._id,
@@ -697,6 +781,18 @@ function ContentProducerPage() {
     if (!creatorProfile) return;
 
     try {
+      // Track hook action
+      track("Hook Action Taken", {
+        action: "mark_as_posted",
+        hook_text: hookText,
+        creator_profile_id: creatorProfile._id,
+        creator_handle: creatorProfile.handle,
+        creator_platform: creatorProfile.platform,
+        timestamp: new Date().toISOString(),
+        source_stage: filmedHooks.has(hookText) ? "filmed" : "liked",
+        target_stage: "posted",
+      });
+
       await markAsPostedMutation({
         creatorId: creatorProfile._id,
         hookText: hookText,
@@ -918,16 +1014,6 @@ function ContentProducerPage() {
 
   return (
     <div className="w-full">
-      {/* Header */}
-      <div className="text-center mb-6">
-        <h1 className="text-4xl font-bold text-gray-900 dark:text-gray-100 mb-2">
-          Content Producer
-        </h1>
-        <p className="text-lg text-gray-600 dark:text-gray-400">
-          Personalised content hooks for your social media
-        </p>
-      </div>
-
       <ContentHooks
         displayedHooks={displayedHooks}
         likedHooks={likedHooks}

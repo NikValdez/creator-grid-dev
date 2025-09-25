@@ -34,7 +34,7 @@ function AuthLayout() {
     clearPendingCampaignId,
     demoModeEnabled,
   } = useAccount();
-  const { identify } = useMixpanel();
+  const { identify, track, setUserProperties } = useMixpanel();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -43,7 +43,111 @@ function AuthLayout() {
     console.log("auth useEffect");
     if (!user) return;
 
+    // Identify user for analytics
     identify(user.email ?? user._id);
+
+    // Track daily login
+    const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD format
+    const lastLoginDate = localStorage.getItem("lastLoginDate");
+
+    if (lastLoginDate !== today) {
+      // Track login event
+      track("User Daily Login", {
+        user_id: user._id,
+        email: user.email,
+        login_date: today,
+        user_type: user.creator
+          ? "creator"
+          : user.appsList.length > 0
+            ? "founder"
+            : "unknown",
+        has_social_accounts: !!(
+          user.creator &&
+          user.creatorSocials &&
+          ((user.creatorSocials.instagram &&
+            user.creatorSocials.instagram.length > 0) ||
+            (user.creatorSocials.youtube &&
+              user.creatorSocials.youtube.length > 0) ||
+            (user.creatorSocials.tiktok &&
+              user.creatorSocials.tiktok.length > 0))
+        ),
+        connected_platforms:
+          user.creator && user.creatorSocials
+            ? [
+                ...(user.creatorSocials.instagram &&
+                user.creatorSocials.instagram.length > 0
+                  ? ["instagram"]
+                  : []),
+                ...(user.creatorSocials.youtube &&
+                user.creatorSocials.youtube.length > 0
+                  ? ["youtube"]
+                  : []),
+                ...(user.creatorSocials.tiktok &&
+                user.creatorSocials.tiktok.length > 0
+                  ? ["tiktok"]
+                  : []),
+              ]
+            : [],
+        total_connected_accounts:
+          user.creator && user.creatorSocials
+            ? (user.creatorSocials.instagram?.length || 0) +
+              (user.creatorSocials.youtube?.length || 0) +
+              (user.creatorSocials.tiktok?.length || 0)
+            : 0,
+        partnerships_count: user.creatorPartnerships?.length || 0,
+        apps_count: user.appsList?.length || 0,
+      });
+
+      // Update user properties with latest info
+      setUserProperties({
+        user_type: user.creator
+          ? "creator"
+          : user.appsList.length > 0
+            ? "founder"
+            : "unknown",
+        email: user.email,
+        name: user.name,
+        has_social_accounts: !!(
+          user.creator &&
+          user.creatorSocials &&
+          ((user.creatorSocials.instagram &&
+            user.creatorSocials.instagram.length > 0) ||
+            (user.creatorSocials.youtube &&
+              user.creatorSocials.youtube.length > 0) ||
+            (user.creatorSocials.tiktok &&
+              user.creatorSocials.tiktok.length > 0))
+        ),
+        connected_platforms:
+          user.creator && user.creatorSocials
+            ? [
+                ...(user.creatorSocials.instagram &&
+                user.creatorSocials.instagram.length > 0
+                  ? ["instagram"]
+                  : []),
+                ...(user.creatorSocials.youtube &&
+                user.creatorSocials.youtube.length > 0
+                  ? ["youtube"]
+                  : []),
+                ...(user.creatorSocials.tiktok &&
+                user.creatorSocials.tiktok.length > 0
+                  ? ["tiktok"]
+                  : []),
+              ]
+            : [],
+        total_connected_accounts:
+          user.creator && user.creatorSocials
+            ? (user.creatorSocials.instagram?.length || 0) +
+              (user.creatorSocials.youtube?.length || 0) +
+              (user.creatorSocials.tiktok?.length || 0)
+            : 0,
+        partnerships_count: user.creatorPartnerships?.length || 0,
+        apps_count: user.appsList?.length || 0,
+        last_login_date: today,
+      });
+
+      // Store the login date
+      localStorage.setItem("lastLoginDate", today);
+    }
     if (!user.name) {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
@@ -104,6 +208,91 @@ function AuthLayout() {
     appId,
     location.pathname,
   ]);
+
+  // Track social account connections when user data changes
+  useEffect(() => {
+    if (!user?.creator || !user.creatorSocials) return;
+
+    // Get current connected platforms
+    const currentConnectedPlatforms = [
+      ...(user.creatorSocials.instagram &&
+      user.creatorSocials.instagram.length > 0
+        ? ["instagram"]
+        : []),
+      ...(user.creatorSocials.youtube && user.creatorSocials.youtube.length > 0
+        ? ["youtube"]
+        : []),
+      ...(user.creatorSocials.tiktok && user.creatorSocials.tiktok.length > 0
+        ? ["tiktok"]
+        : []),
+    ];
+
+    const currentTotalAccounts =
+      (user.creatorSocials.instagram?.length || 0) +
+      (user.creatorSocials.youtube?.length || 0) +
+      (user.creatorSocials.tiktok?.length || 0);
+
+    // Check if this is a successful OAuth redirect (has relevant parameters in URL)
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasOAuthParams = urlParams.has("code") || urlParams.has("state");
+
+    // Get stored previous counts
+    const storedPlatforms = localStorage.getItem("connectedPlatforms");
+    const storedTotalAccounts = localStorage.getItem("totalConnectedAccounts");
+
+    const previousPlatforms = storedPlatforms
+      ? JSON.parse(storedPlatforms)
+      : [];
+    const previousTotalAccounts = storedTotalAccounts
+      ? parseInt(storedTotalAccounts)
+      : 0;
+
+    // Check if we have new connections
+    const newPlatforms = currentConnectedPlatforms.filter(
+      (platform) => !previousPlatforms.includes(platform),
+    );
+    const accountsIncrease = currentTotalAccounts > previousTotalAccounts;
+
+    if (newPlatforms.length > 0 || (accountsIncrease && hasOAuthParams)) {
+      // Track successful connection
+      newPlatforms.forEach((platform) => {
+        track("Social Account Connected Successfully", {
+          platform: platform,
+          user_id: user._id,
+          creator_id: user.creator?._id,
+          timestamp: new Date().toISOString(),
+          total_connected_platforms_after: currentConnectedPlatforms.length,
+          total_connected_accounts_after: currentTotalAccounts,
+          newly_connected_accounts:
+            currentTotalAccounts - previousTotalAccounts,
+          is_first_social_connection: previousTotalAccounts === 0,
+        });
+      });
+
+      // If accounts increased but no new platforms (multiple accounts on same platform)
+      if (accountsIncrease && newPlatforms.length === 0) {
+        track("Additional Social Account Connected", {
+          user_id: user._id,
+          creator_id: user.creator._id,
+          timestamp: new Date().toISOString(),
+          total_connected_accounts_after: currentTotalAccounts,
+          newly_connected_accounts:
+            currentTotalAccounts - previousTotalAccounts,
+          connected_platforms: currentConnectedPlatforms,
+        });
+      }
+    }
+
+    // Update stored values
+    localStorage.setItem(
+      "connectedPlatforms",
+      JSON.stringify(currentConnectedPlatforms),
+    );
+    localStorage.setItem(
+      "totalConnectedAccounts",
+      currentTotalAccounts.toString(),
+    );
+  }, [user?.creatorSocials, track, user?._id, user?.creator]);
 
   // Handle auth redirect
   useEffect(() => {

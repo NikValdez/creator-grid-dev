@@ -536,12 +536,14 @@ export const updateCreatorAuthTokens = internalMutation({
             token.handle === args.handle
               ? args.platform === "instagram"
                 ? {
+                    ...token, // Preserve all existing properties
                     handle: args.handle,
                     accessToken: args.accessToken,
                     isPublic:
                       token.isPublic === undefined ? true : token.isPublic,
                   }
                 : {
+                    ...token, // Preserve all existing properties
                     handle: args.handle,
                     accessToken: args.accessToken,
                     refreshToken: args.refreshToken,

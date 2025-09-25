@@ -29,6 +29,7 @@ import { Route as AppInvitesInviteIdIndexImport } from './routes/_app/invites/$i
 import { Route as AppCreatorInvitesInviteIdIndexImport } from './routes/_app/creator-invites/$inviteId/index'
 import { Route as AppAuthGrowIndexImport } from './routes/_app/_auth/grow/index'
 import { Route as AppAuthOnboardingLayoutImport } from './routes/_app/_auth/onboarding/_layout'
+import { Route as AppAuthGrowProfileImport } from './routes/_app/_auth/grow/profile'
 import { Route as AppAuthGrowContentProducerImport } from './routes/_app/_auth/grow/content-producer'
 import { Route as AppAuthDashboardLayoutImport } from './routes/_app/_auth/dashboard/_layout'
 import { Route as AppAuthPartnershipsPartnershipIdIndexImport } from './routes/_app/_auth/partnerships/$partnershipId/index'
@@ -180,6 +181,11 @@ const AppAuthGrowIndexRoute = AppAuthGrowIndexImport.update({
 const AppAuthOnboardingLayoutRoute = AppAuthOnboardingLayoutImport.update({
   id: '/_layout',
   getParentRoute: () => AppAuthOnboardingRoute,
+} as any)
+
+const AppAuthGrowProfileRoute = AppAuthGrowProfileImport.update({
+  path: '/profile',
+  getParentRoute: () => AppAuthGrowRoute,
 } as any)
 
 const AppAuthGrowContentProducerRoute = AppAuthGrowContentProducerImport.update(
@@ -448,6 +454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthGrowContentProducerImport
       parentRoute: typeof AppAuthGrowImport
     }
+    '/_app/_auth/grow/profile': {
+      id: '/_app/_auth/grow/profile'
+      path: '/profile'
+      fullPath: '/grow/profile'
+      preLoaderRoute: typeof AppAuthGrowProfileImport
+      parentRoute: typeof AppAuthGrowImport
+    }
     '/_app/_auth/onboarding': {
       id: '/_app/_auth/onboarding'
       path: '/onboarding'
@@ -676,6 +689,7 @@ export const routeTree = rootRoute.addChildren({
     AppAuthRoute: AppAuthRoute.addChildren({
       AppAuthGrowRoute: AppAuthGrowRoute.addChildren({
         AppAuthGrowContentProducerRoute,
+        AppAuthGrowProfileRoute,
         AppAuthGrowIndexRoute,
       }),
       AppAuthDashboardRoute: AppAuthDashboardRoute.addChildren({
@@ -786,6 +800,7 @@ export const routeTree = rootRoute.addChildren({
       "parent": "/_app/_auth",
       "children": [
         "/_app/_auth/grow/content-producer",
+        "/_app/_auth/grow/profile",
         "/_app/_auth/grow/"
       ]
     },
@@ -847,6 +862,10 @@ export const routeTree = rootRoute.addChildren({
     },
     "/_app/_auth/grow/content-producer": {
       "filePath": "_app/_auth/grow/content-producer.tsx",
+      "parent": "/_app/_auth/grow"
+    },
+    "/_app/_auth/grow/profile": {
+      "filePath": "_app/_auth/grow/profile.tsx",
       "parent": "/_app/_auth/grow"
     },
     "/_app/_auth/onboarding": {

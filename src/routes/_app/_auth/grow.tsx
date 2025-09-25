@@ -83,7 +83,7 @@ function GrowLayout() {
         hasConnectedAccounts={hasConnectedAccounts}
       />
       <SidebarInset>
-        <div className="flex flex-1 flex-col gap-4 p-4">
+        <div className="flex flex-1 flex-col pl-2 pt-2">
           <Outlet />
         </div>
       </SidebarInset>

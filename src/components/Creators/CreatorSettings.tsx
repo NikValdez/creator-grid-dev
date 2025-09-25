@@ -21,6 +21,7 @@ import { api } from "~/convex/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useDebouncedCallback } from "use-debounce";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useToast } from "../ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
 
@@ -314,6 +315,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
   const { signIn } = useAuthActions();
   const { appId, creatorId } = useAccount();
   const { toast } = useToast();
+  const { track } = useMixpanel();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { startUpload } = useUploadFiles(generateUploadUrl, {
@@ -622,6 +624,31 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
               handleStopTracking("tiktok", handle, contractId)
             }
             onConnectPlatform={async () => {
+              // Track social account connection attempt
+              track("Social Account Connection Attempted", {
+                platform: "tiktok",
+                user_id: user._id,
+                creator_id: creator?._id,
+                timestamp: new Date().toISOString(),
+                current_connected_platforms: [
+                  ...(creator?.instagramHandles &&
+                  creator.instagramHandles.length > 0
+                    ? ["instagram"]
+                    : []),
+                  ...(creator?.youtubeHandles &&
+                  creator.youtubeHandles.length > 0
+                    ? ["youtube"]
+                    : []),
+                  ...(creator?.tiktokHandles && creator.tiktokHandles.length > 0
+                    ? ["tiktok"]
+                    : []),
+                ],
+                total_connected_accounts_before:
+                  (creator?.instagramHandles?.length || 0) +
+                  (creator?.youtubeHandles?.length || 0) +
+                  (creator?.tiktokHandles?.length || 0),
+              });
+
               await signIn("tiktok", {
                 redirectTo: getFullRedirectUrl(),
               });
@@ -645,6 +672,31 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
               handleStopTracking("instagram", handle, contractId)
             }
             onConnectPlatform={async () => {
+              // Track social account connection attempt
+              track("Social Account Connection Attempted", {
+                platform: "instagram",
+                user_id: user._id,
+                creator_id: creator?._id,
+                timestamp: new Date().toISOString(),
+                current_connected_platforms: [
+                  ...(creator?.instagramHandles &&
+                  creator.instagramHandles.length > 0
+                    ? ["instagram"]
+                    : []),
+                  ...(creator?.youtubeHandles &&
+                  creator.youtubeHandles.length > 0
+                    ? ["youtube"]
+                    : []),
+                  ...(creator?.tiktokHandles && creator.tiktokHandles.length > 0
+                    ? ["tiktok"]
+                    : []),
+                ],
+                total_connected_accounts_before:
+                  (creator?.instagramHandles?.length || 0) +
+                  (creator?.youtubeHandles?.length || 0) +
+                  (creator?.tiktokHandles?.length || 0),
+              });
+
               await signIn("instagram", {
                 redirectTo: getFullRedirectUrl(),
               });
@@ -668,6 +720,31 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
               handleStopTracking("youtube", handle, contractId)
             }
             onConnectPlatform={async () => {
+              // Track social account connection attempt
+              track("Social Account Connection Attempted", {
+                platform: "youtube",
+                user_id: user._id,
+                creator_id: creator?._id,
+                timestamp: new Date().toISOString(),
+                current_connected_platforms: [
+                  ...(creator?.instagramHandles &&
+                  creator.instagramHandles.length > 0
+                    ? ["instagram"]
+                    : []),
+                  ...(creator?.youtubeHandles &&
+                  creator.youtubeHandles.length > 0
+                    ? ["youtube"]
+                    : []),
+                  ...(creator?.tiktokHandles && creator.tiktokHandles.length > 0
+                    ? ["tiktok"]
+                    : []),
+                ],
+                total_connected_accounts_before:
+                  (creator?.instagramHandles?.length || 0) +
+                  (creator?.youtubeHandles?.length || 0) +
+                  (creator?.tiktokHandles?.length || 0),
+              });
+
               await signIn("youtube", {
                 redirectTo: getFullRedirectUrl(),
               });

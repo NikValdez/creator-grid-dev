@@ -18,6 +18,7 @@ import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { components } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { isValidStorageId } from "./helpers";
 
 const rateLimiter = new RateLimiter(components.rateLimiter, {
   processCreatorProfile: { kind: "fixed window", rate: 20, period: HOUR },
@@ -492,7 +493,11 @@ export const exp__getCreatorProfileImageUrl = query({
       throw new ConvexError("Unauthorized");
     }
 
-    return await ctx.storage.getUrl(args.storageId);
+    if (isValidStorageId(args.storageId)) {
+      return await ctx.storage.getUrl(args.storageId);
+    }
+
+    return null;
   },
 });
 

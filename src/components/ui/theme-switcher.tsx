@@ -1,19 +1,11 @@
-import { Monitor, Moon, Sun } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
+import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn } from "@/utils/misc";
 
-const themes = ["light", "dark", "system"] as const;
-
 const useTheme = () => {
-  const [currentTheme, setCurrentTheme] = useState<"light" | "dark" | "system">(
-    localStorage.theme || "system",
+  const [currentTheme, setCurrentTheme] = useState<"light" | "dark">(
+    localStorage.theme === "dark" ? "dark" : "light",
   );
   const [initialized, setInitialized] = useState(false);
 
@@ -23,85 +15,52 @@ const useTheme = () => {
       setInitialized(true);
       return;
     }
-    if (currentTheme === "system") {
-      localStorage.removeItem("theme");
-    } else {
-      localStorage.theme = currentTheme;
-    }
-    if (
-      currentTheme === "dark" ||
-      (currentTheme === "system" &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches)
-    ) {
+    localStorage.theme = currentTheme;
+    if (currentTheme === "dark") {
       document.documentElement.classList.add("dark");
       document.documentElement.style.colorScheme = "dark";
     } else {
       document.documentElement.classList.remove("dark");
       document.documentElement.style.colorScheme = "light";
     }
-  }, [currentTheme]);
+  }, [currentTheme, initialized]);
 
-  return [currentTheme, setCurrentTheme] as const;
+  const toggleTheme = () => {
+    setCurrentTheme(currentTheme === "light" ? "dark" : "light");
+  };
+
+  return [currentTheme, toggleTheme] as const;
 };
 
 export function ThemeSwitcher({ triggerClass }: { triggerClass?: string }) {
-  const [currentTheme, setCurrentTheme] = useTheme();
+  const [currentTheme, toggleTheme] = useTheme();
+
   return (
-    <Select
-      value={currentTheme}
-      onValueChange={(theme) =>
-        setCurrentTheme(theme as (typeof themes)[number])
-      }
+    <button
+      onClick={toggleTheme}
+      className={cn(
+        "flex h-6 items-center justify-center rounded border border-primary/20 bg-secondary px-2 hover:border-primary/40 transition-colors",
+        triggerClass,
+      )}
     >
-      <SelectTrigger
-        className={cn(
-          "h-6 rounded border-primary/20 bg-secondary !px-2 hover:border-primary/40",
-          triggerClass,
-        )}
-      >
-        <div className="flex items-start gap-2">
-          {currentTheme === "light" ? (
-            <Sun className="h-[14px] w-[14px]" />
-          ) : currentTheme === "dark" ? (
-            <Moon className="h-[14px] w-[14px]" />
-          ) : (
-            <Monitor className="h-[14px] w-[14px]" />
-          )}
-          <span className="text-xs font-medium">
-            {currentTheme.charAt(0).toUpperCase() + currentTheme.slice(1)}
-          </span>
-        </div>
-      </SelectTrigger>
-      <SelectContent>
-        {themes.map((theme) => (
-          <SelectItem
-            key={theme}
-            value={theme}
-            className={`text-sm font-medium text-primary/60 ${theme === currentTheme && "text-primary"}`}
-          >
-            {theme && theme.charAt(0).toUpperCase() + theme.slice(1)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      {currentTheme === "light" ? (
+        <Moon className="h-[14px] w-[14px]" />
+      ) : (
+        <Sun className="h-[14px] w-[14px]" />
+      )}
+    </button>
   );
 }
 
 export function ThemeSwitcherHome() {
-  const [, setCurrentTheme] = useTheme();
+  const [currentTheme, toggleTheme] = useTheme();
   return (
-    <div className="flex gap-3">
-      {themes.map((theme) => (
-        <button key={theme} name="theme" onClick={() => setCurrentTheme(theme)}>
-          {theme === "light" ? (
-            <Sun className="h-4 w-4 text-primary/80 hover:text-primary" />
-          ) : theme === "dark" ? (
-            <Moon className="h-4 w-4 text-primary/80 hover:text-primary" />
-          ) : (
-            <Monitor className="h-4 w-4 text-primary/80 hover:text-primary" />
-          )}
-        </button>
-      ))}
-    </div>
+    <button onClick={toggleTheme} name="theme">
+      {currentTheme === "light" ? (
+        <Moon className="h-4 w-4 text-primary/80 hover:text-primary" />
+      ) : (
+        <Sun className="h-4 w-4 text-primary/80 hover:text-primary" />
+      )}
+    </button>
   );
 }
