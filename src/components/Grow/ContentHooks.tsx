@@ -30,7 +30,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { VideoUrlDialog } from "./VideoUrlDialog";
 import { api } from "~/convex/_generated/api";
 import { useMutation } from "convex/react";
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -138,7 +137,6 @@ export const ContentHooks = ({
   onMoveFilmedToLiked,
   onMovePostedToFilmed,
 }: ContentHooksProps) => {
-  const navigate = useNavigate();
   const [selectedHook, setSelectedHook] = useState<Hook | null>(null);
   const [isHookDialogOpen, setIsHookDialogOpen] = useState(false);
   const [isDirectionDialogOpen, setIsDirectionDialogOpen] = useState(false);
