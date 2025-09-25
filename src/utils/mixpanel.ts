@@ -19,9 +19,12 @@ export const initMixpanel = () => {
       persistence: "localStorage",
       // Add error handling for blocked requests
       ignore_dnt: false, // Respect Do Not Track
+      // Use custom API host to bypass ad blockers
+      api_host: import.meta.env.PROD ? "https://creatorgrid.io/mp" : undefined,
     });
 
-    console.log("Mixpanel initialization attempted");
+    mixpanelWorking = true; // Set to true after successful initialization
+    console.log("Mixpanel initialized successfully");
   } catch (error) {
     console.warn("Failed to initialize Mixpanel:", error);
     mixpanelWorking = false;
@@ -32,11 +35,30 @@ export const initMixpanel = () => {
 export const analytics = {
   // Identify user - call this when user logs in
   identify: (userId: string) => {
-    if (!isMixpanelEnabled() || !mixpanelWorking) return;
+    if (!isMixpanelEnabled()) {
+      if (import.meta.env.DEV) {
+        console.warn("Mixpanel disabled - no token found");
+      }
+      return;
+    }
+    if (!mixpanelWorking) {
+      if (import.meta.env.DEV) {
+        console.warn("Mixpanel not working - initialization failed");
+      }
+      return;
+    }
     try {
+      if (import.meta.env.DEV) {
+        console.log("Identifying user:", userId);
+      }
       mixpanel.identify(userId);
     } catch (error) {
-      console.warn("Mixpanel identify failed:", error);
+      if (import.meta.env.DEV) {
+        console.warn(
+          "Mixpanel identify failed (possibly blocked by ad blocker):",
+          error,
+        );
+      }
     }
   },
 
@@ -52,11 +74,35 @@ export const analytics = {
 
   // Track events
   track: (eventName: string, properties?: Record<string, unknown>) => {
-    if (!isMixpanelEnabled() || !mixpanelWorking) return;
+    if (!isMixpanelEnabled()) {
+      if (import.meta.env.DEV) {
+        console.warn("Mixpanel disabled - no token found");
+      }
+      return;
+    }
+    if (!mixpanelWorking) {
+      if (import.meta.env.DEV) {
+        console.warn("Mixpanel not working - initialization failed");
+      }
+      return;
+    }
     try {
-      mixpanel.track(eventName, properties);
+      // Sanitize properties to ensure they're JSON serializable
+      const sanitizedProperties = properties
+        ? sanitizeProperties(properties)
+        : undefined;
+
+      if (import.meta.env.DEV) {
+        console.log("Tracking event:", eventName, sanitizedProperties);
+      }
+      mixpanel.track(eventName, sanitizedProperties);
     } catch (error) {
-      console.warn("Mixpanel track failed:", error);
+      if (import.meta.env.DEV) {
+        console.warn(
+          "Mixpanel track failed (possibly blocked by ad blocker):",
+          error,
+        );
+      }
     }
   },
 
@@ -107,11 +153,61 @@ export const analytics = {
   isWorking: () => {
     return isMixpanelEnabled() && mixpanelWorking;
   },
+
+  // Debug function to check current state
+  getStatus: () => {
+    return {
+      hasToken: isMixpanelEnabled(),
+      isWorking: mixpanelWorking,
+      token: import.meta.env.VITE_MIXPANEL_TOKEN ? "***" : "missing",
+    };
+  },
+
+  // Test function to verify tracking works
+  testTrack: () => {
+    console.log("Testing Mixpanel tracking...");
+    analytics.track("Test Event", {
+      test_property: "test_value",
+      timestamp: new Date().toISOString(),
+    });
+    console.log("Test event sent");
+  },
 };
 
 // Helper function to check if Mixpanel is enabled
 const isMixpanelEnabled = (): boolean => {
   return !!import.meta.env.VITE_MIXPANEL_TOKEN;
+};
+
+// Helper function to sanitize properties for Mixpanel
+const sanitizeProperties = (
+  properties: Record<string, unknown>,
+): Record<string, unknown> => {
+  const sanitized: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(properties)) {
+    if (value === null || value === undefined) {
+      continue; // Skip null/undefined values
+    }
+
+    // Convert Convex IDs and other objects to strings
+    if (typeof value === "object" && value !== null) {
+      if (Array.isArray(value)) {
+        // Handle arrays by converting each element
+        sanitized[key] = value.map((item) =>
+          typeof item === "object" && item !== null ? String(item) : item,
+        );
+      } else {
+        // Convert objects to strings (handles Convex IDs)
+        sanitized[key] = String(value);
+      }
+    } else {
+      // Primitive values are fine as-is
+      sanitized[key] = value;
+    }
+  }
+
+  return sanitized;
 };
 
 // Export the raw mixpanel instance if needed for advanced usage

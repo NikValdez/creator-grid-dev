@@ -43,6 +43,14 @@ export const useMixpanel = () => {
     analytics.reset();
   }, []);
 
+  const getStatus = useCallback(() => {
+    return analytics.getStatus();
+  }, []);
+
+  const testTrack = useCallback(() => {
+    return analytics.testTrack();
+  }, []);
+
   return {
     track,
     identify,
@@ -51,5 +59,7 @@ export const useMixpanel = () => {
     setSuperProperties,
     alias,
     reset,
+    getStatus,
+    testTrack,
   };
 };
