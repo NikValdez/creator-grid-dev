@@ -412,6 +412,17 @@ export function Navigation({ user }: { user: User }) {
         </div>
 
         <div className="flex h-10 items-center gap-5">
+          {creatorId && (
+            <Button
+              onClick={() =>
+                window.open("https://creatorgrid.io/grow", "_blank")
+              }
+              className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md"
+            >
+              Try Grow Studio ✨
+            </Button>
+          )}
+
           <DropdownMenu modal={false} onOpenChange={setIsNotificationsOpen}>
             <DropdownMenuTrigger>
               <Bell className="h-[20px] w-[20px] stroke-[1.5px] text-primary/60" />
