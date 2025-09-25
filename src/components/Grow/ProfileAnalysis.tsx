@@ -737,6 +737,7 @@ export const ProfileAnalysis = ({
                               <div className="flex items-center gap-2">
                                 <div className="w-2 h-2 rounded-full bg-purple-500"></div>
                                 Top Topics
+                                <Edit2 className="w-3 h-3 text-purple-400 hover:text-purple-600 transition-colors" />
                               </div>
                               <Expand className="w-3 h-3 opacity-60" />
                             </h3>
@@ -995,7 +996,7 @@ export const ProfileAnalysis = ({
                               <h3 className="font-semibold text-sm mb-3 text-pink-900 dark:text-pink-100 flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <div className="w-2 h-2 rounded-full bg-pink-500"></div>
-                                  Top Recent Videos
+                                  Recent Videos
                                 </div>
                                 <Expand className="w-3 h-3 opacity-60" />
                               </h3>
@@ -1033,7 +1034,7 @@ export const ProfileAnalysis = ({
                           <DialogHeader>
                             <DialogTitle className="flex items-center gap-2">
                               <div className="w-3 h-3 rounded-full bg-pink-500"></div>
-                              Top Recent Videos
+                              Recent Videos
                             </DialogTitle>
                           </DialogHeader>
                           <div className="space-y-4 max-h-96 overflow-y-auto">
@@ -1124,6 +1125,7 @@ export const ProfileAnalysis = ({
                               <div className="flex items-center gap-2">
                                 <div className="w-2 h-2 rounded-full bg-blue-500"></div>
                                 Content Niche
+                                <Edit2 className="w-3 h-3 text-blue-400 hover:text-blue-600 transition-colors" />
                               </div>
                               <Expand className="w-3 h-3 opacity-60" />
                             </h3>

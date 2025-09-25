@@ -1,7 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Copy,
-  Edit2,
   Film,
   GripVertical,
   Lightbulb,
@@ -927,129 +926,134 @@ export const ContentHooks = ({
                   <Sparkles className="w-5 h-5 text-amber-600" />
                   Generate
                 </h3>
-                <div className="flex items-center gap-2">
-                  {(isGeneratingHooks || isGeneratingWithSearch) && (
-                    <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      <span className="text-xs">generating...</span>
-                    </div>
-                  )}
-                  <Dialog
-                    open={isDirectionDialogOpen}
-                    onOpenChange={setIsDirectionDialogOpen}
-                  >
-                    <DialogTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={
-                          isGeneratingHooks ||
-                          isGeneratingWithSearch ||
-                          !creatorProfile
-                        }
-                        className="p-2"
-                      >
-                        <Pencil className="w-3 h-3" />
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[425px]">
-                      <DialogHeader>
-                        <DialogTitle>Custom Direction</DialogTitle>
-                        <DialogDescription>
-                          Add specific direction or topic for your hooks. This
-                          will help AI generate more targeted content.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="grid gap-4 py-4">
-                        <div className="space-y-2">
-                          <label className="text-sm font-medium">
-                            Direction (Optional)
-                          </label>
-                          <Textarea
-                            placeholder="e.g., 'Focus on productivity tips' or 'Create hooks about personal growth'"
-                            value={tempDirection}
-                            onChange={(e) => setTempDirection(e.target.value)}
-                            className="resize-none"
-                            rows={3}
-                          />
-                        </div>
 
-                        {/* Search Toggle */}
-                        {tempDirection.trim() && (
-                          <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                            <div className="flex items-center gap-3">
-                              <Search
-                                className={`w-4 h-4 ${isSearchEnabled ? "text-blue-600 dark:text-blue-400" : "text-gray-400"}`}
-                              />
-                              <div className="flex flex-col">
-                                <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                                  Search the web
-                                </span>
-                                <span className="text-xs text-gray-500 dark:text-gray-400">
-                                  Get real-time information for more accurate
-                                  hooks
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              onClick={() =>
-                                onSearchEnabledChange(!isSearchEnabled)
-                              }
-                              className={`relative w-11 h-6 rounded-full ${
-                                isSearchEnabled
-                                  ? "bg-blue-600"
-                                  : "bg-gray-300 dark:bg-gray-600"
-                              }`}
-                            >
-                              <div
-                                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-200 ${
-                                  isSearchEnabled
-                                    ? "translate-x-5"
-                                    : "translate-x-0"
-                                }`}
-                              />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      <DialogFooter>
+                {!isGeneratingHooks && !isGeneratingWithSearch && (
+                  <div className="flex items-center gap-2">
+                    <Dialog
+                      open={isDirectionDialogOpen}
+                      onOpenChange={setIsDirectionDialogOpen}
+                    >
+                      <DialogTrigger asChild>
                         <Button
-                          onClick={() => {
-                            onCustomPromptChange(tempDirection);
-                            onGenerateHooks(tempDirection || undefined);
-                            setIsDirectionDialogOpen(false);
-                          }}
-                          disabled={isGeneratingHooks || isGeneratingWithSearch}
-                          className={
-                            tempDirection.trim() && isSearchEnabled
-                              ? "bg-blue-600 hover:bg-blue-700 text-white"
-                              : ""
+                          variant="outline"
+                          size="sm"
+                          disabled={
+                            isGeneratingHooks ||
+                            isGeneratingWithSearch ||
+                            !creatorProfile
                           }
+                          className="p-2"
                         >
-                          {isGeneratingHooks || isGeneratingWithSearch ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                              {isGeneratingWithSearch && tempDirection.trim()
-                                ? "Searching & Generating..."
-                                : "Generating..."}
-                            </>
-                          ) : (
-                            <>
-                              {isSearchEnabled && tempDirection.trim() ? (
-                                <Search className="w-4 h-4 mr-2" />
-                              ) : (
-                                <Sparkles className="w-4 h-4 mr-2" />
-                              )}
-                              {isSearchEnabled && tempDirection.trim()
-                                ? "Generate with Search"
-                                : "Generate Hooks"}
-                            </>
-                          )}
+                          <Pencil className="w-3 h-3" />
                         </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                </div>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-[425px]">
+                        <DialogHeader>
+                          <DialogTitle>Custom Direction</DialogTitle>
+                          <DialogDescription>
+                            Add specific direction or topic for your hooks. This
+                            will help AI generate more targeted content.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
+                          <div className="space-y-2">
+                            <label className="text-sm font-medium">
+                              Direction (Optional)
+                            </label>
+                            <Textarea
+                              placeholder="e.g., 'Focus on productivity tips' or 'Create hooks about personal growth'"
+                              value={tempDirection}
+                              onChange={(e) => setTempDirection(e.target.value)}
+                              className="resize-none"
+                              rows={3}
+                            />
+                          </div>
+
+                          {/* Search Toggle */}
+                          {tempDirection.trim() && (
+                            <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                              <div className="flex items-center gap-3">
+                                <Search
+                                  className={`w-4 h-4 ${isSearchEnabled ? "text-blue-600 dark:text-blue-400" : "text-gray-400"}`}
+                                />
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                    Search the web
+                                  </span>
+                                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                                    Get real-time information for more accurate
+                                    hooks
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() =>
+                                  onSearchEnabledChange(!isSearchEnabled)
+                                }
+                                className={`relative w-11 h-6 rounded-full ${
+                                  isSearchEnabled
+                                    ? "bg-blue-600"
+                                    : "bg-gray-300 dark:bg-gray-600"
+                                }`}
+                              >
+                                <div
+                                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-200 ${
+                                    isSearchEnabled
+                                      ? "translate-x-5"
+                                      : "translate-x-0"
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <DialogFooter>
+                          <Button
+                            onClick={() => {
+                              onCustomPromptChange(tempDirection);
+                              onGenerateHooks(tempDirection || undefined);
+                              setIsDirectionDialogOpen(false);
+                            }}
+                            disabled={
+                              isGeneratingHooks || isGeneratingWithSearch
+                            }
+                            className={
+                              tempDirection.trim() && isSearchEnabled
+                                ? "bg-blue-600 hover:bg-blue-700 text-white"
+                                : ""
+                            }
+                          >
+                            {isGeneratingHooks || isGeneratingWithSearch ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                {isGeneratingWithSearch && tempDirection.trim()
+                                  ? "Searching & Generating..."
+                                  : "Generating..."}
+                              </>
+                            ) : (
+                              <>
+                                {isSearchEnabled && tempDirection.trim() ? (
+                                  <Search className="w-4 h-4 mr-2" />
+                                ) : (
+                                  <Sparkles className="w-4 h-4 mr-2" />
+                                )}
+                                {isSearchEnabled && tempDirection.trim()
+                                  ? "Generate with Search"
+                                  : "Generate Hooks"}
+                              </>
+                            )}
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                )}
+                {(isGeneratingHooks || isGeneratingWithSearch) && (
+                  <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span className="text-xs">generating...</span>
+                  </div>
+                )}
               </div>
 
               {/* Topic/Niche Quick Filters */}
@@ -1057,23 +1061,6 @@ export const ContentHooks = ({
                 (creatorProfile.topContentTopics ||
                   creatorProfile.contentNiche) && (
                   <div className="space-y-2 relative bottom-2">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Generate for specific topics:
-                      </p>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          // Navigate to profile analysis page
-                          navigate({ to: "/grow" });
-                        }}
-                        className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-                      >
-                        <Edit2 className="w-3 h-3 mr-1" />
-                        Edit Topics
-                      </Button>
-                    </div>
                     <div className="flex flex-wrap gap-2">
                       {(
                         creatorProfile.topContentTopics ||

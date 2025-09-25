@@ -47,7 +47,7 @@ export function GrowWelcome({
       icon: <Target className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
       title: "Content Lifecycle",
       description:
-        "Track your content journey with a Kanban board for ideas, filming, and analytics.",
+        "Track your content journey with a Kanban board for ideas, script outlines, filming, and analytics.",
       gradient: "from-blue-500/10 to-purple-500/10",
       iconBg:
         "bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-900/30 dark:to-purple-900/30",
@@ -131,7 +131,7 @@ export function GrowWelcome({
                 <div className="absolute inset-0 w-16 h-16 bg-gradient-to-br from-blue-400 to-blue-500 rounded-2xl mx-auto blur-xl opacity-30 group-hover:opacity-50 transition-opacity duration-300"></div>
               </div>
               <h3 className="font-bold text-gray-900 dark:text-white mb-3 text-lg">
-                Connect TikTok/IG
+                Connect TikTok/IG/YT
               </h3>
               <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
                 Link your accounts to analyze your content style and audience
