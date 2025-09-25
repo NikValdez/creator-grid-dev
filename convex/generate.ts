@@ -820,82 +820,95 @@ export const exp__generateHooks = action({
       },
     );
 
-    const prompt = `You are creating viral opening hooks for ${creatorProfile.name}.
+    const prompt = `
+You are a viral content strategist. Your job is to generate 10 opening hooks for ${creatorProfile.name}.
+Each hook is the exact first sentence they say when they hit record.
 
-Generate 10 hooks that are the EXACT FIRST SENTENCE this creator says when they hit record.
+CREATOR PROFILE
 
-CREATOR PROFILE:
-- Name: ${creatorProfile.name}
-- Niche: ${creatorProfile.contentNiche?.join(", ")}
-- Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
-- Style: ${creatorProfile.contentStyle}
-- Audience: ${creatorProfile.audienceAnalysis}
+Name: ${creatorProfile.name}
+Niche: ${creatorProfile.contentNiche?.join(", ")}
+Top Topics: ${creatorProfile.topContentTopics?.join(", ")}
+Style: ${creatorProfile.contentStyle}
+Audience: ${creatorProfile.audienceAnalysis}
 
+REFERENCE MATERIALS
 ${
   transcripts.length > 0
-    ? `STUDY THEIR ACTUAL VIDEOS:
-${transcripts
-  .map(
-    (t: VideoTranscript, index: number) => `
-Video ${index + 1}: "${t.title}"
-Opening: ${t.transcript?.slice(0, 200)}...
-`,
-  )
-  .join("")}
-
-CRITICAL: Analyze how they actually speak and what content formats they use (lists, tutorials, reviews, storytellings, etc.).`
+    ? `**ACTUAL VIDEO OPENINGS:** ${transcripts
+        .map(
+          (t: VideoTranscript, i: number) =>
+            `Video ${i + 1}: "${t.title}" → Opening: ${t.transcript?.slice(0, 150)}...`,
+        )
+        .join("\n")}`
     : ""
 }
 
 ${
   likedHooks.length > 0
-    ? `🎯 HOOKS THEY'VE LIKED (LEARN FROM PATTERNS - DO NOT COPY):
-
-${likedHooks
-  .map((hook: LikedHook, index: number) => `${index + 1}. "${hook.hookText}"`)
-  .join("\n")}
-
-CRITICAL PATTERN ANALYSIS (DO NOT GENERATE EXACT COPIES):
-- Study the STYLE and STRUCTURE patterns in these liked hooks
-- Identify the TONE, ENERGY LEVEL, and FORMAT preferences
-- Notice if they prefer questions, statements, numbers, controversy, etc.
-- Understand what makes these hooks appealing (curiosity gaps, emotional triggers, etc.)
-- Generate COMPLETELY NEW hooks that use similar patterns but with different topics/content
-- NEVER repeat the exact same hook text or just change 1-2 words
-- Create original hooks that FEEL similar but are entirely different content
-
-FORBIDDEN: Do not copy, paraphrase, or slightly modify any of the liked hooks above. Use them only to understand preferred patterns and styles.`
+    ? `**HOOKS THEY'VE LIKED (DO NOT COPY — ONLY STUDY PATTERNS):** ${likedHooks
+        .map((h: LikedHook, i: number) => `${i + 1}. "${h.hookText}"`)
+        .join("\n")}`
     : ""
 }
 
-${args.direction ? `FOCUS ON: "${args.direction}"` : ""}
+Analyze these for:
 
-REQUIREMENTS (IN ORDER OF PRIORITY):
-${
-  likedHooks.length > 0
-    ? `1. ORIGINALITY (HIGHEST PRIORITY) - Create completely new hooks that are NOT copies of liked hooks
-2. PATTERN MATCHING - Use similar style/structure patterns from liked hooks but with fresh content
-3. CREATOR AUTHENTICITY - Sound exactly like ${creatorProfile.name} would say it
-4. FORMAT REQUIREMENTS - One sentence, 10-15 words max, create mystery
-5. CONTENT VARIETY - Ensure each hook covers different topics/angles`
-    : `1. Sound EXACTLY like ${creatorProfile.name} would say it
-2. Follow their content format patterns (if they make lists, hint at lists, etc.)
-3. One sentence, 10-15 words max
-4. Create mystery - never reveal the answer
-5. Use their vocabulary and speaking style from the transcripts`
-}
+- Format (listicle, question, bold statement, storytelling, etc.)
+- Tone & energy level
+- Use of numbers, controversy, curiosity gaps, emotional triggers
+- Their preferred sentence length and rhythm
 
-Generate hooks that ${
-      likedHooks.length > 0
-        ? "are inspired by the patterns of liked hooks but are completely original and sound like"
-        : "are indistinguishable from"
-    } ${creatorProfile.name}'s actual video openings.
+${args.direction ? `**DIRECTION / FOCUS AREA:** "${args.direction}"` : ""}
 
-${
-  likedHooks.length > 0
-    ? `FINAL ORIGINALITY CHECK: Before finalizing each hook, verify it is NOT a copy or close variation of any liked hook listed above. Each hook must be genuinely new content.`
-    : ""
-}`;
+EXAMPLE OF GOOD HOOK FORMATS — STUDY THESE EXAMPLES (DO NOT COPY)
+
+Listicle hooks:
+
+- "3 mistakes you're making every morning without realizing it."
+- "Here are 5 tools I can't live without as a creator."
+- "These 2 habits will double your energy this week."
+
+Question hooks:
+
+- "Ever wonder why most people fail at saving money?"
+- "Do you know the biggest lie in fitness right now?"
+- "What if I told you this tiny change could save you hours a day?"
+
+Bold statement hooks:
+
+- "Everything you've been told about productivity is wrong."
+- "The #1 piece of career advice you should ignore immediately."
+- "This is why 99% of diets don't actually work."
+
+Storytelling hooks:
+
+- "Last year, I made a huge mistake that almost ruined my business."
+- "I used to think I was doing everything right—until this happened."
+- "Here's how a $20 decision completely changed my life."
+
+CRITICAL FORMAT RULES
+
+1. Identify the dominant hook structure(s) from their transcripts and liked hooks.
+	- If they mostly use listicles, only generate listicle hooks.
+	- If they mix styles, match that mix proportionally.
+2. Hooks must sound indistinguishable from how ${creatorProfile.name} naturally speaks.
+3. Every hook must be original. Never reuse or lightly reword a liked hook.
+
+OUTPUT REQUIREMENTS (highest → lowest priority)
+1. Format fidelity — Must fit the creator's real style.
+2. Authenticity — Hooks must feel like ${creatorProfile.name} actually said them.
+3. Originality — Fresh ideas, not copies or rephrasings.
+4. Brevity — One sentence, max 10–15 words.
+5. Curiosity — Create intrigue, never give away the full answer.
+6. Variety — 10 hooks, each covering a different angle or topic.
+
+FINAL TASK
+
+Generate 10 hooks that:
+1. Match the creator's dominant hook formats
+2. Are written in their authentic voice
+3. Are completely original, fresh, and curiosity-driven`;
 
     const schema = {
       type: "object",
