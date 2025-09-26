@@ -6,6 +6,7 @@ import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_l
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
+import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
@@ -64,7 +65,8 @@ function Login() {
               search: { selectedCampaignId: pendingCampaignId },
             });
           } else {
-            navigate({ to: ApplyPartnershipRoute.fullPath });
+            //   navigate({ to: ApplyPartnershipRoute.fullPath });
+            navigate({ to: GrowRoute.fullPath });
           }
           return;
         } else {
@@ -370,7 +372,7 @@ function LoginForm({
           className="w-full gap-2 bg-transparent"
           onClick={async () => {
             try {
-              await signIn("google", { redirectTo: "/login" });
+              await signIn("google", { redirectTo: "/grow" });
             } catch (error) {
               toast({
                 variant: "destructive",
@@ -738,6 +740,72 @@ function VerifyForm({ email, onBack }: { email: string; onBack: () => void }) {
   const { signIn } = useAuthActions();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
+  const navigate = useNavigate();
+  const {
+    setContractId,
+    setAppId,
+    setCreatorId,
+    pendingCampaignId,
+    clearPendingCampaignId,
+  } = useAccount();
+
+  // Check if user's email is already verified and redirect accordingly
+  useEffect(() => {
+    if (!user || !user.emailVerificationTime) {
+      return;
+    }
+
+    console.log("Email verification detected, redirecting user...");
+
+    // User's email is verified, redirect them based on their account state
+    if (!user.name) {
+      navigate({ to: OnboardingNameRoute.fullPath });
+      return;
+    } else if (user.appsList.length > 0) {
+      setAppId(user.appsList[0]._id);
+      navigate({ to: DashboardRoute.fullPath });
+      return;
+    } else if (user.creator) {
+      if (user.creatorPartnerships.length === 0) {
+        setCreatorId(user.creator._id);
+        if (pendingCampaignId) {
+          navigate({
+            to: ApplyPartnershipRoute.fullPath,
+            search: { selectedCampaignId: pendingCampaignId },
+          });
+        } else {
+          //   navigate({ to: ApplyPartnershipRoute.fullPath });
+          navigate({ to: GrowRoute.fullPath });
+        }
+        return;
+      } else {
+        // Set to the latest campaign
+        const latestContract = user.creatorPartnerships.sort(
+          (a, b) => b.campaign._creationTime - a.campaign._creationTime,
+        )[0];
+        setCreatorId(latestContract.creatorId);
+        setContractId(latestContract._id);
+        if (pendingCampaignId) {
+          navigate({
+            to: ApplyPartnershipRoute.fullPath,
+            search: { selectedCampaignId: pendingCampaignId },
+          });
+        } else {
+          navigate({ to: DashboardRoute.fullPath });
+        }
+        return;
+      }
+    }
+  }, [
+    user,
+    navigate,
+    setAppId,
+    setContractId,
+    setCreatorId,
+    pendingCampaignId,
+    clearPendingCampaignId,
+  ]);
 
   const form = useForm({
     validatorAdapter: zodValidator(),

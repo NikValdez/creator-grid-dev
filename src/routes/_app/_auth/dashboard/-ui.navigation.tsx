@@ -415,7 +415,7 @@ export function Navigation({ user }: { user: User }) {
           {creatorId && (
             <Button
               onClick={() =>
-                window.open("https://creatorgrid.io/grow", "_blank")
+                window.open(`${window.location.origin}/grow`, "_blank")
               }
               className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md"
             >

@@ -8,6 +8,7 @@ import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { DEMO_IDS } from "@/mock/demo";
+import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
@@ -172,7 +173,12 @@ function AuthLayout() {
                 search: { selectedCampaignId: pendingCampaignId },
               });
             } else {
-              navigate({ to: ApplyPartnershipRoute.fullPath });
+              console.log("Current Path", currentPath);
+              if (currentPath.includes("/dashboard/partnerships/apply")) {
+                navigate({ to: ApplyPartnershipRoute.fullPath });
+              } else {
+                navigate({ to: GrowRoute.fullPath });
+              }
             }
             return;
           }

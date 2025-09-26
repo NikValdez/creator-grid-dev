@@ -6,6 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Route as AppOnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.app_onboarding";
 import { Button } from "@/components/ui/button";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
+import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { LogOut } from "lucide-react";
 import { Route as PartnershipsApplyRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { api } from "@cvx/_generated/api";
@@ -44,7 +45,8 @@ export default function OnboardingUserType() {
             search: { selectedCampaignId: pendingCampaignId },
           });
         } else {
-          navigate({ to: PartnershipsApplyRoute.fullPath });
+          //   navigate({ to: PartnershipsApplyRoute.fullPath });
+          navigate({ to: GrowRoute.fullPath });
         }
       }
     }
@@ -63,7 +65,8 @@ export default function OnboardingUserType() {
           search: { selectedCampaignId: pendingCampaignId },
         });
       } else {
-        navigate({ to: PartnershipsApplyRoute.fullPath });
+        //   navigate({ to: PartnershipsApplyRoute.fullPath });
+        navigate({ to: GrowRoute.fullPath });
       }
     } else {
       navigate({ to: AppOnboardingRoute.fullPath });

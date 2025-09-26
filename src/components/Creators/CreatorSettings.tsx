@@ -43,6 +43,13 @@ interface VideoTrackingModalProps {
   onStartTracking: (contractId: Id<"creatorContracts">) => void;
 }
 
+interface SocialConnectDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  platform: "instagram" | "tiktok" | "youtube";
+}
+
 interface SocialAccount {
   handle: string;
   followers: number;
@@ -62,6 +69,84 @@ interface SocialPlatformCardProps {
   onConnectPlatform: () => void;
   getAppNameFromContractId: (contractId: Id<"creatorContracts">) => string;
   icon: React.ReactNode;
+}
+
+function SocialConnectDialog({
+  isOpen,
+  onClose,
+  onConfirm,
+  platform,
+}: SocialConnectDialogProps) {
+  const platformMessages = {
+    youtube: {
+      title: "Connect YouTube Channel",
+      warning: "YouTube may show a warning that the app is not verified.",
+      instruction: 'Click "Advanced" and then "Go to CreatorGrid" to continue.',
+      note: "We're currently in beta and working on full verification.",
+    },
+    instagram: {
+      title: "Connect Instagram Account",
+      warning:
+        "You may see Odyssey Labs Limited during the connection process.",
+      instruction: "This is our legal entity name - don't be alarmed by this.",
+      note: "We're currently operating under this name while in beta.",
+    },
+    tiktok: {
+      title: "Connect TikTok Account",
+      warning:
+        "Please ensure you're logged into the TikTok account you want to connect.",
+      instruction:
+        "You'll be redirected to TikTok to authorize the connection.",
+      note: "We're currently in beta and continuously improving our integrations.",
+    },
+  };
+
+  const message = platformMessages[platform];
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {message.title}
+            <span className="inline-flex items-center rounded-md bg-blue-500/10 px-2 py-1 text-xs font-medium text-blue-500 ring-1 ring-inset ring-blue-500/20">
+              Beta
+            </span>
+          </DialogTitle>
+          <DialogDescription className="text-left space-y-3">
+            <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+              <p className="text-sm font-medium text-amber-700 dark:text-amber-400 mb-1">
+                Please read before continuing:
+              </p>
+              <p className="text-sm text-amber-600 dark:text-amber-300">
+                {message.warning}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-sm font-medium text-primary mb-1">
+                What to do:
+              </p>
+              <p className="text-sm text-primary/70">{message.instruction}</p>
+            </div>
+
+            <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+              <p className="text-xs text-blue-600 dark:text-blue-400">
+                <strong>Note:</strong> {message.note}
+              </p>
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+
+        <DialogFooter className="flex gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={onConfirm}>I understand, continue</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function VideoTrackingModal({
@@ -253,21 +338,6 @@ function SocialPlatformCard({
           </p>
         </div>
       )}
-      <div className="mb-2 flex flex-col gap-1">
-        {platform === "instagram" && (
-          <p className="text-xs text-primary/40">
-            CreatorGrid operates under the name Odyssey Labs Limited for now, so
-            don't be alarmed if you see that name on any of these verification
-            pages 🙂
-          </p>
-        )}
-        {platform === "youtube" && (
-          <p className="text-xs text-primary/40">
-            Note: YouTube may show a warning that the app is not verified. Click
-            "Advanced" and then "Go to CreatorGrid" to continue.
-          </p>
-        )}
-      </div>
       <Button
         type="button"
         variant="outline"
@@ -343,6 +413,16 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     isOpen: false,
     platform: "instagram",
     handle: "",
+  });
+
+  const [socialConnectDialog, setSocialConnectDialog] = useState<{
+    isOpen: boolean;
+    platform: "instagram" | "tiktok" | "youtube";
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    platform: "instagram",
+    onConfirm: () => {},
   });
 
   const showSocialsRecommendation =
@@ -431,6 +511,25 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
       isOpen: false,
       platform: "instagram",
       handle: "",
+    });
+  };
+
+  const openSocialConnectDialog = (
+    platform: "instagram" | "tiktok" | "youtube",
+    onConfirm: () => void,
+  ) => {
+    setSocialConnectDialog({
+      isOpen: true,
+      platform,
+      onConfirm,
+    });
+  };
+
+  const closeSocialConnectDialog = () => {
+    setSocialConnectDialog({
+      isOpen: false,
+      platform: "instagram",
+      onConfirm: () => {},
     });
   };
 
@@ -623,34 +722,38 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             onStopTracking={(handle, contractId) =>
               handleStopTracking("tiktok", handle, contractId)
             }
-            onConnectPlatform={async () => {
-              // Track social account connection attempt
-              track("Social Account Connection Attempted", {
-                platform: "tiktok",
-                user_id: user._id,
-                creator_id: creator?._id,
-                timestamp: new Date().toISOString(),
-                current_connected_platforms: [
-                  ...(creator?.instagramHandles &&
-                  creator.instagramHandles.length > 0
-                    ? ["instagram"]
-                    : []),
-                  ...(creator?.youtubeHandles &&
-                  creator.youtubeHandles.length > 0
-                    ? ["youtube"]
-                    : []),
-                  ...(creator?.tiktokHandles && creator.tiktokHandles.length > 0
-                    ? ["tiktok"]
-                    : []),
-                ],
-                total_connected_accounts_before:
-                  (creator?.instagramHandles?.length || 0) +
-                  (creator?.youtubeHandles?.length || 0) +
-                  (creator?.tiktokHandles?.length || 0),
-              });
+            onConnectPlatform={() => {
+              openSocialConnectDialog("tiktok", async () => {
+                // Track social account connection attempt
+                track("Social Account Connection Attempted", {
+                  platform: "tiktok",
+                  user_id: user._id,
+                  creator_id: creator?._id,
+                  timestamp: new Date().toISOString(),
+                  current_connected_platforms: [
+                    ...(creator?.instagramHandles &&
+                    creator.instagramHandles.length > 0
+                      ? ["instagram"]
+                      : []),
+                    ...(creator?.youtubeHandles &&
+                    creator.youtubeHandles.length > 0
+                      ? ["youtube"]
+                      : []),
+                    ...(creator?.tiktokHandles &&
+                    creator.tiktokHandles.length > 0
+                      ? ["tiktok"]
+                      : []),
+                  ],
+                  total_connected_accounts_before:
+                    (creator?.instagramHandles?.length || 0) +
+                    (creator?.youtubeHandles?.length || 0) +
+                    (creator?.tiktokHandles?.length || 0),
+                });
 
-              await signIn("tiktok", {
-                redirectTo: getFullRedirectUrl(),
+                closeSocialConnectDialog();
+                await signIn("tiktok", {
+                  redirectTo: getFullRedirectUrl(),
+                });
               });
             }}
             getAppNameFromContractId={getAppNameFromContractId}
@@ -671,34 +774,38 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             onStopTracking={(handle, contractId) =>
               handleStopTracking("instagram", handle, contractId)
             }
-            onConnectPlatform={async () => {
-              // Track social account connection attempt
-              track("Social Account Connection Attempted", {
-                platform: "instagram",
-                user_id: user._id,
-                creator_id: creator?._id,
-                timestamp: new Date().toISOString(),
-                current_connected_platforms: [
-                  ...(creator?.instagramHandles &&
-                  creator.instagramHandles.length > 0
-                    ? ["instagram"]
-                    : []),
-                  ...(creator?.youtubeHandles &&
-                  creator.youtubeHandles.length > 0
-                    ? ["youtube"]
-                    : []),
-                  ...(creator?.tiktokHandles && creator.tiktokHandles.length > 0
-                    ? ["tiktok"]
-                    : []),
-                ],
-                total_connected_accounts_before:
-                  (creator?.instagramHandles?.length || 0) +
-                  (creator?.youtubeHandles?.length || 0) +
-                  (creator?.tiktokHandles?.length || 0),
-              });
+            onConnectPlatform={() => {
+              openSocialConnectDialog("instagram", async () => {
+                // Track social account connection attempt
+                track("Social Account Connection Attempted", {
+                  platform: "instagram",
+                  user_id: user._id,
+                  creator_id: creator?._id,
+                  timestamp: new Date().toISOString(),
+                  current_connected_platforms: [
+                    ...(creator?.instagramHandles &&
+                    creator.instagramHandles.length > 0
+                      ? ["instagram"]
+                      : []),
+                    ...(creator?.youtubeHandles &&
+                    creator.youtubeHandles.length > 0
+                      ? ["youtube"]
+                      : []),
+                    ...(creator?.tiktokHandles &&
+                    creator.tiktokHandles.length > 0
+                      ? ["tiktok"]
+                      : []),
+                  ],
+                  total_connected_accounts_before:
+                    (creator?.instagramHandles?.length || 0) +
+                    (creator?.youtubeHandles?.length || 0) +
+                    (creator?.tiktokHandles?.length || 0),
+                });
 
-              await signIn("instagram", {
-                redirectTo: getFullRedirectUrl(),
+                closeSocialConnectDialog();
+                await signIn("instagram", {
+                  redirectTo: getFullRedirectUrl(),
+                });
               });
             }}
             getAppNameFromContractId={getAppNameFromContractId}
@@ -719,34 +826,38 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             onStopTracking={(handle, contractId) =>
               handleStopTracking("youtube", handle, contractId)
             }
-            onConnectPlatform={async () => {
-              // Track social account connection attempt
-              track("Social Account Connection Attempted", {
-                platform: "youtube",
-                user_id: user._id,
-                creator_id: creator?._id,
-                timestamp: new Date().toISOString(),
-                current_connected_platforms: [
-                  ...(creator?.instagramHandles &&
-                  creator.instagramHandles.length > 0
-                    ? ["instagram"]
-                    : []),
-                  ...(creator?.youtubeHandles &&
-                  creator.youtubeHandles.length > 0
-                    ? ["youtube"]
-                    : []),
-                  ...(creator?.tiktokHandles && creator.tiktokHandles.length > 0
-                    ? ["tiktok"]
-                    : []),
-                ],
-                total_connected_accounts_before:
-                  (creator?.instagramHandles?.length || 0) +
-                  (creator?.youtubeHandles?.length || 0) +
-                  (creator?.tiktokHandles?.length || 0),
-              });
+            onConnectPlatform={() => {
+              openSocialConnectDialog("youtube", async () => {
+                // Track social account connection attempt
+                track("Social Account Connection Attempted", {
+                  platform: "youtube",
+                  user_id: user._id,
+                  creator_id: creator?._id,
+                  timestamp: new Date().toISOString(),
+                  current_connected_platforms: [
+                    ...(creator?.instagramHandles &&
+                    creator.instagramHandles.length > 0
+                      ? ["instagram"]
+                      : []),
+                    ...(creator?.youtubeHandles &&
+                    creator.youtubeHandles.length > 0
+                      ? ["youtube"]
+                      : []),
+                    ...(creator?.tiktokHandles &&
+                    creator.tiktokHandles.length > 0
+                      ? ["tiktok"]
+                      : []),
+                  ],
+                  total_connected_accounts_before:
+                    (creator?.instagramHandles?.length || 0) +
+                    (creator?.youtubeHandles?.length || 0) +
+                    (creator?.tiktokHandles?.length || 0),
+                });
 
-              await signIn("youtube", {
-                redirectTo: getFullRedirectUrl(),
+                closeSocialConnectDialog();
+                await signIn("youtube", {
+                  redirectTo: getFullRedirectUrl(),
+                });
               });
             }}
             getAppNameFromContractId={getAppNameFromContractId}
@@ -850,6 +961,14 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
         platform={trackingModal.platform}
         handle={trackingModal.handle}
         onStartTracking={handleStartTracking}
+      />
+
+      {/* Social Connect Dialog */}
+      <SocialConnectDialog
+        isOpen={socialConnectDialog.isOpen}
+        onClose={closeSocialConnectDialog}
+        onConfirm={socialConnectDialog.onConfirm}
+        platform={socialConnectDialog.platform}
       />
     </div>
   );

@@ -141,14 +141,13 @@ export const GrowSidebar = ({
                     selected_platform: socialAccounts.find(
                       (acc) => acc.id === selectedAccount,
                     )?.platform,
-                    target_url:
-                      "https://creatorgrid.io/dashboard/partnerships/apply",
+                    target_url: `${window.location.origin}/dashboard/partnerships/apply`,
                     interaction_type: "external_link",
                   });
                 }}
               >
                 <a
-                  href="https://creatorgrid.io/dashboard/partnerships/apply"
+                  href={`${window.location.origin}/dashboard/partnerships/apply`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2"
