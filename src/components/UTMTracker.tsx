@@ -14,6 +14,7 @@ export function UTMTracker() {
     // Parse URL parameters
     const searchParams = new URLSearchParams(location.search);
     const utmCampaign = searchParams.get("utm");
+    console.log("searching for utm", utmCampaign);
 
     // If utm parameter exists, track the campaign
     if (utmCampaign) {
@@ -35,6 +36,8 @@ export function UTMTracker() {
       if (document.referrer) {
         additionalProperties.referrer = document.referrer;
       }
+
+      console.log("Tracking UTM campaign", utmCampaign, additionalProperties);
 
       // Track the UTM campaign
       trackUTMCampaign(utmCampaign, additionalProperties);

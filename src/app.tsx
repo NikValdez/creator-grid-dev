@@ -7,6 +7,7 @@ import { ConvexQueryClient } from "@convex-dev/react-query";
 import { ConvexReactClient } from "convex/react";
 import { HelmetProvider } from "react-helmet-async";
 import { RouterProvider } from "@tanstack/react-router";
+import { UTMTracker } from "./components/UTMTracker";
 import { initMixpanel } from "./utils/mixpanel";
 import { router } from "@/router";
 
@@ -37,6 +38,7 @@ export default function App() {
     <HelmetProvider context={helmetContext}>
       <ConvexAuthProvider client={convex}>
         <QueryClientProvider client={queryClient}>
+          <UTMTracker />
           <InnerApp />
         </QueryClientProvider>
       </ConvexAuthProvider>
