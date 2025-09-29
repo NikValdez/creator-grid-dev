@@ -18,7 +18,7 @@ export const initMixpanel = () => {
       track_pageview: true,
       persistence: "localStorage",
       // Add error handling for blocked requests
-      ignore_dnt: false, // Respect Do Not Track
+      ignore_dnt: true, // Respect Do Not Track
     });
 
     mixpanelWorking = true; // Set to true after successful initialization
