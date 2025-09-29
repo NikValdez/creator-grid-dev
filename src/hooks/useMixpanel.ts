@@ -51,6 +51,13 @@ export const useMixpanel = () => {
     return analytics.testTrack();
   }, []);
 
+  const trackUTMCampaign = useCallback(
+    (campaignName: string, additionalProperties?: Record<string, unknown>) => {
+      analytics.trackUTMCampaign(campaignName, additionalProperties);
+    },
+    [],
+  );
+
   return {
     track,
     identify,
@@ -61,5 +68,6 @@ export const useMixpanel = () => {
     reset,
     getStatus,
     testTrack,
+    trackUTMCampaign,
   };
 };

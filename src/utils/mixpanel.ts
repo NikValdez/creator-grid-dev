@@ -170,6 +170,34 @@ export const analytics = {
     });
     console.log("Test event sent");
   },
+
+  // Track UTM campaigns
+  trackUTMCampaign: (
+    campaignName: string,
+    additionalProperties?: Record<string, unknown>,
+  ) => {
+    if (!isMixpanelEnabled() || !mixpanelWorking) return;
+
+    try {
+      const properties = {
+        utm_campaign: campaignName,
+        page_url: window.location.href,
+        page_path: window.location.pathname,
+        timestamp: new Date().toISOString(),
+        ...additionalProperties,
+      };
+
+      if (import.meta.env.DEV) {
+        console.log("Tracking UTM campaign:", campaignName, properties);
+      }
+
+      analytics.track("UTM Campaign Landing", properties);
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.warn("UTM campaign tracking failed:", error);
+      }
+    }
+  },
 };
 
 // Helper function to check if Mixpanel is enabled

@@ -514,9 +514,27 @@ export default function CreatorDashboard({
                             : ""}
                         </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
-                          {post.lastUpdated
-                            ? format(new Date(post.lastUpdated), "dd/MM/yy")
-                            : "-"}
+                          <div className="flex flex-col items-end">
+                            <span>
+                              {post.lastUpdated
+                                ? format(new Date(post.lastUpdated), "dd/MM/yy")
+                                : "-"}
+                            </span>
+                            {post.postDate && (
+                              <span className="text-xs text-primary/50 mt-1">
+                                {(() => {
+                                  const daysSincePost = Math.floor(
+                                    (Date.now() -
+                                      new Date(post.postDate).getTime()) /
+                                      (1000 * 60 * 60 * 24),
+                                  );
+                                  return daysSincePost > 7
+                                    ? "Views stopped counting"
+                                    : `Views count for ${7 - daysSincePost} more days`;
+                                })()}
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

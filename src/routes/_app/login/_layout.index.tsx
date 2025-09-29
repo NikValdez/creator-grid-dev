@@ -48,7 +48,7 @@ function Login() {
     }
 
     if (!isLoading && isAuthenticated) {
-      if (!user.name) {
+      if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
         navigate({ to: OnboardingNameRoute.fullPath });
         return;
       } else if (user.appsList.length > 0) {
@@ -759,7 +759,7 @@ function VerifyForm({ email, onBack }: { email: string; onBack: () => void }) {
     console.log("Email verification detected, redirecting user...");
 
     // User's email is verified, redirect them based on their account state
-    if (!user.name) {
+    if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
     } else if (user.appsList.length > 0) {

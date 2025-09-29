@@ -45,6 +45,7 @@ import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { useAccount } from "@/state/useAccount";
+import { useMixpanel } from "@/hooks";
 
 export function Navigation({ user }: { user: User }) {
   const signOut = useSignOut();
@@ -70,6 +71,7 @@ export function Navigation({ user }: { user: User }) {
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsContentRef = useRef<HTMLDivElement>(null);
+  const mixpanel = useMixpanel();
 
   // Check if we're in demo mode (founder demo only)
   const isDemo =
@@ -92,10 +94,6 @@ export function Navigation({ user }: { user: User }) {
       initialNumItems: 10,
     },
   );
-
-  console.log("contractId", contractId);
-  console.log("creatorId", creatorId);
-  console.log("appId", appId);
 
   const selectedContract = contractId
     ? user.creatorPartnerships.find((p) => p._id === contractId)
@@ -194,204 +192,209 @@ export function Navigation({ user }: { user: User }) {
     />
   );
 
+  const isNewCreator = user.creatorPartnerships.length === 0 && creatorId;
+
   if (!user) {
     return null;
   }
 
   return (
-    <nav className="sticky top-0 z-50 flex w-full flex-col border-b border-border bg-card px-6">
+    <nav
+      className={`sticky top-0 z-50 flex w-full flex-col ${isNewCreator ? "" : "border-b border-border"} bg-card px-6`}
+    >
       <div className="mx-auto flex w-full max-w-screen-xl items-center justify-between py-3">
-        <div className="flex h-10 items-center gap-2">
-          <Link
-            to={
-              !contractId && creatorId
-                ? ApplyPartnershipRoute.fullPath
-                : DashboardRoute.fullPath
-            }
-            className="flex h-10 items-center gap-1"
-          >
-            <Logo />
-          </Link>
-          <Slash className="h-6 w-6 -rotate-12 stroke-[1.5px] text-primary/10" />
-          {(user.creatorPartnerships.length > 0 ||
-            user.appsList.length > 0) && (
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="gap-2 px-2 data-[state=open]:bg-primary/5"
-                >
-                  <div className="flex items-center gap-2">
-                    {contractId ? (
-                      <img
-                        className="h-8 w-8 rounded-full object-cover"
-                        alt={selectedContract?.campaign.name}
-                        src={selectedContract?.app.logo}
-                      />
-                    ) : (
-                      activeAccountAvatar
-                    )}
+        {!isNewCreator && (
+          <div className="flex h-10 items-center gap-2">
+            <Link
+              to={
+                !contractId && creatorId
+                  ? ApplyPartnershipRoute.fullPath
+                  : DashboardRoute.fullPath
+              }
+              className="flex h-10 items-center gap-1"
+            >
+              <Logo />
+            </Link>
+            <Slash className="h-6 w-6 -rotate-12 stroke-[1.5px] text-primary/10" />
+            {(user.creatorPartnerships.length > 0 ||
+              user.appsList.length > 0) && (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="gap-2 px-2 data-[state=open]:bg-primary/5"
+                  >
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-primary/80">
-                        {activeAccountName || ""}
-                      </p>
-                      {contractId && (
-                        <span
-                          className={cn(
-                            "text-xs px-2 py-0.5 rounded-full font-medium",
-                            selectedContract?.status === "active"
-                              ? "bg-green-100 text-green-800"
-                              : selectedContract?.status === "completed"
-                                ? "bg-blue-100 text-blue-800"
-                                : "bg-red-100 text-red-800",
-                          )}
-                        >
-                          {selectedContract?.status}
-                        </span>
+                      {contractId ? (
+                        <img
+                          className="h-8 w-8 rounded-full object-cover"
+                          alt={selectedContract?.campaign.name}
+                          src={selectedContract?.app.logo}
+                        />
+                      ) : (
+                        activeAccountAvatar
                       )}
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-primary/80">
+                          {activeAccountName || ""}
+                        </p>
+                        {contractId && (
+                          <span
+                            className={cn(
+                              "text-xs px-2 py-0.5 rounded-full font-medium",
+                              selectedContract?.status === "active"
+                                ? "bg-green-100 text-green-800"
+                                : selectedContract?.status === "completed"
+                                  ? "bg-blue-100 text-blue-800"
+                                  : "bg-red-100 text-red-800",
+                            )}
+                          >
+                            {selectedContract?.status}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <span className="flex flex-col items-center justify-center">
-                    <ChevronUp className="relative top-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
-                    <ChevronDown className="relative bottom-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
-                  </span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                sideOffset={8}
-                className="min-w-56 bg-card p-2"
-              >
-                <DropdownMenuLabel className="flex items-center text-xs font-normal text-primary/60">
-                  Accounts
-                </DropdownMenuLabel>
-                {user.creator &&
-                  (user.creatorPartnerships.length > 0 ? (
-                    user.creatorPartnerships
-                      .sort(
-                        (a, b) =>
-                          b.campaign._creationTime - a.campaign._creationTime,
-                      )
-                      .map((partnership) => (
-                        <DropdownMenuItem
-                          key={partnership.campaign._id}
-                          className={cn(
-                            "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary",
-                            contractId === partnership._id
-                              ? "bg-secondary"
-                              : "",
-                          )}
-                          onClick={() => {
-                            if (user.creator) {
-                              setCreatorId(user.creator._id);
-                              setContractId(partnership._id);
-                              navigate({ to: DashboardRoute.fullPath });
-                            }
-                          }}
-                        >
-                          <div className="flex items-center gap-2">
-                            <img
-                              className="h-6 w-6 rounded-full object-cover"
-                              alt={partnership.campaign.name}
-                              src={partnership.app.logo}
-                            />
-                            <p className="text-sm font-medium text-primary/80">
-                              {partnership.campaign.name}
-                            </p>
-                            <span
-                              className={cn(
-                                "text-xs px-2 py-0.5 rounded-full font-medium",
-                                partnership.status === "active"
-                                  ? "bg-green-100 text-green-800"
-                                  : partnership.status === "terminated"
-                                    ? "bg-red-100 text-red-800"
-                                    : partnership.status === "completed"
-                                      ? "bg-blue-100 text-blue-800"
-                                      : "bg-yellow-100 text-yellow-800",
-                              )}
-                            >
-                              {partnership.status}
-                            </span>
-                          </div>
-                        </DropdownMenuItem>
-                      ))
-                  ) : (
+                    <span className="flex flex-col items-center justify-center">
+                      <ChevronUp className="relative top-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
+                      <ChevronDown className="relative bottom-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  sideOffset={8}
+                  className="min-w-56 bg-card p-2"
+                >
+                  <DropdownMenuLabel className="flex items-center text-xs font-normal text-primary/60">
+                    Accounts
+                  </DropdownMenuLabel>
+                  {user.creator &&
+                    (user.creatorPartnerships.length > 0 ? (
+                      user.creatorPartnerships
+                        .sort(
+                          (a, b) =>
+                            b.campaign._creationTime - a.campaign._creationTime,
+                        )
+                        .map((partnership) => (
+                          <DropdownMenuItem
+                            key={partnership.campaign._id}
+                            className={cn(
+                              "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary",
+                              contractId === partnership._id
+                                ? "bg-secondary"
+                                : "",
+                            )}
+                            onClick={() => {
+                              if (user.creator) {
+                                setCreatorId(user.creator._id);
+                                setContractId(partnership._id);
+                                navigate({ to: DashboardRoute.fullPath });
+                              }
+                            }}
+                          >
+                            <div className="flex items-center gap-2">
+                              <img
+                                className="h-6 w-6 rounded-full object-cover"
+                                alt={partnership.campaign.name}
+                                src={partnership.app.logo}
+                              />
+                              <p className="text-sm font-medium text-primary/80">
+                                {partnership.campaign.name}
+                              </p>
+                              <span
+                                className={cn(
+                                  "text-xs px-2 py-0.5 rounded-full font-medium",
+                                  partnership.status === "active"
+                                    ? "bg-green-100 text-green-800"
+                                    : partnership.status === "terminated"
+                                      ? "bg-red-100 text-red-800"
+                                      : partnership.status === "completed"
+                                        ? "bg-blue-100 text-blue-800"
+                                        : "bg-yellow-100 text-yellow-800",
+                                )}
+                              >
+                                {partnership.status}
+                              </span>
+                            </div>
+                          </DropdownMenuItem>
+                        ))
+                    ) : (
+                      <DropdownMenuItem
+                        className="h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                        onClick={() => {
+                          setCreatorId(user.creator?._id);
+                          navigate({ to: OpportunitiesRoute.fullPath });
+                        }}
+                      >
+                        <div className="flex items-center gap-2">
+                          <img
+                            className="h-6 w-6 rounded-full object-cover"
+                            alt={user.name ?? user.email}
+                            src={user.avatarUrl}
+                          />
+                          <p className="text-sm font-medium text-primary/80">
+                            No campaigns yet
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
+
+                  {user.appsList.map((app) => (
                     <DropdownMenuItem
-                      className="h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                      key={app._id}
+                      className={cn(
+                        "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
+                        appId === app._id ? "bg-secondary" : "",
+                      )}
                       onClick={() => {
-                        setCreatorId(user.creator?._id);
-                        navigate({ to: OpportunitiesRoute.fullPath });
+                        setAppId(app._id);
+                        navigate({ to: DashboardRoute.fullPath });
                       }}
                     >
                       <div className="flex items-center gap-2">
                         <img
                           className="h-6 w-6 rounded-full object-cover"
-                          alt={user.name ?? user.email}
-                          src={user.avatarUrl}
+                          alt={app.name}
+                          src={app.logo}
                         />
                         <p className="text-sm font-medium text-primary/80">
-                          No campaigns yet
+                          {app.name}
                         </p>
                       </div>
                     </DropdownMenuItem>
                   ))}
 
-                {user.appsList.map((app) => (
-                  <DropdownMenuItem
-                    key={app._id}
-                    className={cn(
-                      "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
-                      appId === app._id ? "bg-secondary" : "",
-                    )}
-                    onClick={() => {
-                      setAppId(app._id);
-                      navigate({ to: DashboardRoute.fullPath });
-                    }}
-                  >
-                    <div className="flex items-center gap-2">
-                      <img
-                        className="h-6 w-6 rounded-full object-cover"
-                        alt={app.name}
-                        src={app.logo}
-                      />
-                      <p className="text-sm font-medium text-primary/80">
-                        {app.name}
-                      </p>
-                    </div>
-                  </DropdownMenuItem>
-                ))}
+                  {/* Demo campaign entry */}
+                  {demoModeEnabled && (
+                    <DropdownMenuItem
+                      className={cn(
+                        "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
+                      )}
+                      onClick={() => {
+                        setAppId(DEMO_IDS.appId);
+                        navigate({ to: DashboardRoute.fullPath });
+                      }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <img
+                          className="h-6 w-6 rounded-full object-cover"
+                          alt={`${demoAppName} (Demo)`}
+                          src={demoAppLogo}
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src =
+                              "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
+                          }}
+                        />
+                        <p className="text-sm font-medium text-primary/80">
+                          {demoAppName}
+                        </p>
+                        <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
+                          Demo
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                  )}
 
-                {/* Demo campaign entry */}
-                {demoModeEnabled && (
-                  <DropdownMenuItem
-                    className={cn(
-                      "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
-                    )}
-                    onClick={() => {
-                      setAppId(DEMO_IDS.appId);
-                      navigate({ to: DashboardRoute.fullPath });
-                    }}
-                  >
-                    <div className="flex items-center gap-2">
-                      <img
-                        className="h-6 w-6 rounded-full object-cover"
-                        alt={`${demoAppName} (Demo)`}
-                        src={demoAppLogo}
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src =
-                            "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
-                        }}
-                      />
-                      <p className="text-sm font-medium text-primary/80">
-                        {demoAppName}
-                      </p>
-                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
-                        Demo
-                      </span>
-                    </div>
-                  </DropdownMenuItem>
-                )}
-
-                {/* {user.creator && (
+                  {/* {user.creator && (
                   <DropdownMenuItem
                     className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
                     onClick={() =>
@@ -406,117 +409,125 @@ export function Navigation({ user }: { user: User }) {
                     </div>
                   </DropdownMenuItem>
                 )} */}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        )}
 
-        <div className="flex h-10 items-center gap-5">
+        <div className="flex h-10 items-center gap-5 ml-auto">
           {creatorId && (
             <Button
-              onClick={() =>
-                window.open(`${window.location.origin}/grow`, "_blank")
-              }
+              onClick={() => {
+                // Track click event in Mixpanel
+                mixpanel.track("Try Grow Studio Click", {
+                  source: "Navigation Bar",
+                  location: window.location.pathname,
+                });
+                window.open(`${window.location.origin}/grow`, "_blank");
+              }}
               className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md"
             >
               Try Grow Studio ✨
             </Button>
           )}
 
-          <DropdownMenu modal={false} onOpenChange={setIsNotificationsOpen}>
-            <DropdownMenuTrigger>
-              <Bell className="h-[20px] w-[20px] stroke-[1.5px] text-primary/60" />
-              {notifications?.some(
-                (notification: { isRead: boolean }) => !notification.isRead,
-              ) && (
-                <div className="relative bottom-[25px] left-[12px]">
-                  <div className="absolute flex h-3 w-3 items-center justify-center rounded-full bg-red-600 ring-2 ring-card">
-                    <span className="text-[9px] font-medium text-white">
-                      {notifications.filter((n) => !n.isRead).length > 10
-                        ? "10+"
-                        : notifications.filter((n) => !n.isRead).length}
-                    </span>
-                  </div>
-                  <span className="sr-only">New notifications</span>
-                </div>
-              )}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              ref={notificationsContentRef}
-              sideOffset={8}
-              className="min-w-56 bg-card p-2 mr-4 max-h-96 overflow-y-auto"
-            >
-              {notifications?.length === 0 ? (
-                <div className="py-3 px-2 text-center">
-                  <p className="text-sm text-primary/60">
-                    No notifications yet
-                  </p>
-                  <p className="text-xs text-primary/40">
-                    We'll let you know when something happens!
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {notifications?.map((notification) => (
-                    <DropdownMenuItem
-                      key={notification._id}
-                      onClick={() => {
-                        if (notification.redirectTo) {
-                          window.location.href = notification.redirectTo;
-                        }
-                      }}
-                      className={cn(
-                        `flex items-center gap-3 max-w-[300px] ${notification.redirectTo ? "cursor-pointer" : ""}`,
-                        !notification.isRead && "bg-blue-500/10",
-                      )}
-                    >
-                      {notification.message.includes("new chat message") ||
-                      notification.message.includes("new comment") ? (
-                        <MessageCircle className="h-4 w-4 stroke-[1.5px] text-primary/60" />
-                      ) : notification.message.includes("rejected") ||
-                        notification.message.includes("terminated") ? (
-                        <X className="h-4 w-4 stroke-[1.5px] text-red-500/60" />
-                      ) : notification.message.includes("a new document") ? (
-                        <FileText className="h-4 w-4 stroke-[1.5px] text-primary/60" />
-                      ) : notification.message.includes("accepted") ||
-                        notification.message.includes("approved") ? (
-                        <Check className="h-4 w-4 stroke-[1.5px] text-green-500/60" />
-                      ) : notification.message.includes("needs revision") ? (
-                        <AlertCircle className="h-4 w-4 stroke-[1.5px] text-yellow-500/60" />
-                      ) : notification.message.includes(
-                          "submitted for review",
-                        ) ? (
-                        <Video className="h-4 w-4 stroke-[1.5px] text-yellow-500/60" />
-                      ) : (
-                        <Bell className="h-4 w-4 stroke-[1.5px] text-primary/60" />
-                      )}
-                      <div className="flex flex-col gap-2">
-                        <p className="text-sm font-medium text-primary/80">
-                          {notification.message}
-                        </p>
-                        <p className="text-xs text-primary/40">
-                          {new Date(
-                            notification._creationTime,
-                          ).toLocaleDateString("en-US", {
-                            year: "numeric",
-                            month: "long",
-                            day: "numeric",
-                            hour: "numeric",
-                            minute: "numeric",
-                          })}
-                        </p>
-                      </div>
-                    </DropdownMenuItem>
-                  ))}
-                  {notificationsStatus === "LoadingMore" && (
-                    <div className="py-2 px-2 text-center">
-                      <Loader2 className="h-4 w-4 animate-spin text-primary/60" />
+          {!isNewCreator && (
+            <DropdownMenu modal={false} onOpenChange={setIsNotificationsOpen}>
+              <DropdownMenuTrigger>
+                <Bell className="h-[20px] w-[20px] stroke-[1.5px] text-primary/60" />
+                {notifications?.some(
+                  (notification: { isRead: boolean }) => !notification.isRead,
+                ) && (
+                  <div className="relative bottom-[25px] left-[12px]">
+                    <div className="absolute flex h-3 w-3 items-center justify-center rounded-full bg-red-600 ring-2 ring-card">
+                      <span className="text-[9px] font-medium text-white">
+                        {notifications.filter((n) => !n.isRead).length > 10
+                          ? "10+"
+                          : notifications.filter((n) => !n.isRead).length}
+                      </span>
                     </div>
-                  )}
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                    <span className="sr-only">New notifications</span>
+                  </div>
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                ref={notificationsContentRef}
+                sideOffset={8}
+                className="min-w-56 bg-card p-2 mr-4 max-h-96 overflow-y-auto"
+              >
+                {notifications?.length === 0 ? (
+                  <div className="py-3 px-2 text-center">
+                    <p className="text-sm text-primary/60">
+                      No notifications yet
+                    </p>
+                    <p className="text-xs text-primary/40">
+                      We'll let you know when something happens!
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {notifications?.map((notification) => (
+                      <DropdownMenuItem
+                        key={notification._id}
+                        onClick={() => {
+                          if (notification.redirectTo) {
+                            window.location.href = notification.redirectTo;
+                          }
+                        }}
+                        className={cn(
+                          `flex items-center gap-3 max-w-[300px] ${notification.redirectTo ? "cursor-pointer" : ""}`,
+                          !notification.isRead && "bg-blue-500/10",
+                        )}
+                      >
+                        {notification.message.includes("new chat message") ||
+                        notification.message.includes("new comment") ? (
+                          <MessageCircle className="h-4 w-4 stroke-[1.5px] text-primary/60" />
+                        ) : notification.message.includes("rejected") ||
+                          notification.message.includes("terminated") ? (
+                          <X className="h-4 w-4 stroke-[1.5px] text-red-500/60" />
+                        ) : notification.message.includes("a new document") ? (
+                          <FileText className="h-4 w-4 stroke-[1.5px] text-primary/60" />
+                        ) : notification.message.includes("accepted") ||
+                          notification.message.includes("approved") ? (
+                          <Check className="h-4 w-4 stroke-[1.5px] text-green-500/60" />
+                        ) : notification.message.includes("needs revision") ? (
+                          <AlertCircle className="h-4 w-4 stroke-[1.5px] text-yellow-500/60" />
+                        ) : notification.message.includes(
+                            "submitted for review",
+                          ) ? (
+                          <Video className="h-4 w-4 stroke-[1.5px] text-yellow-500/60" />
+                        ) : (
+                          <Bell className="h-4 w-4 stroke-[1.5px] text-primary/60" />
+                        )}
+                        <div className="flex flex-col gap-2">
+                          <p className="text-sm font-medium text-primary/80">
+                            {notification.message}
+                          </p>
+                          <p className="text-xs text-primary/40">
+                            {new Date(
+                              notification._creationTime,
+                            ).toLocaleDateString("en-US", {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                              hour: "numeric",
+                              minute: "numeric",
+                            })}
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
+                    {notificationsStatus === "LoadingMore" && (
+                      <div className="py-2 px-2 text-center">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary/60" />
+                      </div>
+                    )}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -525,6 +536,7 @@ export function Navigation({ user }: { user: User }) {
                   className="min-h-8 min-w-8 rounded-full object-cover"
                   alt={user.name ?? user.email}
                   src={user.avatarUrl}
+                  referrerPolicy="no-referrer"
                 />
                 {showNotificationDot && (
                   <div className="absolute -right-[-8px] -top-[1px]">

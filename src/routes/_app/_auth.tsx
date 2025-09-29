@@ -149,7 +149,7 @@ function AuthLayout() {
       // Store the login date
       localStorage.setItem("lastLoginDate", today);
     }
-    if (!user.name) {
+    if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
     }

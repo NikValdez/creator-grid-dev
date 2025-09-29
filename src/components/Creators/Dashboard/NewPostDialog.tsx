@@ -567,6 +567,35 @@ export const NewPostDialog = ({
               </div>
             </div>
 
+            {/* 7-Day View Counting Notice */}
+            <div className="rounded-lg border border-border bg-secondary/20 p-3">
+              <div className="flex items-start gap-2">
+                <svg
+                  className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  strokeWidth="1.5"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                  />
+                </svg>
+                <div className="text-sm">
+                  <p className="font-medium text-primary">
+                    Views are counted for 7 days only
+                  </p>
+                  <p className="text-primary/60 mt-1">
+                    View counts and related earnings will only be tracked for
+                    the first 7 days after posting. Make sure to post when you
+                    can maximize initial engagement.
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {/* Organic Views Confirmation */}
             <div className="flex items-start space-x-2">
               <Checkbox

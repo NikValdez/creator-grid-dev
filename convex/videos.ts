@@ -221,6 +221,15 @@ export const addPartnershipVideo = action({
       throw new ConvexError("Video was posted before the partnership started");
     }
 
+    if (stats.postDate) {
+      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      if (stats.postDate < sevenDaysAgo) {
+        throw new ConvexError(
+          "Video was posted more than 7 days ago, you can't add it to this campaign",
+        );
+      }
+    }
+
     // Check if the video platform is allowed for this campaign
     if (campaign.allowedChannels && campaign.allowedChannels.length > 0) {
       if (
@@ -398,6 +407,15 @@ export const addPartnershipVideoInternal = internalAction({
 
     if (stats.postDate < partnership.startDate) {
       throw new ConvexError("Video was posted before the partnership started");
+    }
+
+    if (stats.postDate) {
+      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      if (stats.postDate < sevenDaysAgo) {
+        throw new ConvexError(
+          "Video was posted more than 7 days ago, you can't add it to this campaign",
+        );
+      }
     }
 
     // Check if the video platform is allowed for this campaign
@@ -597,6 +615,14 @@ export const updateVideoStats = internalAction({
 
     if (!video) {
       throw new Error("Video not found");
+    }
+
+    if (video.postDate) {
+      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      if (video.postDate < sevenDaysAgo) {
+        console.log("Video is older than 7 days, skipping stats update");
+        return;
+      }
     }
 
     const partnership = await ctx.runQuery(

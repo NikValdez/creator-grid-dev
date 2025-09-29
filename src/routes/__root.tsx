@@ -8,6 +8,7 @@ import React, { Suspense } from "react";
 import { Helmet } from "react-helmet-async";
 import { QueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
+import { UTMTracker } from "@/components/UTMTracker";
 
 const TanStackRouterDevtools =
   process.env.NODE_ENV === "production"
@@ -33,6 +34,7 @@ export const Route = createRootRouteWithContext<{
 
     return (
       <>
+        <UTMTracker />
         <Toaster />
         <Outlet />
         <Helmet>

@@ -368,8 +368,8 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
   const { mutateAsync: removeUserImage } = useMutation({
     mutationFn: useConvexMutation(api.app.removeUserImage),
   });
-  const { mutateAsync: updateName } = useMutation({
-    mutationFn: useConvexMutation(api.app.updateName),
+  const { mutateAsync: updateUserDetails } = useMutation({
+    mutationFn: useConvexMutation(api.app.updateUserDetails),
   });
   const { mutateAsync: updateVisibilityOrRemoveSocialAccount } = useMutation({
     mutationFn: useConvexMutation(
@@ -446,7 +446,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
 
   // Update local state immediately but debounce the API call for name
   const debouncedUpdateName = useDebouncedCallback(async (newName: string) => {
-    await updateName({
+    await updateUserDetails({
       name: newName,
     });
   }, 1000);

@@ -137,16 +137,30 @@ export const getCurrentUser = query({
   },
 });
 
-export const updateName = mutation({
+export const updateUserDetails = mutation({
   args: {
-    name: v.string(),
+    name: v.optional(v.string()),
+    placeOfResidence: v.optional(v.string()),
+    howDidYouHearAboutUs: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       return;
     }
-    await ctx.db.patch(userId, { name: args.name });
+
+    const user = await ctx.db.get(userId);
+
+    if (!user) {
+      return;
+    }
+
+    await ctx.db.patch(userId, {
+      name: args.name ?? user.name,
+      placeOfResidence: args.placeOfResidence ?? user.placeOfResidence,
+      howDidYouHearAboutUs:
+        args.howDidYouHearAboutUs ?? user.howDidYouHearAboutUs,
+    });
   },
 });
 

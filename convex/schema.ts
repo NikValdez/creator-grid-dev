@@ -54,6 +54,20 @@ export const userFields = {
       bicOrSwift: v.string(),
     }),
   ),
+  placeOfResidence: v.optional(v.string()),
+  howDidYouHearAboutUs: v.optional(
+    v.union(
+      v.literal("google"),
+      v.literal("twitter"),
+      v.literal("linkedin"),
+      v.literal("facebook"),
+      v.literal("instagram"),
+      v.literal("tiktok"),
+      v.literal("youtube"),
+      v.literal("referral"),
+      v.string(),
+    ),
+  ),
 };
 
 const schema = defineSchema({

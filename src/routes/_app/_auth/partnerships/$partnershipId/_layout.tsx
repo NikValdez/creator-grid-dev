@@ -19,7 +19,13 @@ function PartnershipLayout() {
     return null;
   }
 
-  if (!user.name || !user.creator || !user.appsList) {
+  if (
+    !user.name ||
+    !user.placeOfResidence ||
+    !user.howDidYouHearAboutUs ||
+    !user.creator ||
+    !user.appsList
+  ) {
     return <Navigate to={OnboardingNameRoute.fullPath} />;
   }
 
