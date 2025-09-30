@@ -16,6 +16,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { SearchableCountrySelect } from "@/components/ui/searchable-country-select";
 import { Route as UserTypeRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
 import { api } from "~/convex/_generated/api";
 import { useForm } from "@tanstack/react-form";
@@ -207,29 +208,13 @@ export default function OnboardingName() {
               onSubmit: z.string().min(1, "Please select your country"),
             }}
             children={(field) => (
-              <Select
+              <SearchableCountrySelect
+                countries={COUNTRIES}
                 value={field.state.value}
                 onValueChange={(value) => field.handleChange(value)}
-              >
-                <SelectTrigger
-                  className={`bg-transparent ${
-                    field.state.meta?.errors.length > 0 &&
-                    "border-destructive focus-visible:ring-destructive"
-                  }`}
-                >
-                  <SelectValue placeholder="Select your country" />
-                </SelectTrigger>
-                <SelectContent>
-                  {COUNTRIES.map((country) => (
-                    <SelectItem key={country.code} value={country.code}>
-                      <span className="flex items-center gap-2">
-                        <span>{country.flag}</span>
-                        <span>{country.name}</span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="Select your country"
+                hasError={field.state.meta?.errors.length > 0}
+              />
             )}
           />
         </div>
