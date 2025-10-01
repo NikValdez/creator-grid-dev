@@ -48,7 +48,7 @@ function Login() {
     }
 
     if (!isLoading && isAuthenticated) {
-      if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
+      if (!user.name) {
         navigate({ to: OnboardingNameRoute.fullPath });
         return;
       } else if (user.appsList.length > 0) {
@@ -56,7 +56,10 @@ function Login() {
         navigate({ to: DashboardRoute.fullPath });
         return;
       } else if (user.creator) {
-        console.log("running inside login");
+        if (!user.placeOfResidence || !user.howDidYouHearAboutUs) {
+          navigate({ to: OnboardingNameRoute.fullPath });
+          return;
+        }
         if (user.creatorPartnerships.length === 0) {
           setCreatorId(user.creator._id);
           if (pendingCampaignId) {
@@ -759,7 +762,7 @@ function VerifyForm({ email, onBack }: { email: string; onBack: () => void }) {
     console.log("Email verification detected, redirecting user...");
 
     // User's email is verified, redirect them based on their account state
-    if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
+    if (!user.name) {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
     } else if (user.appsList.length > 0) {
@@ -767,6 +770,10 @@ function VerifyForm({ email, onBack }: { email: string; onBack: () => void }) {
       navigate({ to: DashboardRoute.fullPath });
       return;
     } else if (user.creator) {
+      if (!user.placeOfResidence || !user.howDidYouHearAboutUs) {
+        navigate({ to: OnboardingNameRoute.fullPath });
+        return;
+      }
       if (user.creatorPartnerships.length === 0) {
         setCreatorId(user.creator._id);
         if (pendingCampaignId) {

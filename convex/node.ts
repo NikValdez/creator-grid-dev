@@ -298,7 +298,7 @@ Legitimate engagement typically shows:
       }
 
       const genResponse = await ai.models.generateContent({
-        model: "gemini-2.0-flash",
+        model: "gemini-2.5-flash",
         contents: createUserContent([
           createPartFromUri(myfile.uri, myfile.mimeType),
           `This video has been submitted by a creator for ${campaign.app.name} marketing campaign. ${campaign.app.name} is an app which describes itself as ${campaign.app.description}
@@ -387,10 +387,16 @@ Be thorough in your analysis of both the video content and engagement patterns.`
       await ctx.runMutation(internal.videos.createUpdateVideoStats, {
         url: existingVideo.url,
         creatorId: existingVideo.creatorId,
-        status: genResponse.text.includes("APPROVED") ? "approved" : "rejected",
-        rejectionReason: genResponse.text.includes("REJECTED")
-          ? genResponse.text
-          : undefined,
+        status: campaign.teamVideoReviewRequired
+          ? "team_reviewing"
+          : genResponse.text.includes("APPROVED")
+            ? "approved"
+            : "rejected",
+        rejectionReason:
+          genResponse.text.includes("REJECTED") ||
+          campaign.teamVideoReviewRequired
+            ? genResponse.text
+            : undefined,
       });
     } else {
       throw new ConvexError(`No video file found for video: ${args.url}`);

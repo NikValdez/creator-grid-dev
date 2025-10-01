@@ -163,6 +163,8 @@ export default function StatusBadge({
         return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
       case "ai_reviewing":
         return "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400";
+      case "team_reviewing":
+        return "bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400";
       case "needs_manual_review":
         return "bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-400";
       case "draft":
@@ -184,6 +186,8 @@ export default function StatusBadge({
         return "Manual Review";
       case "ai_reviewing":
         return "AI Review";
+      case "team_reviewing":
+        return "Team Review";
       case "needs_revision":
         return "Needs Revision";
       default:

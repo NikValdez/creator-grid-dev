@@ -31,6 +31,7 @@ import CampaignAnalytics from "./CampaignAnalytics";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import PlatformIcon from "../Generic/PlatformIcon";
 import StatusBadge from "../Generic/StatusBadge";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { VideoProjectSidebar } from "./VideoProjectSidebar";
 import { api } from "@cvx/_generated/api";
@@ -51,6 +52,7 @@ type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 // Define the video status type
 type VideoStatus =
   | "ai_reviewing"
+  | "team_reviewing"
   | "needs_manual_review"
   | "approved"
   | "rejected";
@@ -109,6 +111,12 @@ export default function AppDashboard({
   const [isVideoProjectSidebarOpen, setIsVideoProjectSidebarOpen] =
     useState(false);
 
+  // Get current user to check if they're a team member
+  const { data: currentUser } = useQuery({
+    ...convexQuery(api.app.getCurrentUser, {}),
+    enabled: !isDemo,
+  });
+
   const {
     data: dashboardData,
     isLoading,
@@ -125,6 +133,11 @@ export default function AppDashboard({
   const effectiveDashboardData = isDemo
     ? getDemoAppFounderDashboard(demoAppName)
     : dashboardData;
+
+  // Check if current user is a team member
+  const isCreatorGridTeamMember = currentUser
+    ? TEAM_USER_IDS.includes(currentUser._id)
+    : false;
 
   const getDownloadUrlMutation = useAction(api.socials.getDownloadUrl);
 
@@ -268,7 +281,21 @@ export default function AppDashboard({
 
       // For challenge campaigns, also filter by video status
       if (effectiveDashboardData?.campaign?.type === "challenge") {
-        return selectedVideoStatuses.includes(video.status || "");
+        if (!selectedVideoStatuses.includes(video.status || "")) {
+          return false;
+        }
+      }
+
+      // If teamVideoReviewRequired is true and user is not a team member,
+      // only show approved videos
+      const campaign = effectiveDashboardData?.campaign;
+      if (
+        campaign &&
+        campaign.teamVideoReviewRequired &&
+        !isCreatorGridTeamMember &&
+        !isDemo
+      ) {
+        return video.status === "approved";
       }
 
       return true;
@@ -746,7 +773,9 @@ export default function AppDashboard({
 
                 {/* Video Status Filter (for challenge campaigns) */}
                 {effectiveDashboardData?.campaign?.type === "challenge" &&
-                  allVideoStatuses.length > 0 && (
+                  allVideoStatuses.length > 0 &&
+                  (!effectiveDashboardData?.campaign?.teamVideoReviewRequired ||
+                    isCreatorGridTeamMember) && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="outline" size="sm">
@@ -996,6 +1025,7 @@ export default function AppDashboard({
                                     />
                                     {(post.status === "needs_manual_review" ||
                                       post.status === "ai_reviewing" ||
+                                      post.status === "team_reviewing" ||
                                       post.status === "approved") && (
                                       <ManualReviewDialog video={post} />
                                     )}

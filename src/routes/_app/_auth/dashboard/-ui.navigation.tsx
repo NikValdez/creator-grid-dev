@@ -192,7 +192,10 @@ export function Navigation({ user }: { user: User }) {
     />
   );
 
-  const isNewCreator = user.creatorPartnerships.length === 0 && creatorId;
+  const isNewCreator =
+    user.creatorPartnerships.length === 0 &&
+    creatorId &&
+    user.appsList.length === 0;
 
   if (!user) {
     return null;

@@ -155,7 +155,9 @@ export const ManualReviewDialog = ({
           {video.rejectionReason && (
             <div className="bg-secondary border border-border rounded-lg p-4">
               <h4 className="font-medium text-primary mb-2">
-                Original AI Rejection:
+                {video.status === "team_reviewing"
+                  ? "AI Decision"
+                  : "Original AI Rejection"}
               </h4>
               <p className="text-sm text-primary/80">{video.rejectionReason}</p>
             </div>

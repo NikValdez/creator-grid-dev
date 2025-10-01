@@ -146,6 +146,7 @@ export const getCampaignVideoAnalytics = query({
           videoCategory = "rejected";
         } else if (
           video.status === "needs_manual_review" ||
+          video.status === "team_reviewing" ||
           video.status === "ai_reviewing" ||
           !video.status
         ) {
@@ -360,6 +361,7 @@ export const getCampaignVideoAnalytics = query({
         (v) =>
           v.status === "needs_manual_review" ||
           v.status === "ai_reviewing" ||
+          v.status === "team_reviewing" ||
           !v.status,
       ),
     };
@@ -492,6 +494,7 @@ export const getCampaignLeaderboard = query({
             videoCategory = "rejected";
           } else if (
             video.status === "needs_manual_review" ||
+            video.status === "team_reviewing" ||
             video.status === "ai_reviewing" ||
             !video.status
           ) {
@@ -595,6 +598,7 @@ export const getCampaignTopVideos = query({
           } else if (
             video.status === "needs_manual_review" ||
             video.status === "ai_reviewing" ||
+            video.status === "team_reviewing" ||
             !video.status
           ) {
             videoCategory = "pending";

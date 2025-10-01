@@ -1396,10 +1396,10 @@ export default function CreateCampaignDialog({
                         </p>
                         <div className="grid grid-cols-2 gap-3">
                           {[
-                            { cpm: 0.5, label: "Low CPM ($0.50)" },
-                            { cpm: 1.0, label: "Average CPM ($1.00)" },
-                            { cpm: 2.0, label: "Good CPM ($2.00)" },
-                            { cpm: 4.0, label: "High CPM ($4.00)" },
+                            { cpm: 1.0, label: "Low CPM ($1.00)" },
+                            { cpm: 3.0, label: "Average CPM ($3.00)" },
+                            { cpm: 5.0, label: "Good CPM ($5.00)" },
+                            { cpm: 10.0, label: "High CPM ($10.00)" },
                           ].map(({ cpm, label }) => {
                             const totalViews = Math.floor(
                               ((formData.budget || 0) * 1000) / cpm,

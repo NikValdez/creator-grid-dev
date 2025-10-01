@@ -149,11 +149,15 @@ function AuthLayout() {
       // Store the login date
       localStorage.setItem("lastLoginDate", today);
     }
-    if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
+    if (!user.name) {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
     }
     if (user.creator) {
+      if (!user.placeOfResidence || !user.howDidYouHearAboutUs) {
+        navigate({ to: OnboardingNameRoute.fullPath });
+        return;
+      }
       if (!contractId && !appId) {
         if (user.creatorPartnerships.length === 0) {
           console.log("auth setting creatorId", user.creator._id);

@@ -221,7 +221,7 @@ export const addPartnershipVideo = action({
       throw new ConvexError("Video was posted before the partnership started");
     }
 
-    if (stats.postDate) {
+    if (stats.postDate && process.env.NODE_ENVIRONMENT === "production") {
       const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
       if (stats.postDate < sevenDaysAgo) {
         throw new ConvexError(
@@ -470,6 +470,7 @@ export const createUpdateVideoStats = internalMutation({
     status: v.optional(
       v.union(
         v.literal("ai_reviewing"),
+        v.literal("team_reviewing"),
         v.literal("needs_manual_review"),
         v.literal("approved"),
         v.literal("rejected"),
@@ -1275,11 +1276,21 @@ export const manualReviewVideoDecision = mutation({
     }
 
     // Allow manual review for videos that need manual review or are being reviewed by AI
-    if (video.status === "needs_manual_review") {
-      // Update video status and manual review reason (preserve original AI rejection reason)
+    if (
+      video.status === "needs_manual_review" ||
+      video.status === "team_reviewing"
+    ) {
+      // Update video status and manual review reason
       await ctx.db.patch(args.videoId, {
         status: args.decision,
-        manualReviewReason: args.reason,
+        manualReviewReason:
+          video.status === "team_reviewing" ? undefined : args.reason,
+        rejectionReason:
+          video.status === "team_reviewing" && args.decision === "approved"
+            ? undefined
+            : video.status === "team_reviewing" && args.decision === "rejected"
+              ? args.reason
+              : video.rejectionReason,
       });
     } else if (video.status === "ai_reviewing" || video.status === "approved") {
       await ctx.db.patch(args.videoId, {

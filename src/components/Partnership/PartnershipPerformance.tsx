@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useMutation, useQuery as useReactQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,15 +15,16 @@ import { Id } from "@cvx/_generated/dataModel";
 import { Link } from "lucide-react";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import StatusBadge from "@/components/Generic/StatusBadge";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Route as VideoProjectRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
+import { convexQuery } from "@convex-dev/react-query";
 import { formatCurrency } from "@/utils/format";
 import { formatDate } from "@/utils/format";
 import { useAccount } from "@/state/useAccount";
 import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { useToast } from "@/components/ui/use-toast";
@@ -37,6 +39,16 @@ export function PartnershipPerformance({
   const { creatorId } = useAccount();
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Get current user to check if they're a team member
+  const { data: currentUser } = useReactQuery({
+    ...convexQuery(api.app.getCurrentUser, {}),
+  });
+
+  // Check if current user is a team member
+  const isCreatorGridTeamMember = currentUser
+    ? TEAM_USER_IDS.includes(currentUser._id)
+    : false;
 
   const { mutateAsync: linkVideoToPublished } = useMutation({
     mutationFn: useConvexMutation(api.videos.linkVideoProjectToContractVideo),
@@ -89,9 +101,24 @@ export function PartnershipPerformance({
     );
   }
 
+  // Filter videos based on teamVideoReviewRequired before any other calculations
+  const visibleVideos = partnershipData.videos.filter((video) => {
+    // If teamVideoReviewRequired is true and user is not a team member,
+    // only show approved videos
+    const campaign = partnershipData.campaign;
+    if (
+      campaign &&
+      campaign.teamVideoReviewRequired &&
+      !isCreatorGridTeamMember
+    ) {
+      return video.status === "approved";
+    }
+    return true;
+  });
+
   // Calculate earnings breakdown using the helper function
   // Filter out rejected videos only for earnings calculations
-  const validVideosForEarnings = partnershipData.videos.filter(
+  const validVideosForEarnings = visibleVideos.filter(
     (video) => video.status === "approved" || !video.status,
   );
 
@@ -103,8 +130,8 @@ export function PartnershipPerformance({
 
   const totalEarnings = earningsFlatFee + earningsPerVideoBonus + earningsCPM;
 
-  // Sort ALL videos by post date (newest first) - including rejected ones for UI display
-  const sortedVideos = partnershipData.videos.sort(
+  // Sort ALL visible videos by post date (newest first)
+  const sortedVideos = visibleVideos.sort(
     (a, b) =>
       new Date(b.postDate || b._creationTime).getTime() -
       new Date(a.postDate || a._creationTime).getTime(),
@@ -120,9 +147,10 @@ export function PartnershipPerformance({
   // For non-challenge campaigns, count all videos as before
   const isChallengeCampaign = partnershipData.campaign?.type === "challenge";
 
+  // Use sortedVideos which already has the teamVideoReviewRequired filter applied
   const videosForStats = isChallengeCampaign
-    ? partnershipData.videos.filter((video) => video.status === "approved")
-    : partnershipData.videos;
+    ? sortedVideos.filter((video) => video.status === "approved")
+    : sortedVideos;
 
   // Get total number of videos (published + unpublished)
   // Challenge campaigns don't have unpublished videos, so we only count published ones
@@ -181,8 +209,8 @@ export function PartnershipPerformance({
                     {partnershipData.postsLeft} posts left
                   </div>
                   <div className="text-xs text-primary/60">
-                    {partnershipData.videos.length} published ·{" "}
-                    {unpublishedVideos.length} in progress
+                    {sortedVideos.length} published · {unpublishedVideos.length}{" "}
+                    in progress
                   </div>
                 </div>
               </div>
@@ -193,8 +221,8 @@ export function PartnershipPerformance({
                   {totalVideos}
                 </p>
                 <p className="text-xs text-primary/60 mt-1">
-                  {partnershipData.videos.length} published ·{" "}
-                  {unpublishedVideos.length} in progress
+                  {sortedVideos.length} published · {unpublishedVideos.length}{" "}
+                  in progress
                 </p>
               </div>
             )}
@@ -486,8 +514,8 @@ export function PartnershipPerformance({
                                 Link to Published Video
                               </DropdownMenuLabel>
                               <DropdownMenuSeparator />
-                              {partnershipData.videos.length > 0 ? (
-                                partnershipData.videos
+                              {sortedVideos.length > 0 ? (
+                                sortedVideos
                                   .filter(
                                     (publishedVideo) =>
                                       // Check if the video isn't already linked to any unpublished video project

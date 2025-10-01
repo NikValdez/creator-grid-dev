@@ -94,6 +94,7 @@ const schema = defineSchema({
     isPublic: v.boolean(), // if true, the campaign is public and can be seen by all creators & can be applied to by all creators
     applicationNotRequired: v.optional(v.boolean()), // if true, creators will automatically get added to the campaign
 
+    teamVideoReviewRequired: v.optional(v.boolean()), // if true, the campaign will require video review by the team
     manualVideoReviewRequired: v.optional(v.boolean()), // if true, the campaign will require manual review of videos by the founder
     prizePool: v.optional(v.number()), // budget set by the founder of the campaign
 
@@ -409,6 +410,7 @@ const schema = defineSchema({
     status: v.optional(
       v.union(
         v.literal("ai_reviewing"),
+        v.literal("team_reviewing"),
         v.literal("needs_manual_review"),
         v.literal("approved"),
         v.literal("rejected"),
@@ -473,6 +475,7 @@ const schema = defineSchema({
       v.union(
         v.literal("approved"),
         v.literal("rejected"),
+        v.literal("team_reviewing"),
         v.literal("needs_revision"),
         v.literal("ai_reviewing"),
         v.literal("needs_manual_review"),
