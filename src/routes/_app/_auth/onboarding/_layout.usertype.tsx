@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { LogOut } from "lucide-react";
+import { ONBOARDING_EVENTS } from "@/constants/analyticsEvents";
 import { Route as PartnershipsApplyRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useSignOut } from "@/utils/misc";
 
 export const Route = createFileRoute("/_app/_auth/onboarding/_layout/usertype")(
@@ -32,6 +34,7 @@ export default function OnboardingUserType() {
   const { mutateAsync: createCreator } = useMutation({
     mutationFn: useConvexMutation(api.creators.createCreator),
   });
+  const { track } = useMixpanel();
 
   useEffect(() => {
     if (user?.creator) {
@@ -55,8 +58,23 @@ export default function OnboardingUserType() {
   const handleContinue = async () => {
     if (!selectedType) return;
 
+    // Track user type selection
+    track(ONBOARDING_EVENTS.USER_TYPE_SELECTED, {
+      user_id: user?._id,
+      user_type: selectedType,
+      has_pending_campaign: !!pendingCampaignId,
+      timestamp: new Date().toISOString(),
+    });
+
     if (selectedType === "creator") {
       await createCreator({});
+
+      // Track creator profile creation
+      track(ONBOARDING_EVENTS.CREATOR_PROFILE_CREATED, {
+        user_id: user?._id,
+        has_pending_campaign: !!pendingCampaignId,
+        timestamp: new Date().toISOString(),
+      });
 
       // Check if there's a pending campaign ID to apply
       if (pendingCampaignId) {

@@ -998,6 +998,9 @@ export const getDemoCampaignAnalytics = (appName: string = "TechFlow Pro") => {
       creatorsWithVideos: DEMO_CREATORS.length,
       totalVideos: DEMO_VIDEOS.length,
     },
+    campaign: {
+      teamVideoReviewRequired: false,
+    },
     videoBreakdown: {
       all: {
         count: DEMO_VIDEOS.length,

@@ -431,6 +431,7 @@ export const getCampaignVideoAnalytics = query({
         creatorsWithVideos: creatorsWithVideos.size, // Creators who have posted videos (76 in your case)
         totalVideos: validVideos.length,
       },
+      campaign,
       videoBreakdown,
       creatorSignups: signupChartDataWithCumulative,
     };

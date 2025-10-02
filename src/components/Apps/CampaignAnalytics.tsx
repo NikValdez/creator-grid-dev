@@ -1126,7 +1126,8 @@ export default function CampaignAnalytics({
         </Card>
 
         {/* Video Breakdown Table */}
-        {hasVideoBreakdown ? (
+        {hasVideoBreakdown &&
+        !effectiveAnalyticsData?.campaign?.teamVideoReviewRequired ? (
           <Card className="p-6">
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">

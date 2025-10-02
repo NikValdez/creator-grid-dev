@@ -5,9 +5,11 @@ import {
 } from "@stripe/react-stripe-js";
 
 import { Button } from "../ui/button";
+import { STRIPE_EVENTS } from "../../constants/analyticsEvents";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useAction } from "convex/react";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -22,6 +24,7 @@ export default function StripePaymentElement() {
 
   const [errorMessage, setErrorMessage] = useState();
   const [loading, setLoading] = useState(false);
+  const { track } = useMixpanel();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleError = (error: any) => {
@@ -42,9 +45,24 @@ export default function StripePaymentElement() {
 
     setLoading(true);
 
+    // Track initiation
+    track(STRIPE_EVENTS.PAYMENT_METHOD_SETUP_INITIATED, {
+      user_id: user._id,
+      email: user.email,
+      timestamp: new Date().toISOString(),
+      currency: "usd",
+    });
+
     // Trigger form validation and wallet collection
     const { error: submitError } = await elements.submit();
     if (submitError) {
+      track(STRIPE_EVENTS.PAYMENT_METHOD_SETUP_FAILED, {
+        user_id: user._id,
+        error_message: submitError.message,
+        error_type: submitError.type,
+        timestamp: new Date().toISOString(),
+        stage: "form_validation",
+      });
       handleError(submitError);
       return;
     }
@@ -56,6 +74,12 @@ export default function StripePaymentElement() {
     });
 
     if (!clientSecret) {
+      track(STRIPE_EVENTS.PAYMENT_METHOD_SETUP_FAILED, {
+        user_id: user._id,
+        error_message: "Failed to connect Stripe account",
+        timestamp: new Date().toISOString(),
+        stage: "setup_intent_creation",
+      });
       handleError(new Error("Failed to connect Stripe account"));
       return;
     }
@@ -72,11 +96,24 @@ export default function StripePaymentElement() {
     if (error) {
       // This point is only reached if there's an immediate error when
       // confirming the setup. Show the error to your customer (for example, payment details incomplete)
+      track(STRIPE_EVENTS.PAYMENT_METHOD_SETUP_FAILED, {
+        user_id: user._id,
+        error_message: error.message,
+        error_type: error.type,
+        error_code: error.code,
+        timestamp: new Date().toISOString(),
+        stage: "setup_confirmation",
+      });
       handleError(error);
     } else {
       // Your customer is redirected to your `return_url`. For some payment
       // methods like iDEAL, your customer is redirected to an intermediate
       // site first to authorize the payment, then redirected to the `return_url`.
+      track(STRIPE_EVENTS.PAYMENT_METHOD_SETUP_COMPLETED, {
+        user_id: user._id,
+        timestamp: new Date().toISOString(),
+        currency: "usd",
+      });
     }
   };
 

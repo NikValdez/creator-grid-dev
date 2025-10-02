@@ -1,3 +1,4 @@
+import { APP_EVENTS, ONBOARDING_EVENTS } from "@/constants/analyticsEvents";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { api } from "~/convex/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useForm } from "@tanstack/react-form";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-form-adapter";
@@ -63,6 +65,7 @@ export default function AppOnboarding() {
   });
   const navigate = useNavigate();
   const { setAppId } = useAccount();
+  const { track } = useMixpanel();
 
   const form = useForm({
     validatorAdapter: zodValidator(),
@@ -81,6 +84,22 @@ export default function AppOnboarding() {
       const app = await createApp(value);
       if (app) {
         setAppId(app);
+
+        // Track app creation
+        track(APP_EVENTS.APP_CREATED, {
+          app_id: app,
+          app_name: value.name,
+          has_website: !!value.website,
+          has_ios_link: !!value.iosAppStoreLink,
+          has_android_link: !!value.androidAppStoreLink,
+          timestamp: new Date().toISOString(),
+        });
+
+        track(ONBOARDING_EVENTS.ONBOARDING_COMPLETED, {
+          app_id: app,
+          user_type: "appFounder",
+          timestamp: new Date().toISOString(),
+        });
       } else {
         console.error("Failed to create app");
         return;

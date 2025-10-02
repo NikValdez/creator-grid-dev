@@ -2,6 +2,7 @@ import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { AUTH_EVENTS } from "@/constants/analyticsEvents";
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
@@ -14,6 +15,7 @@ import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useForm } from "@tanstack/react-form";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { z } from "zod";
@@ -145,6 +147,7 @@ function LoginForm({
   const { signIn } = useAuthActions();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const { track } = useMixpanel();
 
   const form = useForm({
     validatorAdapter: zodValidator(),
@@ -185,6 +188,14 @@ function LoginForm({
             console.log(
               "📧 Verification required - redirecting to verification form",
             );
+
+            // Track verification code sent
+            track(AUTH_EVENTS.VERIFICATION_CODE_SENT, {
+              email: value.email,
+              flow: "signup",
+              timestamp: new Date().toISOString(),
+            });
+
             onVerification(value.email);
             toast({
               title: "Verification required",
@@ -194,6 +205,14 @@ function LoginForm({
           } else {
             // Sign-up was successful without verification needed
             console.log("🎉 Sign-up successful without verification needed");
+
+            // Track successful signup
+            track(AUTH_EVENTS.USER_SIGNED_UP, {
+              email: value.email,
+              verification_required: false,
+              timestamp: new Date().toISOString(),
+            });
+
             toast({
               title: "Account created!",
               description:
@@ -210,6 +229,14 @@ function LoginForm({
             !result.signingIn
           ) {
             console.log("📧 Sign-in verification required");
+
+            // Track verification code sent
+            track(AUTH_EVENTS.VERIFICATION_CODE_SENT, {
+              email: value.email,
+              flow: "signin",
+              timestamp: new Date().toISOString(),
+            });
+
             onVerification(value.email);
             toast({
               title: "Verification required",
@@ -218,6 +245,13 @@ function LoginForm({
             return;
           } else {
             console.log("🎉 Sign-in successful");
+
+            // Track successful signin
+            track(AUTH_EVENTS.USER_SIGNED_IN, {
+              email: value.email,
+              timestamp: new Date().toISOString(),
+            });
+
             toast({
               title: "Success",
               description: "Welcome back! You've been signed in.",

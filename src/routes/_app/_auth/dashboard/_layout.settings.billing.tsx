@@ -35,6 +35,7 @@ import { Elements } from "@stripe/react-stripe-js";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { STRIPE_EVENTS } from "@/constants/analyticsEvents";
 import Stripe from "stripe";
 import StripeConnectElements from "@/components/Settings/StripeConnectElements";
 import StripePaymentElement from "@/components/Settings/StripePaymentElement";
@@ -45,6 +46,7 @@ import { countries } from "countries-list";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
 import { loadStripe } from "@stripe/stripe-js";
 import { useAccount } from "@/state/useAccount";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -168,6 +170,7 @@ export default function BillingSettings() {
 
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { track } = useMixpanel();
 
   const [clientSecret, setClientSecret] = useState<string | undefined>(
     undefined,
@@ -277,6 +280,15 @@ export default function BillingSettings() {
     }
 
     setCreatingAccount(true);
+
+    // Track initiation
+    track(STRIPE_EVENTS.CONNECT_ACCOUNT_CREATION_INITIATED, {
+      user_id: user?._id,
+      creator_id: user?.creator?._id,
+      country: selectedCountry,
+      timestamp: new Date().toISOString(),
+    });
+
     try {
       const accountLinkUrl = await createStripeConnectAccount({
         country: selectedCountry,
@@ -288,6 +300,14 @@ export default function BillingSettings() {
           "You'll be redirected to Stripe to set up your payment account.",
       });
 
+      // Track successful creation (before redirect)
+      track(STRIPE_EVENTS.CONNECT_ACCOUNT_ONBOARDING_STARTED, {
+        user_id: user?._id,
+        creator_id: user?.creator?._id,
+        country: selectedCountry,
+        timestamp: new Date().toISOString(),
+      });
+
       // Redirect to Stripe onboarding
       window.location.href = accountLinkUrl;
     } catch (error) {
@@ -295,6 +315,15 @@ export default function BillingSettings() {
       const errorMessage =
         error instanceof Error ? error.message : "Failed to create account";
       setConnectAccountError(errorMessage);
+
+      // Track failure
+      track(STRIPE_EVENTS.CONNECT_ACCOUNT_CREATION_FAILED, {
+        user_id: user?._id,
+        creator_id: user?.creator?._id,
+        country: selectedCountry,
+        error_message: errorMessage,
+        timestamp: new Date().toISOString(),
+      });
 
       toast({
         title: "Error",
