@@ -54,6 +54,31 @@ export const userFields = {
       bicOrSwift: v.string(),
     }),
   ),
+  contentPlatform: v.optional(
+    v.object({
+      daily: v.optional(
+        v.array(
+          v.union(
+            v.literal("youtube"),
+            v.literal("tiktok"),
+            v.literal("instagram"),
+            v.literal("youtube-shorts"),
+          ),
+        ),
+      ),
+      weekly: v.optional(
+        v.array(
+          v.union(
+            v.literal("youtube"),
+            v.literal("tiktok"),
+            v.literal("instagram"),
+            v.literal("youtube-shorts"),
+          ),
+        ),
+      ),
+    }),
+  ),
+  mainVideoChannelLink: v.optional(v.string()),
   placeOfResidence: v.optional(v.string()),
   howDidYouHearAboutUs: v.optional(
     v.union(

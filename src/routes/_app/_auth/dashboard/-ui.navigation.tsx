@@ -9,6 +9,7 @@ import {
   Loader2,
   LogOut,
   MessageCircle,
+  Plus,
   Settings,
   Slash,
   Video,
@@ -206,21 +207,21 @@ export function Navigation({ user }: { user: User }) {
       className={`sticky top-0 z-50 flex w-full flex-col ${isNewCreator ? "" : "border-b border-border"} bg-card px-6`}
     >
       <div className="mx-auto flex w-full max-w-screen-xl items-center justify-between py-3">
-        {!isNewCreator && (
-          <div className="flex h-10 items-center gap-2">
-            <Link
-              to={
-                !contractId && creatorId
-                  ? ApplyPartnershipRoute.fullPath
-                  : DashboardRoute.fullPath
-              }
-              className="flex h-10 items-center gap-1"
-            >
-              <Logo />
-            </Link>
-            <Slash className="h-6 w-6 -rotate-12 stroke-[1.5px] text-primary/10" />
-            {(user.creatorPartnerships.length > 0 ||
-              user.appsList.length > 0) && (
+        <div className="flex h-10 items-center gap-2">
+          <Link
+            to={
+              !contractId && creatorId
+                ? ApplyPartnershipRoute.fullPath
+                : DashboardRoute.fullPath
+            }
+            className="flex h-10 items-center gap-1"
+          >
+            <Logo />
+          </Link>
+          {(user.creatorPartnerships.length > 0 ||
+            user.appsList.length > 0) && (
+            <>
+              <Slash className="h-6 w-6 -rotate-12 stroke-[1.5px] text-primary/10" />
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -397,26 +398,26 @@ export function Navigation({ user }: { user: User }) {
                     </DropdownMenuItem>
                   )}
 
-                  {/* {user.creator && (
-                  <DropdownMenuItem
-                    className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
-                    onClick={() =>
-                      navigate({ to: OpportunitiesRoute.fullPath })
-                    }
-                  >
-                    <div className="flex items-center gap-2">
-                      <Plus className="h-4 w-4 stroke-[1.5px] text-primary/60" />
-                      <p className="text-sm font-medium text-primary/80">
-                        New Opportunities
-                      </p>
-                    </div>
-                  </DropdownMenuItem>
-                )} */}
+                  {user.creator && (
+                    <DropdownMenuItem
+                      className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                      onClick={() =>
+                        navigate({ to: OpportunitiesRoute.fullPath })
+                      }
+                    >
+                      <div className="flex items-center gap-2">
+                        <Plus className="h-4 w-4 stroke-[1.5px] text-primary/60" />
+                        <p className="text-sm font-medium text-primary/80">
+                          New Opportunities
+                        </p>
+                      </div>
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
-            )}
-          </div>
-        )}
+            </>
+          )}
+        </div>
 
         <div className="flex h-10 items-center gap-5 ml-auto">
           {creatorId && (
@@ -617,10 +618,10 @@ export function Navigation({ user }: { user: User }) {
 
               <DropdownMenuItem
                 className="group h-9 w-full cursor-pointer justify-between rounded-md px-2"
-                onClick={() => {
+                onClick={async () => {
                   localStorage.clear();
                   clearAccount();
-                  signOut();
+                  await signOut();
                 }}
               >
                 <span className="text-sm text-primary/60 group-hover:text-primary group-focus:text-primary">
@@ -633,7 +634,8 @@ export function Navigation({ user }: { user: User }) {
         </div>
       </div>
 
-      {!contractId && !appId ? null : (
+      {(!contractId && !appId) ||
+      (creatorId && user.creatorPartnerships.length === 0) ? null : (
         <div className="mx-auto flex w-full max-w-screen-xl items-center gap-3">
           <div
             className={cn(

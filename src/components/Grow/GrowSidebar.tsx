@@ -116,11 +116,11 @@ export const GrowSidebar = ({
           <SidebarGroupContent>
             <div className="p-4 bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-amber-950/20 dark:to-yellow-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
               <div className="mb-3">
-                <h3 className="font-semibold text-amber-900 dark:text-amber-100 text-sm">
-                  Looking for UGC opportunities?
+                <h3 className="font-semibold text-amber-900 dark:text-amber-100 text-lg text-center">
+                  💸 Looking to monetize your content?
                 </h3>
-                <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
-                  Make money creating content for brands
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-1 text-center">
+                  Find brand partnerships through CreatorGrid marketplace
                 </p>
               </div>
               <Button

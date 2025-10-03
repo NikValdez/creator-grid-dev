@@ -18,6 +18,8 @@ export const AUTH_EVENTS = {
 // Onboarding Events
 export const ONBOARDING_EVENTS = {
   ONBOARDING_STARTED: "Onboarding Started",
+  ONBOARDING_STEP_COMPLETED: "Onboarding Step Completed",
+  ONBOARDING_PROFILE_DETAILS_COMPLETED: "Onboarding Profile Details Completed",
   USER_TYPE_SELECTED: "User Type Selected",
   CREATOR_PROFILE_CREATED: "Creator Profile Created",
   APP_CREATED: "App Created",
@@ -152,6 +154,11 @@ export const UTM_EVENTS = {
   UTM_CAMPAIGN_LANDING: "UTM Campaign Landing",
 } as const;
 
+// A/B Test Events
+export const EXPERIMENT_EVENTS = {
+  ONBOARDING_REDIRECT: "Onboarding Redirect Experiment",
+} as const;
+
 // Errors and Issues
 export const ERROR_EVENTS = {
   ERROR_OCCURRED: "Error Occurred",
@@ -174,6 +181,7 @@ export const ANALYTICS_EVENTS = {
   ...GROW_EVENTS,
   ...INVITE_EVENTS,
   ...UTM_EVENTS,
+  ...EXPERIMENT_EVENTS,
   ...ERROR_EVENTS,
 } as const;
 

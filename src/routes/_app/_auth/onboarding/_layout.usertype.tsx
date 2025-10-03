@@ -1,11 +1,9 @@
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Route as AppOnboardingRoute } from "@/routes/_app/_auth/onboarding/_layout.app_onboarding";
 import { Button } from "@/components/ui/button";
-import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { LogOut } from "lucide-react";
 import { ONBOARDING_EVENTS } from "@/constants/analyticsEvents";
@@ -14,6 +12,7 @@ import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useMixpanel } from "@/hooks/useMixpanel";
 import { useSignOut } from "@/utils/misc";
+import { useState } from "react";
 
 export const Route = createFileRoute("/_app/_auth/onboarding/_layout/usertype")(
   {
@@ -29,31 +28,11 @@ export default function OnboardingUserType() {
   const [selectedType, setSelectedType] = useState<"creator" | "appFounder">();
   const navigate = useNavigate();
   const signOut = useSignOut();
-  const { pendingCampaignId, clearPendingCampaignId, clearAccount } =
-    useAccount();
+  const { pendingCampaignId, clearAccount } = useAccount();
   const { mutateAsync: createCreator } = useMutation({
     mutationFn: useConvexMutation(api.creators.createCreator),
   });
   const { track } = useMixpanel();
-
-  useEffect(() => {
-    if (user?.creator) {
-      if (user.creatorPartnerships.length > 0) {
-        navigate({ to: DashboardRoute.fullPath });
-      } else {
-        // Check if there's a pending campaign ID to apply
-        if (pendingCampaignId) {
-          navigate({
-            to: PartnershipsApplyRoute.fullPath,
-            search: { selectedCampaignId: pendingCampaignId },
-          });
-        } else {
-          //   navigate({ to: PartnershipsApplyRoute.fullPath });
-          navigate({ to: GrowRoute.fullPath });
-        }
-      }
-    }
-  }, [user, pendingCampaignId, clearPendingCampaignId]);
 
   const handleContinue = async () => {
     if (!selectedType) return;

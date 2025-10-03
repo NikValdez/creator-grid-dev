@@ -1,9 +1,10 @@
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useNavigate } from "@tanstack/react-router";
+
 import { CURRENCIES } from "@cvx/schema";
-import { useNavigate, useRouter } from "@tanstack/react-router";
 import type { ClassValue } from "clsx";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { useAuthActions } from "@convex-dev/auth/react";
 
 /**
  * Tailwind CSS classnames with support for conditional classes.
@@ -32,13 +33,11 @@ export function getLocaleCurrency() {
 }
 
 export const useSignOut = () => {
-  const router = useRouter();
   const navigate = useNavigate();
   const { signOut } = useAuthActions();
 
   return async () => {
     await signOut();
-    router.invalidate();
     navigate({ to: "/login" });
   };
 };

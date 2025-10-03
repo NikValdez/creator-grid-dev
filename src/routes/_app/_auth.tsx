@@ -8,7 +8,6 @@ import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { DEMO_IDS } from "@/mock/demo";
-import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
@@ -42,6 +41,11 @@ function AuthLayout() {
   // Handle account type setting first
   useEffect(() => {
     console.log("auth useEffect");
+    if (!isLoading && !isAuthenticated) {
+      navigate({ to: "/login" });
+      return;
+    }
+
     if (!user) return;
 
     // Identify user for analytics
@@ -160,7 +164,6 @@ function AuthLayout() {
       }
       if (!contractId && !appId) {
         if (user.creatorPartnerships.length === 0) {
-          console.log("auth setting creatorId", user.creator._id);
           setCreatorId(user.creator._id);
 
           const allowedRoutesPrefixes = ["/dashboard/settings", "/grow"];
@@ -177,12 +180,7 @@ function AuthLayout() {
                 search: { selectedCampaignId: pendingCampaignId },
               });
             } else {
-              console.log("Current Path", currentPath);
-              if (currentPath.includes("/dashboard/partnerships/apply")) {
-                navigate({ to: ApplyPartnershipRoute.fullPath });
-              } else {
-                navigate({ to: GrowRoute.fullPath });
-              }
+              navigate({ to: ApplyPartnershipRoute.fullPath });
             }
             return;
           }
@@ -193,7 +191,6 @@ function AuthLayout() {
           const latestContract = user.creatorPartnerships.sort(
             (a, b) => b.campaign._creationTime - a.campaign._creationTime,
           )[0];
-          console.log("auth setting contractId", latestContract);
           setContractId(latestContract._id);
           setCreatorId(latestContract.creatorId);
         }
@@ -212,6 +209,9 @@ function AuthLayout() {
     user,
     setContractId,
     setAppId,
+    isLoading,
+    isAuthenticated,
+    setCreatorId,
     pendingCampaignId,
     clearPendingCampaignId,
     demoModeEnabled,
@@ -303,13 +303,6 @@ function AuthLayout() {
       currentTotalAccounts.toString(),
     );
   }, [user?.creatorSocials, track, user?._id, user?.creator]);
-
-  // Handle auth redirect
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      navigate({ to: "/login" });
-    }
-  }, [isLoading, isAuthenticated, navigate]);
 
   if (isLoading && !isAuthenticated) {
     return null;

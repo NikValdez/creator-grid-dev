@@ -3,14 +3,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { AUTH_EVENTS } from "@/constants/analyticsEvents";
-import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
-import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
-import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -35,13 +32,6 @@ function Login() {
   >("signUp");
   const { isAuthenticated, isLoading } = useConvexAuth();
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
-  const {
-    setContractId,
-    setAppId,
-    setCreatorId,
-    pendingCampaignId,
-    clearPendingCampaignId,
-  } = useAccount();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -50,51 +40,9 @@ function Login() {
     }
 
     if (!isLoading && isAuthenticated) {
-      if (!user.name) {
-        navigate({ to: OnboardingNameRoute.fullPath });
-        return;
-      } else if (user.appsList.length > 0) {
-        setAppId(user.appsList[0]._id);
-        navigate({ to: DashboardRoute.fullPath });
-        return;
-      } else if (user.creator) {
-        if (!user.placeOfResidence || !user.howDidYouHearAboutUs) {
-          navigate({ to: OnboardingNameRoute.fullPath });
-          return;
-        }
-        if (user.creatorPartnerships.length === 0) {
-          setCreatorId(user.creator._id);
-          if (pendingCampaignId) {
-            navigate({
-              to: ApplyPartnershipRoute.fullPath,
-              search: { selectedCampaignId: pendingCampaignId },
-            });
-          } else {
-            //   navigate({ to: ApplyPartnershipRoute.fullPath });
-            navigate({ to: GrowRoute.fullPath });
-          }
-          return;
-        } else {
-          // Set to the latest campaign
-          const latestContract = user.creatorPartnerships.sort(
-            (a, b) => b.campaign._creationTime - a.campaign._creationTime,
-          )[0];
-          console.log("setting contractId", latestContract._id);
-          setCreatorId(latestContract.creatorId);
-          setContractId(latestContract._id);
-          if (pendingCampaignId) {
-            navigate({
-              to: ApplyPartnershipRoute.fullPath,
-              search: { selectedCampaignId: pendingCampaignId },
-            });
-          } else {
-            navigate({ to: DashboardRoute.fullPath });
-          }
-          return;
-        }
-      }
+      navigate({ to: DashboardRoute.fullPath });
     }
-  }, [user, pendingCampaignId, clearPendingCampaignId]);
+  }, [user, isLoading, isAuthenticated]);
 
   if (step === "signIn" || step === "signUp") {
     return (
@@ -102,9 +50,7 @@ function Login() {
         step={step}
         onToggleStep={setStep}
         onVerification={(email) => {
-          console.log("🔄 onVerification called with email:", email);
           setStep({ email, type: "verification" });
-          console.log("🔄 Step changed to verification for:", email);
         }}
         onForgotPassword={() => setStep("reset")}
       />
@@ -409,7 +355,7 @@ function LoginForm({
           className="w-full gap-2 bg-transparent"
           onClick={async () => {
             try {
-              await signIn("google", { redirectTo: "/grow" });
+              await signIn("google", { redirectTo: "/dashboard" });
             } catch (error) {
               toast({
                 variant: "destructive",
@@ -793,51 +739,7 @@ function VerifyForm({ email, onBack }: { email: string; onBack: () => void }) {
       return;
     }
 
-    console.log("Email verification detected, redirecting user...");
-
-    // User's email is verified, redirect them based on their account state
-    if (!user.name) {
-      navigate({ to: OnboardingNameRoute.fullPath });
-      return;
-    } else if (user.appsList.length > 0) {
-      setAppId(user.appsList[0]._id);
-      navigate({ to: DashboardRoute.fullPath });
-      return;
-    } else if (user.creator) {
-      if (!user.placeOfResidence || !user.howDidYouHearAboutUs) {
-        navigate({ to: OnboardingNameRoute.fullPath });
-        return;
-      }
-      if (user.creatorPartnerships.length === 0) {
-        setCreatorId(user.creator._id);
-        if (pendingCampaignId) {
-          navigate({
-            to: ApplyPartnershipRoute.fullPath,
-            search: { selectedCampaignId: pendingCampaignId },
-          });
-        } else {
-          //   navigate({ to: ApplyPartnershipRoute.fullPath });
-          navigate({ to: GrowRoute.fullPath });
-        }
-        return;
-      } else {
-        // Set to the latest campaign
-        const latestContract = user.creatorPartnerships.sort(
-          (a, b) => b.campaign._creationTime - a.campaign._creationTime,
-        )[0];
-        setCreatorId(latestContract.creatorId);
-        setContractId(latestContract._id);
-        if (pendingCampaignId) {
-          navigate({
-            to: ApplyPartnershipRoute.fullPath,
-            search: { selectedCampaignId: pendingCampaignId },
-          });
-        } else {
-          navigate({ to: DashboardRoute.fullPath });
-        }
-        return;
-      }
-    }
+    navigate({ to: DashboardRoute.fullPath });
   }, [
     user,
     navigate,

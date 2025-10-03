@@ -142,6 +142,31 @@ export const updateUserDetails = mutation({
     name: v.optional(v.string()),
     placeOfResidence: v.optional(v.string()),
     howDidYouHearAboutUs: v.optional(v.string()),
+    contentPlatform: v.optional(
+      v.object({
+        daily: v.optional(
+          v.array(
+            v.union(
+              v.literal("youtube"),
+              v.literal("tiktok"),
+              v.literal("instagram"),
+              v.literal("youtube-shorts"),
+            ),
+          ),
+        ),
+        weekly: v.optional(
+          v.array(
+            v.union(
+              v.literal("youtube"),
+              v.literal("tiktok"),
+              v.literal("instagram"),
+              v.literal("youtube-shorts"),
+            ),
+          ),
+        ),
+      }),
+    ),
+    mainVideoChannelLink: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -160,6 +185,9 @@ export const updateUserDetails = mutation({
       placeOfResidence: args.placeOfResidence ?? user.placeOfResidence,
       howDidYouHearAboutUs:
         args.howDidYouHearAboutUs ?? user.howDidYouHearAboutUs,
+      contentPlatform: args.contentPlatform ?? user.contentPlatform,
+      mainVideoChannelLink:
+        args.mainVideoChannelLink ?? user.mainVideoChannelLink,
     });
   },
 });

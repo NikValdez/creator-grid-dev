@@ -1,5 +1,5 @@
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { ExternalLink, Info } from "lucide-react";
+import { ExternalLink, Info, Sparkles } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -7,9 +7,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
 
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import FloatingChat from "@/components/Chat/FloatingChat";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import { api } from "@cvx/_generated/api";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
 import { useAction } from "convex/react";
+import { useMixpanel } from "@/hooks";
 
 export const Route = createFileRoute(
   "/_app/_auth/dashboard/_layout/partnerships/apply",
@@ -52,8 +54,12 @@ function ApplyPartnership() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { selectedCampaignId } = search;
+  const mixpanel = useMixpanel();
 
   const { creatorId, pendingCampaignId, clearPendingCampaignId } = useAccount();
+
+  // Get user data to check placeOfResidence
+  const user = useQuery(api.app.getCurrentUser);
 
   // Check if we should use pending campaign ID and update URL
   useEffect(() => {
@@ -86,6 +92,27 @@ function ApplyPartnership() {
     {},
     { initialNumItems: 10 },
   );
+
+  // Filter campaigns based on user's country
+  const filteredCampaigns = useMemo(() => {
+    if (!user?.placeOfResidence || !campaignsAvailableForPartnerships) {
+      return campaignsAvailableForPartnerships || [];
+    }
+
+    const userCountry = user.placeOfResidence;
+
+    return campaignsAvailableForPartnerships.filter((campaign) => {
+      // If no eligible countries specified, show to all
+      if (
+        !campaign.eligibleCountries ||
+        campaign.eligibleCountries.length === 0
+      ) {
+        return true;
+      }
+      // Check if user's country is in the eligible countries list
+      return campaign.eligibleCountries.includes(userCountry);
+    });
+  }, [campaignsAvailableForPartnerships, user?.placeOfResidence]);
 
   // Use the checkCreatorEligibilityForCampaign action
   const checkEligibility = useAction(
@@ -196,40 +223,61 @@ function ApplyPartnership() {
       <div className="mx-auto w-full max-w-3xl">
         {!selectedCampaign ? (
           <div className="space-y-6">
-            <div className="flex flex-col items-start gap-2">
-              <h2 className="text-2xl font-bold text-primary">
-                Search for an App Campaign
-              </h2>
-              <p className="text-base text-primary/60">
-                Find the app you'd like to partner with
-              </p>
-            </div>
+            {filteredCampaigns.length > 0 && (
+              <>
+                <div className="flex flex-col items-start gap-2">
+                  <h2 className="text-2xl font-bold text-primary">
+                    Search for an App Campaign
+                  </h2>
+                  <p className="text-base text-primary/60">
+                    Find the app you'd like to partner with
+                  </p>
+                </div>
 
-            <Input
-              type="text"
-              placeholder="Search campaigns..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-transparent"
-            />
+                <Input
+                  type="text"
+                  placeholder="Search campaigns..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-transparent"
+                />
+              </>
+            )}
 
             <TooltipProvider>
               <div className="space-y-4">
-                {campaignsAvailableForPartnerships.length === 0 ? (
+                {filteredCampaigns.length === 0 ? (
                   <div className="flex flex-col items-center justify-center p-12 text-center">
-                    <div className="rounded-full bg-secondary/80 p-4 mb-4">
-                      <Info className="h-8 w-8 text-primary/60" />
+                    <div className="rounded-full bg-gradient-to-r from-purple-500/20 to-pink-500/20 p-6 mb-6">
+                      <Sparkles className="h-12 w-12 text-purple-500" />
                     </div>
-                    <h3 className="text-xl font-semibold text-primary mb-2">
-                      No Campaigns Available
+                    <h3 className="text-2xl font-bold text-primary mb-3">
+                      No Campaigns in Your Region Yet 🎉
                     </h3>
-                    <p className="text-primary/60 max-w-md">
-                      There are currently no active campaigns available for
-                      partnerships. Please check back later for new
-                      opportunities!
+                    <p className="text-primary/60 max-w-md mb-6">
+                      Right now, there are no available campaigns in your
+                      country. We'll email you as soon as one becomes available!
                     </p>
+                    <p className="text-sm text-primary/50 max-w-md mb-6">
+                      In the meantime, level up your content creation skills
+                      with our free tools for content creators!
+                    </p>
+                    <Button
+                      onClick={() => {
+                        // Track click event in Mixpanel
+                        mixpanel.track("Try Grow Studio Click", {
+                          source: "No Campaigns Empty State",
+                          location: window.location.pathname,
+                        });
+                        window.open(`${window.location.origin}/grow`, "_blank");
+                      }}
+                      className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-6 py-3 shadow-lg transition-all hover:shadow-xl hover:scale-105"
+                    >
+                      <Sparkles className="h-4 w-4 mr-2" />
+                      Try Grow Studio
+                    </Button>
                   </div>
-                ) : campaignsAvailableForPartnerships.filter((campaign) =>
+                ) : filteredCampaigns.filter((campaign) =>
                     campaign.name
                       .toLowerCase()
                       .includes(searchQuery.toLowerCase()),
@@ -247,7 +295,7 @@ function ApplyPartnership() {
                     </p>
                   </div>
                 ) : (
-                  campaignsAvailableForPartnerships
+                  filteredCampaigns
                     .filter((campaign) =>
                       campaign.name
                         .toLowerCase()
