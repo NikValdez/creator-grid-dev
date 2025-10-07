@@ -40,27 +40,26 @@ export const Route = createFileRoute("/_app/_auth/onboarding/_layout/name")({
 });
 
 type OnboardingStep =
+  | "welcome"
   | "name"
   | "country"
   | "funnel"
-  | "dailyPlatforms"
   | "weeklyPlatforms"
-  | "channelLink";
+  | "channelLink"
+  | "brandDeal";
 
 export default function OnboardingName() {
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [currentStep, setCurrentStep] = useState<OnboardingStep>("name");
+  const [currentStep, setCurrentStep] = useState<OnboardingStep>("welcome");
   const [selectedFunnel, setSelectedFunnel] = useState("");
-  const [selectedDailyPlatforms, setSelectedDailyPlatforms] = useState<
-    string[]
-  >([]);
   const [selectedWeeklyPlatforms, setSelectedWeeklyPlatforms] = useState<
     string[]
   >([]);
 
   // Store all onboarding answers in state
   const [onboardingData, setOnboardingData] = useState({
+    hasBeenPaidForBrandDeal: undefined as boolean | undefined,
     name: "",
     placeOfResidence: "",
     howDidYouHearAboutUs: "",
@@ -83,18 +82,21 @@ export default function OnboardingName() {
   useEffect(() => {
     if (!user) return;
 
-    if (!user.name) {
+    // Always start with welcome screen, unless user has already started onboarding
+    if (!user.name && !user.placeOfResidence) {
+      setCurrentStep("welcome");
+    } else if (!user.name) {
       setCurrentStep("name");
     } else if (!user.placeOfResidence) {
       setCurrentStep("country");
     } else if (!user.howDidYouHearAboutUs) {
       setCurrentStep("funnel");
-    } else if (!user.contentPlatform?.daily) {
-      setCurrentStep("dailyPlatforms");
     } else if (!user.contentPlatform?.weekly) {
       setCurrentStep("weeklyPlatforms");
     } else if (!user.mainVideoChannelLink) {
       setCurrentStep("channelLink");
+    } else if (user.hasBeenPaidForBrandDeal === undefined) {
+      setCurrentStep("brandDeal");
     } else {
       // All steps completed, navigate to next page
       const experimentGroup = getExperimentGroup(user._id);
@@ -130,7 +132,7 @@ export default function OnboardingName() {
         setOnboardingData((prev) => ({ ...prev, name: value.name }));
 
         // Track in Mixpanel
-        track(ONBOARDING_EVENTS.ONBOARDING_STARTED, {
+        track(ONBOARDING_EVENTS.ONBOARDING_STEP_COMPLETED, {
           user_id: user?._id,
           step: "name",
           name: value.name,
@@ -200,42 +202,6 @@ export default function OnboardingName() {
           timestamp: new Date().toISOString(),
         });
 
-        setCurrentStep("dailyPlatforms");
-      } finally {
-        setIsSubmitting(false);
-      }
-    },
-  });
-
-  const dailyPlatformsForm = useForm({
-    validatorAdapter: zodValidator(),
-    defaultValues: {
-      platforms: [] as string[],
-    },
-    onSubmit: async ({ value }) => {
-      setIsSubmitting(true);
-      try {
-        // Store in state, don't update database yet
-        setOnboardingData((prev) => ({
-          ...prev,
-          contentPlatform: {
-            ...prev.contentPlatform,
-            daily: value.platforms as Array<
-              "youtube" | "tiktok" | "instagram" | "youtube-shorts"
-            >,
-          },
-        }));
-
-        // Track in Mixpanel
-        track(ONBOARDING_EVENTS.ONBOARDING_STEP_COMPLETED, {
-          user_id: user?._id,
-          step: "dailyPlatforms",
-          platforms: value.platforms,
-          platform_count: value.platforms.length,
-          skipped: value.platforms.length === 0,
-          timestamp: new Date().toISOString(),
-        });
-
         setCurrentStep("weeklyPlatforms");
       } finally {
         setIsSubmitting(false);
@@ -293,7 +259,7 @@ export default function OnboardingName() {
           mainVideoChannelLink: value.channelLink || "",
         }));
 
-        // Track final step in Mixpanel
+        // Track in Mixpanel
         track(ONBOARDING_EVENTS.ONBOARDING_STEP_COMPLETED, {
           user_id: user?._id,
           step: "channelLink",
@@ -302,23 +268,51 @@ export default function OnboardingName() {
           timestamp: new Date().toISOString(),
         });
 
+        setCurrentStep("brandDeal");
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+  });
+
+  const brandDealForm = useForm({
+    validatorAdapter: zodValidator(),
+    defaultValues: {
+      hasBeenPaidForBrandDeal: undefined as boolean | undefined,
+    },
+    onSubmit: async ({ value }) => {
+      setIsSubmitting(true);
+      try {
+        // Store in state
+        setOnboardingData((prev) => ({
+          ...prev,
+          hasBeenPaidForBrandDeal: value.hasBeenPaidForBrandDeal,
+        }));
+
+        // Track final step in Mixpanel
+        track(ONBOARDING_EVENTS.ONBOARDING_STEP_COMPLETED, {
+          user_id: user?._id,
+          step: "brandDeal",
+          hasBeenPaidForBrandDeal: value.hasBeenPaidForBrandDeal,
+          timestamp: new Date().toISOString(),
+        });
+
         // Now update the database with ALL collected data at once
         await updateUserDetails({
+          hasBeenPaidForBrandDeal: value.hasBeenPaidForBrandDeal,
           name: onboardingData.name || undefined,
           placeOfResidence: onboardingData.placeOfResidence || undefined,
           howDidYouHearAboutUs:
             onboardingData.howDidYouHearAboutUs || undefined,
           contentPlatform: {
-            daily:
-              onboardingData.contentPlatform.daily.length > 0
-                ? onboardingData.contentPlatform.daily
-                : undefined,
+            daily: undefined,
             weekly:
               onboardingData.contentPlatform.weekly.length > 0
                 ? onboardingData.contentPlatform.weekly
                 : undefined,
           },
-          mainVideoChannelLink: value.channelLink || undefined,
+          mainVideoChannelLink:
+            onboardingData.mainVideoChannelLink || undefined,
         });
 
         // Track completion in Mixpanel
@@ -327,11 +321,10 @@ export default function OnboardingName() {
           name: onboardingData.name,
           country: onboardingData.placeOfResidence,
           funnel_source: onboardingData.howDidYouHearAboutUs,
-          daily_platforms: onboardingData.contentPlatform.daily,
-          daily_platform_count: onboardingData.contentPlatform.daily.length,
           weekly_platforms: onboardingData.contentPlatform.weekly,
           weekly_platform_count: onboardingData.contentPlatform.weekly.length,
-          has_channel: !!value.channelLink,
+          has_channel: !!onboardingData.mainVideoChannelLink,
+          hasBeenPaidForBrandDeal: value.hasBeenPaidForBrandDeal,
           timestamp: new Date().toISOString(),
         });
 
@@ -341,6 +334,32 @@ export default function OnboardingName() {
       }
     },
   });
+
+  const renderWelcomeStep = () => (
+    <div className="mx-auto flex h-full w-full max-w-2xl flex-col items-center justify-center gap-6 px-6">
+      <div className="flex flex-col items-center gap-6 text-center">
+        <h1 className="text-4xl sm:text-5xl font-bold text-primary">
+          Welcome to CreatorGrid!
+        </h1>
+        <div className="flex flex-col gap-4 text-base sm:text-lg text-primary/80 max-w-xl">
+          <p>Our goal is to help you grow and monetize more easily.</p>
+          <p>
+            As a team of creators ourselves, we know that every journey is
+            unique.
+          </p>
+          <p>We'll ask a few questions to we can tailor CreatorGrid to you.</p>
+        </div>
+      </div>
+
+      <Button
+        onClick={() => setCurrentStep("name")}
+        className="w-full max-w-96 mt-4"
+        size="lg"
+      >
+        Get Started
+      </Button>
+    </div>
+  );
 
   const renderNameStep = () => (
     <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
@@ -590,77 +609,6 @@ export default function OnboardingName() {
     { value: "instagram", label: "Instagram" },
   ];
 
-  const renderDailyPlatformsStep = () => (
-    <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
-      <div className="flex flex-col items-center gap-2">
-        <span className="mb-2 select-none text-6xl">📹</span>
-        <h3 className="text-center text-2xl font-medium text-primary">
-          Daily Content Platforms
-        </h3>
-        <p className="text-center text-base font-normal text-primary/60">
-          On which platforms do you publish content daily? (Select all that
-          apply)
-        </p>
-      </div>
-      <form
-        className="flex w-full flex-col items-start gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dailyPlatformsForm.handleSubmit();
-        }}
-      >
-        <div className="flex w-full flex-col gap-3">
-          {PLATFORM_OPTIONS.map((platform) => (
-            <div key={platform.value} className="flex items-center space-x-2">
-              <Checkbox
-                id={`daily-${platform.value}`}
-                checked={selectedDailyPlatforms.includes(platform.value)}
-                onCheckedChange={(checked) => {
-                  const newPlatforms = checked
-                    ? [...selectedDailyPlatforms, platform.value]
-                    : selectedDailyPlatforms.filter(
-                        (p) => p !== platform.value,
-                      );
-                  setSelectedDailyPlatforms(newPlatforms);
-                  dailyPlatformsForm.setFieldValue("platforms", newPlatforms);
-                }}
-              />
-              <label
-                htmlFor={`daily-${platform.value}`}
-                className="cursor-pointer text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-              >
-                {platform.label}
-              </label>
-            </div>
-          ))}
-        </div>
-
-        <Button type="submit" size="sm" className="w-full">
-          {isSubmitting ? <Loader2 className="animate-spin" /> : "Continue"}
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="w-full"
-          onClick={() => {
-            dailyPlatformsForm.setFieldValue("platforms", []);
-            setSelectedDailyPlatforms([]);
-            dailyPlatformsForm.handleSubmit();
-          }}
-        >
-          Skip - I don't post daily
-        </Button>
-      </form>
-
-      <p className="px-6 text-center text-sm font-normal leading-normal text-primary/60">
-        You can update your information at any time from your account settings.
-      </p>
-    </div>
-  );
-
   const renderWeeklyPlatformsStep = () => (
     <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
       <div className="flex flex-col items-center gap-2">
@@ -812,18 +760,91 @@ export default function OnboardingName() {
     </div>
   );
 
-  if (currentStep === "name") {
+  const renderBrandDealStep = () => (
+    <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
+      <div className="flex flex-col items-center gap-2">
+        <span className="mb-2 select-none text-6xl">💼</span>
+        <h3 className="text-center text-2xl font-medium text-primary">
+          Have you ever been paid for a brand deal?
+        </h3>
+        <p className="text-center text-base font-normal text-primary/60">
+          This helps us understand your experience level.
+        </p>
+      </div>
+      <div className="flex w-full flex-col gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className={`w-full ${
+            onboardingData.hasBeenPaidForBrandDeal === true
+              ? "border-primary bg-primary/10"
+              : ""
+          }`}
+          onClick={() => {
+            setOnboardingData((prev) => ({
+              ...prev,
+              hasBeenPaidForBrandDeal: true,
+            }));
+            brandDealForm.setFieldValue("hasBeenPaidForBrandDeal", true);
+            brandDealForm.handleSubmit();
+          }}
+          disabled={isSubmitting}
+        >
+          {isSubmitting && onboardingData.hasBeenPaidForBrandDeal === true ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            "Yes"
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className={`w-full ${
+            onboardingData.hasBeenPaidForBrandDeal === false
+              ? "border-primary bg-primary/10"
+              : ""
+          }`}
+          onClick={() => {
+            setOnboardingData((prev) => ({
+              ...prev,
+              hasBeenPaidForBrandDeal: false,
+            }));
+            brandDealForm.setFieldValue("hasBeenPaidForBrandDeal", false);
+            brandDealForm.handleSubmit();
+          }}
+          disabled={isSubmitting}
+        >
+          {isSubmitting && onboardingData.hasBeenPaidForBrandDeal === false ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            "No"
+          )}
+        </Button>
+      </div>
+
+      <p className="px-6 text-center text-sm font-normal leading-normal text-primary/60">
+        Don't worry, there's no wrong answer! This just helps us personalize
+        your experience.
+      </p>
+    </div>
+  );
+
+  if (currentStep === "welcome") {
+    return renderWelcomeStep();
+  } else if (currentStep === "name") {
     return renderNameStep();
   } else if (currentStep === "country") {
     return renderCountryStep();
   } else if (currentStep === "funnel") {
     return renderFunnelStep();
-  } else if (currentStep === "dailyPlatforms") {
-    return renderDailyPlatformsStep();
   } else if (currentStep === "weeklyPlatforms") {
     return renderWeeklyPlatformsStep();
   } else if (currentStep === "channelLink") {
     return renderChannelLinkStep();
+  } else if (currentStep === "brandDeal") {
+    return renderBrandDealStep();
   }
 
   return null;

@@ -167,6 +167,7 @@ export const updateUserDetails = mutation({
       }),
     ),
     mainVideoChannelLink: v.optional(v.string()),
+    hasBeenPaidForBrandDeal: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -188,6 +189,8 @@ export const updateUserDetails = mutation({
       contentPlatform: args.contentPlatform ?? user.contentPlatform,
       mainVideoChannelLink:
         args.mainVideoChannelLink ?? user.mainVideoChannelLink,
+      hasBeenPaidForBrandDeal:
+        args.hasBeenPaidForBrandDeal ?? user.hasBeenPaidForBrandDeal,
     });
   },
 });

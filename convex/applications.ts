@@ -6,6 +6,7 @@ import {
   query,
 } from "./_generated/server";
 
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "./constants";
 import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
@@ -111,6 +112,23 @@ export const submitApplication = mutation({
     if (appFounders.some((founder) => founder.userId === userId)) {
       throw new ConvexError(
         "Creator cannot apply to partner with their own app",
+      );
+    }
+
+    // Check if creator's country is eligible for this campaign
+    if (!userInfo.placeOfResidence) {
+      throw new ConvexError(
+        "Please complete your profile with your country of residence before applying to campaigns",
+      );
+    }
+
+    const eligibleCountries = campaign.eligibleCountries?.length
+      ? campaign.eligibleCountries
+      : APPROVED_STRIPE_CONNECT_COUNTRIES;
+
+    if (!eligibleCountries.includes(userInfo.placeOfResidence)) {
+      throw new ConvexError(
+        "This campaign is not available in your country. Please check the eligible countries list.",
       );
     }
 

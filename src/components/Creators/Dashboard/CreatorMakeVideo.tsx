@@ -855,16 +855,6 @@ export default function CreatorMakeVideo({
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-4">
-            <Button
-              onClick={handleBackToDashboard}
-              variant="outline"
-              className="flex items-center gap-2"
-              size="sm"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Back to Dashboard</span>
-              <span className="sm:hidden">Back</span>
-            </Button>
             <div>
               <h1 className="text-lg sm:text-xl font-bold text-primary">
                 Create Your Video

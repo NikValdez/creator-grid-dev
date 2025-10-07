@@ -8,6 +8,7 @@ import {
 import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ContestDialog } from "./ContestDialog";
 import CreatorAffiliateCoupons from "./CreatorAffiliateCoupons";
@@ -149,17 +150,14 @@ export default function CreatorDashboard({
                 </Button>
               )}
               <Button
-                variant="secondary"
-                onClick={() =>
-                  navigate({
-                    to: "/partnerships/$partnershipId",
-                    params: { partnershipId: selectedContract?._id },
-                  })
-                }
-                disabled={!selectedContract?._id}
+                onClick={() => navigate({ to: "/dashboard", replace: true })}
+                variant="outline"
                 className="flex items-center gap-2"
+                size="sm"
               >
-                View Partnership
+                <ArrowLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Back to Dashboard</span>
+                <span className="sm:hidden">Back</span>
               </Button>
               <NewPostDialog
                 campaign={selectedContract?.campaign}

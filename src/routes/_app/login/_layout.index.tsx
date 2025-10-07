@@ -8,6 +8,7 @@ import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { Logo } from "@/components/ui/logo";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -222,14 +223,17 @@ function LoginForm({
 
   return (
     <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
-      <div className="mb-2 flex flex-col gap-2">
+      <div className="flex flex-col items-center gap-2">
+        <div className="mb-2">
+          <Logo width={64} height={64} />
+        </div>
         <h3 className="text-center text-2xl font-medium text-primary">
-          {step === "signIn"
-            ? "Continue to CreatorGrid"
-            : "Create your CreatorGrid account"}
+          {step === "signIn" ? "Welcome back!" : "Create your account"}
         </h3>
         <p className="text-center text-base font-normal text-primary/60">
-          {step === "signIn" ? "Welcome back! Please log in to continue." : ""}
+          {step === "signIn"
+            ? "Sign in to continue to CreatorGrid"
+            : "Get started with CreatorGrid today"}
         </p>
       </div>
 
@@ -463,7 +467,10 @@ function ForgotPasswordForm({
 
   return (
     <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
-      <div className="mb-2 flex flex-col gap-2">
+      <div className="flex flex-col items-center gap-2">
+        <div className="mb-2">
+          <Logo width={64} height={64} />
+        </div>
         <h3 className="text-center text-2xl font-medium text-primary">
           Reset your password
         </h3>
@@ -589,7 +596,10 @@ function ResetPasswordForm({
 
   return (
     <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
-      <div className="mb-2 flex flex-col gap-2">
+      <div className="flex flex-col items-center gap-2">
+        <div className="mb-2">
+          <Logo width={64} height={64} />
+        </div>
         <h3 className="text-center text-2xl font-medium text-primary">
           Enter new password
         </h3>
@@ -805,12 +815,16 @@ function VerifyForm({ email, onBack }: { email: string; onBack: () => void }) {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-96 flex-col items-center justify-center gap-6">
-      <div className="mb-2 flex flex-col gap-2">
-        <p className="text-center text-2xl text-primary">Check your inbox!</p>
+      <div className="flex flex-col items-center gap-2">
+        <div className="mb-2">
+          <Logo width={64} height={64} />
+        </div>
+        <h3 className="text-center text-2xl font-medium text-primary">
+          Check your inbox!
+        </h3>
         <p className="text-center text-base font-normal text-primary/60">
-          We've just emailed you a verification code.
-          <br />
-          Please enter it below to complete your account setup.
+          We've just emailed you a verification code. Please enter it below to
+          complete your account setup.
         </p>
       </div>
 

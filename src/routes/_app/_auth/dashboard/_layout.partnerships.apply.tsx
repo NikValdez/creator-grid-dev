@@ -1,11 +1,5 @@
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { ExternalLink, Info, Sparkles } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Info, Sparkles } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
@@ -15,10 +9,12 @@ import { Card } from "@/components/ui/card";
 import FloatingChat from "@/components/Chat/FloatingChat";
 import { Input } from "@/components/ui/input";
 import PartnershipApplication from "@/components/Partnership/PartnershipApplication";
+import PlatformIcon from "@/components/Generic/PlatformIcon";
+import { Progress } from "@/components/ui/progress";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@cvx/_generated/api";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
-import { useAction } from "convex/react";
 import { useMixpanel } from "@/hooks";
 
 export const Route = createFileRoute(
@@ -44,12 +40,6 @@ function ApplyPartnership() {
     (Doc<"campaigns"> & { app: Doc<"apps"> }) | null
   >(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const [eligibilityCheck, setEligibilityCheck] = useState<{
-    loading: boolean;
-    eligible: boolean;
-    reason?: string;
-    creatorCountry?: string;
-  }>({ loading: false, eligible: true });
 
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -93,6 +83,15 @@ function ApplyPartnership() {
     { initialNumItems: 10 },
   );
 
+  const activeCreatorsCount = useQuery(api.partnerships.getActiveCreatorsCount);
+
+  // Hardcoded creator avatars for display
+  const creatorAvatars = [
+    "https://images-na.ssl-images-amazon.com/images/S/amzn-author-media-prod/9albp97vrnqisvn3ebc97oe237.jpg",
+    "https://yt3.googleusercontent.com/5YKK31dACR6q_u2zaK7t-XgFYNe9IFFAEzFiAa5dSuhZ7qFbDVq9kP90Zg86xLe88QMWP9BBwg=s900-c-k-c0x00ffffff-no-rj",
+    "https://i.pinimg.com/280x280_RS/a4/ac/9e/a4ac9eac3f5d25372d8b3eb606058d8d.jpg",
+  ];
+
   // Filter campaigns based on user's country
   const filteredCampaigns = useMemo(() => {
     if (!user?.placeOfResidence || !campaignsAvailableForPartnerships) {
@@ -114,11 +113,6 @@ function ApplyPartnership() {
     });
   }, [campaignsAvailableForPartnerships, user?.placeOfResidence]);
 
-  // Use the checkCreatorEligibilityForCampaign action
-  const checkEligibility = useAction(
-    api.campaigns.checkCreatorEligibilityForCampaign,
-  );
-
   useEffect(() => {
     if (effectiveCampaignId && campaignsAvailableForPartnerships.length > 0) {
       const campaign = campaignsAvailableForPartnerships.find(
@@ -126,97 +120,12 @@ function ApplyPartnership() {
       );
       if (campaign) {
         setSelectedCampaign(campaign);
-
-        // Check eligibility for this campaign
-        const checkCampaignEligibility = async () => {
-          setEligibilityCheck({ loading: true, eligible: true });
-          try {
-            const result = await checkEligibility({ campaignId: campaign._id });
-            setEligibilityCheck({
-              loading: false,
-              eligible: result.eligible,
-              reason: result.reason,
-              creatorCountry: result.creatorCountry,
-            });
-          } catch (error) {
-            console.error("Error checking eligibility:", error);
-            setEligibilityCheck({
-              loading: false,
-              eligible: false,
-              reason: "Error checking eligibility. Please try again.",
-            });
-          }
-        };
-
-        checkCampaignEligibility();
       }
     } else if (!effectiveCampaignId) {
       // Clear selected campaign when there's no campaign ID
       setSelectedCampaign(null);
-      setEligibilityCheck({ loading: false, eligible: true });
     }
-  }, [
-    effectiveCampaignId,
-    campaignsAvailableForPartnerships,
-    checkEligibility,
-  ]);
-
-  const getCampaignTypeInfo = (type: "CiR" | "influencer" | "challenge") => {
-    if (type === "CiR") {
-      return {
-        label: "Creator-in-residence",
-        description: (
-          <div className="space-y-2">
-            <p className="font-semibold">Creator in Residence (CiR):</p>
-            <ul className="space-y-1 text-sm">
-              <li>• You'll become a long-term brand ambassador</li>
-              <li>
-                • <strong>Create and post freely</strong> - just track your
-                content on our platform
-              </li>
-              <li>• Perfect for ongoing partnerships with creative freedom</li>
-              <li>• Simple workflow - no waiting for approvals</li>
-            </ul>
-          </div>
-        ),
-      };
-    } else if (type === "influencer") {
-      return {
-        label: "Influencer partnership",
-        description: (
-          <div className="space-y-2">
-            <p className="font-semibold">Influencer Campaign:</p>
-            <ul className="space-y-1 text-sm">
-              <li>• Short-term collaboration for specific campaigns</li>
-              <li>
-                • <strong>Submit content for approval</strong> before posting
-              </li>
-              <li>• Get feedback and guidance on your content</li>
-              <li>• Great for structured campaigns with clear guidelines</li>
-            </ul>
-          </div>
-        ),
-      };
-    } else {
-      return {
-        label: "Challenge campaign",
-        description: (
-          <div className="space-y-2">
-            <p className="font-semibold">Challenge Campaign:</p>
-            <ul className="space-y-1 text-sm">
-              <li>• Open competition with pre-defined rewards</li>
-              <li>
-                • <strong>Earn based on performance</strong> - get paid per
-                1,000 views
-              </li>
-              <li>• AI verifies posts automatically against requirements</li>
-              <li>• Perfect for viral content and user-generated campaigns</li>
-            </ul>
-          </div>
-        ),
-      };
-    }
-  };
+  }, [effectiveCampaignId, campaignsAvailableForPartnerships]);
 
   return (
     <div className="flex h-full w-full flex-col gap-8 bg-secondary p-8 dark:bg-black">
@@ -227,11 +136,27 @@ function ApplyPartnership() {
               <>
                 <div className="flex flex-col items-start gap-2">
                   <h2 className="text-2xl font-bold text-primary">
-                    Search for an App Campaign
+                    Available Brand deals
                   </h2>
-                  <p className="text-base text-primary/60">
-                    Find the app you'd like to partner with
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <div className="flex -space-x-3">
+                      {creatorAvatars.map((avatarUrl, index) => (
+                        <img
+                          key={index}
+                          src={avatarUrl}
+                          alt={`Creator ${index + 1}`}
+                          className="h-10 w-10 rounded-full border-2 border-white dark:border-black object-cover"
+                        />
+                      ))}
+                    </div>
+                    <p className="text-base text-primary/60">
+                      Join{" "}
+                      {activeCreatorsCount && activeCreatorsCount < 10
+                        ? "10+"
+                        : (activeCreatorsCount ?? "...")}{" "}
+                      active creators
+                    </p>
+                  </div>
                 </div>
 
                 <Input
@@ -252,7 +177,7 @@ function ApplyPartnership() {
                       <Sparkles className="h-12 w-12 text-purple-500" />
                     </div>
                     <h3 className="text-2xl font-bold text-primary mb-3">
-                      No Campaigns in Your Region Yet 🎉
+                      No Campaigns in Your Region Yet 🔜
                     </h3>
                     <p className="text-primary/60 max-w-md mb-6">
                       Right now, there are no available campaigns in your
@@ -265,7 +190,7 @@ function ApplyPartnership() {
                     <Button
                       onClick={() => {
                         // Track click event in Mixpanel
-                        mixpanel.track("Try Grow Studio Click", {
+                        mixpanel.track("Try free AI tools", {
                           source: "No Campaigns Empty State",
                           location: window.location.pathname,
                         });
@@ -274,7 +199,7 @@ function ApplyPartnership() {
                       className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-6 py-3 shadow-lg transition-all hover:shadow-xl hover:scale-105"
                     >
                       <Sparkles className="h-4 w-4 mr-2" />
-                      Try Grow Studio
+                      Try our free AI tools
                     </Button>
                   </div>
                 ) : filteredCampaigns.filter((campaign) =>
@@ -302,11 +227,32 @@ function ApplyPartnership() {
                         .includes(searchQuery.toLowerCase()),
                     )
                     .map((campaign) => {
-                      const typeInfo = getCampaignTypeInfo(campaign.type);
+                      const budgetPercentage = campaign.prizePool
+                        ? ((campaign.prizePool - campaign.remainingBudget) /
+                            campaign.prizePool) *
+                          100
+                        : 0;
+
+                      const cpmRate = campaign.predefinedCpm || null;
+
+                      // Deduplicate YouTube platforms - show only one YouTube icon if both youtube and youtube-shorts exist
+                      const displayChannels = campaign.allowedChannels
+                        ? campaign.allowedChannels.filter((channel) => {
+                            // If this is youtube-shorts and youtube exists, skip it
+                            if (
+                              channel === "youtube-shorts" &&
+                              campaign.allowedChannels?.includes("youtube")
+                            ) {
+                              return false;
+                            }
+                            return true;
+                          })
+                        : [];
+
                       return (
                         <Card
                           key={campaign._id}
-                          className="cursor-pointer p-4 transition-colors hover:bg-secondary/50"
+                          className="cursor-pointer p-6 transition-all hover:bg-secondary/50 hover:shadow-md"
                           onClick={() => {
                             navigate({
                               search: { selectedCampaignId: campaign._id },
@@ -314,63 +260,78 @@ function ApplyPartnership() {
                             });
                           }}
                         >
-                          <div className="flex items-center gap-3">
-                            <img
-                              className="h-8 w-8 rounded-full object-cover"
-                              alt={campaign.app?.name ?? ""}
-                              src={campaign.app.logo ?? ""}
-                            />
-                            <div className="flex-1">
-                              <h3 className="text-lg font-semibold text-primary">
-                                {campaign.name ?? ""}
-                              </h3>
-                              <p className="text-sm text-primary/60">
-                                {campaign.app?.description ?? ""}
-                              </p>
-                              <div className="mt-2 flex gap-3">
-                                {campaign.urls?.map((url) => (
-                                  <a
-                                    key={url.url}
-                                    href={url.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-xs text-primary/60 hover:text-primary"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <ExternalLink className="h-3 w-3" />
-                                    {url.title}
-                                  </a>
-                                ))}
+                          <div className="space-y-4">
+                            {/* Header with logo and names */}
+                            <div className="flex items-start gap-3">
+                              <img
+                                className="h-12 w-12 rounded-lg object-cover"
+                                alt={campaign.app?.name ?? ""}
+                                src={campaign.app.logo ?? ""}
+                              />
+                              <div className="flex-1 min-w-0">
+                                <h3 className="text-xl font-semibold text-primary truncate">
+                                  {campaign.name ?? ""}
+                                </h3>
+                                <p className="text-sm text-primary/60">
+                                  {campaign.app?.name ?? ""}
+                                </p>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`px-2 py-1 text-xs font-medium rounded-full ${
-                                  campaign.type === "CiR"
-                                    ? "bg-blue-500/10 text-blue-500"
-                                    : campaign.type === "influencer"
-                                      ? "bg-purple-500/10 text-purple-500"
-                                      : "bg-green-500/10 text-green-500"
-                                }`}
-                              >
-                                {typeInfo.label}
-                              </span>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Info
-                                    className="h-4 w-4 text-primary/60 hover:text-primary cursor-help"
-                                    onClick={(e) => e.stopPropagation()}
-                                  />
-                                </TooltipTrigger>
-                                <TooltipContent
-                                  side="left"
-                                  className="max-w-80 p-4"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {typeInfo.description}
-                                </TooltipContent>
-                              </Tooltip>
+
+                            {/* Platforms and CPM Badge */}
+                            <div className="flex items-center justify-between gap-4">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-primary/60">
+                                  Platforms:
+                                </span>
+                                <div className="flex gap-1.5">
+                                  {displayChannels.length > 0 ? (
+                                    displayChannels.map((platform) => (
+                                      <div
+                                        key={platform}
+                                        className="flex items-center justify-center w-7 h-7 rounded-full bg-secondary/80"
+                                      >
+                                        <PlatformIcon platform={platform} />
+                                      </div>
+                                    ))
+                                  ) : (
+                                    <span className="text-xs text-primary/40">
+                                      All platforms
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {cpmRate && (
+                                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20 rounded-full">
+                                  <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+                                    ${(cpmRate * 1000).toLocaleString()} / 1M
+                                    views
+                                  </span>
+                                </div>
+                              )}
                             </div>
+
+                            {/* Budget Progress */}
+                            {campaign.prizePool && (
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between text-sm">
+                                  <span className="text-primary/60">
+                                    Budget Remaining
+                                  </span>
+                                  <span className="font-semibold text-primary">
+                                    $
+                                    {campaign.remainingBudget?.toLocaleString() ??
+                                      0}{" "}
+                                    / ${campaign.prizePool.toLocaleString()}
+                                  </span>
+                                </div>
+                                <Progress
+                                  value={budgetPercentage}
+                                  className="h-2"
+                                />
+                              </div>
+                            )}
                           </div>
                         </Card>
                       );
@@ -384,7 +345,6 @@ function ApplyPartnership() {
             <PartnershipApplication
               selectedCampaign={selectedCampaign}
               clearPendingCampaignId={clearPendingCampaignId}
-              eligibilityCheck={eligibilityCheck}
             />
 
             {creator && hasPartneredWithApp && (

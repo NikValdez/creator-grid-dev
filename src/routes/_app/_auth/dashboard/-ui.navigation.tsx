@@ -31,9 +31,9 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
 import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout.competitors";
+import { Route as CreatorContractRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { DEMO_IDS } from "@/mock/demo";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
-import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Route as LeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.leaderboard";
 import { Logo } from "@/components/ui/logo";
@@ -66,7 +66,6 @@ export function Navigation({ user }: { user: User }) {
   } = useAccount();
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
-  const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
   const isLeaderboardPath = matchRoute({ to: LeaderboardRoute.fullPath });
   const isCompetitorsPath = matchRoute({ to: CompetitorsRoute.fullPath });
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
@@ -424,7 +423,7 @@ export function Navigation({ user }: { user: User }) {
             <Button
               onClick={() => {
                 // Track click event in Mixpanel
-                mixpanel.track("Try Grow Studio Click", {
+                mixpanel.track("Try free AI tools", {
                   source: "Navigation Bar",
                   location: window.location.pathname,
                 });
@@ -432,7 +431,9 @@ export function Navigation({ user }: { user: User }) {
               }}
               className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md"
             >
-              Try Grow Studio ✨
+              {location.pathname === "/dashboard/partnerships/apply" &&
+                "No relevant brand deals? "}
+              Try our free AI tools ✨
             </Button>
           )}
 
@@ -688,43 +689,41 @@ export function Navigation({ user }: { user: User }) {
           )}
           {contractId && creatorId && (
             <>
-              {selectedContract?.status === "active" && (
+              {(selectedContract?.status === "active" ||
+                selectedContract?.status === "completed") && (
                 <div
                   className={cn(
                     `flex h-12 items-center border-b-2`,
-                    isGetInspiredPath ? "border-primary" : "border-transparent",
+                    isLeaderboardPath ? "border-primary" : "border-transparent",
                   )}
                 >
                   <Link
-                    to={GetInspiredRoute.fullPath}
+                    to={LeaderboardRoute.fullPath}
                     className={cn(
                       `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
                     )}
                   >
-                    Content Ideas
+                    Leaderboard
                   </Link>
                 </div>
               )}
-              {selectedContract?.status === "active" ||
-                (selectedContract?.status === "completed" && (
-                  <div
-                    className={cn(
-                      `flex h-12 items-center border-b-2`,
-                      isLeaderboardPath
-                        ? "border-primary"
-                        : "border-transparent",
-                    )}
-                  >
-                    <Link
-                      to={LeaderboardRoute.fullPath}
-                      className={cn(
-                        `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-                      )}
-                    >
-                      Leaderboard
-                    </Link>
-                  </div>
-                ))}
+              <div
+                className={cn(
+                  `flex h-12 items-center border-b-2`,
+                  "border-transparent",
+                )}
+              >
+                <Link
+                  to={CreatorContractRoute.fullPath}
+                  params={{ partnershipId: contractId }}
+                  search={{ openChat: true }}
+                  className={cn(
+                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                  )}
+                >
+                  Support
+                </Link>
+              </div>
             </>
           )}
 

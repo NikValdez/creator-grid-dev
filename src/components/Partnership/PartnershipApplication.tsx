@@ -1,8 +1,8 @@
 import { ChevronLeft, Loader2, Play, Upload, X } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import ApplicationVideoLink from "./ApplicationVideoLink";
@@ -173,16 +173,9 @@ interface UploadResponse {
 export default function PartnershipApplication({
   selectedCampaign,
   clearPendingCampaignId,
-  eligibilityCheck,
 }: {
   selectedCampaign: (Doc<"campaigns"> & { app: Doc<"apps"> }) | null;
   clearPendingCampaignId: () => void;
-  eligibilityCheck?: {
-    loading: boolean;
-    eligible: boolean;
-    reason?: string;
-    creatorCountry?: string;
-  };
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -195,6 +188,9 @@ export default function PartnershipApplication({
   const productDemoInputRef = useRef<HTMLInputElement>(null);
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
+
+  // Get user data to check placeOfResidence
+  const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
 
   // Create eligible countries list with proper typing - use campaign's specific eligible countries
   const eligibleCountries = Object.entries(
@@ -212,6 +208,26 @@ export default function PartnershipApplication({
       flag: getUnicodeFlagIcon(code),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+
+  // Check if user's country is eligible
+  const isUserCountryEligible = useMemo(() => {
+    if (!user?.placeOfResidence || !selectedCampaign) return true; // Allow if no country set yet
+
+    const eligibleCountryCodes = selectedCampaign.eligibleCountries?.length
+      ? selectedCampaign.eligibleCountries
+      : APPROVED_STRIPE_CONNECT_COUNTRIES;
+
+    return eligibleCountryCodes.includes(user.placeOfResidence);
+  }, [user?.placeOfResidence, selectedCampaign]);
+
+  // Get user's country name for error message
+  const userCountryName = useMemo(() => {
+    if (!user?.placeOfResidence) return null;
+    const countryData = (countries as Record<string, { name: string }>)[
+      user.placeOfResidence
+    ];
+    return countryData?.name || user.placeOfResidence;
+  }, [user?.placeOfResidence]);
 
   const { data: applicationData } = useQuery(
     convexQuery(api.applications.getApplicationAndContractForCampaign, {
@@ -349,7 +365,7 @@ export default function PartnershipApplication({
 
       // Redirect to dashboard
       setContractId(contractId);
-      await navigate({ to: DashboardRoute.fullPath });
+      await navigate({ to: DashboardRoute.fullPath, replace: true });
     } catch (error) {
       console.error("Join campaign error:", error);
       toast({
@@ -417,6 +433,49 @@ export default function PartnershipApplication({
         </div>
 
         <div className="mt-6 space-y-6">
+          {/* How Challenges Work - Only for challenge campaigns */}
+          {selectedCampaign.type === "challenge" && (
+            <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <h4 className="font-semibold text-primary text-base mb-3">
+                How Challenges Work
+              </h4>
+              <div className="space-y-2">
+                <div className="flex items-start gap-2">
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    1.
+                  </span>
+                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                    You submit a piece of content
+                  </p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    2.
+                  </span>
+                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                    It gets reviewed and approved within 1 working day
+                  </p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    3.
+                  </span>
+                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                    You post
+                  </p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    4.
+                  </span>
+                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                    You start earning
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div>
             <h4 className="font-semibold text-primary text-base">
               {selectedCampaign.type === "challenge"
@@ -612,6 +671,95 @@ export default function PartnershipApplication({
             </div>
           )}
 
+          {/* Eligible Countries Section */}
+          <div>
+            <h4 className="font-semibold text-primary text-base">
+              Eligible Countries
+            </h4>
+            <p className="text-sm text-primary/60 mb-3">
+              This campaign is available to creators located in the following
+              countries:
+            </p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {eligibleCountries.map((country) => (
+                <div
+                  key={country.code}
+                  className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
+                >
+                  <span className="text-lg">{country.flag}</span>
+                  <span className="text-sm font-medium">{country.name}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg mt-3">
+              <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <div className="text-xs text-blue-700 dark:text-blue-300">
+                <p className="font-medium mb-1">Payment Requirements:</p>
+                <p>
+                  To receive payments, you must be located in one of these
+                  countries and have valid banking information. This ensures we
+                  can process payments securely and comply with international
+                  regulations.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Key Terms & Conditions */}
+          <div className="pt-6 border-t">
+            <h4 className="font-semibold text-primary text-base mb-3">
+              Key Terms & Conditions
+            </h4>
+            <div className="space-y-3 text-sm text-primary/70">
+              {selectedCampaign.predefinedCpm && (
+                <p>
+                  • You'll receive ${selectedCampaign.predefinedCpm} for every
+                  1,000 views for every video that gets approved by{" "}
+                  {selectedCampaign.app.name} team. To qualify for this CPM
+                  reward, you must post your video before the campaign ends.
+                  From the time you post, any view up to 7 days counts.
+                  {selectedCampaign.prizePool && (
+                    <>
+                      {" "}
+                      Please recall that budget on this campaign is limited.
+                      We’d recommend posting as soon as your video gets approved
+                      to ensure you don’t miss out on available budget.
+                    </>
+                  )}
+                </p>
+              )}
+              <p>
+                • Payment will be delivered within 14 days of the view count
+                window having ended. We can only provide payments via Stripe
+                Connect, so we'll ask you to enroll into Stripe Connect before
+                you submit your first piece of content.
+              </p>
+              <p>
+                • Boosting content through ads or bot activity is not allowed;
+                any video that breaches this will be disqualified and receive no
+                remuneration.
+              </p>
+              <p>
+                • Content that you submit can be promoted by{" "}
+                {selectedCampaign.app.name} on its own channels, incl. through
+                ads, up to 12 months after you submit. By submitting a video,
+                you grant {selectedCampaign.app.name} the license to do this.
+              </p>
+              <p className="mt-3">
+                For more information about T&Cs,{" "}
+                <a
+                  href="/terms"
+                  className="text-primary hover:underline font-medium"
+                >
+                  click here
+                </a>
+                .
+              </p>
+            </div>
+          </div>
+
           {/* Join Campaign Section - Only for campaigns that don't require applications */}
           {selectedCampaign.applicationNotRequired &&
             (!existingContract ||
@@ -626,26 +774,10 @@ export default function PartnershipApplication({
                     No application required! You can join this campaign
                     instantly and start creating content.
                   </p>
-                  {/* Eligibility Check Display */}
-                  {eligibilityCheck?.loading && (
-                    <div className="mb-4 p-3 border border-border rounded-lg bg-muted/20">
-                      <div className="flex items-center gap-2">
-                        <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full"></div>
-                        <p className="text-sm text-primary">
-                          Checking your eligibility for this campaign...
-                        </p>
-                      </div>
-                    </div>
-                  )}
 
                   <Button
                     onClick={handleJoinCampaign}
-                    disabled={
-                      isJoining ||
-                      (eligibilityCheck &&
-                        !eligibilityCheck.loading &&
-                        !eligibilityCheck.eligible)
-                    }
+                    disabled={isJoining || !isUserCountryEligible}
                     className="w-full max-w-md text-lg py-6"
                     size="lg"
                   >
@@ -660,20 +792,20 @@ export default function PartnershipApplication({
                   </Button>
 
                   {/* Show eligibility error below button */}
-                  {eligibilityCheck &&
-                    !eligibilityCheck.loading &&
-                    !eligibilityCheck.eligible && (
-                      <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
-                        <div className="flex items-start gap-2">
-                          <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm font-medium text-red-800 dark:text-red-300">
-                              {eligibilityCheck.reason}
-                            </p>
-                          </div>
+                  {!isUserCountryEligible && (
+                    <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
+                      <div className="flex items-start gap-2">
+                        <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-sm font-medium text-red-800 dark:text-red-300">
+                            This campaign is not available in{" "}
+                            {userCountryName || "your country"}. Please check
+                            the eligible countries list above.
+                          </p>
                         </div>
                       </div>
-                    )}
+                    </div>
+                  )}
 
                   <p className="mt-4 text-sm text-muted-foreground text-center">
                     By proceeding, you agree to our{" "}
@@ -684,46 +816,6 @@ export default function PartnershipApplication({
                 </div>
               </div>
             )}
-        </div>
-      </Card>
-
-      {/* Eligible Countries Section */}
-      <Card className="p-6">
-        <div className="space-y-4">
-          <div>
-            <h4 className="font-semibold text-primary text-base">
-              Eligible Countries
-            </h4>
-            <p className="text-sm text-primary/60">
-              This campaign is available to creators located in the following
-              countries:
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {eligibleCountries.map((country) => (
-              <div
-                key={country.code}
-                className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
-              >
-                <span className="text-lg">{country.flag}</span>
-                <span className="text-sm font-medium">{country.name}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
-            <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
-            <div className="text-xs text-blue-700 dark:text-blue-300">
-              <p className="font-medium mb-1">Payment Requirements:</p>
-              <p>
-                To receive payments, you must be located in one of these
-                countries and have valid banking information. This ensures we
-                can process payments securely and comply with international
-                regulations.
-              </p>
-            </div>
-          </div>
         </div>
       </Card>
 
@@ -1029,27 +1121,10 @@ export default function PartnershipApplication({
                     />
                   </div>
 
-                  {/* Eligibility Check Display for Applications */}
-                  {eligibilityCheck?.loading && (
-                    <div className="mb-4 p-3 border border-border rounded-lg bg-muted/20">
-                      <div className="flex items-center gap-2">
-                        <div className="animate-spin h-4 w-4 border-2 border-primary border-t-transparent rounded-full"></div>
-                        <p className="text-sm text-primary">
-                          Checking your eligibility for this campaign...
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
                   <Button
                     type="submit"
                     className="w-full"
-                    disabled={
-                      isSubmitting ||
-                      (eligibilityCheck &&
-                        !eligibilityCheck.loading &&
-                        !eligibilityCheck.eligible)
-                    }
+                    disabled={isSubmitting || !isUserCountryEligible}
                   >
                     {isSubmitting ? (
                       <Loader2 className="animate-spin" />
@@ -1059,20 +1134,20 @@ export default function PartnershipApplication({
                   </Button>
 
                   {/* Show eligibility error below submit button */}
-                  {eligibilityCheck &&
-                    !eligibilityCheck.loading &&
-                    !eligibilityCheck.eligible && (
-                      <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
-                        <div className="flex items-start gap-2">
-                          <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm font-medium text-red-800 dark:text-red-300">
-                              {eligibilityCheck.reason}
-                            </p>
-                          </div>
+                  {!isUserCountryEligible && (
+                    <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
+                      <div className="flex items-start gap-2">
+                        <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-sm font-medium text-red-800 dark:text-red-300">
+                            This campaign is not available in{" "}
+                            {userCountryName || "your country"}. Please check
+                            the eligible countries list above.
+                          </p>
                         </div>
                       </div>
-                    )}
+                    </div>
+                  )}
                 </form>
               ) : (
                 <Card className="space-y-4 p-6">

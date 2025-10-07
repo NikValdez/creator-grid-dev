@@ -243,6 +243,49 @@ function PublicCampaignView() {
           </div>
 
           <div className="mt-6 space-y-6">
+            {/* How Challenges Work - Only for challenge campaigns */}
+            {campaign.type === "challenge" && (
+              <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                <h4 className="font-semibold text-primary text-base mb-3">
+                  How Challenges Work
+                </h4>
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                      1.
+                    </span>
+                    <p className="text-sm text-blue-800 dark:text-blue-300">
+                      You submit a piece of content
+                    </p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                      2.
+                    </span>
+                    <p className="text-sm text-blue-800 dark:text-blue-300">
+                      It gets reviewed and approved within 1 working day
+                    </p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                      3.
+                    </span>
+                    <p className="text-sm text-blue-800 dark:text-blue-300">
+                      You post
+                    </p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                      4.
+                    </span>
+                    <p className="text-sm text-blue-800 dark:text-blue-300">
+                      You start earning
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div>
               <h4 className="font-semibold text-primary text-base">
                 {campaign.type === "challenge"
@@ -429,48 +472,106 @@ function PublicCampaignView() {
                 title="Walkthroughs"
               />
             )}
-          </div>
-        </Card>
 
-        {/* Eligible Countries Section */}
-        <Card className="p-6">
-          <div className="space-y-4">
+            {/* Eligible Countries Section */}
             <div>
               <h4 className="font-semibold text-primary text-base">
                 Eligible Countries
               </h4>
-              <p className="text-sm text-primary/60">
+              <p className="text-sm text-primary/60 mb-3">
                 This campaign is available to creators located in the following
                 countries:
               </p>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {Object.entries(countries as { [code: string]: { name: string } })
-                .filter(([code]) =>
-                  APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code),
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {Object.entries(
+                  countries as { [code: string]: { name: string } },
                 )
-                .sort(([, a], [, b]) => a.name.localeCompare(b.name))
-                .map(([code, country]) => (
-                  <div
-                    key={code}
-                    className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
-                  >
-                    <span className="text-lg">{getUnicodeFlagIcon(code)}</span>
-                    <span className="text-sm font-medium">{country.name}</span>
-                  </div>
-                ))}
+                  .filter(([code]) =>
+                    campaign.eligibleCountries?.length
+                      ? campaign.eligibleCountries.includes(code)
+                      : APPROVED_STRIPE_CONNECT_COUNTRIES.includes(code),
+                  )
+                  .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+                  .map(([code, country]) => (
+                    <div
+                      key={code}
+                      className="flex items-center gap-2 px-3 py-2 bg-muted rounded-lg"
+                    >
+                      <span className="text-lg">
+                        {getUnicodeFlagIcon(code)}
+                      </span>
+                      <span className="text-sm font-medium">
+                        {country.name}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+
+              <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg mt-3">
+                <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-blue-700 dark:text-blue-300">
+                  <p className="font-medium mb-1">Payment Requirements:</p>
+                  <p>
+                    To receive payments, you must be located in one of these
+                    countries and have valid banking information. This ensures
+                    we can process payments securely and comply with
+                    international regulations.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-start space-x-2 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
-              <Info className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
-              <div className="text-xs text-blue-700 dark:text-blue-300">
-                <p className="font-medium mb-1">Payment Requirements:</p>
+            {/* Key Terms & Conditions */}
+            <div className="pt-6 border-t">
+              <h4 className="font-semibold text-primary text-base mb-3">
+                Key Terms & Conditions
+              </h4>
+              <div className="space-y-3 text-sm text-primary/70">
+                {campaign.predefinedCpm && (
+                  <p>
+                    • You'll receive ${campaign.predefinedCpm} for every 1,000
+                    views for every video that gets approved by{" "}
+                    {campaign.app.name} team. To qualify for this CPM reward,
+                    you must post your video before the campaign ends. From the
+                    time you post, any view up to 7 days counts.
+                    {campaign.prizePool && (
+                      <>
+                        {" "}
+                        Please recall that budget on this campaign is limited.
+                        We’d recommend posting as soon as your video gets
+                        approved to ensure you don’t miss out on available
+                        budget.
+                      </>
+                    )}
+                  </p>
+                )}
                 <p>
-                  To receive payments, you must be located in one of these
-                  countries and have valid banking information. This ensures we
-                  can process payments securely and comply with international
-                  regulations.
+                  • Payment will be delivered within 14 days of the view count
+                  window having ended. We can only provide payments via Stripe
+                  Connect, so we'll ask you to enroll into Stripe Connect before
+                  you submit your first piece of content.
+                </p>
+                <p>
+                  • Boosting content through ads or bot activity is not allowed;
+                  any video that breaches this will be disqualified and receive
+                  no remuneration.
+                </p>
+                <p>
+                  • Content that you submit can be promoted by{" "}
+                  {campaign.app.name} on its own channels, incl. through ads, up
+                  to 12 months after you submit. By submitting a video, you
+                  grant {campaign.app.name} the license to do this.
+                </p>
+                <p className="mt-3">
+                  For more information about T&Cs,{" "}
+                  <a
+                    href="/terms"
+                    className="text-primary hover:underline font-medium"
+                  >
+                    click here
+                  </a>
+                  .
                 </p>
               </div>
             </div>

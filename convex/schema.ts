@@ -93,6 +93,7 @@ export const userFields = {
       v.string(),
     ),
   ),
+  hasBeenPaidForBrandDeal: v.optional(v.boolean()),
 };
 
 const schema = defineSchema({

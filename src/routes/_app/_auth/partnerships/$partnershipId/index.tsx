@@ -59,15 +59,18 @@ export const Route = createFileRoute(
     // - tab: "overview" | "performance" | "videos" (sets active tab)
     // - projectId: string (opens specific video project when tab=videos)
     // - versionId: string (opens specific version when projectId is also specified)
+    // - openChat: boolean (automatically opens the chat on page load)
     //
     // Examples:
     // - ?tab=videos - opens videos tab
     // - ?tab=videos&projectId=123 - opens videos tab with project 123 selected
     // - ?tab=videos&projectId=123&versionId=456 - opens project 123 with version 456
+    // - ?openChat=true - opens the chat automatically
     return {
       tab: (search.tab as string) || undefined,
       projectId: (search.projectId as string) || undefined,
       versionId: (search.versionId as string) || undefined,
+      openChat: search.openChat === true || search.openChat === "true",
     };
   },
   //TODO: make sure you can't access this page if you're not the creator or one of the founder
@@ -133,6 +136,13 @@ function PartnershipDetails() {
       setActiveTab(search.tab);
     }
   }, [search.tab]);
+
+  // Open chat automatically if openChat parameter is true
+  useEffect(() => {
+    if (search.openChat) {
+      setIsChatOpen(true);
+    }
+  }, [search.openChat]);
 
   // Update URL when activeTab changes
   const handleTabChange = (newTab: string) => {

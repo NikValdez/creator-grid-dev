@@ -2,6 +2,7 @@ import { Doc, Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import { internalQuery, mutation, query } from "./_generated/server";
 
+import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "./constants";
 import { ConvexError } from "convex/values";
 import { calculateVideoRequirements } from "./helpers";
 import { currencyValidator } from "./schema";
@@ -228,7 +229,32 @@ export const getPaginatedCampaignsAvailableForPartnerships = query({
                 ...app,
               },
             );
-            return { ...campaign, app: { ...app, logo: logoUrl } };
+
+            // Calculate budget information if prizePool exists
+            let totalEarnings = 0;
+            let remainingBudget = 0;
+
+            if (campaign.prizePool) {
+              const allCampaignVideos = await ctx.runQuery(
+                internal.videos.getVideosByCampaignId,
+                {
+                  campaignId: campaign._id,
+                },
+              );
+
+              totalEarnings = allCampaignVideos
+                .filter((v) => v.status === "approved")
+                .reduce((sum, v) => sum + (v.earnings || 0), 0);
+
+              remainingBudget = Math.max(0, campaign.prizePool - totalEarnings);
+            }
+
+            return {
+              ...campaign,
+              app: { ...app, logo: logoUrl },
+              totalEarnings,
+              remainingBudget,
+            };
           }),
         )
       ).filter((item) => item !== null),
@@ -1257,6 +1283,23 @@ export const joinCampaignWithoutApplication = mutation({
       throw new ConvexError("Creator info not found");
     }
 
+    // Check if creator's country is eligible for this campaign
+    if (!creatorInfo.placeOfResidence) {
+      throw new ConvexError(
+        "Please complete your profile with your country of residence before joining campaigns",
+      );
+    }
+
+    const eligibleCountries = campaign.eligibleCountries?.length
+      ? campaign.eligibleCountries
+      : APPROVED_STRIPE_CONNECT_COUNTRIES;
+
+    if (!eligibleCountries.includes(creatorInfo.placeOfResidence)) {
+      throw new ConvexError(
+        "This campaign is not available in your country. Please check the eligible countries list.",
+      );
+    }
+
     // For campaigns without application requirement, automatically create active partnership
     const basePartnershipData = {
       campaignId: args.campaignId,
@@ -1377,5 +1420,23 @@ export const getPartnershipsForCreator = query({
     );
 
     return partnershipsWithApps;
+  },
+});
+
+export const getActiveCreatorsCount = query({
+  args: {},
+  handler: async (ctx, _) => {
+    // Get all active contracts
+    const activeContracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .collect();
+
+    // Get unique creator IDs
+    const uniqueCreatorIds = new Set(
+      activeContracts.map((contract) => contract.creatorId),
+    );
+
+    return uniqueCreatorIds.size;
   },
 });
