@@ -453,7 +453,7 @@ export default function PartnershipApplication({
                     2.
                   </span>
                   <p className="text-sm text-blue-800 dark:text-blue-300">
-                    It gets reviewed and approved within 1 working day
+                    It gets reviewed and approved by the brand
                   </p>
                 </div>
                 <div className="flex items-start gap-2">
