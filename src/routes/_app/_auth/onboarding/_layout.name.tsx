@@ -24,7 +24,6 @@ import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { SearchableCountrySelect } from "@/components/ui/searchable-country-select";
-import { Route as UserTypeRoute } from "@/routes/_app/_auth/onboarding/_layout.usertype";
 import { api } from "~/convex/_generated/api";
 import { getExperimentGroup } from "@/utils/experiments";
 import { useForm } from "@tanstack/react-form";
@@ -59,10 +58,8 @@ export default function OnboardingName() {
 
   // Store all onboarding answers in state
   const [onboardingData, setOnboardingData] = useState({
-    hasBeenPaidForBrandDeal: undefined as boolean | undefined,
     name: "",
     placeOfResidence: "",
-    howDidYouHearAboutUs: "",
     contentPlatform: {
       daily: [] as Array<"youtube" | "tiktok" | "instagram" | "youtube-shorts">,
       weekly: [] as Array<
@@ -70,6 +67,8 @@ export default function OnboardingName() {
       >,
     },
     mainVideoChannelLink: "",
+    hasBeenPaidForBrandDeal: undefined as boolean | undefined,
+    howDidYouHearAboutUs: "",
   });
 
   const { mutateAsync: updateUserDetails } = useMutation({
@@ -89,14 +88,14 @@ export default function OnboardingName() {
       setCurrentStep("name");
     } else if (!user.placeOfResidence) {
       setCurrentStep("country");
-    } else if (!user.howDidYouHearAboutUs) {
-      setCurrentStep("funnel");
     } else if (!user.contentPlatform?.weekly) {
       setCurrentStep("weeklyPlatforms");
     } else if (!user.mainVideoChannelLink) {
       setCurrentStep("channelLink");
     } else if (user.hasBeenPaidForBrandDeal === undefined) {
       setCurrentStep("brandDeal");
+    } else if (!user.howDidYouHearAboutUs) {
+      setCurrentStep("funnel");
     } else {
       // All steps completed, navigate to next page
       const experimentGroup = getExperimentGroup(user._id);
@@ -168,7 +167,7 @@ export default function OnboardingName() {
           timestamp: new Date().toISOString(),
         });
 
-        setCurrentStep("funnel");
+        setCurrentStep("weeklyPlatforms");
       } finally {
         setIsSubmitting(false);
       }
@@ -184,16 +183,18 @@ export default function OnboardingName() {
     onSubmit: async ({ value }) => {
       setIsSubmitting(true);
       try {
+        if (!user?._id) throw new Error("User not found");
+
         const funnelValue =
           selectedFunnel === "other" ? value.customFunnel : value.funnel;
 
-        // Store in state, don't update database yet
+        // Store in state
         setOnboardingData((prev) => ({
           ...prev,
           howDidYouHearAboutUs: funnelValue,
         }));
 
-        // Track in Mixpanel
+        // Track final step in Mixpanel
         track(ONBOARDING_EVENTS.ONBOARDING_STEP_COMPLETED, {
           user_id: user?._id,
           step: "funnel",
@@ -202,7 +203,55 @@ export default function OnboardingName() {
           timestamp: new Date().toISOString(),
         });
 
-        setCurrentStep("weeklyPlatforms");
+        // Now update the database with ALL collected data at once
+        await updateUserDetails({
+          name: onboardingData.name || undefined,
+          placeOfResidence: onboardingData.placeOfResidence || undefined,
+          howDidYouHearAboutUs: funnelValue || undefined,
+          contentPlatform: {
+            daily: undefined,
+            weekly:
+              onboardingData.contentPlatform.weekly.length > 0
+                ? onboardingData.contentPlatform.weekly
+                : undefined,
+          },
+          mainVideoChannelLink:
+            onboardingData.mainVideoChannelLink || undefined,
+          hasBeenPaidForBrandDeal: onboardingData.hasBeenPaidForBrandDeal,
+        });
+
+        // Track completion in Mixpanel
+        track(ONBOARDING_EVENTS.ONBOARDING_PROFILE_DETAILS_COMPLETED, {
+          user_id: user?._id,
+          name: onboardingData.name,
+          country: onboardingData.placeOfResidence,
+          funnel_source: funnelValue,
+          weekly_platforms: onboardingData.contentPlatform.weekly,
+          weekly_platform_count: onboardingData.contentPlatform.weekly.length,
+          has_channel: !!onboardingData.mainVideoChannelLink,
+          hasBeenPaidForBrandDeal: onboardingData.hasBeenPaidForBrandDeal,
+          timestamp: new Date().toISOString(),
+        });
+
+        // All steps completed, navigate to next page
+        const experimentGroup = getExperimentGroup(user._id);
+        if (experimentGroup < 30) {
+          track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
+            user_id: user._id,
+            variant: "grow",
+            experiment_group: experimentGroup,
+            timestamp: new Date().toISOString(),
+          });
+          navigate({ to: GrowRoute.fullPath });
+        } else {
+          track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
+            user_id: user._id,
+            variant: "directory",
+            experiment_group: experimentGroup,
+            timestamp: new Date().toISOString(),
+          });
+          navigate({ to: ApplyPartnershipRoute.fullPath });
+        }
       } finally {
         setIsSubmitting(false);
       }
@@ -283,13 +332,13 @@ export default function OnboardingName() {
     onSubmit: async ({ value }) => {
       setIsSubmitting(true);
       try {
-        // Store in state
+        // Store in state, don't update database yet
         setOnboardingData((prev) => ({
           ...prev,
           hasBeenPaidForBrandDeal: value.hasBeenPaidForBrandDeal,
         }));
 
-        // Track final step in Mixpanel
+        // Track in Mixpanel
         track(ONBOARDING_EVENTS.ONBOARDING_STEP_COMPLETED, {
           user_id: user?._id,
           step: "brandDeal",
@@ -297,38 +346,7 @@ export default function OnboardingName() {
           timestamp: new Date().toISOString(),
         });
 
-        // Now update the database with ALL collected data at once
-        await updateUserDetails({
-          hasBeenPaidForBrandDeal: value.hasBeenPaidForBrandDeal,
-          name: onboardingData.name || undefined,
-          placeOfResidence: onboardingData.placeOfResidence || undefined,
-          howDidYouHearAboutUs:
-            onboardingData.howDidYouHearAboutUs || undefined,
-          contentPlatform: {
-            daily: undefined,
-            weekly:
-              onboardingData.contentPlatform.weekly.length > 0
-                ? onboardingData.contentPlatform.weekly
-                : undefined,
-          },
-          mainVideoChannelLink:
-            onboardingData.mainVideoChannelLink || undefined,
-        });
-
-        // Track completion in Mixpanel
-        track(ONBOARDING_EVENTS.ONBOARDING_PROFILE_DETAILS_COMPLETED, {
-          user_id: user?._id,
-          name: onboardingData.name,
-          country: onboardingData.placeOfResidence,
-          funnel_source: onboardingData.howDidYouHearAboutUs,
-          weekly_platforms: onboardingData.contentPlatform.weekly,
-          weekly_platform_count: onboardingData.contentPlatform.weekly.length,
-          has_channel: !!onboardingData.mainVideoChannelLink,
-          hasBeenPaidForBrandDeal: value.hasBeenPaidForBrandDeal,
-          timestamp: new Date().toISOString(),
-        });
-
-        navigate({ to: UserTypeRoute.fullPath });
+        setCurrentStep("funnel");
       } finally {
         setIsSubmitting(false);
       }
@@ -614,11 +632,10 @@ export default function OnboardingName() {
       <div className="flex flex-col items-center gap-2">
         <span className="mb-2 select-none text-6xl">📺</span>
         <h3 className="text-center text-2xl font-medium text-primary">
-          Weekly Content Platforms
+          On which platforms do you publish content weekly?
         </h3>
         <p className="text-center text-base font-normal text-primary/60">
-          On which platforms do you publish content weekly? (Select all that
-          apply)
+          (Select all that apply)
         </p>
       </div>
       <form

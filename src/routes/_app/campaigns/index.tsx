@@ -243,6 +243,29 @@ function PublicCampaignView() {
           </div>
 
           <div className="mt-6 space-y-6">
+            <div>
+              <h4 className="font-semibold text-primary text-base">
+                {campaign.type === "challenge"
+                  ? `About ${campaign.app.name}`
+                  : "What We're Looking For"}
+              </h4>
+              {campaign.videos && campaign.videos.length > 0 && (
+                <div className="mt-4">
+                  <VideoPlayer video={campaign.videos[0]} />
+                </div>
+              )}
+              {campaign.creatorBrief ? (
+                <div
+                  className="mt-2 text-sm text-primary/60 rich-text-display"
+                  dangerouslySetInnerHTML={{ __html: campaign.creatorBrief }}
+                />
+              ) : (
+                <p className="mt-2 text-sm text-primary/60">
+                  No brief provided
+                </p>
+              )}
+            </div>
+
             {/* How Challenges Work - Only for challenge campaigns */}
             {campaign.type === "challenge" && (
               <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
@@ -285,29 +308,6 @@ function PublicCampaignView() {
                 </div>
               </div>
             )}
-
-            <div>
-              <h4 className="font-semibold text-primary text-base">
-                {campaign.type === "challenge"
-                  ? "About the Challenge"
-                  : "What We're Looking For"}
-              </h4>
-              {campaign.videos && campaign.videos.length > 0 && (
-                <div className="mt-4">
-                  <VideoPlayer video={campaign.videos[0]} />
-                </div>
-              )}
-              {campaign.creatorBrief ? (
-                <div
-                  className="mt-2 text-sm text-primary/60 rich-text-display"
-                  dangerouslySetInnerHTML={{ __html: campaign.creatorBrief }}
-                />
-              ) : (
-                <p className="mt-2 text-sm text-primary/60">
-                  No brief provided
-                </p>
-              )}
-            </div>
 
             {/* Allowed Platforms */}
             {campaign.allowedChannels &&

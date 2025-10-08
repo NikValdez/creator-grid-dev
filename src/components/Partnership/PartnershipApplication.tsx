@@ -433,6 +433,34 @@ export default function PartnershipApplication({
         </div>
 
         <div className="mt-6 space-y-6">
+          <div>
+            <h4 className="font-semibold text-primary text-base">
+              {selectedCampaign.type === "challenge"
+                ? `About ${selectedCampaign.app.name}`
+                : "What We're Looking For"}
+            </h4>
+            {/* Show first marketing video if available, or hardcoded video for specific campaign */}
+            {selectedCampaign.videos && selectedCampaign.videos.length > 0 ? (
+              <div className="mt-4">
+                <VideoPlayer video={selectedCampaign.videos[0]} />
+              </div>
+            ) : selectedCampaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" ? (
+              <div className="mt-4">
+                <VideoPlayer video="https://www.loom.com/embed/73a649cbc32a460cadfcaf18027941da?sid=311d2c82-34d4-47bc-ba49-9df8fa6bf86b" />
+              </div>
+            ) : null}
+            {selectedCampaign.creatorBrief ? (
+              <div
+                className="mt-2 text-sm text-primary/60 rich-text-display"
+                dangerouslySetInnerHTML={{
+                  __html: selectedCampaign.creatorBrief,
+                }}
+              />
+            ) : (
+              <p className="mt-2 text-sm text-primary/60">No brief provided</p>
+            )}
+          </div>
+
           {/* How Challenges Work - Only for challenge campaigns */}
           {selectedCampaign.type === "challenge" && (
             <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
@@ -475,34 +503,6 @@ export default function PartnershipApplication({
               </div>
             </div>
           )}
-
-          <div>
-            <h4 className="font-semibold text-primary text-base">
-              {selectedCampaign.type === "challenge"
-                ? "About the Challenge"
-                : "What We're Looking For"}
-            </h4>
-            {/* Show first marketing video if available, or hardcoded video for specific campaign */}
-            {selectedCampaign.videos && selectedCampaign.videos.length > 0 ? (
-              <div className="mt-4">
-                <VideoPlayer video={selectedCampaign.videos[0]} />
-              </div>
-            ) : selectedCampaign._id === "nd7f46a8fdvef2b71s7m4tpgkn7kr5cg" ? (
-              <div className="mt-4">
-                <VideoPlayer video="https://www.loom.com/embed/73a649cbc32a460cadfcaf18027941da?sid=311d2c82-34d4-47bc-ba49-9df8fa6bf86b" />
-              </div>
-            ) : null}
-            {selectedCampaign.creatorBrief ? (
-              <div
-                className="mt-2 text-sm text-primary/60 rich-text-display"
-                dangerouslySetInnerHTML={{
-                  __html: selectedCampaign.creatorBrief,
-                }}
-              />
-            ) : (
-              <p className="mt-2 text-sm text-primary/60">No brief provided</p>
-            )}
-          </div>
 
           {/* Campaign Marketing Videos - show remaining videos if more than 1 */}
           {selectedCampaign.videos && selectedCampaign.videos.length > 1 && (
