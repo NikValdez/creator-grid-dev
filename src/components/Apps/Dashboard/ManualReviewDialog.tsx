@@ -6,13 +6,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Doc } from "@cvx/_generated/dataModel";
 import { Textarea } from "@/components/ui/textarea";
+import { VIDEO_EVENTS } from "@/constants/analyticsEvents";
 import { api } from "@cvx/_generated/api";
-import { useConvexMutation } from "@convex-dev/react-query";
+import { useMixpanel } from "@/hooks/useMixpanel";
+import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 
 type Video = Doc<"contractVideos">;
@@ -25,10 +28,13 @@ export const ManualReviewDialog = ({
   onReviewCompleted?: () => void;
 }) => {
   const { toast } = useToast();
+  const { track } = useMixpanel();
   const [isOpen, setIsOpen] = useState(false);
   const [decision, setDecision] = useState<"approved" | "rejected" | "">("");
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
 
   const manualReviewMutation = useConvexMutation(
     api.videos.manualReviewVideoDecision,
@@ -68,6 +74,36 @@ export const ManualReviewDialog = ({
         decision: decision as "approved" | "rejected",
         reason: reason.trim() || undefined,
       });
+
+      // Track video approval/rejection by brand/team
+      if (decision === "approved") {
+        track(VIDEO_EVENTS.VIDEO_APPROVED, {
+          user_id: user?._id,
+          video_id: video._id,
+          contract_id: video.contractId,
+          app_id: video.appId,
+          creator_id: video.creatorId,
+          approval_type:
+            video.status === "ai_reviewing" ? "brand_override_ai" : "brand",
+          previous_status: video.status,
+          video_url: video.url,
+          timestamp: new Date().toISOString(),
+        });
+      } else if (decision === "rejected") {
+        track(VIDEO_EVENTS.VIDEO_REJECTED, {
+          user_id: user?._id,
+          video_id: video._id,
+          contract_id: video.contractId,
+          app_id: video.appId,
+          creator_id: video.creatorId,
+          rejection_type:
+            video.status === "ai_reviewing" ? "brand_override_ai" : "brand",
+          previous_status: video.status,
+          rejection_reason: reason.trim(),
+          video_url: video.url,
+          timestamp: new Date().toISOString(),
+        });
+      }
 
       toast({
         title: `Video ${decision}`,

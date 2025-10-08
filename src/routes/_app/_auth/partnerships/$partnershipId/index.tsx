@@ -42,6 +42,7 @@ import { PartnershipPerformance } from "@/components/Partnership/PartnershipPerf
 import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { PayoutCalculator } from "@/components/Partnership/PayoutCalculator";
 import StatusBadge from "@/components/Generic/StatusBadge";
+import { Route as WelcomeRoute } from "@/routes/_app/_auth/dashboard/_layout.welcome";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
 import { cn } from "@/utils/misc";
@@ -456,6 +457,15 @@ function PartnershipDetails() {
           "The partnership has been approved. You can now start creating content for the app.",
       });
       setShowConfirmDialog(false);
+
+      // Navigate to welcome screen
+      if (partnership?.campaign.type === "challenge") {
+        navigate({
+          to: WelcomeRoute.fullPath,
+          search: { appName: partnership.app.name },
+          replace: true,
+        });
+      }
     } catch (error) {
       toast({
         title: "Error approving partnership",

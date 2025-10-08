@@ -87,6 +87,7 @@ export const CAMPAIGN_EVENTS = {
 
 // Partnership/Contract Events
 export const PARTNERSHIP_EVENTS = {
+  CAMPAIGN_JOINED: "Campaign Joined",
   APPLICATION_SUBMITTED: "Partnership Application Submitted",
   APPLICATION_APPROVED: "Partnership Application Approved",
   APPLICATION_REJECTED: "Partnership Application Rejected",

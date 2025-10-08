@@ -1,5 +1,5 @@
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { Info, Sparkles } from "lucide-react";
+import { Info, Loader2, Sparkles } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
@@ -13,6 +13,7 @@ import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Progress } from "@/components/ui/progress";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@cvx/_generated/api";
+import { cn } from "@/utils/misc";
 import siteConfig from "~/site.config";
 import { useAccount } from "@/state/useAccount";
 import { useMixpanel } from "@/hooks";
@@ -77,13 +78,28 @@ function ApplyPartnership() {
     },
   );
 
-  const { results: campaignsAvailableForPartnerships } = usePaginatedQuery(
+  const {
+    results: campaignsAvailableForPartnerships,
+    isLoading: isLoadingCampaignsAvailableForPartnerships,
+  } = usePaginatedQuery(
     api.partnerships.getPaginatedCampaignsAvailableForPartnerships,
     {},
     { initialNumItems: 10 },
   );
 
   const activeCreatorsCount = useQuery(api.partnerships.getActiveCreatorsCount);
+
+  // Fetch user's active partnerships to filter them out
+  const { results: userPartnerships } = usePaginatedQuery(
+    api.partnerships.getPaginatedCreatorPartnershipsForCreator,
+    { type: "contracts" },
+    { initialNumItems: 100 },
+  );
+
+  // Filter out campaigns the user has already enrolled in
+  const enrolledCampaignIds = new Set(
+    userPartnerships?.map((p) => p.campaignId) || [],
+  );
 
   // Hardcoded creator avatars for display
   const creatorAvatars = [
@@ -92,26 +108,38 @@ function ApplyPartnership() {
     "https://i.pinimg.com/280x280_RS/a4/ac/9e/a4ac9eac3f5d25372d8b3eb606058d8d.jpg",
   ];
 
-  // Filter campaigns based on user's country
+  // Filter campaigns based on user's country and enrollment status
   const filteredCampaigns = useMemo(() => {
-    if (!user?.placeOfResidence || !campaignsAvailableForPartnerships) {
-      return campaignsAvailableForPartnerships || [];
+    if (!campaignsAvailableForPartnerships) {
+      return [];
     }
 
-    const userCountry = user.placeOfResidence;
-
     return campaignsAvailableForPartnerships.filter((campaign) => {
-      // If no eligible countries specified, show to all
-      if (
-        !campaign.eligibleCountries ||
-        campaign.eligibleCountries.length === 0
-      ) {
-        return true;
+      // Filter out campaigns the user has already enrolled in
+      if (enrolledCampaignIds.has(campaign._id)) {
+        return false;
       }
-      // Check if user's country is in the eligible countries list
-      return campaign.eligibleCountries.includes(userCountry);
+
+      // Filter by country if user has set their residence
+      if (user?.placeOfResidence) {
+        // If no eligible countries specified, show to all
+        if (
+          !campaign.eligibleCountries ||
+          campaign.eligibleCountries.length === 0
+        ) {
+          return true;
+        }
+        // Check if user's country is in the eligible countries list
+        return campaign.eligibleCountries.includes(user.placeOfResidence);
+      }
+
+      return true;
     });
-  }, [campaignsAvailableForPartnerships, user?.placeOfResidence]);
+  }, [
+    campaignsAvailableForPartnerships,
+    user?.placeOfResidence,
+    enrolledCampaignIds,
+  ]);
 
   useEffect(() => {
     if (effectiveCampaignId && campaignsAvailableForPartnerships.length > 0) {
@@ -129,8 +157,23 @@ function ApplyPartnership() {
 
   return (
     <div className="flex h-full w-full flex-col gap-8 bg-secondary p-8 dark:bg-black">
-      <div className="mx-auto w-full max-w-3xl">
-        {!selectedCampaign ? (
+      <div
+        className={cn(
+          "mx-auto w-full",
+          selectedCampaign ? "max-w-7xl" : "max-w-3xl",
+        )}
+      >
+        {isLoadingCampaignsAvailableForPartnerships ? (
+          <div className="flex flex-col items-center justify-center p-12 text-center">
+            <Loader2 className="h-12 w-12 text-primary/60 animate-spin mb-4" />
+            <h3 className="text-xl font-semibold text-primary mb-2">
+              Loading Campaigns...
+            </h3>
+            <p className="text-primary/60 max-w-md">
+              We're fetching the latest brand deals for you.
+            </p>
+          </div>
+        ) : !selectedCampaign ? (
           <div className="space-y-6">
             {filteredCampaigns.length > 0 && (
               <>
@@ -345,6 +388,12 @@ function ApplyPartnership() {
             <PartnershipApplication
               selectedCampaign={selectedCampaign}
               clearPendingCampaignId={clearPendingCampaignId}
+              onSelectCampaign={(campaignId) => {
+                navigate({
+                  search: { selectedCampaignId: campaignId },
+                  replace: true,
+                });
+              }}
             />
 
             {creator && hasPartneredWithApp && (

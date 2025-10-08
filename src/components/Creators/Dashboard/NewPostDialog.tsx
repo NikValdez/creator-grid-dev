@@ -17,10 +17,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ConvexError } from "convex/values";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { User } from "~/types";
+import { VIDEO_EVENTS } from "@/constants/analyticsEvents";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
 import { useConvexMutation } from "@convex-dev/react-query";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useStripeConnectAccount } from "@/hooks";
@@ -42,6 +44,7 @@ export const NewPostDialog = ({
 }: NewPostDialogProps) => {
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { track } = useMixpanel();
   const [url, setUrl] = useState("");
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -136,6 +139,18 @@ export const NewPostDialog = ({
           title: newProjectTitle,
         });
 
+        // Track video submission via upload
+        track(VIDEO_EVENTS.VIDEO_SUBMITTED, {
+          user_id: user?._id,
+          contract_id: contract?._id,
+          campaign_id: campaign?._id,
+          campaign_name: campaign?.name,
+          project_id: projectId,
+          project_title: newProjectTitle,
+          submission_method: "upload",
+          timestamp: new Date().toISOString(),
+        });
+
         toast({
           title: "Video project created",
           description: "Your video has been uploaded and is ready for review",
@@ -195,6 +210,19 @@ export const NewPostDialog = ({
         url,
         contractId: contract?._id as Id<"creatorContracts">,
         ...(selectedProjectId && { videoProjectId: selectedProjectId }),
+      });
+
+      // Track video submission
+      track(VIDEO_EVENTS.VIDEO_SUBMITTED, {
+        user_id: user?._id,
+        contract_id: contract?._id,
+        campaign_id: campaign?._id,
+        campaign_name: campaign?.name,
+        video_url: url,
+        submission_method: "url",
+        linked_to_project: !!selectedProjectId,
+        project_id: selectedProjectId,
+        timestamp: new Date().toISOString(),
       });
 
       if (selectedProjectId) {

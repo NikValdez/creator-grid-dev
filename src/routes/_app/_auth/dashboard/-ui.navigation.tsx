@@ -265,7 +265,7 @@ export function Navigation({ user }: { user: User }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   sideOffset={8}
-                  className="min-w-56 bg-card p-2"
+                  className="min-w-56 bg-card p-2 max-h-[400px] overflow-y-auto"
                 >
                   <DropdownMenuLabel className="flex items-center text-xs font-normal text-primary/60">
                     Accounts

@@ -19,10 +19,12 @@ import { ConvexError } from "convex/values";
 import { Id } from "@cvx/_generated/dataModel";
 import StatusBadge from "@/components/Generic/StatusBadge";
 import { Textarea } from "@/components/ui/textarea";
+import { VIDEO_EVENTS } from "@/constants/analyticsEvents";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
 import { useConvexMutation } from "@convex-dev/react-query";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
@@ -54,9 +56,12 @@ export function VideoProjectSidebar({
 }: VideoProjectSidebarProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { track } = useMixpanel();
   const [commentText, setCommentText] = useState("");
   const [isAddingComment, setIsAddingComment] = useState(false);
   const [showCommentForm, setShowCommentForm] = useState(false);
+
+  const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
 
   // Fetch project details including versions
   const {
@@ -107,6 +112,21 @@ export function VideoProjectSidebar({
         status: newStatus,
         accountType: "founder",
       });
+
+      // Track video approval by brand/founder
+      if (newStatus === "approved") {
+        track(VIDEO_EVENTS.VIDEO_APPROVED, {
+          user_id: user?._id,
+          project_id: project.projectId,
+          version_id: latestVersion.id,
+          contract_id: project.contractId,
+          creator_id: project.creatorId,
+          project_title: project.projectTitle,
+          approval_type: "brand",
+          previous_status: project.status,
+          timestamp: new Date().toISOString(),
+        });
+      }
 
       toast({
         title: "Status updated",
