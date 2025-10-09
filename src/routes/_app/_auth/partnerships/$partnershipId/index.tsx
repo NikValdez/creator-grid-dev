@@ -94,7 +94,7 @@ function PartnershipDetails() {
   const [activeTab, setActiveTab] = useState(search.tab || "overview");
   const [showContractForm, setShowContractForm] = useState(false);
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [_, setIsChatOpen] = useState(false);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showExtendContractDialog, setShowExtendContractDialog] =
     useState(false);
@@ -188,11 +188,11 @@ function PartnershipDetails() {
     }),
   );
 
-  const { data: creator } = useQuery(
-    convexQuery(api.creators.getCreatorByCreatorId, {
-      creatorId: partnership?.partnership.creatorId,
-    }),
-  );
+  //   const { data: creator } = useQuery(
+  //     convexQuery(api.creators.getCreatorByCreatorId, {
+  //       creatorId: partnership?.partnership.creatorId,
+  //     }),
+  //   );
 
   // Fetch contract videos for earnings calculation
   const { data: contractVideos } = useQuery(
