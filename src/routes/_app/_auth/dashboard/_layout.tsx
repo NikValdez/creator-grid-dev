@@ -26,9 +26,11 @@ function DashboardLayout() {
     if (
       appId &&
       !isDemoApp &&
+      user &&
+      user.appsList.length > 0 &&
       !user?.appsList.some((app) => app._id === appId)
     ) {
-      setAppId(user?.appsList[0]._id);
+      setAppId(user.appsList[0]._id);
     }
   }, [user, appId, setAppId, demoModeEnabled]);
 
