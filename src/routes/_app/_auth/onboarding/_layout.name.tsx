@@ -21,7 +21,6 @@ import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_l
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
-import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { SearchableCountrySelect } from "@/components/ui/searchable-country-select";
@@ -232,21 +231,15 @@ export default function OnboardingName() {
 
         // All steps completed, navigate to next page
         const experimentGroup = getExperimentGroup(user._id);
-        if (experimentGroup < 30) {
-          track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
-            user_id: user._id,
-            variant: "grow",
-            experiment_group: experimentGroup,
-            timestamp: new Date().toISOString(),
-          });
-          navigate({ to: GrowRoute.fullPath });
+        track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
+          user_id: user._id,
+          variant: "directory",
+          experiment_group: experimentGroup,
+          timestamp: new Date().toISOString(),
+        });
+        if (appId) {
+          navigate({ to: DashboardRoute.fullPath, replace: true });
         } else {
-          track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
-            user_id: user._id,
-            variant: "directory",
-            experiment_group: experimentGroup,
-            timestamp: new Date().toISOString(),
-          });
           navigate({ to: ApplyPartnershipRoute.fullPath });
         }
       } finally {
