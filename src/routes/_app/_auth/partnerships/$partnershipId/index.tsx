@@ -31,7 +31,6 @@ import ContractTab from "@/components/Partnership/FormalContract/ContractTab";
 import { ContractTermsData } from "@/components/Partnership/ContractTermsForm";
 import { ConvexError } from "convex/values";
 import { ERRORS } from "~/errors";
-import FloatingChat from "@/components/Chat/FloatingChat";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1433,7 +1432,7 @@ function PartnershipDetails() {
           )}
         </Tabs>
 
-        {/* Add FloatingChat component */}
+        {/* Add FloatingChat component
         {partnership.campaign._id && creator && (
           <FloatingChat
             creator={creator}
@@ -1441,7 +1440,7 @@ function PartnershipDetails() {
             isChatOpen={isChatOpen}
             setIsChatOpen={setIsChatOpen}
           />
-        )}
+        )} */}
       </div>
 
       <PartnershipDocumentUpload

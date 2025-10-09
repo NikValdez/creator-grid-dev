@@ -202,6 +202,7 @@ function AuthLayout() {
         demoModeEnabled &&
         (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
       if (!isDemoApp) {
+        console.log("setting appId", user.appsList);
         setAppId(user.appsList[0]._id);
         navigate({ to: DashboardRoute.fullPath, replace: true });
       }
