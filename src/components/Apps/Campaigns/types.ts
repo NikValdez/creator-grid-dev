@@ -33,6 +33,7 @@ export interface CreateCampaignData {
     url: string;
     title: string;
   }>;
+  inspirationVideos?: string[];
   problemsSolved?: string;
   customerTestimonials?: Array<{
     testimonial: string;
@@ -77,6 +78,7 @@ export interface Campaign {
     url: string;
     title: string;
   }>;
+  inspirationVideos?: string[];
   additionalInfo?: Array<{
     title: string;
     description: string;

@@ -613,6 +613,13 @@ export const submitVersionForReview = mutation({
       throw new ConvexError("Version is already in review");
     }
 
+    // Validate that planned platforms are set before submitting for review
+    if (!project.plannedPlatforms || project.plannedPlatforms.length === 0) {
+      throw new ConvexError(
+        "Please specify which social media platforms you plan to post this video on before submitting for review",
+      );
+    }
+
     await ctx.db.patch(args.versionId, {
       status: "review",
     });
@@ -905,6 +912,136 @@ export const getAppFoundersByProjectId = query({
       .collect();
 
     return appFounders.map((appFounder) => appFounder.userId);
+  },
+});
+
+export const getCreatorConnectedAccounts = query({
+  args: {
+    accountType: v.union(v.literal("creator"), v.literal("founder")),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    if (args.accountType !== "creator") {
+      throw new ConvexError("Only creators can view connected accounts");
+    }
+
+    // Get the creator record
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", user))
+      .first();
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    // Get the creator's auth tokens
+    const authTokens = await ctx.db
+      .query("creatorAuthTokens")
+      .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+      .first();
+
+    if (!authTokens) {
+      return {
+        instagram: [],
+        tiktok: [],
+        youtube: [],
+      };
+    }
+
+    return {
+      instagram:
+        authTokens.instagram?.map((account) => ({
+          platform: "instagram" as const,
+          handle: account.handle,
+          followerCount: account.followerCount,
+        })) || [],
+      tiktok:
+        authTokens.tiktok?.map((account) => ({
+          platform: "tiktok" as const,
+          handle: account.handle,
+          followerCount: account.followerCount,
+        })) || [],
+      youtube:
+        authTokens.youtube?.map((account) => ({
+          platform: "youtube" as const,
+          handle: account.handle,
+          followerCount: account.followerCount,
+        })) || [],
+    };
+  },
+});
+
+export const updateProjectPlannedPlatforms = mutation({
+  args: {
+    projectId: v.id("creatorVideoProjects"),
+    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    plannedPlatforms: v.array(
+      v.object({
+        platform: v.union(
+          v.literal("youtube"),
+          v.literal("tiktok"),
+          v.literal("instagram"),
+          v.literal("youtube-shorts"),
+        ),
+        handle: v.string(),
+      }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const project = await ctx.db.get(args.projectId);
+    if (!project) {
+      throw new ConvexError("Project not found");
+    }
+
+    const contract = await ctx.db.get(project.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const isAppFounderOrCreator = await ctx.runQuery(
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      { accountType: args.accountType, campaignId: contract.campaignId },
+    );
+
+    if (!isAppFounderOrCreator) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Verify that the user is actually a creator (don't trust client accountType)
+    let isActuallyCreator = false;
+    try {
+      const creatorRecord = await ctx.db.get(isAppFounderOrCreator);
+      if (creatorRecord && "userId" in creatorRecord) {
+        isActuallyCreator = true;
+      }
+    } catch (error) {
+      isActuallyCreator = false;
+    }
+
+    // Only allow creators to update planned platforms
+    if (!isActuallyCreator) {
+      throw new ConvexError(
+        "Unauthorized, only creators can update planned platforms",
+      );
+    }
+
+    await ctx.db.patch(args.projectId, {
+      plannedPlatforms: args.plannedPlatforms,
+    });
+
+    return {
+      success: true,
+    };
   },
 });
 

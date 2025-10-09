@@ -192,6 +192,28 @@ export const NewPostDialog = ({
     e.preventDefault();
     if (!url) return;
 
+    // Validate social accounts are connected for URL submissions
+    if (!hasSocials) {
+      toast({
+        title: "Social accounts required",
+        description:
+          "Please connect your social media accounts in Settings before submitting a published post URL",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate Stripe Connect for non-special campaigns
+    if (!isSpecialCampaign && !hasAccount) {
+      toast({
+        title: "Payment account required",
+        description:
+          "Please set up your Stripe Connect account in Billing Settings before submitting a published post",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!organicViewsConfirmed) {
       toast({
         title: "Confirmation required",
@@ -304,6 +326,11 @@ export const NewPostDialog = ({
   const shouldShowUrlMode =
     !campaign?.manualVideoReviewRequired || hasApprovedUnlinkedProjects;
 
+  // Determine if user can upload videos without prerequisites
+  // (for campaigns with manual review, they can upload videos for approval without social/stripe)
+  const canUploadWithoutPrerequisites =
+    campaign?.manualVideoReviewRequired && !shouldShowUrlMode;
+
   if (!contract || !campaign || !isCampaignActive) {
     return (
       <button
@@ -324,80 +351,10 @@ export const NewPostDialog = ({
     );
   }
 
-  // Check if user has social accounts connected - if not, redirect to settings
-  if (!hasSocials) {
-    return (
-      <Dialog>
-        <DialogTrigger asChild>
-          <button
-            className={cn(
-              buttonVariants({ variant: "default" }),
-              "flex items-center gap-2",
-            )}
-          >
-            <Plus className="h-4 w-4" />
-            Add New Post
-          </button>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Connect Social Media Accounts</DialogTitle>
-            <DialogDescription>
-              You need to connect your social media accounts before you can add
-              posts. This helps us verify your content and track performance.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="mt-4 flex flex-col gap-4 text-center">
-            <div className="rounded-lg border border-border bg-secondary/20 p-4">
-              <div className="mb-3">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
-                  <svg
-                    className="h-6 w-6 text-red-600 dark:text-red-400"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth="1.5"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
-                    />
-                  </svg>
-                </div>
-              </div>
-              <h3 className="text-sm font-medium text-primary">
-                No Social Accounts Connected
-              </h3>
-              <p className="mt-1 text-xs text-primary/60">
-                Connect your social media accounts to start creating posts and
-                tracking performance.
-              </p>
-            </div>
-          </div>
-
-          <DialogFooter className="mt-4">
-            <Button
-              onClick={() => {
-                navigate({ to: SettingsRoute.fullPath });
-              }}
-              className="w-full"
-            >
-              Go to Settings
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
-  // For non-special campaigns, check Stripe Connect account setup
-  if (!isSpecialCampaign) {
-    // If we haven't checked the Stripe account yet, or if there's an issue, show validation dialog
-    const shouldShowValidation = !stripeAccountChecked || !hasAccount;
-
-    if (shouldShowValidation) {
+  // Only check prerequisites if not in upload-only mode
+  if (!canUploadWithoutPrerequisites) {
+    // Check if user has social accounts connected - if not, redirect to settings
+    if (!hasSocials) {
       return (
         <Dialog>
           <DialogTrigger asChild>
@@ -413,19 +370,20 @@ export const NewPostDialog = ({
           </DialogTrigger>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Stripe Connect Account Required</DialogTitle>
+              <DialogTitle>Connect Social Media Accounts</DialogTitle>
               <DialogDescription>
-                You need to set up a Stripe Connect account before you can add
-                posts. This ensures you can receive earnings from your content.
+                You need to connect your social media accounts before you can
+                add posts. This helps us verify your content and track
+                performance.
               </DialogDescription>
             </DialogHeader>
 
             <div className="mt-4 flex flex-col gap-4 text-center">
               <div className="rounded-lg border border-border bg-secondary/20 p-4">
                 <div className="mb-3">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/20">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
                     <svg
-                      className="h-6 w-6 text-orange-600 dark:text-orange-400"
+                      className="h-6 w-6 text-red-600 dark:text-red-400"
                       fill="none"
                       viewBox="0 0 24 24"
                       strokeWidth="1.5"
@@ -434,64 +392,138 @@ export const NewPostDialog = ({
                       <path
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                        d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
                       />
                     </svg>
                   </div>
                 </div>
-                {!stripeAccountChecked ? (
-                  <>
-                    <h3 className="text-sm font-medium text-primary">
-                      Checking Payment Setup...
-                    </h3>
-                    <p className="mt-1 text-xs text-primary/60">
-                      Please wait while we verify your payment account.
-                    </p>
-                  </>
-                ) : !hasAccount ? (
-                  <>
-                    <h3 className="text-sm font-medium text-primary">
-                      No Payment Account
-                    </h3>
-                    <p className="mt-1 text-xs text-primary/60">
-                      Set up a Stripe Connect account to receive payments for
-                      your content performance.
-                    </p>
-                  </>
-                ) : null}
+                <h3 className="text-sm font-medium text-primary">
+                  No Social Accounts Connected
+                </h3>
+                <p className="mt-1 text-xs text-primary/60">
+                  Connect your social media accounts to start creating posts and
+                  tracking performance.
+                </p>
               </div>
             </div>
 
             <DialogFooter className="mt-4">
-              {!stripeAccountChecked ? (
-                <Button
-                  onClick={handleStripeConnectCheck}
-                  disabled={isLoadingStripeAccount}
-                  className="w-full"
-                >
-                  {isLoadingStripeAccount ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Checking...
-                    </>
-                  ) : (
-                    "Check Payment Setup"
-                  )}
-                </Button>
-              ) : !hasAccount ? (
-                <Button
-                  onClick={() => {
-                    navigate({ to: "/dashboard/settings/billing" });
-                  }}
-                  className="w-full"
-                >
-                  Go to Billing Settings
-                </Button>
-              ) : null}
+              <Button
+                onClick={() => {
+                  navigate({ to: SettingsRoute.fullPath });
+                }}
+                className="w-full"
+              >
+                Go to Settings
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       );
+    }
+
+    // For non-special campaigns, check Stripe Connect account setup
+    if (!isSpecialCampaign) {
+      // If we haven't checked the Stripe account yet, or if there's an issue, show validation dialog
+      const shouldShowValidation = !stripeAccountChecked || !hasAccount;
+
+      if (shouldShowValidation) {
+        return (
+          <Dialog>
+            <DialogTrigger asChild>
+              <button
+                className={cn(
+                  buttonVariants({ variant: "default" }),
+                  "flex items-center gap-2",
+                )}
+              >
+                <Plus className="h-4 w-4" />
+                Add New Post
+              </button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Stripe Connect Account Required</DialogTitle>
+                <DialogDescription>
+                  You need to set up a Stripe Connect account before you can add
+                  posts. This ensures you can receive earnings from your
+                  content.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="mt-4 flex flex-col gap-4 text-center">
+                <div className="rounded-lg border border-border bg-secondary/20 p-4">
+                  <div className="mb-3">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/20">
+                      <svg
+                        className="h-6 w-6 text-orange-600 dark:text-orange-400"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        strokeWidth="1.5"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                  {!stripeAccountChecked ? (
+                    <>
+                      <h3 className="text-sm font-medium text-primary">
+                        Checking Payment Setup...
+                      </h3>
+                      <p className="mt-1 text-xs text-primary/60">
+                        Please wait while we verify your payment account.
+                      </p>
+                    </>
+                  ) : !hasAccount ? (
+                    <>
+                      <h3 className="text-sm font-medium text-primary">
+                        No Payment Account
+                      </h3>
+                      <p className="mt-1 text-xs text-primary/60">
+                        Set up a Stripe Connect account to receive payments for
+                        your content performance.
+                      </p>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+
+              <DialogFooter className="mt-4">
+                {!stripeAccountChecked ? (
+                  <Button
+                    onClick={handleStripeConnectCheck}
+                    disabled={isLoadingStripeAccount}
+                    className="w-full"
+                  >
+                    {isLoadingStripeAccount ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Checking...
+                      </>
+                    ) : (
+                      "Check Payment Setup"
+                    )}
+                  </Button>
+                ) : !hasAccount ? (
+                  <Button
+                    onClick={() => {
+                      navigate({ to: "/dashboard/settings/billing" });
+                    }}
+                    className="w-full"
+                  >
+                    Go to Billing Settings
+                  </Button>
+                ) : null}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      }
     }
   }
 

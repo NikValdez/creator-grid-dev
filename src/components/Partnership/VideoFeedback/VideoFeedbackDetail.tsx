@@ -1,4 +1,12 @@
-import { ChevronDown, Download, Loader2, Trash, Upload } from "lucide-react";
+import {
+  ChevronDown,
+  Download,
+  Loader2,
+  Plus,
+  Trash,
+  Upload,
+  X,
+} from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import {
   Select,
@@ -7,7 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { VideoProject, VideoVersion } from "@/types/types";
+import {
+  VideoProject,
+  VideoVersion,
+  PlannedPlatform,
+  type ConnectedAccount,
+} from "@/types/types";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -76,6 +89,13 @@ export const VideoFeedbackDetail = ({
   const [isUploadingVersion, setIsUploadingVersion] = useState(false);
   const videoPlayerSeekRef = useRef<(time: number) => void>();
   const [isDownloadingVersion, setIsDownloadingVersion] = useState(false);
+  const [showPlatformSelectionDialog, setShowPlatformSelectionDialog] =
+    useState(false);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<PlannedPlatform[]>(
+    [],
+  );
+  const [manualPlatformInput, setManualPlatformInput] =
+    useState<PlannedPlatform>({ platform: "youtube", handle: "" });
 
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   console.log("project", project);
@@ -122,6 +142,20 @@ export const VideoFeedbackDetail = ({
 
   const { mutateAsync: linkVideoToPublished } = useMutation({
     mutationFn: useConvexMutation(api.videos.linkVideoProjectToContractVideo),
+  });
+
+  const { mutateAsync: updatePlannedPlatforms } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creator_internal_videos.updateProjectPlannedPlatforms,
+    ),
+  });
+
+  // Query for connected accounts (only for creators)
+  const { data: connectedAccounts } = useQuery({
+    ...convexQuery(api.creator_internal_videos.getCreatorConnectedAccounts, {
+      accountType: isCreator ? "creator" : "founder",
+    }),
+    enabled: isCreator,
   });
 
   const { startUpload } = useUploadFiles(generateUploadUrl, {
@@ -220,6 +254,13 @@ export const VideoFeedbackDetail = ({
       setActiveVersion(project.versions[project.versions.length - 1]);
     }
   }, [project, activeVersion.id]);
+
+  // Initialize selected platforms from project data
+  useEffect(() => {
+    if (project.plannedPlatforms) {
+      setSelectedPlatforms(project.plannedPlatforms);
+    }
+  }, [project]);
 
   // Reset video duration when version changes
   useEffect(() => {
@@ -473,6 +514,13 @@ export const VideoFeedbackDetail = ({
   const handleSubmitForReview = async () => {
     if (!activeVersion) return;
 
+    // Check if platforms are already set
+    if (!selectedPlatforms || selectedPlatforms.length === 0) {
+      // Show platform selection dialog
+      setShowPlatformSelectionDialog(true);
+      return;
+    }
+
     try {
       await submitVersionForReview({
         projectId: project.projectId,
@@ -495,6 +543,112 @@ export const VideoFeedbackDetail = ({
         variant: "destructive",
       });
     }
+  };
+
+  const handleSavePlannedPlatforms = async () => {
+    if (selectedPlatforms.length === 0) {
+      toast({
+        title: "No platforms selected",
+        description: "Please select at least one platform",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      await updatePlannedPlatforms({
+        projectId: project.projectId,
+        accountType: isCreator ? "creator" : "founder",
+        plannedPlatforms: selectedPlatforms,
+      });
+
+      toast({
+        title: "Platforms saved",
+        description: "Your planned platforms have been saved",
+      });
+
+      setShowPlatformSelectionDialog(false);
+
+      // Now submit for review
+      await submitVersionForReview({
+        projectId: project.projectId,
+        versionId: activeVersion.id,
+        accountType: isCreator ? "creator" : "founder",
+      });
+
+      refetch();
+
+      toast({
+        title: "Version submitted for review",
+        description: "Your version has been submitted for review",
+      });
+    } catch (error) {
+      console.error("Error saving platforms or submitting for review:", error);
+      toast({
+        title: "Error",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "There was an error processing your request",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleAddManualPlatform = () => {
+    if (!manualPlatformInput.handle.trim()) {
+      toast({
+        title: "Handle required",
+        description: "Please enter a handle",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check if this platform/handle combo already exists
+    const exists = selectedPlatforms.some(
+      (p) =>
+        p.platform === manualPlatformInput.platform &&
+        p.handle === manualPlatformInput.handle,
+    );
+
+    if (exists) {
+      toast({
+        title: "Platform already added",
+        description:
+          "This platform and handle combination is already in your list",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSelectedPlatforms([...selectedPlatforms, manualPlatformInput]);
+    setManualPlatformInput({ platform: "youtube", handle: "" });
+  };
+
+  const handleRemovePlatform = (index: number) => {
+    setSelectedPlatforms(selectedPlatforms.filter((_, i) => i !== index));
+  };
+
+  const handleAddConnectedAccount = (
+    platform: PlannedPlatform["platform"],
+    handle: string,
+  ) => {
+    // Check if already added
+    const exists = selectedPlatforms.some(
+      (p) => p.platform === platform && p.handle === handle,
+    );
+
+    if (exists) {
+      toast({
+        title: "Already added",
+        description: "This account is already in your list",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSelectedPlatforms([...selectedPlatforms, { platform, handle }]);
   };
 
   const handleVideoDurationLoaded = (duration: number) => {
@@ -759,6 +913,214 @@ export const VideoFeedbackDetail = ({
                 Cancel
               </Button>
             </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Platform Selection Dialog */}
+      {showPlatformSelectionDialog && isCreator && (
+        <Card className="p-6 space-y-6">
+          <div>
+            <h3 className="text-xl font-semibold text-primary mb-2">
+              Select Posting Platforms
+            </h3>
+            <p className="text-sm text-primary/60">
+              Choose which social media platforms you plan to post this video on
+            </p>
+          </div>
+
+          {/* Connected Accounts Section */}
+          {connectedAccounts && (
+            <div className="space-y-3">
+              <h4 className="text-sm font-medium text-primary">
+                Your Connected Accounts
+              </h4>
+              <div className="space-y-2">
+                {connectedAccounts.youtube &&
+                  connectedAccounts.youtube.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-primary/60 font-medium">
+                        YouTube
+                      </p>
+                      {connectedAccounts.youtube.map(
+                        (account: ConnectedAccount) => (
+                          <Button
+                            key={account.handle}
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleAddConnectedAccount(
+                                "youtube",
+                                account.handle,
+                              )
+                            }
+                            className="w-full justify-start"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            {account.handle}
+                            {account.followerCount &&
+                              ` (${account.followerCount.toLocaleString()} followers)`}
+                          </Button>
+                        ),
+                      )}
+                    </div>
+                  )}
+                {connectedAccounts.tiktok &&
+                  connectedAccounts.tiktok.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-primary/60 font-medium">
+                        TikTok
+                      </p>
+                      {connectedAccounts.tiktok.map(
+                        (account: ConnectedAccount) => (
+                          <Button
+                            key={account.handle}
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleAddConnectedAccount(
+                                "tiktok",
+                                account.handle,
+                              )
+                            }
+                            className="w-full justify-start"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            {account.handle}
+                            {account.followerCount &&
+                              ` (${account.followerCount.toLocaleString()} followers)`}
+                          </Button>
+                        ),
+                      )}
+                    </div>
+                  )}
+                {connectedAccounts.instagram &&
+                  connectedAccounts.instagram.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-primary/60 font-medium">
+                        Instagram
+                      </p>
+                      {connectedAccounts.instagram.map(
+                        (account: ConnectedAccount) => (
+                          <Button
+                            key={account.handle}
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              handleAddConnectedAccount(
+                                "instagram",
+                                account.handle,
+                              )
+                            }
+                            className="w-full justify-start"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            {account.handle}
+                            {account.followerCount &&
+                              ` (${account.followerCount.toLocaleString()} followers)`}
+                          </Button>
+                        ),
+                      )}
+                    </div>
+                  )}
+              </div>
+            </div>
+          )}
+
+          {/* Manual Input Section */}
+          <div className="space-y-3">
+            <h4 className="text-sm font-medium text-primary">
+              Add Platform Manually
+            </h4>
+            <div className="flex gap-2">
+              <Select
+                value={manualPlatformInput.platform}
+                onValueChange={(
+                  value: "youtube" | "tiktok" | "instagram" | "youtube-shorts",
+                ) =>
+                  setManualPlatformInput({
+                    ...manualPlatformInput,
+                    platform: value,
+                  })
+                }
+              >
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="youtube">YouTube</SelectItem>
+                  <SelectItem value="youtube-shorts">YouTube Shorts</SelectItem>
+                  <SelectItem value="tiktok">TikTok</SelectItem>
+                  <SelectItem value="instagram">Instagram</SelectItem>
+                </SelectContent>
+              </Select>
+              <input
+                type="text"
+                placeholder="Enter handle (e.g., @username)"
+                value={manualPlatformInput.handle}
+                onChange={(e) =>
+                  setManualPlatformInput({
+                    ...manualPlatformInput,
+                    handle: e.target.value,
+                  })
+                }
+                className="flex-1 px-3 py-2 border border-border rounded-lg text-sm"
+              />
+              <Button size="sm" onClick={handleAddManualPlatform}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add
+              </Button>
+            </div>
+          </div>
+
+          {/* Selected Platforms */}
+          {selectedPlatforms.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-sm font-medium text-primary">
+                Selected Platforms ({selectedPlatforms.length})
+              </h4>
+              <div className="space-y-2">
+                {selectedPlatforms.map((platform, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between p-3 border border-border rounded-lg"
+                  >
+                    <div>
+                      <p className="text-sm font-medium capitalize">
+                        {platform.platform.replace("-", " ")}
+                      </p>
+                      <p className="text-xs text-primary/60">
+                        {platform.handle}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemovePlatform(index)}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex gap-2 pt-4">
+            <Button
+              onClick={handleSavePlannedPlatforms}
+              disabled={selectedPlatforms.length === 0}
+              className="flex-1"
+            >
+              Save & Submit for Review
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setShowPlatformSelectionDialog(false)}
+            >
+              Cancel
+            </Button>
           </div>
         </Card>
       )}

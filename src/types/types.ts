@@ -27,6 +27,17 @@ export interface VideoVersion {
   duration?: number;
 }
 
+export interface PlannedPlatform {
+  platform: "youtube" | "tiktok" | "instagram" | "youtube-shorts";
+  handle: string;
+}
+
+export interface ConnectedAccount {
+  platform: "youtube" | "tiktok" | "instagram";
+  handle: string;
+  followerCount?: number;
+}
+
 export interface VideoProject {
   projectId: Id<"creatorVideoProjects">;
   contractId: Id<"creatorContracts">;
@@ -35,4 +46,5 @@ export interface VideoProject {
   title: string;
   versions: VideoVersion[];
   createdAt: number;
+  plannedPlatforms?: PlannedPlatform[];
 }

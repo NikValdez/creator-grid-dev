@@ -693,7 +693,8 @@ export const CommentSidebar = ({
                 Comments will appear here once they are created
               </p>
               <p className="text-xs mt-1">
-                Click on the timeline to add your first comment
+                Click on the message icon inside the video player to add your
+                first comment
               </p>
             </div>
           </Card>

@@ -58,7 +58,6 @@ export function Navigation({ user }: { user: User }) {
     setAppId,
     setContractId,
     setCreatorId,
-    clearAccount,
     demoModeEnabled,
     demoAppName,
     demoAppLogo,
@@ -567,11 +566,11 @@ export function Navigation({ user }: { user: User }) {
               >
                 <span className="text-sm text-primary/60 group-hover:text-primary group-focus:text-primary">
                   Settings{" "}
-                  {showNotificationDot && (
+                  {/* {showNotificationDot && (
                     <span className="ml-2 inline-block rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-medium text-white">
                       Add socials
                     </span>
-                  )}
+                  )} */}
                 </span>
                 <Settings className="h-[18px] w-[18px] stroke-[1.5px] text-primary/60 group-hover:text-primary group-focus:text-primary" />
               </DropdownMenuItem>
@@ -618,8 +617,6 @@ export function Navigation({ user }: { user: User }) {
               <DropdownMenuItem
                 className="group h-9 w-full cursor-pointer justify-between rounded-md px-2"
                 onClick={async () => {
-                  localStorage.clear();
-                  clearAccount();
                   await signOut();
                 }}
               >

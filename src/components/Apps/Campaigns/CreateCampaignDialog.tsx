@@ -113,6 +113,14 @@ export default function CreateCampaignDialog({
     }>
   >([]);
 
+  // Inspiration Videos state
+  const [inspirationVideos, setInspirationVideos] = useState<
+    Array<{
+      id: string;
+      url: string;
+    }>
+  >([]);
+
   // AI scraping state
   const [isAiScraping, setIsAiScraping] = useState(false);
   const [aiScrapingDialogOpen, setAiScrapingDialogOpen] = useState(false);
@@ -236,6 +244,32 @@ export default function CreateCampaignDialog({
   ) => {
     setCampaignUrls((prev) =>
       prev.map((url) => (url.id === urlId ? { ...url, [field]: value } : url)),
+    );
+  };
+
+  // Inspiration Videos management functions
+  const addInspirationVideo = () => {
+    const videoId = Date.now().toString();
+    setInspirationVideos((prev) => [
+      ...prev,
+      {
+        id: videoId,
+        url: "",
+      },
+    ]);
+  };
+
+  const removeInspirationVideo = (videoId: string) => {
+    setInspirationVideos((prev) =>
+      prev.filter((video) => video.id !== videoId),
+    );
+  };
+
+  const updateInspirationVideo = (videoId: string, value: string) => {
+    setInspirationVideos((prev) =>
+      prev.map((video) =>
+        video.id === videoId ? { ...video, url: value } : video,
+      ),
     );
   };
 
@@ -423,6 +457,7 @@ export default function CreateCampaignDialog({
       });
       setUploadedVideos([]);
       setCampaignUrls([]);
+      setInspirationVideos([]);
 
       // Clear the refs to ensure fresh data loading
       lastAdditionalInfoRef.current = null;
@@ -711,6 +746,7 @@ export default function CreateCampaignDialog({
     });
     setUploadedVideos([]);
     setCampaignUrls([]);
+    setInspirationVideos([]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -833,6 +869,10 @@ export default function CreateCampaignDialog({
                 url: url.url,
                 title: url.title,
               }))
+            : undefined,
+        inspirationVideos:
+          inspirationVideos.length > 0
+            ? inspirationVideos.map((video) => video.url)
             : undefined,
         eligibleCountries: formData.eligibleCountries,
       };
@@ -1119,6 +1159,72 @@ export default function CreateCampaignDialog({
                         variant="ghost"
                         size="sm"
                         onClick={() => removeCampaignUrl(urlItem.id)}
+                        className="text-red-500 hover:text-red-700 ml-2"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Past Successful UGC Videos Section */}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">
+                Past Successful UGC Videos (Optional)
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Add links to past successful user-generated content videos to
+                inspire creators. These will be shown to creators as examples of
+                great content.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={addInspirationVideo}
+                  className="flex items-center gap-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Inspiration Video
+                </Button>
+              </div>
+
+              {/* Display inspiration videos */}
+              {inspirationVideos.length > 0 && (
+                <div className="space-y-2">
+                  <h5 className="text-sm font-medium">Inspiration Videos:</h5>
+                  {inspirationVideos.map((videoItem) => (
+                    <div
+                      key={videoItem.id}
+                      className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                    >
+                      <div className="flex items-center gap-2 flex-1">
+                        <div className="h-8 w-8 bg-purple-100 dark:bg-purple-900/20 rounded flex items-center justify-center">
+                          <span className="text-xs text-purple-600 dark:text-purple-400">
+                            🎬
+                          </span>
+                        </div>
+                        <Input
+                          value={videoItem.url}
+                          onChange={(e) =>
+                            updateInspirationVideo(videoItem.id, e.target.value)
+                          }
+                          placeholder="https://youtube.com/... or https://tiktok.com/... or https://instagram.com/..."
+                          className="text-sm"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeInspirationVideo(videoItem.id)}
                         className="text-red-500 hover:text-red-700 ml-2"
                       >
                         <X className="h-4 w-4" />

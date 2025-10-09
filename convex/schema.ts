@@ -156,6 +156,7 @@ const schema = defineSchema({
         }),
       ),
     ), // urls to other marketing content (e.g. blog posts, social media posts, etc.)
+    inspirationVideos: v.optional(v.array(v.string())), // urls to past successful UGC videos from TikTok/YouTube/Instagram for inspiration
 
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),
@@ -514,6 +515,19 @@ const schema = defineSchema({
     contractId: v.id("creatorContracts"),
     title: v.string(),
     contractVideoId: v.optional(v.id("contractVideos")), // link the project to a contract video once it gets published
+    plannedPlatforms: v.optional(
+      v.array(
+        v.object({
+          platform: v.union(
+            v.literal("youtube"),
+            v.literal("tiktok"),
+            v.literal("instagram"),
+            v.literal("youtube-shorts"),
+          ),
+          handle: v.string(),
+        }),
+      ),
+    ),
   }).index("by_contract", ["contractId"]),
 
   creatorVideoVersion: defineTable({

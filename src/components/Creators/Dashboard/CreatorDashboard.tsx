@@ -11,7 +11,6 @@ import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ContestDialog } from "./ContestDialog";
-import CreatorAffiliateCoupons from "./CreatorAffiliateCoupons";
 import CreatorLandingScreen from "./CreatorLandingScreen";
 import CreatorMakeVideo from "./CreatorMakeVideo";
 import { Id } from "@cvx/_generated/dataModel";
@@ -321,11 +320,11 @@ export default function CreatorDashboard({
         </div>
 
         {/* Affiliate Coupons Section */}
-        {user?.creator && (
+        {/* {user?.creator && (
           <div className="absolute top-36 left-1/2 -translate-x-1/2">
             <CreatorAffiliateCoupons creatorId={user.creator._id} />
           </div>
-        )}
+        )} */}
 
         {/* Table Section */}
         <div className="rounded-lg border border-border bg-card relative bottom-12">

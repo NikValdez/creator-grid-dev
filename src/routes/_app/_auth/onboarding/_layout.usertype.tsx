@@ -137,8 +137,6 @@ export default function OnboardingUserType() {
 
       <Button
         onClick={() => {
-          localStorage.clear();
-          clearAccount();
           signOut();
         }}
         variant="link"

@@ -1,6 +1,5 @@
 import AggregateVideosView from "./AggregateVideosView";
 import { Button } from "@/components/ui/button";
-import CreatorAffiliateCoupons from "./CreatorAffiliateCoupons";
 import { Doc } from "@cvx/_generated/dataModel";
 import { NewPostDialog } from "./NewPostDialog";
 import { Sparkle } from "lucide-react";
@@ -60,11 +59,11 @@ export default function CreatorLandingScreen({
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col overflow-y-auto">
           {/* Affiliate Coupons Section */}
-          {user?.creator && (
+          {/* {user?.creator && (
             <div className="w-full mb-6 flex justify-center">
               <CreatorAffiliateCoupons creatorId={user.creator._id} />
             </div>
-          )}
+          )} */}
 
           {/* Aggregate Videos View */}
           {campaign && (

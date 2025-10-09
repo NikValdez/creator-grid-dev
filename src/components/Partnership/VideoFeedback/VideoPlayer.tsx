@@ -1,7 +1,7 @@
 import {
   Download,
   Loader2,
-  MessageSquarePlus,
+  MessageCircle,
   Pause,
   Play,
   Volume2,
@@ -588,7 +588,7 @@ export const VideoPlayer = ({
               className={`text-white hover:bg-white/10 ${commentMode ? "bg-blue-500/20 text-blue-400" : ""}`}
               title={commentMode ? "Exit comment mode" : "Enter comment mode"}
             >
-              <MessageSquarePlus className="h-4 w-4" />
+              <MessageCircle className="h-4 w-4" />
             </Button>
 
             <Button

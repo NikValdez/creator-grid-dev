@@ -1,10 +1,10 @@
-import { useNavigate } from "@tanstack/react-router";
-
 import { CURRENCIES } from "@cvx/schema";
 import type { ClassValue } from "clsx";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
+import { useNavigate } from "@tanstack/react-router";
 
 /**
  * Tailwind CSS classnames with support for conditional classes.
@@ -35,9 +35,12 @@ export function getLocaleCurrency() {
 export const useSignOut = () => {
   const navigate = useNavigate();
   const { signOut } = useAuthActions();
+  const { clearAccount } = useAccount();
 
   return async () => {
     await signOut();
+    localStorage.clear();
+    clearAccount();
     navigate({ to: "/login" });
   };
 };

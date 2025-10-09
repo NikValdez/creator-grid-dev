@@ -183,6 +183,23 @@ export default function EditCampaignDialog({
     }));
   });
 
+  // Inspiration Videos management state
+  const [inspirationVideos, setInspirationVideos] = useState<
+    Array<{
+      id: string;
+      url: string;
+      isExisting?: boolean;
+    }>
+  >(() => {
+    // Initialize with existing inspiration videos
+    const existingVideos = campaign.inspirationVideos || [];
+    return existingVideos.map((videoUrl, index) => ({
+      id: `existing-inspiration-${index}`,
+      url: videoUrl,
+      isExisting: true,
+    }));
+  });
+
   // Reset form data when dialog opens OR campaign changes
   useEffect(() => {
     setFormData({
@@ -246,6 +263,16 @@ export default function EditCampaignDialog({
         id: `existing-${index}`,
         title: url.title,
         url: url.url,
+        isExisting: true,
+      })),
+    );
+
+    // Reset inspiration videos
+    const existingInspirationVideos = campaign.inspirationVideos || [];
+    setInspirationVideos(
+      existingInspirationVideos.map((videoUrl, index) => ({
+        id: `existing-inspiration-${index}`,
+        url: videoUrl,
         isExisting: true,
       })),
     );
@@ -656,6 +683,33 @@ export default function EditCampaignDialog({
     );
   };
 
+  // Inspiration Videos management functions
+  const addInspirationVideo = () => {
+    const videoId = Date.now().toString();
+    setInspirationVideos((prev) => [
+      ...prev,
+      {
+        id: videoId,
+        url: "",
+        isExisting: false,
+      },
+    ]);
+  };
+
+  const removeInspirationVideo = (videoId: string) => {
+    setInspirationVideos((prev) =>
+      prev.filter((video) => video.id !== videoId),
+    );
+  };
+
+  const updateInspirationVideo = (videoId: string, value: string) => {
+    setInspirationVideos((prev) =>
+      prev.map((video) =>
+        video.id === videoId ? { ...video, url: value } : video,
+      ),
+    );
+  };
+
   // CPM Calculator functions
   const calculateRecommendedCpm = () => {
     const { lifetimeRevenue, cacLtvRatio, viewsToDownload, downloadToPaid } =
@@ -1050,6 +1104,7 @@ export default function EditCampaignDialog({
           url: url.url,
           title: url.title,
         })),
+        inspirationVideos: inspirationVideos.map((video) => video.url),
         eligibleCountries: formData.eligibleCountries,
       };
 
@@ -1347,6 +1402,75 @@ export default function EditCampaignDialog({
                           variant="ghost"
                           size="sm"
                           onClick={() => removeCampaignUrl(urlItem.id)}
+                          className="text-red-500 hover:text-red-700 ml-2"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Past Successful UGC Videos Section */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Past Successful UGC Videos (Optional)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Add links to past successful user-generated content videos to
+                  inspire creators. These will be shown to creators as examples
+                  of great content.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={addInspirationVideo}
+                    className="flex items-center gap-2"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Inspiration Video
+                  </Button>
+                </div>
+
+                {/* Display inspiration videos */}
+                {inspirationVideos.length > 0 && (
+                  <div className="space-y-2">
+                    <h5 className="text-sm font-medium">Inspiration Videos:</h5>
+                    {inspirationVideos.map((videoItem) => (
+                      <div
+                        key={videoItem.id}
+                        className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                      >
+                        <div className="flex items-center gap-2 flex-1">
+                          <div className="h-8 w-8 bg-purple-100 dark:bg-purple-900/20 rounded flex items-center justify-center">
+                            <span className="text-xs text-purple-600 dark:text-purple-400">
+                              🎬
+                            </span>
+                          </div>
+                          <Input
+                            value={videoItem.url}
+                            onChange={(e) =>
+                              updateInspirationVideo(
+                                videoItem.id,
+                                e.target.value,
+                              )
+                            }
+                            placeholder="https://youtube.com/... or https://tiktok.com/... or https://instagram.com/..."
+                            className="text-sm"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeInspirationVideo(videoItem.id)}
                           className="text-red-500 hover:text-red-700 ml-2"
                         >
                           <X className="h-4 w-4" />

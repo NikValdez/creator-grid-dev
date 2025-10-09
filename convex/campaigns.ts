@@ -236,6 +236,7 @@ export const createUpdateCampaign = mutation({
         ),
       ),
     ),
+    inspirationVideos: v.optional(v.array(v.string())),
     validationRequirements: v.optional(v.string()),
     startDate: v.optional(v.string()),
     endDate: v.optional(v.number()),
@@ -342,6 +343,7 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm ?? campaign.predefinedCpm,
         videos: args.videos ?? campaign.videos,
         urls: args.urls ?? campaign.urls,
+        inspirationVideos: args.inspirationVideos ?? campaign.inspirationVideos,
         eligibleCountries: args.eligibleCountries ?? campaign.eligibleCountries,
       });
 
@@ -368,6 +370,7 @@ export const createUpdateCampaign = mutation({
         predefinedCpm: args.predefinedCpm,
         videos: args.videos,
         urls: args.urls,
+        inspirationVideos: args.inspirationVideos,
         eligibleCountries: args.eligibleCountries,
       });
 

@@ -444,8 +444,12 @@ export const updateVisbilityOrRemoveSocialAccount = mutation({
         (token) => token.handle !== args.handle,
       );
 
+      // If after removal, the array is empty, set to undefined (or null)
       await ctx.db.patch(creatorAuthTokens._id, {
-        [args.platform]: newSocialAccounts,
+        [args.platform]:
+          newSocialAccounts && newSocialAccounts.length > 0
+            ? newSocialAccounts
+            : undefined,
       });
     } else {
       const newSocialAccounts = creatorAuthTokens[args.platform]?.map(
