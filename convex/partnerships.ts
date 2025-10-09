@@ -1361,17 +1361,19 @@ export const joinCampaignWithoutApplication = mutation({
       }
     }
 
-    await ctx.scheduler.runAfter(
-      0,
-      internal.email.templates.founderEmail.sendCreatorJoinedCampaignEmail,
-      {
-        appName: app.name,
-        creatorName: creatorInfo.name as string,
-        campaignName: campaign.name,
-        contractId: newPartnershipId,
-        founderEmails,
-      },
-    );
+    if (!campaign.teamVideoReviewRequired) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.email.templates.founderEmail.sendCreatorJoinedCampaignEmail,
+        {
+          appName: app.name,
+          creatorName: creatorInfo.name as string,
+          campaignName: campaign.name,
+          contractId: newPartnershipId,
+          founderEmails,
+        },
+      );
+    }
 
     // Automatically create affiliate coupon if configured for this campaign
     await ctx.scheduler.runAfter(
