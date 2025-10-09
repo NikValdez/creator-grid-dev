@@ -28,7 +28,7 @@ export default function OnboardingUserType() {
   const [selectedType, setSelectedType] = useState<"creator" | "appFounder">();
   const navigate = useNavigate();
   const signOut = useSignOut();
-  const { pendingCampaignId, clearAccount } = useAccount();
+  const { pendingCampaignId } = useAccount();
   const { mutateAsync: createCreator } = useMutation({
     mutationFn: useConvexMutation(api.creators.createCreator),
   });

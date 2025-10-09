@@ -772,7 +772,10 @@ export default function CreateCampaignDialog({
         return;
       }
 
-      if (!formData.validationRequirements?.trim()) {
+      if (
+        !formData.validationRequirements ||
+        isRichTextEmpty(formData.validationRequirements)
+      ) {
         toast({
           title: "Error",
           description:
@@ -849,7 +852,10 @@ export default function CreateCampaignDialog({
         manualVideoReviewRequired: formData.manualVideoReviewRequired,
         allowedChannels: formData.allowedChannels,
         validationRequirements:
-          formData.validationRequirements?.trim() || undefined,
+          formData.validationRequirements &&
+          !isRichTextEmpty(formData.validationRequirements)
+            ? formData.validationRequirements
+            : undefined,
         creatorBrief: formData.creatorBrief?.trim() || undefined,
         creatorCriteria: formData.creatorCriteria || undefined,
         endDate: endDateInput ? new Date(endDateInput).getTime() : undefined,
@@ -1734,18 +1740,16 @@ export default function CreateCampaignDialog({
                 >
                   Post Validation Requirements *
                 </Label>
-                <Textarea
-                  id="validationRequirements"
+                <RichTextEditor
                   value={formData.validationRequirements || ""}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     setFormData({
                       ...formData,
-                      validationRequirements: e.target.value,
+                      validationRequirements: value,
                     })
                   }
                   placeholder="e.g., At least one app screenshot with our company logo visible in it"
                   className="min-h-[100px]"
-                  rows={4}
                 />
                 <p className="text-xs text-muted-foreground">
                   Specify what makes a post valid for your challenge. Our AI

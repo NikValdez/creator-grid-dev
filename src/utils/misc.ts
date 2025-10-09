@@ -4,7 +4,6 @@ import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useNavigate } from "@tanstack/react-router";
 
 /**
  * Tailwind CSS classnames with support for conditional classes.
@@ -33,14 +32,30 @@ export function getLocaleCurrency() {
 }
 
 export const useSignOut = () => {
-  const navigate = useNavigate();
   const { signOut } = useAuthActions();
   const { clearAccount } = useAccount();
 
   return async () => {
-    await signOut();
-    localStorage.clear();
+    // Clear account state first
     clearAccount();
-    navigate({ to: "/login" });
+
+    // Sign out from Convex auth
+    await signOut();
+
+    // Wait a tick to ensure zustand persist middleware finishes writing
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Clear all storage - including the zustand persisted state
+    localStorage.clear();
+    sessionStorage.clear();
+
+    // Clear again just to be absolutely sure (catches any race condition writes)
+    // This is especially important for the zustand persist middleware
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    localStorage.clear();
+    sessionStorage.clear();
+
+    // Use window.location for a hard redirect to ensure clean state
+    window.location.href = "/login";
   };
 };

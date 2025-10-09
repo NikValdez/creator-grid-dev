@@ -397,9 +397,10 @@ export function Navigation({ user }: { user: User }) {
                   {user.creator && (
                     <DropdownMenuItem
                       className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
-                      onClick={() =>
-                        navigate({ to: OpportunitiesRoute.fullPath })
-                      }
+                      onClick={() => {
+                        setCreatorId(user.creator?._id);
+                        navigate({ to: OpportunitiesRoute.fullPath });
+                      }}
                     >
                       <div className="flex items-center gap-2">
                         <Plus className="h-4 w-4 stroke-[1.5px] text-primary/60" />

@@ -6,8 +6,6 @@ import {
 } from "@tanstack/react-router";
 import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
-import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
-import { DEMO_IDS } from "@/mock/demo";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
@@ -29,6 +27,7 @@ function AuthLayout() {
     setAppId,
     setCreatorId,
     appId,
+    creatorId,
     contractId,
     pendingCampaignId,
     clearPendingCampaignId,
@@ -38,15 +37,23 @@ function AuthLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  console.log("creatorId", creatorId);
+  console.log("user", user);
+  console.log("contractId", contractId);
+  console.log("appId", appId);
+
   // Handle account type setting first
   useEffect(() => {
-    console.log("auth useEffect");
-    if (!isLoading && !isAuthenticated) {
-      navigate({ to: "/login" });
+    // Don't do anything if not authenticated - bail out immediately
+    if (!isAuthenticated) {
+      if (!isLoading) {
+        navigate({ to: "/login" });
+      }
       return;
     }
 
-    if (!user) return;
+    // If loading or no user data yet, wait
+    if (isLoading || !user) return;
 
     // Identify user for analytics
     identify(user.email ?? user._id);
@@ -153,58 +160,36 @@ function AuthLayout() {
       // Store the login date
       localStorage.setItem("lastLoginDate", today);
     }
-    if (!user.name) {
+
+    if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
     }
-    if (user.creator && user.appsList.length === 0) {
-      if (!user.placeOfResidence || !user.howDidYouHearAboutUs) {
-        navigate({ to: OnboardingNameRoute.fullPath });
-        return;
+
+    if (!appId && !creatorId && user.appsList.length > 0) {
+      console.log("Enter condition 0");
+      setAppId(user.appsList[0]._id);
+      navigate({ to: "/dashboard", replace: true });
+      return;
+    }
+
+    if (!contractId && user.creatorPartnerships.length > 0) {
+      console.log("Enter condition 1");
+      if (!creatorId) {
+        setCreatorId(user.creatorPartnerships[0].creatorId);
       }
-      if (!contractId && !appId) {
-        if (user.creatorPartnerships.length === 0) {
-          setCreatorId(user.creator._id);
-
-          const allowedRoutesPrefixes = ["/dashboard/settings", "/grow"];
-          const currentPath = location.pathname;
-
-          const isAllowedRoute = allowedRoutesPrefixes.some((prefix) =>
-            currentPath.startsWith(prefix),
-          );
-
-          if (!isAllowedRoute) {
-            if (pendingCampaignId) {
-              navigate({
-                to: ApplyPartnershipRoute.fullPath,
-                search: { selectedCampaignId: pendingCampaignId },
-              });
-            } else {
-              navigate({ to: ApplyPartnershipRoute.fullPath });
-            }
-            return;
-          }
-        }
-
-        if (user.creatorPartnerships.length > 0) {
-          // Set to the latest campaign
-          const latestContract = user.creatorPartnerships.sort(
-            (a, b) => b.campaign._creationTime - a.campaign._creationTime,
-          )[0];
-          setContractId(latestContract._id);
-          setCreatorId(latestContract.creatorId);
-        }
-      }
-    } else if (user.appsList.length > 0 && !appId) {
-      // Don't auto-set appId if we're in demo mode and already have a demo appId
-      const isDemoApp =
-        demoModeEnabled &&
-        (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
-      if (!isDemoApp) {
-        console.log("setting appId", user.appsList);
-        setAppId(user.appsList[0]._id);
+      setContractId(user.creatorPartnerships[0]._id);
+      navigate({ to: "/dashboard", replace: true });
+      return;
+    } else if (!contractId && user.creatorPartnerships.length === 0) {
+      console.log("Enter condition 2");
+      if (appId) {
         navigate({ to: "/dashboard", replace: true });
+      } else {
+        setCreatorId(user.creator?._id);
+        navigate({ to: "/dashboard/partnerships/apply", replace: true });
       }
+      return;
     }
   }, [
     user,

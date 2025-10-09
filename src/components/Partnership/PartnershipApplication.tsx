@@ -190,7 +190,8 @@ export default function PartnershipApplication({
 
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const [viewsSlider, setViewsSlider] = useState([100000]); // Default to 100k views
+  const [viewsSlider, setViewsSlider] = useState([500000]); // Default to 500k views
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const productDemoInputRef = useRef<HTMLInputElement>(null);
 
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
@@ -712,9 +713,12 @@ export default function PartnershipApplication({
                   Content Requirements
                 </h4>
                 <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                  <p className="text-sm text-blue-800 dark:text-blue-300">
-                    {selectedCampaign.validationRequirements}
-                  </p>
+                  <div
+                    className="text-sm text-blue-800 dark:text-blue-300 rich-text-display"
+                    dangerouslySetInnerHTML={{
+                      __html: selectedCampaign.validationRequirements,
+                    }}
+                  />
                 </div>
               </div>
             )}
@@ -891,9 +895,35 @@ export default function PartnershipApplication({
                       instantly and start creating content.
                     </p>
 
+                    {/* Terms and Conditions Checkbox */}
+                    <div className="flex items-start gap-2 p-4 bg-muted/50 rounded-lg mb-4 max-w-md mx-auto">
+                      <input
+                        type="checkbox"
+                        id="terms-checkbox-app"
+                        checked={termsAccepted}
+                        onChange={(e) => setTermsAccepted(e.target.checked)}
+                        className="mt-1 rounded border-gray-300"
+                      />
+                      <label
+                        htmlFor="terms-checkbox-app"
+                        className="text-sm text-primary/80 cursor-pointer text-left"
+                      >
+                        I agree to the{" "}
+                        <a
+                          href="/terms"
+                          target="_blank"
+                          className="text-primary hover:underline font-medium"
+                        >
+                          Terms and Conditions
+                        </a>
+                      </label>
+                    </div>
+
                     <Button
                       onClick={handleJoinCampaign}
-                      disabled={isJoining || !isUserCountryEligible}
+                      disabled={
+                        isJoining || !isUserCountryEligible || !termsAccepted
+                      }
                       className="w-full max-w-md text-lg py-6"
                       size="lg"
                     >
@@ -909,7 +939,7 @@ export default function PartnershipApplication({
 
                     {/* Show eligibility error below button */}
                     {!isUserCountryEligible && (
-                      <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
+                      <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20 max-w-md mx-auto">
                         <div className="flex items-start gap-2">
                           <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
                           <div>
@@ -922,13 +952,6 @@ export default function PartnershipApplication({
                         </div>
                       </div>
                     )}
-
-                    <p className="mt-4 text-sm text-muted-foreground text-center">
-                      By proceeding, you agree to our{" "}
-                      <a href="/terms" className="text-primary hover:underline">
-                        Terms and Conditions
-                      </a>
-                    </p>
                   </div>
                 </div>
               )}

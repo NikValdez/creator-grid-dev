@@ -194,9 +194,9 @@ function ApplyPartnership() {
                     <p className="text-base text-primary/60">
                       Join{" "}
                       {activeCreatorsCount && activeCreatorsCount < 10
-                        ? "10+"
+                        ? "500+"
                         : (activeCreatorsCount ?? "...")}{" "}
-                      active creators
+                      creators
                     </p>
                   </div>
                 </div>

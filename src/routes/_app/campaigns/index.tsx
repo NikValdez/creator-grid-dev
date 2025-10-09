@@ -167,7 +167,8 @@ function PublicCampaignView() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { campaignId } = search;
-  const [viewsSlider, setViewsSlider] = useState([100000]); // Default to 100k views
+  const [viewsSlider, setViewsSlider] = useState([500000]); // Default to 500k views
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { setContractId } = useAccount();
@@ -497,9 +498,12 @@ function PublicCampaignView() {
                   Content Requirements
                 </h4>
                 <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                  <p className="text-sm text-blue-800 dark:text-blue-300">
-                    {campaign.validationRequirements}
-                  </p>
+                  <div
+                    className="text-sm text-blue-800 dark:text-blue-300 rich-text-display"
+                    dangerouslySetInnerHTML={{
+                      __html: campaign.validationRequirements,
+                    }}
+                  />
                 </div>
               </div>
             )}
@@ -728,10 +732,34 @@ function PublicCampaignView() {
         ) : user && campaign.applicationNotRequired ? (
           // User is authenticated and campaign doesn't require application - allow direct enrollment
           <>
+            {/* Terms and Conditions Checkbox */}
+            <div className="flex items-start gap-2 p-4 bg-muted/50 rounded-lg">
+              <input
+                type="checkbox"
+                id="terms-checkbox"
+                checked={termsAccepted}
+                onChange={(e) => setTermsAccepted(e.target.checked)}
+                className="mt-1 rounded border-gray-300"
+              />
+              <label
+                htmlFor="terms-checkbox"
+                className="text-sm text-primary/80 cursor-pointer"
+              >
+                I agree to the{" "}
+                <a
+                  href="/terms"
+                  target="_blank"
+                  className="text-primary hover:underline font-medium"
+                >
+                  Terms and Conditions
+                </a>
+              </label>
+            </div>
+
             <Button
               className="w-full"
               onClick={handleJoinCampaign}
-              disabled={isJoining || !isUserCountryEligible}
+              disabled={isJoining || !isUserCountryEligible || !termsAccepted}
             >
               {isJoining ? (
                 <>
@@ -760,13 +788,6 @@ function PublicCampaignView() {
                 </div>
               </div>
             )}
-
-            <p className="mt-4 text-sm text-muted-foreground text-center">
-              By proceeding, you agree to our{" "}
-              <a href="/terms" className="text-primary hover:underline">
-                Terms and Conditions
-              </a>
-            </p>
           </>
         ) : (
           // Either user is not authenticated OR campaign requires application - use original flow

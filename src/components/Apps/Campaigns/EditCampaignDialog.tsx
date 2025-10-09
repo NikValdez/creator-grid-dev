@@ -2388,19 +2388,17 @@ export default function EditCampaignDialog({
                   >
                     Post Validation Requirements *
                   </Label>
-                  <Textarea
-                    id="validationRequirements"
+                  <RichTextEditor
                     value={formData.validationRequirements || ""}
-                    onChange={(e) =>
+                    onChange={(value) =>
                       setFormData({
                         ...formData,
-                        validationRequirements: e.target.value,
+                        validationRequirements: value,
                       })
                     }
                     placeholder="e.g., At least one app screenshot with our company logo visible in it"
                     className="min-h-[100px]"
-                    rows={4}
-                    disabled={!canEditRestrictedFields}
+                    readOnly={!canEditRestrictedFields}
                   />
                   <p className="text-xs text-muted-foreground">
                     {canEditRestrictedFields
