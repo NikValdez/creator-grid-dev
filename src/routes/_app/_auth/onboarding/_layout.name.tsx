@@ -20,12 +20,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GrowRoute } from "@/routes/_app/_auth/grow";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { SearchableCountrySelect } from "@/components/ui/searchable-country-select";
 import { api } from "~/convex/_generated/api";
 import { getExperimentGroup } from "@/utils/experiments";
+import { useAccount } from "@/state/useAccount";
 import { useForm } from "@tanstack/react-form";
 import { useMixpanel } from "@/hooks/useMixpanel";
 import { z } from "zod";
@@ -55,6 +57,7 @@ export default function OnboardingName() {
   const [selectedWeeklyPlatforms, setSelectedWeeklyPlatforms] = useState<
     string[]
   >([]);
+  const { appId } = useAccount();
 
   // Store all onboarding answers in state
   const [onboardingData, setOnboardingData] = useState({
@@ -99,21 +102,15 @@ export default function OnboardingName() {
     } else {
       // All steps completed, navigate to next page
       const experimentGroup = getExperimentGroup(user._id);
-      if (experimentGroup < 30) {
-        track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
-          user_id: user?._id,
-          variant: "grow",
-          experiment_group: experimentGroup,
-          timestamp: new Date().toISOString(),
-        });
-        navigate({ to: GrowRoute.fullPath });
+      track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
+        user_id: user?._id,
+        variant: "directory",
+        experiment_group: experimentGroup,
+        timestamp: new Date().toISOString(),
+      });
+      if (appId) {
+        navigate({ to: DashboardRoute.fullPath, replace: true });
       } else {
-        track(EXPERIMENT_EVENTS.ONBOARDING_REDIRECT, {
-          user_id: user?._id,
-          variant: "directory",
-          experiment_group: experimentGroup,
-          timestamp: new Date().toISOString(),
-        });
         navigate({ to: ApplyPartnershipRoute.fullPath });
       }
     }
