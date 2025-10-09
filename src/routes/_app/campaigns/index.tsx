@@ -1,4 +1,7 @@
 import { Info, Loader2, Play } from "lucide-react";
+import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
@@ -6,20 +9,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
+import { ConvexError } from "convex/values";
+import { ERRORS } from "~/errors";
 import { Id } from "@cvx/_generated/dataModel";
+import { PARTNERSHIP_EVENTS } from "@/constants/analyticsEvents";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Slider } from "@/components/ui/slider";
 import StatusBadge from "@/components/Generic/StatusBadge";
 import VideoLink from "@/components/Generic/VideoLink";
+import { Route as WelcomeRoute } from "@/routes/_app/_auth/dashboard/_layout.welcome";
 import { api } from "@cvx/_generated/api";
-import { convexQuery } from "@convex-dev/react-query";
 import { countries } from "countries-list";
 import { createFileRoute } from "@tanstack/react-router";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
 import { useAccount } from "@/state/useAccount";
+import { useMixpanel } from "@/hooks/useMixpanel";
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useToast } from "@/components/ui/use-toast";
 
 // Component to handle video display for both storage IDs and URLs
 function VideoPlayer({ video }: { video: string }) {
@@ -162,12 +168,110 @@ function PublicCampaignView() {
   const search = Route.useSearch();
   const { campaignId } = search;
   const [viewsSlider, setViewsSlider] = useState([100000]); // Default to 100k views
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { setContractId } = useAccount();
+  const { track } = useMixpanel();
+
+  // Get current user to check authentication
+  const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
 
   const { data: campaign, isLoading } = useQuery(
     convexQuery(api.campaigns.getPublicCampaignInfo, {
       campaignId,
     }),
   );
+
+  // Fetch application data to check if user already enrolled
+  const { data: applicationData } = useQuery({
+    ...convexQuery(api.applications.getApplicationAndContractForCampaign, {
+      campaignId: campaignId,
+    }),
+    enabled: !!user, // Only fetch if user is authenticated
+  });
+
+  const existingContract = applicationData?.contract;
+
+  const { mutateAsync: joinCampaign, isPending: isJoining } = useMutation({
+    mutationFn: useConvexMutation(
+      api.partnerships.joinCampaignWithoutApplication,
+    ),
+  });
+
+  // Check if user's country is eligible
+  const isUserCountryEligible = useMemo(() => {
+    if (!user?.placeOfResidence || !campaign) return true; // Allow if no country set yet
+
+    const eligibleCountryCodes = campaign.eligibleCountries?.length
+      ? campaign.eligibleCountries
+      : APPROVED_STRIPE_CONNECT_COUNTRIES;
+
+    return eligibleCountryCodes.includes(user.placeOfResidence);
+  }, [user?.placeOfResidence, campaign]);
+
+  // Get user's country name for error message
+  const userCountryName = useMemo(() => {
+    if (!user?.placeOfResidence) return null;
+    const countryData = (countries as Record<string, { name: string }>)[
+      user.placeOfResidence
+    ];
+    return countryData?.name || user.placeOfResidence;
+  }, [user?.placeOfResidence]);
+
+  const handleJoinCampaign = async () => {
+    if (!campaign) return;
+
+    try {
+      const contractId = await joinCampaign({
+        campaignId: campaign._id,
+      });
+
+      // Track campaign enrollment (no application required)
+      track(PARTNERSHIP_EVENTS.CAMPAIGN_JOINED, {
+        user_id: user?._id,
+        campaign_id: campaign._id,
+        campaign_name: campaign.name,
+        app_id: campaign.appId,
+        app_name: campaign.app.name,
+        application_required: false,
+        contract_id: contractId,
+        timestamp: new Date().toISOString(),
+      });
+
+      // Invalidate the query to refresh the data and update the UI
+      await queryClient.invalidateQueries({
+        queryKey: convexQuery(
+          api.applications.getApplicationAndContractForCampaign,
+          {
+            campaignId: campaign._id,
+          },
+        ).queryKey,
+      });
+
+      toast({
+        title: "Successfully joined campaign!",
+        description: "You are now part of this campaign. Welcome aboard!",
+      });
+
+      // Set contract ID and redirect to welcome screen
+      setContractId(contractId);
+      await navigate({
+        to: WelcomeRoute.fullPath,
+        search: { appName: campaign.app.name },
+        replace: true,
+      });
+    } catch (error) {
+      console.error("Join campaign error:", error);
+      toast({
+        title: "Failed to join campaign",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : ERRORS.SOMETHING_WENT_WRONG,
+        variant: "destructive",
+      });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -598,14 +702,83 @@ function PublicCampaignView() {
               Join Waitlist for More Opportunities
             </Button>
           </>
+        ) : user &&
+          campaign.applicationNotRequired &&
+          existingContract &&
+          (existingContract.status === "active" ||
+            existingContract.status === "pendingApproval") ? (
+          // User is authenticated, campaign doesn't require application, and user is already enrolled
+          <div className="space-y-4">
+            <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <Info className="h-5 w-5 text-green-600 dark:text-green-400" />
+                <p className="text-lg font-semibold text-green-800 dark:text-green-300">
+                  {existingContract.status === "active"
+                    ? "You're already part of this campaign!"
+                    : "Partnership pending approval"}
+                </p>
+              </div>
+              <p className="text-sm text-green-700 dark:text-green-400">
+                {existingContract.status === "active"
+                  ? "You can start creating content and earning from this campaign."
+                  : "Please wait for the partnership terms to be approved."}
+              </p>
+            </div>
+          </div>
+        ) : user && campaign.applicationNotRequired ? (
+          // User is authenticated and campaign doesn't require application - allow direct enrollment
+          <>
+            <Button
+              className="w-full"
+              onClick={handleJoinCampaign}
+              disabled={isJoining || !isUserCountryEligible}
+            >
+              {isJoining ? (
+                <>
+                  <Loader2 className="animate-spin mr-2" />
+                  Enrolling...
+                </>
+              ) : campaign.type === "challenge" ? (
+                "Enroll Now"
+              ) : (
+                "Join Campaign"
+              )}
+            </Button>
+
+            {/* Show eligibility error below button */}
+            {!isUserCountryEligible && (
+              <div className="mt-3 p-3 border border-red-200 dark:border-red-800 rounded-lg bg-red-50 dark:bg-red-950/20">
+                <div className="flex items-start gap-2">
+                  <Info className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-red-800 dark:text-red-300">
+                      This campaign is not available in{" "}
+                      {userCountryName || "your country"}. Please check the
+                      eligible countries list above.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <p className="mt-4 text-sm text-muted-foreground text-center">
+              By proceeding, you agree to our{" "}
+              <a href="/terms" className="text-primary hover:underline">
+                Terms and Conditions
+              </a>
+            </p>
+          </>
         ) : (
+          // Either user is not authenticated OR campaign requires application - use original flow
           <>
             <Button
               className="w-full"
               onClick={() => {
-                // Store the campaign ID for after authentication
-                const { setPendingCampaignId } = useAccount.getState();
-                setPendingCampaignId(campaign._id);
+                // For non-authenticated users, store the campaign ID for after authentication
+                if (!user) {
+                  const { setPendingCampaignId } = useAccount.getState();
+                  setPendingCampaignId(campaign._id);
+                }
 
                 navigate({
                   to: ApplyForPartnershipRoute.fullPath,

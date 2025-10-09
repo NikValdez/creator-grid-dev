@@ -469,7 +469,6 @@ export const deleteCampaignVideo = mutation({
   },
 });
 
-//TODO: should check if isPublic is true
 export const getPublicCampaignInfo = query({
   args: {
     campaignId: v.id("campaigns"),
@@ -478,9 +477,6 @@ export const getPublicCampaignInfo = query({
     const campaign = await ctx.db.get(args.campaignId);
     if (!campaign) {
       throw new ConvexError("Campaign not found");
-    }
-    if (!campaign.isPublic) {
-      throw new ConvexError("Campaign is not public");
     }
 
     const app = await ctx.db.get(campaign.appId);
