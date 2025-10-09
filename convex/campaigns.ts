@@ -177,10 +177,27 @@ export const getCampaigns = query({
 
     const campaignsWithCreatorContracts = await Promise.all(
       campaigns.page.map(async (campaign) => {
-        const creatorContracts = await ctx.db
+        let creatorContracts = await ctx.db
           .query("creatorContracts")
           .withIndex("by_campaign", (q) => q.eq("campaignId", campaign._id))
           .collect();
+
+        if (campaign.teamVideoReviewRequired) {
+          // Only include contracts with at least one approved video
+          const filteredContracts = [];
+          for (const contract of creatorContracts) {
+            const approvedVideo = await ctx.db
+              .query("contractVideos")
+              .withIndex("by_contract_and_status", (q) =>
+                q.eq("contractId", contract._id).eq("status", "approved"),
+              )
+              .first();
+            if (approvedVideo) {
+              filteredContracts.push(contract);
+            }
+          }
+          creatorContracts = filteredContracts;
+        }
         return {
           ...campaign,
           creatorContracts,

@@ -6,7 +6,6 @@ import { usePaginatedQuery, useQuery } from "convex/react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import FloatingChat from "@/components/Chat/FloatingChat";
 import { Input } from "@/components/ui/input";
 import PartnershipApplication from "@/components/Partnership/PartnershipApplication";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
@@ -396,14 +395,14 @@ function ApplyPartnership() {
               }}
             />
 
-            {creator && hasPartneredWithApp && (
+            {/* {creator && hasPartneredWithApp && (
               <FloatingChat
                 creator={creator}
                 campaignId={selectedCampaign._id}
                 isChatOpen={isChatOpen}
                 setIsChatOpen={setIsChatOpen}
               />
-            )}
+            )} */}
           </div>
         )}
       </div>

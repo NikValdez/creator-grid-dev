@@ -1339,15 +1339,17 @@ export const joinCampaignWithoutApplication = mutation({
       .withIndex("by_app", (q) => q.eq("appId", campaign.appId))
       .collect();
 
-    for (const founder of appFounders) {
-      await ctx.db.insert("notifications", {
-        userId: founder.userId,
-        message: `${creatorInfo.name} has joined the ${campaign.name} campaign`,
-        redirectTo: `${process.env.SITE_URL}/partnerships/${newPartnershipId}`,
-        isRead: false,
-        appId: campaign.appId,
-        campaignId: campaign._id,
-      });
+    if (!campaign.teamVideoReviewRequired) {
+      for (const founder of appFounders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `${creatorInfo.name} has joined the ${campaign.name} campaign`,
+          redirectTo: `${process.env.SITE_URL}/partnerships/${newPartnershipId}`,
+          isRead: false,
+          appId: campaign.appId,
+          campaignId: campaign._id,
+        });
+      }
     }
 
     // Send email notification to founders about new creator joining

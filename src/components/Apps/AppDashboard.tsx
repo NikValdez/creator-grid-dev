@@ -176,6 +176,8 @@ export default function AppDashboard({
     effectiveDashboardData?.campaign?.manualVideoReviewRequired &&
       effectiveDashboardData?.videoProjectsDetails &&
       effectiveDashboardData.videoProjectsDetails.length > 0 &&
+      effectiveDashboardData.campaign.teamVideoReviewRequired &&
+      isCreatorGridTeamMember &&
       effectiveDashboardData.videoProjectsDetails.some(
         (project) => project.status !== "draft",
       ),
@@ -255,7 +257,32 @@ export default function AppDashboard({
   // Filter creators and videos based on selected contract statuses
   const filteredCreatorsAndContracts =
     effectiveDashboardData?.appCreatorContracts
-      .filter((contract) => selectedStatuses.includes(contract.status))
+      .filter((contract) => {
+        // Filter by selected contract statuses
+        if (!selectedStatuses.includes(contract.status)) {
+          return false;
+        }
+
+        // If team video review is required and user is not a CreatorGrid team member and not in demo,
+        // only include creators who have at least one approved video
+        const campaign = effectiveDashboardData?.campaign;
+        if (
+          campaign &&
+          campaign.teamVideoReviewRequired &&
+          !isCreatorGridTeamMember &&
+          !isDemo
+        ) {
+          const creatorApprovedVideos =
+            effectiveDashboardData?.publishedVideos?.some(
+              (video) =>
+                video.creatorId === contract.creatorId &&
+                video.status === "approved",
+            );
+          return creatorApprovedVideos;
+        }
+
+        return true;
+      })
       .map((contract) => {
         const creator = effectiveDashboardData?.allCreators.find(
           (c) => c._id === contract.creatorId,

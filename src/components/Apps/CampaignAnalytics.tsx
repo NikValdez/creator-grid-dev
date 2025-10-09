@@ -648,7 +648,8 @@ export default function CampaignAnalytics({
   const hasVideoAnalytics =
     (effectiveAnalyticsData?.platforms?.length ?? 0) > 0;
   const hasCreatorSignups =
-    (effectiveAnalyticsData?.creatorSignups?.length ?? 0) > 0;
+    (effectiveAnalyticsData?.creatorSignups?.length ?? 0) > 0 &&
+    !effectiveAnalyticsData?.campaign.teamVideoReviewRequired;
   const hasVideoBreakdown =
     effectiveAnalyticsData?.videoBreakdown &&
     (effectiveAnalyticsData.videoBreakdown.all?.count ?? 0) > 0;
@@ -730,26 +731,28 @@ export default function CampaignAnalytics({
         )}
 
         {/* Creator Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <StatCard
-            title="Total Creators"
-            value={creatorStats.totalCreators}
-            icon={Users}
-            subtitle="signed up to campaign"
-          />
-          <StatCard
-            title="Active Creators"
-            value={creatorStats.creatorsWithVideos}
-            icon={Video}
-            subtitle="with at least 1 video posted"
-          />
-          <StatCard
-            title="Active Rate"
-            value={creatorStats.activePercentage}
-            icon={Percent}
-            subtitle="% of creators are active"
-          />
-        </div>
+        {!effectiveAnalyticsData?.campaign.teamVideoReviewRequired && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <StatCard
+              title="Total Creators"
+              value={creatorStats.totalCreators}
+              icon={Users}
+              subtitle="signed up to campaign"
+            />
+            <StatCard
+              title="Active Creators"
+              value={creatorStats.creatorsWithVideos}
+              icon={Video}
+              subtitle="with at least 1 video posted"
+            />
+            <StatCard
+              title="Active Rate"
+              value={creatorStats.activePercentage}
+              icon={Percent}
+              subtitle="% of creators are active"
+            />
+          </div>
+        )}
 
         {/* Video Analytics Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -653,7 +653,7 @@ export function Navigation({ user }: { user: User }) {
               {appId ? "Dashboard" : "Your Progress"}
             </Link>
           </div>
-          {appId && (
+          {/* {appId && (
             <div
               className={cn(
                 `flex h-12 items-center border-b-2`,
@@ -669,7 +669,7 @@ export function Navigation({ user }: { user: User }) {
                 Creators
               </Link>
             </div>
-          )}
+          )} */}
           {appId && (
             <div
               className={cn(
@@ -721,7 +721,7 @@ export function Navigation({ user }: { user: User }) {
                     `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
                   )}
                 >
-                  Support
+                  Contract/Support
                 </Link>
               </div>
             </>

@@ -8,6 +8,7 @@ import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { DEMO_IDS } from "@/mock/demo";
+import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
@@ -157,7 +158,7 @@ function AuthLayout() {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
     }
-    if (user.creator) {
+    if (user.creator && user.appsList.length === 0) {
       if (!user.placeOfResidence || !user.howDidYouHearAboutUs) {
         navigate({ to: OnboardingNameRoute.fullPath });
         return;
@@ -201,8 +202,8 @@ function AuthLayout() {
         demoModeEnabled &&
         (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
       if (!isDemoApp) {
-        console.log("auth setting appId", user.appsList);
         setAppId(user.appsList[0]._id);
+        navigate({ to: DashboardRoute.fullPath, replace: true });
       }
     }
   }, [

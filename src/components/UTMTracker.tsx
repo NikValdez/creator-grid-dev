@@ -14,7 +14,6 @@ export function UTMTracker() {
     // Parse URL parameters
     const searchParams = new URLSearchParams(location.search);
     const utmCampaign = searchParams.get("utm");
-    console.log("searching for utm", utmCampaign);
 
     // If utm parameter exists, track the campaign
     if (utmCampaign) {

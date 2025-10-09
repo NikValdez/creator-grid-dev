@@ -110,8 +110,6 @@ function CouponCard({ coupon }: CouponCardProps) {
         ),
       ]);
 
-      console.log("productData", productData);
-
       return {
         coupon: couponData,
         products: productData.filter(Boolean),

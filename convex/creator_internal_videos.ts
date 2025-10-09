@@ -359,6 +359,11 @@ export const addVersionComment = mutation({
       throw new ConvexError("Contract not found");
     }
 
+    const campaign = await ctx.db.get(contract.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
       { accountType: args.accountType, campaignId: contract.campaignId },
@@ -407,14 +412,16 @@ export const addVersionComment = mutation({
         throw new ConvexError("Creator info not found");
       }
 
-      for (const founder of appFounders) {
-        await ctx.db.insert("notifications", {
-          userId: founder.userId,
-          message: `A new comment has been added by ${creatorInfo.name} to ${project.title}`,
-          redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
-          isRead: false,
-          appId: contract.appId,
-        });
+      if (!campaign.teamVideoReviewRequired) {
+        for (const founder of appFounders) {
+          await ctx.db.insert("notifications", {
+            userId: founder.userId,
+            message: `A new comment has been added by ${creatorInfo.name} to ${project.title}`,
+            redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
+            isRead: false,
+            appId: contract.appId,
+          });
+        }
       }
     }
 
@@ -559,6 +566,11 @@ export const submitVersionForReview = mutation({
       throw new ConvexError("Contract not found");
     }
 
+    const campaign = await ctx.db.get(contract.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
       { accountType: args.accountType, campaignId: contract.campaignId },
@@ -629,22 +641,24 @@ export const submitVersionForReview = mutation({
       .collect();
 
     const founderEmails = [];
-    for (const founder of founders) {
-      await ctx.db.insert("notifications", {
-        userId: founder.userId,
-        message: `A video version has been submitted for review by ${creatorUser.name}`,
-        redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
-        isRead: false,
-        appId: contract.appId,
-      });
+    if (!campaign.teamVideoReviewRequired) {
+      for (const founder of founders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `A video version has been submitted for review by ${creatorUser.name}`,
+          redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
+          isRead: false,
+          appId: contract.appId,
+        });
 
-      const founderInfo = await ctx.db.get(founder.userId);
-      if (founderInfo && founderInfo.email) {
-        founderEmails.push(founderInfo.email as string);
+        const founderInfo = await ctx.db.get(founder.userId);
+        if (founderInfo && founderInfo.email) {
+          founderEmails.push(founderInfo.email as string);
+        }
       }
     }
 
-    if (founderEmails.length > 0) {
+    if (founderEmails.length > 0 && !campaign.teamVideoReviewRequired) {
       await ctx.scheduler.runAfter(
         0,
         internal.email.templates.founderEmail.sendVideoSubmissionForReviewEmail,

@@ -542,25 +542,30 @@ export const createUpdateVideoStats = internalMutation({
             const founderEmails: string[] = [];
 
             const campaign = await ctx.db.get(contract.campaignId);
-            for (const founder of appFounders) {
-              // Send in-app notification
-              await ctx.db.insert("notifications", {
-                userId: founder.userId,
-                message: `A video by ${creatorUser.name} has been rejected by AI review for ${campaign?.name ?? "your campaign"}`,
-                redirectTo: `${process.env.SITE_URL}/dashboard`,
-                isRead: false,
-                appId: video.appId,
-              });
+            if (!campaign) {
+              throw new ConvexError("Campaign not found");
+            }
+            if (!campaign.teamVideoReviewRequired) {
+              for (const founder of appFounders) {
+                // Send in-app notification
+                await ctx.db.insert("notifications", {
+                  userId: founder.userId,
+                  message: `A video by ${creatorUser.name} has been rejected by AI review for ${campaign?.name ?? "your campaign"}`,
+                  redirectTo: `${process.env.SITE_URL}/dashboard`,
+                  isRead: false,
+                  appId: video.appId,
+                });
 
-              // Collect founder email for email notification
-              const founderUser = await ctx.db.get(founder.userId);
-              if (founderUser?.email) {
-                founderEmails.push(founderUser.email as string);
+                // Collect founder email for email notification
+                const founderUser = await ctx.db.get(founder.userId);
+                if (founderUser?.email) {
+                  founderEmails.push(founderUser.email as string);
+                }
               }
             }
 
             // Send email notification to all founders
-            if (founderEmails.length > 0) {
+            if (founderEmails.length > 0 && !campaign.teamVideoReviewRequired) {
               await ctx.scheduler.runAfter(
                 0,
                 internal.email.templates.founderEmail.sendVideoRejectionEmail,
@@ -1199,24 +1204,30 @@ export const contestVideoDecision = mutation({
     // Collect founder emails for email notifications
     const founderEmails: string[] = [];
 
-    for (const founder of founders) {
-      await ctx.db.insert("notifications", {
-        userId: founder.userId,
-        message: `${creatorUser.name} has contested a video rejection for ${app.name}`,
-        redirectTo: `${process.env.SITE_URL}/dashboard`,
-        isRead: false,
-        appId: contract.appId,
-      });
+    const campaign = await ctx.db.get(contract.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+    if (!campaign.teamVideoReviewRequired) {
+      for (const founder of founders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `${creatorUser.name} has contested a video rejection for ${app.name}`,
+          redirectTo: `${process.env.SITE_URL}/dashboard`,
+          isRead: false,
+          appId: contract.appId,
+        });
 
-      // Collect founder email for email notification
-      const founderUser = await ctx.db.get(founder.userId);
-      if (founderUser?.email) {
-        founderEmails.push(founderUser.email as string);
+        // Collect founder email for email notification
+        const founderUser = await ctx.db.get(founder.userId);
+        if (founderUser?.email) {
+          founderEmails.push(founderUser.email as string);
+        }
       }
     }
 
     // Send email notification to all founders
-    if (founderEmails.length > 0) {
+    if (founderEmails.length > 0 && !campaign.teamVideoReviewRequired) {
       await ctx.scheduler.runAfter(
         0,
         internal.email.templates.founderEmail.sendVideoContestEmail,

@@ -1,4 +1,4 @@
-import { ArrowLeft, Loader2, Plus, Send, Settings } from "lucide-react";
+import { ArrowLeft, Loader2, Mail, Plus, Send, Settings } from "lucide-react";
 import { Campaign, CampaignsListProps } from "./types";
 import { DEMO_IDS, generateDemoCampaign } from "@/mock/demo";
 
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import CreateCampaignDialog from "./CreateCampaignDialog";
 import EditCampaignDialog from "./EditCampaignDialog";
 import { Id } from "@cvx/_generated/dataModel";
+import { InviteCreatorDialog } from "../InviteCreatorDialog";
 import StatusBadge from "../../Generic/StatusBadge";
 import { api } from "@cvx/_generated/api";
 import { formatDate } from "@/utils/format";
@@ -26,7 +27,7 @@ export default function CampaignsList({
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const { toast } = useToast();
   const { demoModeEnabled, demoAppName } = useAccount();
-
+  const [showInviteCreatorDialog, setShowInviteCreatorDialog] = useState(false);
   // Check if we're in demo mode (founder demo only)
   const isDemo =
     demoModeEnabled &&
@@ -106,9 +107,9 @@ export default function CampaignsList({
     );
 
     return (
-      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+      <div className="flex h-full w-full bg-secondary px-6  py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between px-5">
             <div className="flex items-center gap-4">
               <Button
                 variant="outline"
@@ -124,10 +125,26 @@ export default function CampaignsList({
                 </h1>
               </div>
             </div>
-            <Button variant="outline" onClick={handleShareApplication}>
-              <Send className="w-4 h-4 mr-2" />
-              Share Application Link
-            </Button>
+
+            <InviteCreatorDialog
+              open={showInviteCreatorDialog}
+              onOpenChange={setShowInviteCreatorDialog}
+              campaignId={selectedCampaignId as Id<"campaigns">}
+              maxEndDate={selectedCampaign?.endDate}
+            />
+            <div className="flex items-center gap-4">
+              <Button
+                variant="secondary"
+                onClick={() => setShowInviteCreatorDialog(true)}
+              >
+                <Mail className="w-4 h-4 mr-2" />
+                Invite Creator
+              </Button>
+              <Button variant="outline" onClick={handleShareApplication}>
+                <Send className="w-4 h-4 mr-2" />
+                Share Application Link
+              </Button>
+            </div>
           </div>
           <div className="flex-1">
             <AppDashboard campaignId={selectedCampaignId as Id<"campaigns">} />
