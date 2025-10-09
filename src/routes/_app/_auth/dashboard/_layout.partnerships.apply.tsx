@@ -39,14 +39,14 @@ function ApplyPartnership() {
   const [selectedCampaign, setSelectedCampaign] = useState<
     (Doc<"campaigns"> & { app: Doc<"apps"> }) | null
   >(null);
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  //   const [isChatOpen, setIsChatOpen] = useState(false);
 
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { selectedCampaignId } = search;
   const mixpanel = useMixpanel();
 
-  const { creatorId, pendingCampaignId, clearPendingCampaignId } = useAccount();
+  const { pendingCampaignId, clearPendingCampaignId } = useAccount();
 
   // Get user data to check placeOfResidence
   const user = useQuery(api.app.getCurrentUser);
@@ -65,17 +65,17 @@ function ApplyPartnership() {
   // Use the campaign ID from URL or pending
   const effectiveCampaignId = selectedCampaignId || pendingCampaignId;
 
-  const creator = useQuery(api.creators.getCreatorByCreatorId, {
-    creatorId: creatorId as Id<"creators">,
-  });
+  //   const creator = useQuery(api.creators.getCreatorByCreatorId, {
+  //     creatorId: creatorId as Id<"creators">,
+  //   });
 
-  const hasPartneredWithApp = useQuery(
-    api.helpers.isCampaignFounderOrCampaignCreator,
-    {
-      accountType: "creator",
-      campaignId: effectiveCampaignId,
-    },
-  );
+  //   const hasPartneredWithApp = useQuery(
+  //     api.helpers.isCampaignFounderOrCampaignCreator,
+  //     {
+  //       accountType: "creator",
+  //       campaignId: effectiveCampaignId,
+  //     },
+  //   );
 
   const {
     results: campaignsAvailableForPartnerships,

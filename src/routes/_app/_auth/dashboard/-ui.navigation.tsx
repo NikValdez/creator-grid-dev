@@ -38,7 +38,6 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Route as LeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.leaderboard";
 import { Logo } from "@/components/ui/logo";
 import { Route as OpportunitiesRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
-import { Route as PartnershipsRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.index";
 import { Route as PayoutsRoute } from "@/routes/_app/_auth/dashboard/_layout.payouts";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
@@ -65,7 +64,6 @@ export function Navigation({ user }: { user: User }) {
     demoAppLogo,
   } = useAccount();
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
-  const isPartnershipsPath = matchRoute({ to: PartnershipsRoute.fullPath });
   const isLeaderboardPath = matchRoute({ to: LeaderboardRoute.fullPath });
   const isCompetitorsPath = matchRoute({ to: CompetitorsRoute.fullPath });
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
