@@ -154,9 +154,9 @@ export function Navigation({ user }: { user: User }) {
   }, [isNotificationsOpen, notificationsStatus, loadMoreNotifications]);
 
   // Show notification dot when creator exists but has no socials
-  const showNotificationDot =
-    creatorId &&
-    (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
+  //   const showNotificationDot =
+  //     creatorId &&
+  //     (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
 
   // Get the active account name
   const activeAccountName = isDemo
