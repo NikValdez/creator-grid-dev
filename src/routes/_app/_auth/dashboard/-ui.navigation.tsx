@@ -40,6 +40,7 @@ import { Logo } from "@/components/ui/logo";
 import { Route as OpportunitiesRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Route as PayoutsRoute } from "@/routes/_app/_auth/dashboard/_layout.payouts";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
@@ -560,6 +561,12 @@ export function Navigation({ user }: { user: User }) {
                 </p>
                 <p className="text-sm text-primary/60">{user?.email}</p>
               </DropdownMenuItem>
+
+              {TEAM_USER_IDS.includes(user._id) && (
+                <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold text-purple-600 dark:text-purple-400">
+                  Super Admin Mode
+                </DropdownMenuLabel>
+              )}
 
               <DropdownMenuItem
                 className="group h-9 w-full cursor-pointer justify-between rounded-md px-2 relative"
