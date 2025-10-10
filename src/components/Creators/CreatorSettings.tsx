@@ -18,7 +18,6 @@ import { Trash2 } from "lucide-react";
 import { Upload } from "lucide-react";
 import { User } from "~/types";
 import { api } from "~/convex/_generated/api";
-import { useAccount } from "@/state/useAccount";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useDebouncedCallback } from "use-debounce";
 import { useMixpanel } from "@/hooks/useMixpanel";
@@ -383,7 +382,6 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     mutationFn: useConvexMutation(api.videos.stopTrackingVideos),
   });
   const { signIn } = useAuthActions();
-  const { creatorId } = useAccount();
   const { toast } = useToast();
   const { track } = useMixpanel();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
