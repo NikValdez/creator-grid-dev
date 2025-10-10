@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-router";
 import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
 
+import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
+import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
@@ -166,31 +168,23 @@ function AuthLayout() {
       return;
     }
 
-    if (!appId && !creatorId && user.appsList.length > 0) {
-      console.log("Enter condition 0");
-      setAppId(user.appsList[0]._id);
-      navigate({ to: "/dashboard", replace: true });
-      return;
-    }
-
-    if (!contractId && user.creatorPartnerships.length > 0) {
-      console.log("Enter condition 1");
-      if (!creatorId) {
+    // user is logging in for the first time
+    if (!appId && !creatorId && !contractId) {
+      if (user.appsList.length > 0) {
+        setAppId(user.appsList[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creatorPartnerships[0].creatorId);
-      }
-      setContractId(user.creatorPartnerships[0]._id);
-      navigate({ to: "/dashboard", replace: true });
-      return;
-    } else if (!contractId && user.creatorPartnerships.length === 0) {
-      console.log("Enter condition 2");
-      if (appId) {
-        navigate({ to: "/dashboard", replace: true });
+        setContractId(user.creatorPartnerships[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
       } else {
         setCreatorId(user.creator?._id);
-        navigate({ to: "/dashboard/partnerships/apply", replace: true });
+        navigate({ to: ApplyPartnershipRoute.fullPath });
+        return;
       }
-      return;
-    }
+    } // otherwise, creatorid/appid/contractId will be based on user toggling on the frontend
   }, [
     user,
     setContractId,
