@@ -845,7 +845,9 @@ export const VideoFeedbackDetail = ({
             )}
           </Button>
           {isCreator &&
-            project.versions.some((v) => v.status !== "approved") && (
+            project.versions.some((v) => v.status !== "approved") &&
+            commentsResults?.comments &&
+            commentsResults.comments.length > 0 && (
               <Button onClick={() => setShowUploadForm(true)}>
                 <Upload className="h-4 w-4 mr-2" />
                 Upload New Version
@@ -930,108 +932,110 @@ export const VideoFeedbackDetail = ({
           </div>
 
           {/* Connected Accounts Section */}
-          {connectedAccounts && (
-            <div className="space-y-3">
-              <h4 className="text-sm font-medium text-primary">
-                Your Connected Accounts
-              </h4>
-              <div className="space-y-2">
-                {connectedAccounts.youtube &&
-                  connectedAccounts.youtube.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs text-primary/60 font-medium">
-                        YouTube
-                      </p>
-                      {connectedAccounts.youtube.map(
-                        (account: ConnectedAccount) => (
-                          <Button
-                            key={account.handle}
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              handleAddConnectedAccount(
-                                "youtube",
-                                account.handle,
-                              )
-                            }
-                            className="w-full justify-start"
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            {account.handle}
-                            {account.followerCount &&
-                              ` (${account.followerCount.toLocaleString()} followers)`}
-                          </Button>
-                        ),
-                      )}
-                    </div>
-                  )}
-                {connectedAccounts.tiktok &&
-                  connectedAccounts.tiktok.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs text-primary/60 font-medium">
-                        TikTok
-                      </p>
-                      {connectedAccounts.tiktok.map(
-                        (account: ConnectedAccount) => (
-                          <Button
-                            key={account.handle}
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              handleAddConnectedAccount(
-                                "tiktok",
-                                account.handle,
-                              )
-                            }
-                            className="w-full justify-start"
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            {account.handle}
-                            {account.followerCount &&
-                              ` (${account.followerCount.toLocaleString()} followers)`}
-                          </Button>
-                        ),
-                      )}
-                    </div>
-                  )}
-                {connectedAccounts.instagram &&
-                  connectedAccounts.instagram.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs text-primary/60 font-medium">
-                        Instagram
-                      </p>
-                      {connectedAccounts.instagram.map(
-                        (account: ConnectedAccount) => (
-                          <Button
-                            key={account.handle}
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              handleAddConnectedAccount(
-                                "instagram",
-                                account.handle,
-                              )
-                            }
-                            className="w-full justify-start"
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            {account.handle}
-                            {account.followerCount &&
-                              ` (${account.followerCount.toLocaleString()} followers)`}
-                          </Button>
-                        ),
-                      )}
-                    </div>
-                  )}
+          {connectedAccounts &&
+            [
+              ...(connectedAccounts.youtube ?? []),
+              ...(connectedAccounts.tiktok ?? []),
+              ...(connectedAccounts.instagram ?? []),
+            ].length > 0 && (
+              <div className="space-y-3">
+                <h4 className="text-sm font-medium text-primary">
+                  Your Connected Accounts
+                </h4>
+                <div className="space-y-2">
+                  {connectedAccounts.youtube &&
+                    connectedAccounts.youtube.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs text-primary/60 font-medium">
+                          YouTube
+                        </p>
+                        {connectedAccounts.youtube.map(
+                          (account: ConnectedAccount) => (
+                            <Button
+                              key={account.handle}
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handleAddConnectedAccount(
+                                  "youtube",
+                                  account.handle,
+                                )
+                              }
+                              className="w-full justify-start"
+                            >
+                              <Plus className="h-4 w-4 mr-2" />
+                              {account.handle}
+                              {account.followerCount &&
+                                ` (${account.followerCount.toLocaleString()} followers)`}
+                            </Button>
+                          ),
+                        )}
+                      </div>
+                    )}
+                  {connectedAccounts.tiktok &&
+                    connectedAccounts.tiktok.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs text-primary/60 font-medium">
+                          TikTok
+                        </p>
+                        {connectedAccounts.tiktok.map(
+                          (account: ConnectedAccount) => (
+                            <Button
+                              key={account.handle}
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handleAddConnectedAccount(
+                                  "tiktok",
+                                  account.handle,
+                                )
+                              }
+                              className="w-full justify-start"
+                            >
+                              <Plus className="h-4 w-4 mr-2" />
+                              {account.handle}
+                              {account.followerCount &&
+                                ` (${account.followerCount.toLocaleString()} followers)`}
+                            </Button>
+                          ),
+                        )}
+                      </div>
+                    )}
+                  {connectedAccounts.instagram &&
+                    connectedAccounts.instagram.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs text-primary/60 font-medium">
+                          Instagram
+                        </p>
+                        {connectedAccounts.instagram.map(
+                          (account: ConnectedAccount) => (
+                            <Button
+                              key={account.handle}
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handleAddConnectedAccount(
+                                  "instagram",
+                                  account.handle,
+                                )
+                              }
+                              className="w-full justify-start"
+                            >
+                              <Plus className="h-4 w-4 mr-2" />
+                              {account.handle}
+                              {account.followerCount &&
+                                ` (${account.followerCount.toLocaleString()} followers)`}
+                            </Button>
+                          ),
+                        )}
+                      </div>
+                    )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
           {/* Manual Input Section */}
           <div className="space-y-3">
-            <h4 className="text-sm font-medium text-primary">
-              Add Platform Manually
-            </h4>
             <div className="flex gap-2">
               <Select
                 value={manualPlatformInput.platform}

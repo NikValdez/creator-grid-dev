@@ -1,7 +1,11 @@
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 
 import { User } from "~/types";
+import { api } from "@cvx/_generated/api";
+import { convexQuery } from "@convex-dev/react-query";
+import { formatCurrency } from "@/utils/format";
 import { useAccount } from "@/state/useAccount";
+import { useQuery } from "@tanstack/react-query";
 
 export function Header({ user }: { user: User }) {
   const router = useRouter();
@@ -24,6 +28,12 @@ export function Header({ user }: { user: User }) {
     (partnership) => partnership._id === contractId,
   );
 
+  // Fetch dashboard data for budget remaining (only for creator dashboard)
+  const { data: dashboardData } = useQuery({
+    ...convexQuery(api.dashboard.getCreatorDashboard, { contractId }),
+    enabled: !!contractId && !appId && isDashboardRoute,
+  });
+
   const headerTitle = isDashboardRoute
     ? contractId
       ? currentPartnership?.campaign.name
@@ -37,25 +47,55 @@ export function Header({ user }: { user: User }) {
   const headerDescription = isDashboardRoute
     ? appId
       ? ""
-      : currentPartnership?.app.name +
-        " | " +
-        new Date(currentPartnership?.startDate ?? "").toLocaleDateString(
-          "en-US",
-          {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          },
-        ) +
-        " - " +
-        new Date(currentPartnership?.endDate ?? "").toLocaleDateString(
-          "en-US",
-          {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          },
-        )
+      : (() => {
+          const parts = [];
+
+          // Add budget remaining if available
+          if (
+            dashboardData?.remainingBudget !== undefined &&
+            dashboardData?.campaign?.prizePool
+          ) {
+            parts.push(
+              `${formatCurrency(dashboardData.remainingBudget)} budget remaining`,
+            );
+          }
+
+          // Add CPM as X,XXX per 1M views
+          const cpmRate = currentPartnership?.cpmRate?.rate;
+          if (cpmRate) {
+            // CPM is per 1000 views, so multiply by 1000 to get per 1M views
+            const perMillionViews = cpmRate * 1000;
+            parts.push(`${formatCurrency(perMillionViews)} per 1M views`);
+          }
+
+          // If we have info to show, return it; otherwise show date range
+          if (parts.length > 0) {
+            return parts.join(" | ");
+          }
+
+          // Fallback to original date range display
+          return (
+            currentPartnership?.app.name +
+            " | " +
+            new Date(currentPartnership?.startDate ?? "").toLocaleDateString(
+              "en-US",
+              {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              },
+            ) +
+            " - " +
+            new Date(currentPartnership?.endDate ?? "").toLocaleDateString(
+              "en-US",
+              {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              },
+            )
+          );
+        })()
     : isPartnershipRoute
       ? appId
         ? "Manage your new & existing creators."

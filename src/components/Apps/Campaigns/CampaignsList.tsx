@@ -92,7 +92,7 @@ export default function CampaignsList({
   };
 
   const handleShareApplication = async () => {
-    const url = `${window.location.origin}/dashboard/partnerships/apply?selectedCampaignId=${selectedCampaignId}`;
+    const url = `${window.location.origin}/campaigns?campaignId=${selectedCampaignId}`;
     await navigator.clipboard.writeText(url);
     toast({
       title: "Application Link Copied",

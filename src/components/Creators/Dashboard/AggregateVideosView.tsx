@@ -7,7 +7,6 @@ import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 const formatNumber = (num: number) => {
   if (num >= 1000000) {
@@ -151,7 +150,6 @@ export default function AggregateVideosView({
   campaign,
 }: AggregateVideosViewProps) {
   const navigate = useNavigate();
-  const [displayLimit] = useState(6);
 
   // Get competitor videos
   const { data: competitorVideos, isLoading: isCompetitorLoading } = useQuery({
@@ -188,8 +186,8 @@ export default function AggregateVideosView({
     })),
   ];
 
-  // Sort by most recent or shuffle randomly
-  const displayedVideos = allVideos.slice(0, displayLimit);
+  // Display all videos
+  const displayedVideos = allVideos;
 
   if (isLoading) {
     return (
@@ -255,19 +253,6 @@ export default function AggregateVideosView({
           </div>
         ))}
       </div>
-
-      {allVideos.length > displayLimit && (
-        <div className="flex justify-center pt-4">
-          <Button
-            variant="default"
-            onClick={() => navigate({ to: "/dashboard/getInspired" })}
-            className="gap-2"
-          >
-            <Sparkles className="h-4 w-4" />
-            See {allVideos.length - displayLimit} More Videos
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

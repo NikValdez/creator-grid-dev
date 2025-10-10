@@ -47,6 +47,7 @@ import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
 import { useAccount } from "@/state/useAccount";
 import { useMixpanel } from "@/hooks";
+import { useQuery } from "convex/react";
 
 export function Navigation({ user }: { user: User }) {
   const signOut = useSignOut();
@@ -99,6 +100,12 @@ export function Navigation({ user }: { user: User }) {
 
   const setNotificationsAsRead = useMutation(
     api.notifications.setNotificationsAsRead,
+  );
+
+  // Query to check if there are video projects for this contract
+  const videoProjects = useQuery(
+    api.creator_internal_videos.getPaginatedCreatorVideoProjects,
+    contractId && creatorId ? { contractId, accountType: "creator" } : "skip",
   );
 
   // Mark visible notifications as read when dropdown opens
@@ -428,7 +435,7 @@ export function Navigation({ user }: { user: User }) {
                 });
                 window.open(`${window.location.origin}/grow`, "_blank");
               }}
-              className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md"
+              variant="default"
             >
               {location.pathname === "/dashboard/partnerships/apply" &&
                 "No relevant brand deals? "}
@@ -542,13 +549,13 @@ export function Navigation({ user }: { user: User }) {
                   src={user.avatarUrl}
                   referrerPolicy="no-referrer"
                 />
-                {showNotificationDot && (
+                {/* {showNotificationDot && (
                   <div className="absolute -right-[-8px] -top-[1px]">
                     <span className="absolute h-2 w-2 rounded-full bg-red-600 ring-2 ring-card" />
                     <span className="absolute h-2 w-2 rounded-full bg-red-600 opacity-75" />
                     <span className="sr-only">New notification</span>
                   </div>
-                )}
+                )} */}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -692,6 +699,40 @@ export function Navigation({ user }: { user: User }) {
           )}
           {contractId && creatorId && (
             <>
+              {videoProjects &&
+                videoProjects.length > 0 &&
+                (() => {
+                  const draftAndRevisionCount = videoProjects.filter(
+                    (project) =>
+                      project.status === "draft" ||
+                      project.status === "needs_revision",
+                  ).length;
+
+                  return (
+                    <div
+                      className={cn(
+                        `flex h-12 items-center border-b-2`,
+                        "border-transparent",
+                      )}
+                    >
+                      <Link
+                        to={CreatorContractRoute.fullPath}
+                        params={{ partnershipId: contractId }}
+                        search={{ tab: "videos" }}
+                        className={cn(
+                          `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80 gap-2`,
+                        )}
+                      >
+                        My Videos
+                        {draftAndRevisionCount > 0 && (
+                          <span className="inline-flex items-center justify-center rounded-full bg-yellow-500/20 px-2 py-0.5 text-xs font-medium text-yellow-700 dark:bg-yellow-500/30 dark:text-yellow-400">
+                            {draftAndRevisionCount}
+                          </span>
+                        )}
+                      </Link>
+                    </div>
+                  );
+                })()}
               {(selectedContract?.status === "active" ||
                 selectedContract?.status === "completed") && (
                 <div

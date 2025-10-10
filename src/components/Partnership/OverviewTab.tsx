@@ -233,70 +233,72 @@ export default function OverviewTab({
 
       {/* Sidebar */}
       <div className="space-y-6 ">
-        <Card>
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-medium text-primary">Actions</h2>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button
-                className="w-full"
-                onClick={() => setShowDocumentUpload(true)}
-              >
-                <Upload className="h-4 w-4 mr-2" />
-                Upload Document
-              </Button>
-              {(contract.status === "active" ||
-                contract.status === "completed") &&
-                appId && (
+        {!creatorId && (
+          <Card>
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-medium text-primary">Actions</h2>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button
+                  className="w-full"
+                  onClick={() => setShowDocumentUpload(true)}
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload Document
+                </Button>
+                {(contract.status === "active" ||
+                  contract.status === "completed") &&
+                  appId && (
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      disabled={contractRevisions?.some(
+                        (revision) =>
+                          revision.status === "pendingCreatorApproval" ||
+                          revision.status === "pendingAppFounderApproval",
+                      )}
+                      onClick={() => setShowExtendContractDialog(true)}
+                    >
+                      <CalendarIcon className="h-4 w-4 mr-2" />
+                      Extend Contract
+                    </Button>
+                  )}
+
+                {contract.status === "active" && appId && (
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     className="w-full"
-                    disabled={contractRevisions?.some(
-                      (revision) =>
-                        revision.status === "pendingCreatorApproval" ||
-                        revision.status === "pendingAppFounderApproval",
-                    )}
-                    onClick={() => setShowExtendContractDialog(true)}
+                    onClick={async () => {
+                      try {
+                        await terminatePartnership({
+                          partnershipId: partnership.partnership._id,
+                        });
+                        toast({
+                          title: "Contract terminated",
+                          description:
+                            "The contract has been terminated successfully",
+                        });
+                      } catch (error) {
+                        console.error(error);
+                        toast({
+                          title: "Error terminating contract",
+                          description:
+                            error instanceof Error
+                              ? error.message
+                              : "Something went wrong",
+                          variant: "destructive",
+                        });
+                      }
+                    }}
                   >
-                    <CalendarIcon className="h-4 w-4 mr-2" />
-                    Extend Contract
+                    Terminate Contract
                   </Button>
                 )}
-
-              {contract.status === "active" && appId && (
-                <Button
-                  variant="destructive"
-                  className="w-full"
-                  onClick={async () => {
-                    try {
-                      await terminatePartnership({
-                        partnershipId: partnership.partnership._id,
-                      });
-                      toast({
-                        title: "Contract terminated",
-                        description:
-                          "The contract has been terminated successfully",
-                      });
-                    } catch (error) {
-                      console.error(error);
-                      toast({
-                        title: "Error terminating contract",
-                        description:
-                          error instanceof Error
-                            ? error.message
-                            : "Something went wrong",
-                        variant: "destructive",
-                      });
-                    }
-                  }}
-                >
-                  Terminate Contract
-                </Button>
-              )}
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+        )}
 
         {contract.documents && (
           <Card>

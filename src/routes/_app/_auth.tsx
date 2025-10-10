@@ -39,10 +39,7 @@ function AuthLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  console.log("creatorId", creatorId);
-  console.log("user", user);
-  console.log("contractId", contractId);
-  console.log("appId", appId);
+  console.log("VITE CONVEX URL", import.meta.env.VITE_CONVEX_URL);
 
   // Handle account type setting first
   useEffect(() => {
@@ -166,6 +163,46 @@ function AuthLayout() {
     if (!user.name || !user.placeOfResidence || !user.howDidYouHearAboutUs) {
       navigate({ to: OnboardingNameRoute.fullPath });
       return;
+    }
+
+    // handle edge case where appId is not properly wiped from state after user logs out
+    // TODO: investigate why this sometimes happens.
+    if (appId && !user.appsList.some((app) => app._id === appId)) {
+      setAppId(undefined);
+      if (user.appsList.length > 0) {
+        setAppId(user.appsList[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else if (user.creatorPartnerships.length > 0) {
+        setCreatorId(user.creatorPartnerships[0].creatorId);
+        setContractId(user.creatorPartnerships[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else {
+        setCreatorId(user.creator?._id);
+        navigate({ to: ApplyPartnershipRoute.fullPath });
+        return;
+      }
+    }
+
+    // handle edge case where creatorId is not properly wiped from state after user logs out
+    // TODO: investigate why this sometimes happens.
+    if (creatorId && user.creator?._id !== creatorId) {
+      setCreatorId(undefined);
+      if (user.creatorPartnerships.length > 0) {
+        setCreatorId(user.creator?._id);
+        setContractId(user.creatorPartnerships[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else if (user.appsList.length > 0) {
+        setAppId(user.appsList[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else {
+        setCreatorId(user.creator?._id);
+        navigate({ to: ApplyPartnershipRoute.fullPath });
+        return;
+      }
     }
 
     // user is logging in for the first time

@@ -19,7 +19,6 @@ import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.se
 import { User } from "~/types";
 import { VIDEO_EVENTS } from "@/constants/analyticsEvents";
 import { api } from "@cvx/_generated/api";
-import { buttonVariants } from "@/components/ui/button-util";
 import { cn } from "@/utils/misc.js";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMixpanel } from "@/hooks/useMixpanel";
@@ -335,7 +334,7 @@ export const NewPostDialog = ({
     return (
       <button
         className={cn(
-          buttonVariants({ variant: "default" }),
+          "bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md",
           "flex items-center gap-2 cursor-not-allowed opacity-50",
         )}
         disabled
@@ -360,7 +359,7 @@ export const NewPostDialog = ({
           <DialogTrigger asChild>
             <button
               className={cn(
-                buttonVariants({ variant: "default" }),
+                "bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md",
                 "flex items-center gap-2",
               )}
             >
@@ -433,7 +432,7 @@ export const NewPostDialog = ({
             <DialogTrigger asChild>
               <button
                 className={cn(
-                  buttonVariants({ variant: "default" }),
+                  "bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md",
                   "flex items-center gap-2",
                 )}
               >
@@ -532,7 +531,7 @@ export const NewPostDialog = ({
       <DialogTrigger asChild>
         <button
           className={cn(
-            buttonVariants({ variant: "default" }),
+            "bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-4 py-2 shadow-sm transition-all hover:shadow-md",
             "flex items-center gap-2",
           )}
         >
