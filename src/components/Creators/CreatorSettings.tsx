@@ -383,7 +383,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     mutationFn: useConvexMutation(api.videos.stopTrackingVideos),
   });
   const { signIn } = useAuthActions();
-  const { appId, creatorId } = useAccount();
+  const { creatorId } = useAccount();
   const { toast } = useToast();
   const { track } = useMixpanel();
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
@@ -425,9 +425,9 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
     onConfirm: () => {},
   });
 
-  const showSocialsRecommendation =
-    creatorId &&
-    (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
+  //   const showSocialsRecommendation =
+  //     creatorId &&
+  //     (!user.creatorSocials || Object.keys(user.creatorSocials).length === 0);
 
   // Helper function to get app name from contract ID
   const getAppNameFromContractId = (contractId: Id<"creatorContracts">) => {
