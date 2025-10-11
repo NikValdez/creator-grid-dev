@@ -46,7 +46,7 @@ interface SocialConnectDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  platform: "instagram" | "tiktok" | "youtube";
+  platform: "instagram" | "tiktok";
 }
 
 interface SocialAccount {
@@ -77,12 +77,6 @@ function SocialConnectDialog({
   platform,
 }: SocialConnectDialogProps) {
   const platformMessages = {
-    youtube: {
-      title: "Connect YouTube Channel",
-      warning: "YouTube may show a warning that the app is not verified.",
-      instruction: 'Click "Advanced" and then "Go to CreatorGrid" to continue.',
-      note: "We're currently in beta and working on full verification.",
-    },
     instagram: {
       title: "Connect Instagram Account",
       warning:
@@ -415,7 +409,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
 
   const [socialConnectDialog, setSocialConnectDialog] = useState<{
     isOpen: boolean;
-    platform: "instagram" | "tiktok" | "youtube";
+    platform: "instagram" | "tiktok";
     onConfirm: () => void;
   }>({
     isOpen: false,
@@ -513,7 +507,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
   };
 
   const openSocialConnectDialog = (
-    platform: "instagram" | "tiktok" | "youtube",
+    platform: "instagram" | "tiktok",
     onConfirm: () => void,
   ) => {
     setSocialConnectDialog({
@@ -824,39 +818,38 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             onStopTracking={(handle, contractId) =>
               handleStopTracking("youtube", handle, contractId)
             }
-            onConnectPlatform={() => {
-              openSocialConnectDialog("youtube", async () => {
-                // Track social account connection attempt
-                track("Social Account Connection Attempted", {
-                  platform: "youtube",
-                  user_id: user._id,
-                  creator_id: creator?._id,
-                  timestamp: new Date().toISOString(),
-                  current_connected_platforms: [
-                    ...(creator?.instagramHandles &&
-                    creator.instagramHandles.length > 0
-                      ? ["instagram"]
-                      : []),
-                    ...(creator?.youtubeHandles &&
-                    creator.youtubeHandles.length > 0
-                      ? ["youtube"]
-                      : []),
-                    ...(creator?.tiktokHandles &&
-                    creator.tiktokHandles.length > 0
-                      ? ["tiktok"]
-                      : []),
-                  ],
-                  total_connected_accounts_before:
-                    (creator?.instagramHandles?.length || 0) +
-                    (creator?.youtubeHandles?.length || 0) +
-                    (creator?.tiktokHandles?.length || 0),
-                });
-
-                closeSocialConnectDialog();
-                await signIn("youtube", {
-                  redirectTo: getFullRedirectUrl(),
-                });
+            onConnectPlatform={async () => {
+              // openSocialConnectDialog("youtube", async () => {
+              // Track social account connection attempt
+              track("Social Account Connection Attempted", {
+                platform: "youtube",
+                user_id: user._id,
+                creator_id: creator?._id,
+                timestamp: new Date().toISOString(),
+                current_connected_platforms: [
+                  ...(creator?.instagramHandles &&
+                  creator.instagramHandles.length > 0
+                    ? ["instagram"]
+                    : []),
+                  ...(creator?.youtubeHandles &&
+                  creator.youtubeHandles.length > 0
+                    ? ["youtube"]
+                    : []),
+                  ...(creator?.tiktokHandles && creator.tiktokHandles.length > 0
+                    ? ["tiktok"]
+                    : []),
+                ],
+                total_connected_accounts_before:
+                  (creator?.instagramHandles?.length || 0) +
+                  (creator?.youtubeHandles?.length || 0) +
+                  (creator?.tiktokHandles?.length || 0),
               });
+
+              closeSocialConnectDialog();
+              await signIn("youtube", {
+                redirectTo: getFullRedirectUrl(),
+              });
+              // });
             }}
             getAppNameFromContractId={getAppNameFromContractId}
             icon={youtubeIcon}
