@@ -4,16 +4,22 @@ import {
   useLocation,
   useNavigate,
 } from "@tanstack/react-router";
-import { convexQuery, useConvexAuth } from "@convex-dev/react-query";
+import {
+  convexQuery,
+  useConvexAuth,
+  useConvexMutation,
+} from "@convex-dev/react-query";
+import { useEffect, useRef } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
+import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
-import { useEffect } from "react";
 import { useMixpanel } from "@/hooks/useMixpanel";
-import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/components/ui/use-toast";
 
 export const Route = createFileRoute("/_app/_auth")({
   component: AuthLayout,
@@ -38,8 +44,33 @@ function AuthLayout() {
   const { identify, track, setUserProperties } = useMixpanel();
   const navigate = useNavigate();
   const location = useLocation();
+  const { toast } = useToast();
+  const enrollmentAttemptedRef = useRef(false);
 
   console.log("VITE CONVEX URL", import.meta.env.VITE_CONVEX_URL);
+
+  // Fetch pending campaign if it exists
+  const { data: pendingCampaign } = useQuery({
+    ...convexQuery(api.campaigns.getPublicCampaignInfo, {
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+      campaignId: pendingCampaignId!,
+    }),
+    enabled: !!pendingCampaignId && !!user,
+  });
+
+  // Mutation to join campaign
+  const { mutateAsync: joinCampaign } = useMutation({
+    mutationFn: useConvexMutation(
+      api.partnerships.joinCampaignWithoutApplication,
+    ),
+  });
+
+  // Reset enrollment attempt flag when pendingCampaignId changes
+  useEffect(() => {
+    if (!pendingCampaignId) {
+      enrollmentAttemptedRef.current = false;
+    }
+  }, [pendingCampaignId]);
 
   // Handle account type setting first
   useEffect(() => {
@@ -165,6 +196,87 @@ function AuthLayout() {
       return;
     }
 
+    // Handle pending campaign enrollment after onboarding is complete
+    if (
+      pendingCampaignId &&
+      pendingCampaign &&
+      !enrollmentAttemptedRef.current
+    ) {
+      enrollmentAttemptedRef.current = true;
+
+      (async () => {
+        try {
+          // Only auto-enroll for challenge campaigns (applicationNotRequired)
+          if (pendingCampaign.applicationNotRequired) {
+            const newContractId = await joinCampaign({
+              campaignId: pendingCampaignId,
+            });
+
+            // Track successful enrollment
+            track("Campaign Auto-Enrolled After Login", {
+              user_id: user._id,
+              campaign_id: pendingCampaign._id,
+              campaign_name: pendingCampaign.name,
+              app_id: pendingCampaign.appId,
+              app_name: pendingCampaign.app.name,
+              contract_id: newContractId,
+              timestamp: new Date().toISOString(),
+            });
+
+            // Store flag for specific campaign to hide opportunities button
+            if (pendingCampaignId === "nd718gyfmc7m4jkv93px8m29qn7s05m7") {
+              localStorage.setItem(
+                "hideOpportunitiesForCampaign",
+                newContractId,
+              );
+            }
+
+            toast({
+              title: "Successfully enrolled in campaign!",
+              description: `You've been enrolled in ${pendingCampaign.app.name}'s campaign.`,
+            });
+
+            // Set the creator and contract IDs
+            setCreatorId(user.creator?._id);
+            setContractId(newContractId);
+            clearPendingCampaignId();
+
+            // Navigate to dashboard
+            navigate({ to: DashboardRoute.fullPath });
+            return;
+          } else {
+            // Campaign requires application, redirect to apply page
+            clearPendingCampaignId();
+            navigate({
+              to: ApplyPartnershipRoute.fullPath,
+              search: { selectedCampaignId: pendingCampaignId },
+            });
+            return;
+          }
+        } catch (error) {
+          console.error("Failed to auto-enroll in campaign:", error);
+
+          // Show toast error but don't interrupt the flow
+          toast({
+            title: "Failed to enroll in campaign",
+            description:
+              error instanceof ConvexError
+                ? error.data
+                : "Please try enrolling again from the campaigns page.",
+            variant: "destructive",
+          });
+
+          // Clear the pending campaign ID
+          clearPendingCampaignId();
+
+          // Continue with normal flow - don't return here so the rest of the logic runs
+        }
+      })();
+
+      // Return to prevent the rest of the logic from running while enrollment is in progress
+      return;
+    }
+
     // handle edge case where appId is not properly wiped from state after user logs out
     // TODO: investigate why this sometimes happens.
     if (appId && !user.appsList.some((app) => app._id === appId)) {
@@ -205,6 +317,30 @@ function AuthLayout() {
       }
     }
 
+    // handle edge case where contractId is not properly wiped from state after user logs out
+    if (
+      contractId &&
+      !user.creatorPartnerships.some(
+        (partnership) => partnership._id === contractId,
+      )
+    ) {
+      setContractId(undefined);
+      if (user.creatorPartnerships.length > 0) {
+        setCreatorId(user.creatorPartnerships[0].creatorId);
+        setContractId(user.creatorPartnerships[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else if (user.appsList.length > 0) {
+        setAppId(user.appsList[0]._id);
+        navigate({ to: DashboardRoute.fullPath });
+        return;
+      } else {
+        setCreatorId(user.creator?._id);
+        navigate({ to: ApplyPartnershipRoute.fullPath });
+        return;
+      }
+    }
+
     // user is logging in for the first time
     if (!appId && !creatorId && !contractId) {
       if (user.appsList.length > 0) {
@@ -230,10 +366,15 @@ function AuthLayout() {
     isAuthenticated,
     setCreatorId,
     pendingCampaignId,
+    pendingCampaign,
     clearPendingCampaignId,
     demoModeEnabled,
     appId,
     location.pathname,
+    navigate,
+    toast,
+    joinCampaign,
+    track,
   ]);
 
   // Track social account connections when user data changes

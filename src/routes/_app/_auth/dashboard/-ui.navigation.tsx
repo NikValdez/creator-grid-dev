@@ -202,6 +202,16 @@ export function Navigation({ user }: { user: User }) {
     creatorId &&
     user.appsList.length === 0;
 
+  // Check if we should hide the opportunities button for specific campaign
+  const hideOpportunitiesContractId = localStorage.getItem(
+    "hideOpportunitiesForCampaign",
+  );
+  const shouldHideOpportunities = hideOpportunitiesContractId
+    ? user.creatorPartnerships.some(
+        (p) => p._id === hideOpportunitiesContractId && p.status === "active",
+      )
+    : false;
+
   if (!user) {
     return null;
   }
@@ -402,7 +412,7 @@ export function Navigation({ user }: { user: User }) {
                     </DropdownMenuItem>
                   )}
 
-                  {user.creator && (
+                  {user.creator && !shouldHideOpportunities && (
                     <DropdownMenuItem
                       className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
                       onClick={() => {
