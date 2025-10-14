@@ -113,7 +113,7 @@ function ApplyPartnership() {
       return [];
     }
 
-    return campaignsAvailableForPartnerships.filter((campaign) => {
+    const filtered = campaignsAvailableForPartnerships.filter((campaign) => {
       // Filter out campaigns the user has already enrolled in
       if (enrolledCampaignIds.has(campaign._id)) {
         return false;
@@ -133,6 +133,13 @@ function ApplyPartnership() {
       }
 
       return true;
+    });
+
+    // Sort by CPM (descending) - campaigns with higher CPM first
+    return filtered.sort((a, b) => {
+      const cpmA = a.predefinedCpm || 0;
+      const cpmB = b.predefinedCpm || 0;
+      return cpmB - cpmA;
     });
   }, [
     campaignsAvailableForPartnerships,

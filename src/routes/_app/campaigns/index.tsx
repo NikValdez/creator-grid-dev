@@ -666,6 +666,12 @@ function PublicCampaignView() {
                   no remuneration.
                 </p>
                 <p>
+                  • Any approved content will need to be published with a
+                  hashtag{" "}
+                  <span className="font-mono text-xs text-primary">#ad</span> in
+                  order to qualify for the CPM reward.
+                </p>
+                <p>
                   • Content that you submit can be promoted by{" "}
                   {campaign.app.name} on its own channels, incl. through ads, up
                   to 12 months after you submit. By submitting a video, you

@@ -222,9 +222,14 @@ export default function PartnershipApplication({
     userPartnershipsData?.page?.map((p) => p.campaignId) || [],
   );
 
-  const availableCampaigns = (availableCampaignsData?.page || []).filter(
-    (campaign) => !enrolledCampaignIds.has(campaign._id),
-  );
+  const availableCampaigns = (availableCampaignsData?.page || [])
+    .filter((campaign) => !enrolledCampaignIds.has(campaign._id))
+    .sort((a, b) => {
+      // Sort by CPM (descending) - campaigns with higher CPM first
+      const cpmA = a.predefinedCpm || 0;
+      const cpmB = b.predefinedCpm || 0;
+      return cpmB - cpmA;
+    });
 
   // Create eligible countries list with proper typing - use campaign's specific eligible countries
   const eligibleCountries = Object.entries(
@@ -500,7 +505,8 @@ export default function PartnershipApplication({
                     </h4>
                     {campaign.predefinedCpm && (
                       <p className="text-xs text-primary/60 mt-1">
-                        ${campaign.predefinedCpm} per million views
+                        ${(campaign.predefinedCpm * 1000).toLocaleString()} per
+                        million views
                       </p>
                     )}
                   </div>
@@ -860,6 +866,12 @@ export default function PartnershipApplication({
                   • Boosting content through ads or bot activity is not allowed;
                   any video that breaches this will be disqualified and receive
                   no remuneration.
+                </p>
+                <p>
+                  • Any approved content will need to be published with a
+                  hashtag{" "}
+                  <span className="font-mono text-xs text-primary">#ad</span> in
+                  order to qualify for the CPM reward.
                 </p>
                 <p>
                   • Content that you submit can be promoted by{" "}
