@@ -1,6 +1,7 @@
 import { ArrowLeft, Loader2, Mail, Plus, Send, Settings } from "lucide-react";
 import { Campaign, CampaignsListProps } from "./types";
 import { DEMO_IDS, generateDemoCampaign } from "@/mock/demo";
+import { usePaginatedQuery, useQuery } from "convex/react";
 
 import AppDashboard from "../AppDashboard";
 import { Button } from "@/components/ui/button";
@@ -9,11 +10,11 @@ import EditCampaignDialog from "./EditCampaignDialog";
 import { Id } from "@cvx/_generated/dataModel";
 import { InviteCreatorDialog } from "../InviteCreatorDialog";
 import StatusBadge from "../../Generic/StatusBadge";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { api } from "@cvx/_generated/api";
 import { formatDate } from "@/utils/format";
 import { useAccount } from "@/state/useAccount";
 import { useNavigate } from "@tanstack/react-router";
-import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -28,6 +29,11 @@ export default function CampaignsList({
   const { toast } = useToast();
   const { demoModeEnabled, demoAppName } = useAccount();
   const [showInviteCreatorDialog, setShowInviteCreatorDialog] = useState(false);
+
+  // Get current user to check if they're a CreatorGrid team member
+  const user = useQuery(api.app.getCurrentUser, {});
+  const isCreatorGridTeam = user ? TEAM_USER_IDS.includes(user._id) : false;
+
   // Check if we're in demo mode (founder demo only)
   const isDemo =
     demoModeEnabled &&
@@ -226,7 +232,7 @@ export default function CampaignsList({
                       Visibility
                     </th>
                     <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                      Active Creators
+                      {isCreatorGridTeam ? "Creator Stats" : "Active Creators"}
                     </th>
                     <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                       End Date
@@ -290,10 +296,47 @@ export default function CampaignsList({
                           })()}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-sm text-primary text-center">
-                        {campaign.creatorContracts?.filter(
-                          (contract) => contract.status === "active",
-                        ).length || 0}
+                      <td className="px-6 py-4 text-sm text-primary">
+                        {isCreatorGridTeam ? (
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-primary/60">
+                                Enrolled:
+                              </span>
+                              <span className="font-medium">
+                                {campaign.enrolledCreatorsCount || 0}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-primary/60">
+                                Submitted:
+                              </span>
+                              {campaign.manualVideoReviewRequired ? (
+                                <span className="font-medium">
+                                  {campaign.submittedCreatorsCount || 0}
+                                </span>
+                              ) : (
+                                <span className="font-medium text-primary/40">
+                                  N/A
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-primary/60">
+                                Approved:
+                              </span>
+                              <span className="font-medium">
+                                {campaign.approvedCreatorsCount || 0}
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-center">
+                            {campaign.creatorContracts?.filter(
+                              (contract) => contract.status === "active",
+                            ).length || 0}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-6 py-4 text-sm text-primary">

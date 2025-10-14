@@ -1,10 +1,12 @@
+import { Doc, Id } from "@cvx/_generated/dataModel";
 import { ExternalLink, Eye, Heart, Loader2, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Doc } from "@cvx/_generated/dataModel";
 import { VideoEmbed } from "@/components/ui/video-embed";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
+import { useConvex } from "convex/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
@@ -115,7 +117,46 @@ const CreatorVideoCard = ({ video }: { video: Doc<"contractVideos"> }) => {
   );
 };
 
-const InspirationVideoCard = ({ videoUrl }: { videoUrl: string }) => {
+const InspirationVideoCard = ({ video }: { video: string }) => {
+  const convex = useConvex();
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Check if it's a URL or storage ID
+  const isUrl = video.startsWith("http");
+
+  useEffect(() => {
+    if (isUrl) {
+      setVideoUrl(video);
+    } else {
+      // It's a storage ID, fetch the URL
+      setIsLoading(true);
+      convex
+        .query(api.creator_internal_videos.getAttachmentUrl, {
+          storageId: video as Id<"_storage">,
+        })
+        .then((url) => {
+          setVideoUrl(url || null);
+          setIsLoading(false);
+        })
+        .catch(() => {
+          setIsLoading(false);
+        });
+    }
+  }, [video, isUrl, convex]);
+
+  if (!isUrl && isLoading) {
+    return (
+      <div className="bg-card border border-border rounded-lg overflow-hidden h-[200px] flex items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!videoUrl) {
+    return null;
+  }
+
   return (
     <div className="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow group flex flex-col">
       <VideoEmbed url={videoUrl} />
@@ -128,14 +169,16 @@ const InspirationVideoCard = ({ videoUrl }: { videoUrl: string }) => {
               Featured Example
             </span>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-xs p-1 h-auto hover:bg-secondary transition-colors"
-            onClick={() => window.open(videoUrl, "_blank")}
-          >
-            <ExternalLink className="h-3 w-3" />
-          </Button>
+          {isUrl && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs p-1 h-auto hover:bg-secondary transition-colors"
+              onClick={() => window.open(videoUrl, "_blank")}
+            >
+              <ExternalLink className="h-3 w-3" />
+            </Button>
+          )}
         </div>
       </div>
     </div>
@@ -246,7 +289,7 @@ export default function AggregateVideosView({
             {video.type === "competitor" ? (
               <CompetitorVideoCard video={video.data} />
             ) : video.type === "inspiration" ? (
-              <InspirationVideoCard videoUrl={video.data} />
+              <InspirationVideoCard video={video.data} />
             ) : (
               <CreatorVideoCard video={video.data} />
             )}

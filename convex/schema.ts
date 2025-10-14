@@ -156,7 +156,9 @@ const schema = defineSchema({
         }),
       ),
     ), // urls to other marketing content (e.g. blog posts, social media posts, etc.)
-    inspirationVideos: v.optional(v.array(v.string())), // urls to past successful UGC videos from TikTok/YouTube/Instagram for inspiration
+    inspirationVideos: v.optional(
+      v.array(v.union(v.id("_storage"), v.string())),
+    ), // storage IDs or urls to past successful UGC videos from TikTok/YouTube/Instagram for inspiration
 
     creatorBrief: v.optional(v.string()),
     budgetCpmMin: v.optional(v.number()),

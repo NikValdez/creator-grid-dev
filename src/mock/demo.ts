@@ -188,6 +188,10 @@ Show your audience how ${appName} saves time and reduces friction in real-world 
     campaignId: DEMO_IDS.campaignId,
     appId: DEMO_IDS.appId,
   })),
+  // Stats for CreatorGrid team
+  enrolledCreatorsCount: DEMO_CREATORS.length, // All demo creators are enrolled
+  submittedCreatorsCount: Math.floor(DEMO_CREATORS.length * 0.8), // 80% have submitted
+  approvedCreatorsCount: Math.floor(DEMO_CREATORS.length * 0.6), // 60% have been approved
 });
 
 // Default campaign for backward compatibility

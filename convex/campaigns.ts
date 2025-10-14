@@ -184,6 +184,52 @@ export const getCampaigns = query({
           .withIndex("by_campaign", (q) => q.eq("campaignId", campaign._id))
           .collect();
 
+        // Calculate detailed stats for CreatorGrid team
+        const enrolledCreatorsCount = creatorContracts.filter(
+          (contract) => contract.status !== "pendingApproval",
+        ).length;
+
+        let submittedCreatorsCount: number | null = null;
+        if (campaign.manualVideoReviewRequired) {
+          const creatorsWithSubmissions = new Set();
+          for (const contract of creatorContracts) {
+            const videoProjects = await ctx.db
+              .query("creatorVideoProjects")
+              .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+              .collect();
+
+            for (const project of videoProjects) {
+              const latestVersion = await ctx.db
+                .query("creatorVideoVersion")
+                .withIndex("by_project", (q) => q.eq("projectId", project._id))
+                .order("desc")
+                .first();
+
+              if (latestVersion && latestVersion.status !== "draft") {
+                creatorsWithSubmissions.add(contract.creatorId);
+                break;
+              }
+            }
+          }
+          submittedCreatorsCount = creatorsWithSubmissions.size;
+        }
+
+        const approvedCreatorsCount = await (async () => {
+          const creatorsWithApprovedVideos = new Set();
+          for (const contract of creatorContracts) {
+            const approvedVideo = await ctx.db
+              .query("contractVideos")
+              .withIndex("by_contract_and_status", (q) =>
+                q.eq("contractId", contract._id).eq("status", "approved"),
+              )
+              .first();
+            if (approvedVideo) {
+              creatorsWithApprovedVideos.add(contract.creatorId);
+            }
+          }
+          return creatorsWithApprovedVideos.size;
+        })();
+
         if (campaign.teamVideoReviewRequired) {
           // Only include contracts with at least one approved video
           const filteredContracts = [];
@@ -203,6 +249,10 @@ export const getCampaigns = query({
         return {
           ...campaign,
           creatorContracts,
+          // Stats for CreatorGrid team
+          enrolledCreatorsCount,
+          submittedCreatorsCount,
+          approvedCreatorsCount,
         };
       }),
     );
@@ -423,6 +473,7 @@ export const deleteCampaignVideo = mutation({
   args: {
     campaignId: v.id("campaigns"),
     videoId: v.string(), // Can be storage ID or URL
+    isInspirationVideo: v.optional(v.boolean()), // If true, remove from inspirationVideos instead of videos
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -459,14 +510,25 @@ export const deleteCampaignVideo = mutation({
       }
     }
 
-    // Remove from campaign videos array
-    const updatedVideos = (campaign.videos || []).filter(
-      (video) => video !== args.videoId,
-    );
+    if (args.isInspirationVideo) {
+      // Remove from campaign inspirationVideos array
+      const updatedVideos = (campaign.inspirationVideos || []).filter(
+        (video) => video !== args.videoId,
+      );
 
-    await ctx.db.patch(args.campaignId, {
-      videos: updatedVideos.length > 0 ? updatedVideos : undefined,
-    });
+      await ctx.db.patch(args.campaignId, {
+        inspirationVideos: updatedVideos.length > 0 ? updatedVideos : undefined,
+      });
+    } else {
+      // Remove from campaign videos array
+      const updatedVideos = (campaign.videos || []).filter(
+        (video) => video !== args.videoId,
+      );
+
+      await ctx.db.patch(args.campaignId, {
+        videos: updatedVideos.length > 0 ? updatedVideos : undefined,
+      });
+    }
 
     return { success: true };
   },

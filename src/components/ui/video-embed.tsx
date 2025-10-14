@@ -16,6 +16,7 @@ export const VideoEmbed = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>("");
   const [isInstagram, setIsInstagram] = useState(false);
+  const [isDirectVideo, setIsDirectVideo] = useState(false);
 
   useEffect(() => {
     const generateEmbedUrl = () => {
@@ -63,6 +64,9 @@ export const VideoEmbed = ({
           let videoId = "";
           if (url.includes("youtu.be")) {
             videoId = url.split("youtu.be/")[1]?.split("?")[0];
+          } else if (url.includes("/shorts/")) {
+            // Handle YouTube Shorts
+            videoId = url.split("/shorts/")[1]?.split("?")[0];
           } else if (url.includes("youtube.com")) {
             videoId = url.split("v=")[1]?.split("&")[0];
           }
@@ -73,7 +77,30 @@ export const VideoEmbed = ({
             setError("Could not extract YouTube video ID");
           }
         } else {
-          setError("Unsupported platform");
+          // Check if it's a direct video URL (blob, data, or file URL)
+          const videoExtensions = [
+            ".mp4",
+            ".webm",
+            ".mov",
+            ".avi",
+            ".mkv",
+            ".m4v",
+          ];
+          const isVideoFile = videoExtensions.some((ext) =>
+            url.toLowerCase().includes(ext),
+          );
+          const isBlobOrDataUrl =
+            url.startsWith("blob:") ||
+            url.startsWith("data:") ||
+            url.startsWith("http");
+
+          if (isBlobOrDataUrl || isVideoFile || !url.includes(".com")) {
+            // It's likely a direct video URL (uploaded file)
+            setIsDirectVideo(true);
+            setEmbedUrl(url);
+          } else {
+            setError("Unsupported platform");
+          }
         }
       } catch (err) {
         setError("Error generating embed URL");
@@ -136,6 +163,23 @@ export const VideoEmbed = ({
         <div className="absolute bottom-2 left-2 text-xs text-white bg-black/70 px-2 py-1 rounded">
           Click to view
         </div>
+      </div>
+    );
+  }
+
+  // Direct video file (uploaded videos)
+  if (isDirectVideo && embedUrl) {
+    return (
+      <div
+        className={`aspect-[9/16] relative rounded-lg overflow-hidden bg-black ${className}`}
+      >
+        <video
+          src={embedUrl}
+          controls
+          muted
+          className="absolute top-0 left-0 w-full h-full object-contain"
+          preload="metadata"
+        />
       </div>
     );
   }

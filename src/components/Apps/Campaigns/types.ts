@@ -86,6 +86,10 @@ export interface Campaign {
   }>;
   creatorContracts: { _id: Id<"creatorContracts"> }[];
   eligibleCountries?: string[];
+  // Stats for CreatorGrid team
+  enrolledCreatorsCount?: number;
+  submittedCreatorsCount?: number | null;
+  approvedCreatorsCount?: number;
 }
 
 export interface CreateCampaignDialogProps {

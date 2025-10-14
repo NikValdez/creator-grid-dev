@@ -187,18 +187,33 @@ export default function EditCampaignDialog({
   const [inspirationVideos, setInspirationVideos] = useState<
     Array<{
       id: string;
-      url: string;
+      name: string;
+      url?: string;
       isExisting?: boolean;
     }>
   >(() => {
     // Initialize with existing inspiration videos
     const existingVideos = campaign.inspirationVideos || [];
-    return existingVideos.map((videoUrl, index) => ({
-      id: `existing-inspiration-${index}`,
-      url: videoUrl,
+    return existingVideos.map((video: string, index: number) => ({
+      id: video,
+      name: video.startsWith("http")
+        ? video.includes("youtube.com") || video.includes("youtu.be")
+          ? "YouTube Video"
+          : video.includes("vimeo.com")
+            ? "Vimeo Video"
+            : video.includes("tiktok.com")
+              ? "TikTok Video"
+              : video.includes("instagram.com")
+                ? "Instagram Video"
+                : "External Video"
+        : `Inspiration Video ${index + 1}`,
+      url: video.startsWith("http") ? video : undefined,
       isExisting: true,
     }));
   });
+  const [isUploadingInspirationVideo, setIsUploadingInspirationVideo] =
+    useState(false);
+  const inspirationVideoUploadRef = useRef<HTMLInputElement>(null);
 
   // Reset form data when dialog opens OR campaign changes
   useEffect(() => {
@@ -270,9 +285,20 @@ export default function EditCampaignDialog({
     // Reset inspiration videos
     const existingInspirationVideos = campaign.inspirationVideos || [];
     setInspirationVideos(
-      existingInspirationVideos.map((videoUrl, index) => ({
-        id: `existing-inspiration-${index}`,
-        url: videoUrl,
+      existingInspirationVideos.map((video: string, index: number) => ({
+        id: video,
+        name: video.startsWith("http")
+          ? video.includes("youtube.com") || video.includes("youtu.be")
+            ? "YouTube Video"
+            : video.includes("vimeo.com")
+              ? "Vimeo Video"
+              : video.includes("tiktok.com")
+                ? "TikTok Video"
+                : video.includes("instagram.com")
+                  ? "Instagram Video"
+                  : "External Video"
+          : `Inspiration Video ${index + 1}`,
+        url: video.startsWith("http") ? video : undefined,
         isExisting: true,
       })),
     );
@@ -280,6 +306,7 @@ export default function EditCampaignDialog({
     // Reset other dialog states
     setShowEndCampaignDialog(false);
     setIsUploadingVideo(false);
+    setIsUploadingInspirationVideo(false);
   }, [campaign, open]);
 
   const { toast } = useToast();
@@ -683,31 +710,210 @@ export default function EditCampaignDialog({
     );
   };
 
-  // Inspiration Videos management functions
-  const addInspirationVideo = () => {
-    const videoId = Date.now().toString();
-    setInspirationVideos((prev) => [
-      ...prev,
-      {
-        id: videoId,
-        url: "",
-        isExisting: false,
-      },
-    ]);
-  };
+  const removeInspirationVideo = async (videoId: string) => {
+    try {
+      // Use the same mutation to properly delete from storage if it's a storage ID
+      await deleteCampaignVideo({
+        campaignId: formData.campaignId,
+        videoId: videoId,
+        isInspirationVideo: true,
+      });
 
-  const removeInspirationVideo = (videoId: string) => {
-    setInspirationVideos((prev) =>
-      prev.filter((video) => video.id !== videoId),
-    );
+      // Update local state
+      const updatedVideos = inspirationVideos.filter(
+        (video) => video.id !== videoId,
+      );
+      setInspirationVideos(updatedVideos);
+
+      toast({
+        title: "Inspiration video removed",
+        description: "Video has been removed from the campaign.",
+      });
+    } catch (error) {
+      toast({
+        title: "Remove failed",
+        description: "Couldn't remove inspiration video from the campaign",
+        variant: "destructive",
+      });
+    }
   };
 
   const updateInspirationVideo = (videoId: string, value: string) => {
     setInspirationVideos((prev) =>
       prev.map((video) =>
-        video.id === videoId ? { ...video, url: value } : video,
+        video.id === videoId ? { ...video, url: value, name: value } : video,
       ),
     );
+  };
+
+  const handleInspirationVideoUpload = (files: File[]) => {
+    if (files.length === 0) return;
+
+    // File size limit: 100MB per file
+    const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB in bytes
+    const oversizedFiles = files.filter((file) => file.size > MAX_FILE_SIZE);
+
+    if (oversizedFiles.length > 0) {
+      const oversizedFileNames = oversizedFiles.map((f) => f.name).join(", ");
+      toast({
+        title: "File size too large",
+        description: `The following files exceed 100MB limit: ${oversizedFileNames}. Please compress your videos or upload them to YouTube/TikTok/Instagram and add the link instead.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check total size of all files
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+    const MAX_TOTAL_SIZE = 200 * 1024 * 1024; // 200MB total
+
+    if (totalSize > MAX_TOTAL_SIZE) {
+      toast({
+        title: "Total file size too large",
+        description: `Total file size exceeds 200MB limit. Please upload fewer files or compress your videos first.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploadingInspirationVideo(true);
+    startUploadInspirationVideos(files);
+  };
+
+  const { startUpload: startUploadInspirationVideos } = useUploadFiles(
+    generateUploadUrl,
+    {
+      onUploadComplete: async (uploaded) => {
+        // Process all uploaded files
+        const newVideos = uploaded.map((upload) => {
+          const uploadResponse = upload.response as { storageId: string };
+          return {
+            id: uploadResponse.storageId,
+            name: upload.name,
+            url: undefined,
+            isExisting: false,
+          };
+        });
+
+        const updatedVideos = [...inspirationVideos, ...newVideos];
+        setInspirationVideos(updatedVideos);
+
+        // Auto-save inspiration videos to backend immediately
+        try {
+          await updateCampaign({
+            campaignId: formData.campaignId,
+            appId: campaign.appId,
+            name: campaign.name,
+            type: campaign.type,
+            isPublic: campaign.isPublic,
+            applicationNotRequired: campaign.applicationNotRequired,
+            allowedChannels: campaign.allowedChannels as
+              | ("tiktok" | "youtube" | "instagram")[]
+              | undefined,
+            validationRequirements: campaign.validationRequirements,
+            creatorBrief: campaign.creatorBrief,
+            endDate: campaign.endDate,
+            budgetCpmMin: campaign.budgetCpmMin,
+            budgetCpmMax: campaign.budgetCpmMax,
+            budgetFlatFeeMin: campaign.budgetFlatFeeMin,
+            budgetFlatFeeMax: campaign.budgetFlatFeeMax,
+            predefinedCpm: campaign.predefinedCpm,
+            inspirationVideos: updatedVideos.map(
+              (video) => video.url || video.id,
+            ),
+          });
+
+          setIsUploadingInspirationVideo(false);
+          toast({
+            title: `Inspiration video${uploaded.length > 1 ? "s" : ""} uploaded and saved`,
+            description:
+              uploaded.length > 1
+                ? `${uploaded.length} videos have been uploaded and saved automatically`
+                : `${uploaded[0].name} has been uploaded and saved automatically`,
+          });
+        } catch (error) {
+          setIsUploadingInspirationVideo(false);
+          toast({
+            title: "Upload successful, but save failed",
+            description:
+              "Videos were uploaded but couldn't be saved to the campaign",
+            variant: "destructive",
+          });
+        }
+      },
+      onUploadError: () => {
+        setIsUploadingInspirationVideo(false);
+        toast({
+          title: "Upload failed",
+          description: "There was an error uploading your video(s)",
+          variant: "destructive",
+        });
+      },
+    },
+  );
+
+  const addInspirationVideoUrl = async () => {
+    const url = prompt("Enter inspiration video URL:");
+    if (url && url.trim()) {
+      const videoId = Date.now().toString();
+      const newVideo = {
+        id: videoId,
+        name:
+          url.includes("youtube.com") || url.includes("youtu.be")
+            ? "YouTube Video"
+            : url.includes("vimeo.com")
+              ? "Vimeo Video"
+              : url.includes("tiktok.com")
+                ? "TikTok Video"
+                : url.includes("instagram.com")
+                  ? "Instagram Video"
+                  : "External Video",
+        url: url.trim(),
+        isExisting: false,
+      };
+
+      const updatedVideos = [...inspirationVideos, newVideo];
+      setInspirationVideos(updatedVideos);
+
+      // Auto-save inspiration videos to backend immediately
+      try {
+        await updateCampaign({
+          campaignId: formData.campaignId,
+          appId: campaign.appId,
+          name: campaign.name,
+          type: campaign.type,
+          isPublic: campaign.isPublic,
+          applicationNotRequired: campaign.applicationNotRequired,
+          allowedChannels: campaign.allowedChannels as
+            | ("tiktok" | "youtube" | "instagram")[]
+            | undefined,
+          validationRequirements: campaign.validationRequirements,
+          creatorBrief: campaign.creatorBrief,
+          endDate: campaign.endDate,
+          budgetCpmMin: campaign.budgetCpmMin,
+          budgetCpmMax: campaign.budgetCpmMax,
+          budgetFlatFeeMin: campaign.budgetFlatFeeMin,
+          budgetFlatFeeMax: campaign.budgetFlatFeeMax,
+          predefinedCpm: campaign.predefinedCpm,
+          inspirationVideos: updatedVideos.map(
+            (video) => video.url || video.id,
+          ),
+        });
+
+        toast({
+          title: "Inspiration video URL added and saved",
+          description: "Video URL has been added to the campaign automatically",
+        });
+      } catch (error) {
+        toast({
+          title: "Add failed",
+          description: "Couldn't add inspiration video URL to the campaign",
+          variant: "destructive",
+        });
+        // Revert the state change on error
+        setInspirationVideos(inspirationVideos);
+      }
+    }
   };
 
   // CPM Calculator functions
@@ -1104,7 +1310,9 @@ export default function EditCampaignDialog({
           url: url.url,
           title: url.title,
         })),
-        inspirationVideos: inspirationVideos.map((video) => video.url),
+        inspirationVideos: inspirationVideos.map(
+          (video) => video.url || video.id,
+        ),
         eligibleCountries: formData.eligibleCountries,
       };
 
@@ -1420,23 +1628,67 @@ export default function EditCampaignDialog({
                   Past Successful UGC Videos (Optional)
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Add links to past successful user-generated content videos to
-                  inspire creators. These will be shown to creators as examples
-                  of great content.
+                  Upload videos or add links to past successful user-generated
+                  content videos to inspire creators. These will be shown to
+                  creators as examples of great content.{" "}
+                  <strong>File limit: 100MB per video, 200MB total.</strong>
                 </p>
               </div>
 
               <div className="space-y-4">
-                <div className="flex justify-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={addInspirationVideo}
-                    className="flex items-center gap-2"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add Inspiration Video
-                  </Button>
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-6">
+                  {isUploadingInspirationVideo ? (
+                    <>
+                      <Loader2 className="mb-2 h-8 w-8 animate-spin text-primary/60" />
+                      <p className="mb-1 text-sm font-medium">
+                        Uploading video...
+                      </p>
+                      <p className="text-xs text-primary/60">
+                        Please wait while we process your video
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mb-1 text-sm font-medium">
+                        Add inspiration videos
+                      </p>
+                      <p className="mb-4 text-xs text-primary/60">
+                        Upload video files or add external links (YouTube,
+                        TikTok, Instagram). Max 100MB per file, 200MB total.
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          ref={inspirationVideoUploadRef}
+                          type="file"
+                          accept="video/*"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => {
+                            const files = Array.from(e.target.files || []);
+                            handleInspirationVideoUpload(files);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            inspirationVideoUploadRef.current?.click()
+                          }
+                          disabled={isUploadingInspirationVideo}
+                        >
+                          Upload Videos
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={addInspirationVideoUrl}
+                          disabled={isUploadingInspirationVideo}
+                        >
+                          Add Video URL
+                        </Button>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Display inspiration videos */}
@@ -1448,33 +1700,83 @@ export default function EditCampaignDialog({
                         key={videoItem.id}
                         className="flex items-center justify-between p-3 bg-muted rounded-lg"
                       >
-                        <div className="flex items-center gap-2 flex-1">
-                          <div className="h-8 w-8 bg-purple-100 dark:bg-purple-900/20 rounded flex items-center justify-center">
-                            <span className="text-xs text-purple-600 dark:text-purple-400">
-                              🎬
-                            </span>
-                          </div>
-                          <Input
-                            value={videoItem.url}
-                            onChange={(e) =>
-                              updateInspirationVideo(
-                                videoItem.id,
-                                e.target.value,
-                              )
-                            }
-                            placeholder="https://youtube.com/... or https://tiktok.com/... or https://instagram.com/..."
-                            className="text-sm"
-                          />
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeInspirationVideo(videoItem.id)}
-                          className="text-red-500 hover:text-red-700 ml-2"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
+                        {videoItem.url ? (
+                          // URL-based video - show editable input
+                          <>
+                            <div className="flex items-center gap-2 flex-1">
+                              <div className="h-8 w-8 bg-purple-100 dark:bg-purple-900/20 rounded flex items-center justify-center">
+                                <span className="text-xs text-purple-600 dark:text-purple-400">
+                                  🎬
+                                </span>
+                              </div>
+                              <Input
+                                value={videoItem.url}
+                                onChange={(e) =>
+                                  updateInspirationVideo(
+                                    videoItem.id,
+                                    e.target.value,
+                                  )
+                                }
+                                placeholder="https://youtube.com/... or https://tiktok.com/... or https://instagram.com/..."
+                                className="text-sm"
+                              />
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                removeInspirationVideo(videoItem.id)
+                              }
+                              className="text-red-500 hover:text-red-700 ml-2"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </>
+                        ) : (
+                          // Uploaded video - show like marketing videos
+                          <>
+                            <div
+                              className="flex items-center gap-2 cursor-pointer hover:bg-muted/80 rounded p-1 -m-1 flex-1"
+                              onClick={() =>
+                                viewVideo(videoItem.id, videoItem.url)
+                              }
+                            >
+                              <div className="h-8 w-8 bg-purple-100 dark:bg-purple-900/20 rounded flex items-center justify-center">
+                                <span className="text-xs text-purple-600 dark:text-purple-400">
+                                  🎬
+                                </span>
+                              </div>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-medium">
+                                    {videoItem.name}
+                                  </span>
+                                  <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                                </div>
+                                {videoItem.isExisting && (
+                                  <p className="text-xs text-green-600 dark:text-green-400">
+                                    Current video
+                                  </p>
+                                )}
+                                <p className="text-xs text-purple-600 dark:text-purple-400">
+                                  Click to view video
+                                </p>
+                              </div>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                removeInspirationVideo(videoItem.id)
+                              }
+                              className="text-red-500 hover:text-red-700 ml-2"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>
