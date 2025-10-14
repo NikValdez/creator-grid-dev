@@ -40,6 +40,7 @@ import { Logo } from "@/components/ui/logo";
 import { Route as OpportunitiesRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Route as PayoutsRoute } from "@/routes/_app/_auth/dashboard/_layout.payouts";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
+import { SupportWidget } from "@/components/Generic/SupportWidget";
 import { TEAM_USER_IDS } from "@/constants/userIds";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { User } from "~/types";
@@ -436,21 +437,22 @@ export function Navigation({ user }: { user: User }) {
 
         <div className="flex h-10 items-center gap-5 ml-auto">
           {creatorId && (
-            <Button
-              onClick={() => {
-                // Track click event in Mixpanel
-                mixpanel.track("Try free AI tools", {
-                  source: "Navigation Bar",
-                  location: window.location.pathname,
-                });
-                window.open(`${window.location.origin}/grow`, "_blank");
-              }}
-              variant="default"
-            >
-              {location.pathname === "/dashboard/partnerships/apply" &&
-                "No relevant brand deals? "}
-              Try our free AI tools ✨
-            </Button>
+            <div className="flex items-center gap-2">
+              <SupportWidget />
+              <Button
+                onClick={() => {
+                  // Track click event in Mixpanel
+                  mixpanel.track("Try free AI tools", {
+                    source: "Navigation Bar",
+                    location: window.location.pathname,
+                  });
+                  window.open(`${window.location.origin}/grow`, "_blank");
+                }}
+                variant="default"
+              >
+                Try our free AI tools ✨
+              </Button>
+            </div>
           )}
 
           {!isNewCreator && (

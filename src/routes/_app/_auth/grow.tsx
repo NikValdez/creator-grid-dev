@@ -87,7 +87,9 @@ function GrowLayout() {
           <Outlet />
         </div>
       </SidebarInset>
-      <SupportWidget />
+      <div className="fixed bottom-4 left-14">
+        <SupportWidget />
+      </div>
     </SidebarProvider>
   );
 }

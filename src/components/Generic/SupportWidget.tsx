@@ -1,5 +1,10 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, HelpCircleIcon, Paperclip, Send, X } from "lucide-react";
+import { Check, MessageSquare, Paperclip, Send, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -169,174 +174,166 @@ export function SupportWidget() {
     resetForm();
   };
 
-  if (isSubmitted) {
-    return (
-      <div className="fixed bottom-4 right-4 z-50">
-        <Card className="w-80 shadow-lg border-green-200 bg-green-50">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-green-700">
-              <Check className="w-5 h-5" />
-              <span className="font-medium">Request submitted!</span>
-            </div>
-            <p className="text-sm text-green-600 mt-1">
-              We'll get back to you via email.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   return (
-    <div className="fixed bottom-4 right-4 z-[50]">
-      {!isOpen ? (
-        <HelpCircleIcon
-          className="w-8 h-8 text-black dark:text-white cursor-pointer hover:text-gray-500 dark:hover:text-gray-400"
-          onClick={() => setIsOpen(true)}
-        />
-      ) : (
-        <Card className="w-96 shadow-xl">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-lg">Support Request</CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleClose}
-              className="h-8 w-8 p-0"
-            >
-              <X className="w-4 h-4" />
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <Label htmlFor="type">Request Type *</Label>
-                <Select
-                  value={type}
-                  onValueChange={(value) =>
-                    setType(value as SupportRequestType)
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select request type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="feature_request">
-                      Feature Request
-                    </SelectItem>
-                    <SelectItem value="bug">Bug Report</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+    <>
+      <Button
+        variant="outline"
+        onClick={() => setIsOpen(true)}
+        className="flex items-center gap-2"
+      >
+        <MessageSquare className="w-4 h-4" />
+        Give us feedback
+      </Button>
 
-              <div>
-                <Label htmlFor="subject">Subject *</Label>
-                <Input
-                  id="subject"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Brief description of your request"
-                  required
-                />
+      <Dialog open={isOpen} onOpenChange={handleClose}>
+        <DialogContent className="max-w-md">
+          {isSubmitted ? (
+            <div className="py-6">
+              <div className="flex items-center gap-2 text-green-700 justify-center mb-2">
+                <Check className="w-5 h-5" />
+                <span className="font-medium">Request submitted!</span>
               </div>
-
-              <div>
-                <Label htmlFor="description">Description *</Label>
-                <Textarea
-                  id="description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Please provide details about your request..."
-                  rows={3}
-                  required
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="email">Your Email Address</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your@email.com"
-                />
-              </div>
-
-              <div>
-                <Label>Attachments</Label>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1"
+              <p className="text-sm text-green-600 text-center">
+                We'll get back to you via email.
+              </p>
+            </div>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>Give us feedback</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <Label htmlFor="type">Request Type *</Label>
+                  <Select
+                    value={type}
+                    onValueChange={(value) =>
+                      setType(value as SupportRequestType)
+                    }
                   >
-                    <Paperclip className="w-4 h-4" />
-                    Add File
-                  </Button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    accept="image/*,.pdf,.doc,.docx,.txt"
-                    onChange={handleFileSelect}
-                    className="hidden"
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select request type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="feature_request">
+                        Feature Request
+                      </SelectItem>
+                      <SelectItem value="bug">Bug Report</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="subject">Subject *</Label>
+                  <Input
+                    id="subject"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="Brief description of your request"
+                    required
                   />
                 </div>
 
-                {attachments.length > 0 && (
-                  <div className="mt-2 space-y-1">
-                    {attachments.map((attachment, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center justify-between text-sm bg-muted p-2 rounded"
-                      >
-                        <span className="truncate">{attachment.file.name}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeAttachment(index)}
-                          className="h-6 w-6 p-0"
-                        >
-                          <X className="w-3 h-3" />
-                        </Button>
-                      </div>
-                    ))}
+                <div>
+                  <Label>Screen Recordings (most helpful)</Label>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex items-center gap-1"
+                    >
+                      <Paperclip className="w-4 h-4" />
+                      Add File
+                    </Button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf,.doc,.docx,.txt"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
                   </div>
-                )}
-              </div>
 
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={
-                  isSubmitting ||
-                  !type ||
-                  !subject.trim() ||
-                  !description.trim()
-                }
-              >
-                {isSubmitting ? (
-                  "Submitting..."
-                ) : (
-                  <>
-                    <Send className="w-4 h-4 mr-2" />
-                    Submit Request
-                  </>
-                )}
-              </Button>
-            </form>
+                  {attachments.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {attachments.map((attachment, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center justify-between text-sm bg-muted p-2 rounded"
+                        >
+                          <span className="truncate">
+                            {attachment.file.name}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeAttachment(index)}
+                            className="h-6 w-6 p-0"
+                          >
+                            <X className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-            <p className="text-xs text-muted-foreground mt-3 text-center">
-              We'll get back to you via email as soon as possible
-            </p>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+                <div>
+                  <Label htmlFor="description">Description *</Label>
+                  <Textarea
+                    id="description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Please provide details about your request..."
+                    rows={3}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="email">Your Email Address</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="your@email.com"
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={
+                    isSubmitting ||
+                    !type ||
+                    !subject.trim() ||
+                    !description.trim()
+                  }
+                >
+                  {isSubmitting ? (
+                    "Submitting..."
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4 mr-2" />
+                      Submit Request
+                    </>
+                  )}
+                </Button>
+
+                <p className="text-xs text-muted-foreground text-center">
+                  We'll get back to you via email as soon as possible
+                </p>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
