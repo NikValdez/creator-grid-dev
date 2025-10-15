@@ -40,7 +40,9 @@ export const inviteFounder = mutation({
 
     const existingAppFounderInvites = await ctx.db
       .query("appFounderInvites")
-      .withIndex("by_invitee_email", (q) => q.eq("inviteeEmail", args.email))
+      .withIndex("by_invitee_email_and_app", (q) =>
+        q.eq("inviteeEmail", args.email).eq("appId", args.appId),
+      )
       .first();
 
     if (
