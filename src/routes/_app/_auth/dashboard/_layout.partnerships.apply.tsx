@@ -303,6 +303,25 @@ function ApplyPartnership() {
                           key={campaign._id}
                           className="cursor-pointer p-6 transition-all hover:bg-secondary/50 hover:shadow-md"
                           onClick={() => {
+                            // Track campaign click in Mixpanel
+                            mixpanel.track("Campaign Clicked", {
+                              campaign_id: campaign._id,
+                              campaign_name: campaign.name,
+                              app_id: campaign.appId,
+                              app_name: campaign.app.name,
+                              campaign_type: campaign.type,
+                              cpm_rate: campaign.predefinedCpm,
+                              has_prize_pool: !!campaign.prizePool,
+                              prize_pool: campaign.prizePool,
+                              remaining_budget: campaign.remainingBudget,
+                              allowed_channels: campaign.allowedChannels,
+                              application_required:
+                                !campaign.applicationNotRequired,
+                              user_country: user?.placeOfResidence,
+                              source: "partnerships_apply_page",
+                              timestamp: new Date().toISOString(),
+                            });
+
                             navigate({
                               search: { selectedCampaignId: campaign._id },
                               replace: true,

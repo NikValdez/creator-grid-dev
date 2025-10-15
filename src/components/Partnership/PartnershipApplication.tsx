@@ -452,8 +452,8 @@ export default function PartnershipApplication({
 
   return (
     <div className="flex gap-6 h-full">
-      {/* Sidebar */}
-      <div className="w-80 flex-shrink-0 space-y-4 sticky top-32 self-start max-h-screen overflow-y-auto">
+      {/* Sidebar - Hidden on mobile, visible on lg+ screens */}
+      <div className="hidden lg:block w-80 flex-shrink-0 space-y-4 sticky top-32 self-start max-h-screen overflow-y-auto">
         {/* Back Button */}
         <Button
           variant="ghost"
@@ -518,7 +518,24 @@ export default function PartnershipApplication({
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 space-y-6 overflow-y-auto">
+      <div className="flex-1 space-y-6 overflow-y-auto w-full">
+        {/* Mobile Back Button - Only visible on mobile */}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            // Clear both URL params and pending campaign ID
+            clearPendingCampaignId();
+            navigate({
+              search: {},
+              replace: true,
+            });
+          }}
+          className="lg:hidden mb-4"
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Opportunities
+        </Button>
+
         <Card className="p-6 space-y-6">
           {/* Title Section */}
           <div className="text-center border-b pb-6">
