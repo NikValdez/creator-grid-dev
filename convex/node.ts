@@ -328,6 +328,13 @@ Be thorough in your analysis of both the video content and engagement patterns.`
         throw new ConvexError("Failed to generate content");
       }
 
+      // Determine the review status
+      const videoStatus = campaign.teamVideoReviewRequired
+        ? "team_reviewing"
+        : genResponse.text.includes("APPROVED")
+          ? "approved"
+          : "rejected";
+
       try {
         const creator = await ctx.runQuery(
           internal.creators.getCreatorInternalByCreatorId,
@@ -380,18 +387,43 @@ Be thorough in your analysis of both the video content and engagement patterns.`
             },
           );
         }
+
+        // Track the AI review event in Mixpanel
+        if (creatorUser.email) {
+          await ctx.runAction(internal.mixpanel.trackEvent, {
+            eventName: "Video AI Reviewed",
+            userEmail: creatorUser.email,
+            properties: {
+              user_id: creator.userId,
+              video_id: existingVideo._id,
+              video_url: existingVideo.url,
+              campaign_id: campaign._id,
+              campaign_name: campaign.name,
+              app_id: campaign.app._id,
+              app_name: campaign.app.name,
+              creator_id: existingVideo.creatorId,
+              review_status: videoStatus,
+              has_ai_content: genResponse.text.includes("512"),
+              team_review_required: campaign.teamVideoReviewRequired,
+              video_stats: videoStats
+                ? {
+                    views: videoStats.views,
+                    likes: videoStats.likes,
+                    comments: videoStats.comments,
+                    platform: videoStats.platform,
+                  }
+                : undefined,
+            },
+          });
+        }
       } catch (error) {
-        console.error("Error sending email:", error);
+        console.error("Error in post-review processing:", error);
       }
 
       await ctx.runMutation(internal.videos.createUpdateVideoStats, {
         url: existingVideo.url,
         creatorId: existingVideo.creatorId,
-        status: campaign.teamVideoReviewRequired
-          ? "team_reviewing"
-          : genResponse.text.includes("APPROVED")
-            ? "approved"
-            : "rejected",
+        status: videoStatus,
         rejectionReason:
           genResponse.text.includes("REJECTED") ||
           campaign.teamVideoReviewRequired

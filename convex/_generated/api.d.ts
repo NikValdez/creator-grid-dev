@@ -38,6 +38,7 @@ import type * as hooks from "../hooks.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as migrations from "../migrations.js";
+import type * as mixpanel from "../mixpanel.js";
 import type * as node from "../node.js";
 import type * as notifications from "../notifications.js";
 import type * as otp_ResendOTP from "../otp/ResendOTP.js";
@@ -96,6 +97,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   invites: typeof invites;
   migrations: typeof migrations;
+  mixpanel: typeof mixpanel;
   node: typeof node;
   notifications: typeof notifications;
   "otp/ResendOTP": typeof otp_ResendOTP;

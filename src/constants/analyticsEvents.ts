@@ -102,6 +102,7 @@ export const VIDEO_EVENTS = {
   VIDEO_UPLOAD_COMPLETED: "Video Upload Completed",
   VIDEO_UPLOAD_FAILED: "Video Upload Failed",
   VIDEO_SUBMITTED: "Video Submitted for Review",
+  VIDEO_AI_REVIEWED: "Video AI Reviewed",
   VIDEO_APPROVED: "Video Approved",
   VIDEO_REJECTED: "Video Rejected",
   VIDEO_ANALYTICS_UPDATED: "Video Analytics Updated",
