@@ -1286,6 +1286,7 @@ type InstagramProfileVideo = {
   isCommentsDisabled: boolean;
   inputUrl: string;
   isSponsored: boolean;
+  videoPlayCount: number;
 };
 
 export const retrieveYTProfileVideos = internalAction({
@@ -1391,11 +1392,6 @@ export const retrieveInstagramProfileVideos = internalAction({
     handle: v.string(),
   },
   handler: async (ctx, args) => {
-    // const userId = await getAuthUserId(ctx);
-    // if (!userId) {
-    //   throw new ConvexError("Unauthorized");
-    // }
-
     const APIFY_API_KEY = process.env.APIFY_API_KEY;
     if (!APIFY_API_KEY) {
       throw new ConvexError("APIFY_API_KEY is not set");
@@ -1448,10 +1444,14 @@ export const trackChannelVideosToMixpanel = action({
     }
 
     // Call the internal action
-    await ctx.runAction(internal.socials.trackChannelVideosToMixpanelInternal, {
-      channelLink: args.channelLink,
-      userEmail: user.email,
-    });
+    await ctx.scheduler.runAfter(
+      0,
+      internal.socials.trackChannelVideosToMixpanelInternal,
+      {
+        channelLink: args.channelLink,
+        userEmail: user.email,
+      },
+    );
   },
 });
 
@@ -1553,7 +1553,7 @@ export const trackChannelVideosToMixpanelInternal = internalAction({
           const instagramVideo = video as InstagramProfileVideo;
           return {
             videoIndex: index + 1,
-            views: instagramVideo.likesCount || 0,
+            views: instagramVideo.videoPlayCount || 0,
             title: instagramVideo.caption?.substring(0, 50) || "No title",
             url: instagramVideo.url || "",
           };
@@ -1607,10 +1607,13 @@ export const trackChannelVideosToMixpanelInternal = internalAction({
           total_views: totalViews,
           average_views: averageViews,
           max_views: maxViews,
-          video_details: videoViews,
           retrieval_timestamp: new Date().toISOString(),
           has_more_than_100k_views_3_times:
             videoViews.filter((v) => v.views >= 100000).length >= 3,
+          has_more_than_10k_views_3_times:
+            videoViews.filter((v) => v.views >= 10000).length >= 3,
+          has_more_than_1k_views_3_times:
+            videoViews.filter((v) => v.views >= 1000).length >= 3,
         },
       });
 
