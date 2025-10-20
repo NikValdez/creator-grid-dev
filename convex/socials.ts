@@ -1212,6 +1212,40 @@ export const retrieveTTProfileVideos = action({
   },
 });
 
+export const retrieveTTProfileVideosInternal = internalAction({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (_, args) => {
+    const APIFY_API_KEY = process.env.APIFY_API_KEY;
+    if (!APIFY_API_KEY) {
+      throw new ConvexError("APIFY_API_KEY is not set");
+    }
+
+    const client = new ApifyClient({
+      token: APIFY_API_KEY,
+    });
+
+    const input = {
+      profiles: [args.handle],
+      resultsPerPage: 10, // Get more videos for better analytics
+      profileScrapeSections: ["videos"],
+      profileSorting: "latest",
+      excludePinnedPosts: false,
+      shouldDownloadCovers: false,
+      shouldDownloadSlideshowImages: false,
+      shouldDownloadSubtitles: false,
+      shouldDownloadVideos: true,
+    };
+
+    const run = await client.actor("OtzYfK1ndEGdwWFKQ").call(input);
+    const { items } = await client.dataset(run.defaultDatasetId).listItems();
+
+    // Return the video items
+    return items.map((item) => item as TTProfileVideo);
+  },
+});
+
 type InstagramProfileVideo = {
   id: string;
   type: string;
@@ -1229,7 +1263,7 @@ type InstagramProfileVideo = {
     ownerProfilePicUrl: string;
     timestamp: string;
     repliesCount: number;
-    replies: any[];
+    replies: unknown[];
     likesCount: number;
     owner: {
       id: string;
@@ -1245,7 +1279,7 @@ type InstagramProfileVideo = {
   alt: string;
   likesCount: number;
   timestamp: string;
-  childPosts: any[];
+  childPosts: unknown[];
   ownerFullName: string;
   ownerUsername: string;
   ownerId: string;
@@ -1254,17 +1288,113 @@ type InstagramProfileVideo = {
   isSponsored: boolean;
 };
 
+export const retrieveYTProfileVideos = internalAction({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    // 1. Get creator profile and channel ID
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&forHandle=${args.handle}&key=${process.env.YOUTUBE_API_KEY}`,
+    );
+
+    if (!response.ok) {
+      throw new ConvexError("Failed to fetch creator profile");
+    }
+
+    console.log("Response", response);
+    console.log("handle", args.handle);
+
+    const data = await response.json();
+    console.log("Data", data);
+    const channel = data.items?.[0];
+    console.log("Channel", channel);
+
+    if (!channel) {
+      throw new ConvexError("Creator profile not found");
+    }
+
+    // 2. Get creator videos
+    const videoIdsResponse = await fetch(
+      `https://www.googleapis.com/youtube/v3/search?key=${process.env.YOUTUBE_API_KEY}&channelId=${channel.id}&part=snippet,id&order=date&maxResults=10&type=video`,
+    );
+
+    if (!videoIdsResponse.ok) {
+      throw new ConvexError("Failed to fetch creator videos");
+    }
+
+    const videoIdsData = await videoIdsResponse.json();
+
+    console.log(
+      "Video IDs",
+      videoIdsData.items.map(
+        (item: { id: { videoId: string } }) => item.id.videoId,
+      ),
+    );
+
+    // 3. Get detailed video information
+    const videoIds = videoIdsData.items.map(
+      (item: { id: { videoId: string } }) => item.id.videoId,
+    );
+
+    const videosResponse = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?key=${process.env.YOUTUBE_API_KEY}&id=${videoIds.join(",")}&part=snippet,statistics,contentDetails`,
+    );
+
+    if (!videosResponse.ok) {
+      throw new ConvexError("Failed to fetch creator videos");
+    }
+
+    const videosData = await videosResponse.json();
+
+    // Format the response to match the structure of other profile video functions
+    const formattedVideos = videosData.items.map(
+      (video: {
+        id: string;
+        snippet: {
+          title: string;
+          description: string;
+          publishedAt: string;
+          thumbnails: unknown;
+        };
+        statistics: {
+          viewCount?: string;
+          likeCount?: string;
+          commentCount?: string;
+        };
+        contentDetails: {
+          duration: string;
+        };
+      }) => ({
+        id: video.id,
+        title: video.snippet.title,
+        description: video.snippet.description,
+        publishedAt: video.snippet.publishedAt,
+        thumbnails: video.snippet.thumbnails,
+        statistics: {
+          viewCount: parseInt(video.statistics.viewCount || "0"),
+          likeCount: parseInt(video.statistics.likeCount || "0"),
+          commentCount: parseInt(video.statistics.commentCount || "0"),
+        },
+        duration: video.contentDetails.duration,
+        url: `https://www.youtube.com/watch?v=${video.id}`,
+      }),
+    );
+
+    console.log(`Processed ${formattedVideos.length} YouTube videos`);
+    return formattedVideos;
+  },
+});
+
 export const retrieveInstagramProfileVideos = internalAction({
   args: {
     handle: v.string(),
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      throw new ConvexError("Unauthorized");
-    }
-
-    console.log("UserId is making the request", userId);
+    // const userId = await getAuthUserId(ctx);
+    // if (!userId) {
+    //   throw new ConvexError("Unauthorized");
+    // }
 
     const APIFY_API_KEY = process.env.APIFY_API_KEY;
     if (!APIFY_API_KEY) {
@@ -1292,5 +1422,204 @@ export const retrieveInstagramProfileVideos = internalAction({
 
     // Return the video items
     return items.map((item) => item as InstagramProfileVideo);
+  },
+});
+
+/**
+ * Public action to track channel videos to Mixpanel during onboarding
+ * Called from the frontend when user provides their channel link
+ */
+export const trackChannelVideosToMixpanel = action({
+  args: {
+    channelLink: v.string(),
+  },
+  async handler(ctx, args) {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Get user email from the database
+    const user = await ctx.runQuery(internal.app.getCurrentUserInternal, {
+      userId,
+    });
+    if (!user?.email) {
+      throw new ConvexError("User email not found");
+    }
+
+    // Call the internal action
+    await ctx.runAction(internal.socials.trackChannelVideosToMixpanelInternal, {
+      channelLink: args.channelLink,
+      userEmail: user.email,
+    });
+  },
+});
+
+/**
+ * Internal action to retrieve videos from a channel link and send view data to Mixpanel
+ * Used during onboarding to track creator performance
+ */
+export const trackChannelVideosToMixpanelInternal = internalAction({
+  args: {
+    channelLink: v.string(),
+    userEmail: v.string(),
+  },
+  async handler(ctx, args) {
+    try {
+      // Determine platform from URL
+      const platform = args.channelLink.includes("instagram")
+        ? "instagram"
+        : args.channelLink.includes("tiktok")
+          ? "tiktok"
+          : args.channelLink.includes("youtube")
+            ? "youtube"
+            : null;
+
+      if (!platform) {
+        console.log("Unsupported platform for channel link:", args.channelLink);
+        return;
+      }
+
+      let videos: unknown[] = [];
+      let channelHandle = "";
+
+      // Extract handle from URL and fetch videos based on platform
+      if (platform === "instagram") {
+        // Extract Instagram handle from URL
+        const match = args.channelLink.match(/instagram\.com\/([^/?]+)/);
+        if (!match) {
+          console.log("Could not extract Instagram handle from URL");
+          return;
+        }
+        channelHandle = match[1];
+
+        try {
+          videos = await ctx.runAction(
+            internal.socials.retrieveInstagramProfileVideos,
+            {
+              handle: channelHandle,
+            },
+          );
+        } catch (error) {
+          console.error("Error fetching Instagram videos:", error);
+          return;
+        }
+      } else if (platform === "tiktok") {
+        // Extract TikTok handle from URL
+        const match = args.channelLink.match(/tiktok\.com\/@([^/?]+)/);
+        if (!match) {
+          console.log("Could not extract TikTok handle from URL");
+          return;
+        }
+        channelHandle = match[1];
+
+        try {
+          videos = await ctx.runAction(
+            internal.socials.retrieveTTProfileVideosInternal,
+            {
+              handle: channelHandle,
+            },
+          );
+        } catch (error) {
+          console.error("Error fetching TikTok videos:", error);
+          return;
+        }
+      } else if (platform === "youtube") {
+        // Extract YouTube handle from URL
+        const match = args.channelLink.match(/youtube\.com\/@([^/?]+)/);
+        if (!match) {
+          console.log("Could not extract YouTube handle from URL");
+          return;
+        }
+        channelHandle = match[1];
+
+        try {
+          videos = await ctx.runAction(
+            internal.socials.retrieveYTProfileVideos,
+            {
+              handle: channelHandle,
+            },
+          );
+        } catch (error) {
+          console.error("Error fetching YouTube videos:", error);
+          return;
+        }
+      }
+
+      // Limit to last 10 videos and extract view counts
+      const last10Videos = videos.slice(0, 10);
+      const videoViews = last10Videos.map((video, index) => {
+        if (platform === "instagram") {
+          const instagramVideo = video as InstagramProfileVideo;
+          return {
+            videoIndex: index + 1,
+            views: instagramVideo.likesCount || 0,
+            title: instagramVideo.caption?.substring(0, 50) || "No title",
+            url: instagramVideo.url || "",
+          };
+        } else if (platform === "tiktok") {
+          const tiktokVideo = video as TTProfileVideo;
+          return {
+            videoIndex: index + 1,
+            views: tiktokVideo.playCount || 0,
+            title: tiktokVideo.text?.substring(0, 50) || "No title",
+            url: tiktokVideo.webVideoUrl || "",
+          };
+        } else if (platform === "youtube") {
+          const youtubeVideo = video as {
+            statistics?: { viewCount?: number };
+            title?: string;
+            url?: string;
+          };
+          return {
+            videoIndex: index + 1,
+            views: youtubeVideo.statistics?.viewCount || 0,
+            title: youtubeVideo.title?.substring(0, 50) || "No title",
+            url: youtubeVideo.url || "",
+          };
+        }
+        return {
+          videoIndex: index + 1,
+          views: 0,
+          title: "Unknown",
+          url: "",
+        };
+      });
+
+      // Calculate aggregate stats
+      const totalViews = videoViews.reduce(
+        (sum, video) => sum + video.views,
+        0,
+      );
+      const averageViews =
+        videoViews.length > 0 ? Math.round(totalViews / videoViews.length) : 0;
+      const maxViews = Math.max(...videoViews.map((v) => v.views), 0);
+
+      // Send to Mixpanel
+      await ctx.runAction(internal.mixpanel.trackEvent, {
+        eventName: "Onboarding Channel Videos Retrieved",
+        userEmail: args.userEmail,
+        properties: {
+          platform: platform,
+          channel_handle: channelHandle,
+          channel_link: args.channelLink,
+          total_videos_retrieved: videoViews.length,
+          total_views: totalViews,
+          average_views: averageViews,
+          max_views: maxViews,
+          video_details: videoViews,
+          retrieval_timestamp: new Date().toISOString(),
+          has_more_than_100k_views_3_times:
+            videoViews.filter((v) => v.views >= 100000).length >= 3,
+        },
+      });
+
+      console.log(
+        `Successfully tracked ${videoViews.length} videos for ${platform} channel ${channelHandle}`,
+      );
+    } catch (error) {
+      console.error("Error in trackChannelVideosToMixpanel:", error);
+      // Don't throw - we don't want this to break the onboarding flow
+    }
   },
 });
