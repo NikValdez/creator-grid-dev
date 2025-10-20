@@ -199,3 +199,171 @@ export const addUsersToResendContacts = internalAction({
     return { success: true };
   },
 });
+
+export const getOnboardedUsersWithoutCampaigns = internalQuery({
+  args: {
+    cursor: v.union(v.string(), v.null()),
+    numItems: v.number(),
+  },
+  handler: async (ctx, args) => {
+    // Get users in batches for efficient processing
+    const { page, continueCursor, isDone } = await ctx.db
+      .query("users")
+      .order("desc")
+      .paginate(args);
+
+    if (page.length === 0) {
+      console.log("No more users to process");
+      return { users: [], continueCursor, isDone };
+    }
+
+    const onboardedUsersWithoutCampaigns: (Doc<"users"> & {
+      creator: Doc<"creators">;
+    })[] = [];
+
+    for (const user of page) {
+      // Skip users who haven't completed onboarding (no howDidYouHearAboutUs)
+      if (!user.howDidYouHearAboutUs || !user.email) {
+        continue;
+      }
+
+      // Get the creator associated with this user
+      const creator = await ctx.db
+        .query("creators")
+        .withIndex("by_user", (q) => q.eq("userId", user._id))
+        .first();
+
+      if (!creator) {
+        continue;
+      }
+
+      // Check if this creator has any contracts (campaign participation)
+      const contracts = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .collect();
+
+      // Check if this creator has any applications (campaign applications)
+      const applications = await ctx.db
+        .query("creatorApplications")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .collect();
+
+      // If no contracts and no applications, they haven't joined any campaigns
+      if (contracts.length === 0 && applications.length === 0) {
+        onboardedUsersWithoutCampaigns.push({ ...user, creator });
+      }
+    }
+
+    return { users: onboardedUsersWithoutCampaigns, continueCursor, isDone };
+  },
+});
+
+export const createOnboardedUsersWithoutCampaignsAudience = internalAction({
+  args: {
+    audienceName: v.optional(v.string()),
+    audienceId: v.optional(v.string()),
+    cursor: v.optional(v.union(v.string(), v.null())),
+    numItems: v.optional(v.number()),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    success: boolean;
+    audienceId: string;
+    audienceName: string;
+    usersAdded: number;
+    continueCursor?: string | null;
+    isDone?: boolean;
+  }> => {
+    const audienceName =
+      args.audienceName || "Onboarded Users - No Campaigns Joined";
+    const numItems = args.numItems || 100;
+
+    let audienceId = args.audienceId;
+
+    // Create the audience in Resend if not provided
+    if (!audienceId) {
+      const audience = await resend.audiences.create({
+        name: audienceName,
+      });
+
+      if (!audience.data?.id) {
+        throw new Error("Failed to create audience");
+      }
+
+      audienceId = audience.data.id;
+      console.log(`Created audience "${audienceName}" with ID: ${audienceId}`);
+    }
+
+    // Get onboarded users who haven't joined any campaigns in batches
+    const result = await ctx.runQuery(
+      internal.resend.getOnboardedUsersWithoutCampaigns,
+      {
+        cursor: args.cursor || null,
+        numItems,
+      },
+    );
+
+    const usersWithoutCampaigns = result.users;
+    console.log(
+      `Processing ${usersWithoutCampaigns.length} onboarded users who haven't joined any campaigns`,
+    );
+
+    let usersAdded = 0;
+
+    // Add each user to the audience
+    for (const user of usersWithoutCampaigns) {
+      try {
+        if (!user.email) {
+          console.log(`Skipping user ${user._id} - no email`);
+          continue;
+        }
+
+        // Add existing contact to the audience
+        await resend.contacts.create({
+          email: user.email,
+          firstName: user.name?.split(" ")[0] || "",
+          lastName: user.name?.split(" ")[1] || "",
+          unsubscribed: false,
+          audienceId: audienceId,
+        });
+
+        console.log(`Added ${user.email} to audience "${audienceName}"`);
+        usersAdded++;
+
+        // Add 1 second delay between each contact addition to avoid rate limits
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      } catch (error) {
+        console.error(
+          `Failed to add contact ${user.email} to audience:`,
+          error,
+        );
+      }
+    }
+
+    // Schedule next batch recursively if not done
+    if (!result.isDone) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.resend.createOnboardedUsersWithoutCampaignsAudience,
+        {
+          audienceName,
+          audienceId,
+          cursor: result.continueCursor,
+          numItems,
+        },
+      );
+    }
+
+    return {
+      success: true,
+      audienceId,
+      audienceName,
+      usersAdded,
+      continueCursor: result.continueCursor,
+      isDone: result.isDone,
+    };
+  },
+});

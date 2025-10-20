@@ -10,6 +10,14 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "@cvx/_generated/api";
 import { v } from "convex/values";
 
+export const getCurrentUserInternal = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const user = await ctx.db.get(args.userId);
+    return user;
+  },
+});
+
 export const getCurrentUser = query({
   args: {},
   handler: async (ctx): Promise<User | undefined> => {

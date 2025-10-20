@@ -1243,7 +1243,7 @@ Keep it concise and focused on content that helps understand the creator's messa
           ) || [];
 
         // Try to get Instagram insights if available
-        const videoViews = video.videoViewCount || 0;
+        const videoViews = video.videoPlayCount || 0;
         const videoLikes = video.likesCount || 0;
 
         const videoData = {

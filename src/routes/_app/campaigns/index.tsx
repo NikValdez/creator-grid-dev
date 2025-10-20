@@ -7,6 +7,7 @@ import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries
 import { Route as ApplyForPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import CampaignFAQ from "@/components/Generic/CampaignFAQ";
 import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
@@ -673,9 +674,9 @@ function PublicCampaignView() {
                 </p>
                 <p>
                   • Content that you submit can be promoted by{" "}
-                  {campaign.app.name} on its own channels, incl. through ads, up
-                  to 12 months after you submit. By submitting a video, you
-                  grant {campaign.app.name} the license to do this.
+                  {campaign.app.name} on its own channels, incl. through ads. By
+                  submitting a video, you grant {campaign.app.name} the license
+                  to do this.
                 </p>
                 <p className="mt-3">
                   For more information about T&Cs,{" "}
@@ -773,7 +774,7 @@ function PublicCampaignView() {
                   Enrolling...
                 </>
               ) : campaign.type === "challenge" ? (
-                "Enroll Now"
+                "Get Started"
               ) : (
                 "Join Campaign"
               )}
@@ -814,7 +815,7 @@ function PublicCampaignView() {
               }}
             >
               {campaign.type === "challenge"
-                ? "Enroll Now"
+                ? "Get Started"
                 : "Apply for Partnership"}
             </Button>
             <p className="mt-4 text-sm text-muted-foreground text-center">
@@ -825,6 +826,9 @@ function PublicCampaignView() {
             </p>
           </>
         )}
+
+        {/* FAQ Section */}
+        {campaign.type === "challenge" && <CampaignFAQ />}
       </div>
     </div>
   );

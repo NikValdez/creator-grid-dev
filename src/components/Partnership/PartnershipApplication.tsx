@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
 import ApplicationVideoLink from "./ApplicationVideoLink";
 import { Button } from "@/components/ui/button";
+import CampaignFAQ from "@/components/Generic/CampaignFAQ";
 import CampaignVideos from "@/components/Apps/CampaignVideos";
 import { Card } from "@/components/ui/card";
 import { ConvexError } from "convex/values";
@@ -893,8 +894,8 @@ export default function PartnershipApplication({
                 <p>
                   • Content that you submit can be promoted by{" "}
                   {selectedCampaign.app.name} on its own channels, incl. through
-                  ads, up to 12 months after you submit. By submitting a video,
-                  you grant {selectedCampaign.app.name} the license to do this.
+                  ads. By submitting a video, you grant{" "}
+                  {selectedCampaign.app.name} the license to do this.
                 </p>
                 <p className="mt-3">
                   For more information about T&Cs,{" "}
@@ -962,7 +963,7 @@ export default function PartnershipApplication({
                           Enrolling...
                         </>
                       ) : (
-                        "Enroll Now"
+                        "Get Started"
                       )}
                     </Button>
 
@@ -1340,6 +1341,9 @@ export default function PartnershipApplication({
             )}
           </div>
         )}
+
+        {/* FAQ Section */}
+        {selectedCampaign.type === "challenge" && <CampaignFAQ />}
       </div>
     </div>
   );

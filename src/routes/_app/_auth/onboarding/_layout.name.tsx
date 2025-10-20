@@ -12,7 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
+import {
+  convexQuery,
+  useConvexAction,
+  useConvexMutation,
+} from "@convex-dev/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -284,6 +288,10 @@ export default function OnboardingName() {
     },
   });
 
+  const trackChannelVideos = useConvexAction(
+    api.socials.trackChannelVideosToMixpanel,
+  );
+
   const channelLinkForm = useForm({
     validatorAdapter: zodValidator(),
     defaultValues: {
@@ -306,6 +314,19 @@ export default function OnboardingName() {
           channel_link: value.channelLink,
           timestamp: new Date().toISOString(),
         });
+
+        // If user provided a channel link, fetch videos and send to Mixpanel
+        if (value.channelLink && value.channelLink.trim()) {
+          try {
+            await trackChannelVideos({
+              channelLink: value.channelLink,
+            });
+            console.log("Successfully tracked channel videos to Mixpanel");
+          } catch (error) {
+            console.error("Error tracking channel videos:", error);
+            // Don't block the onboarding flow if this fails
+          }
+        }
 
         setCurrentStep("brandDeal");
       } finally {
