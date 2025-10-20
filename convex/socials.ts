@@ -1293,7 +1293,7 @@ export const retrieveYTProfileVideos = internalAction({
   args: {
     handle: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     // 1. Get creator profile and channel ID
     const response = await fetch(
       `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&forHandle=${args.handle}&key=${process.env.YOUTUBE_API_KEY}`,
@@ -1391,7 +1391,7 @@ export const retrieveInstagramProfileVideos = internalAction({
   args: {
     handle: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: async (_, args) => {
     const APIFY_API_KEY = process.env.APIFY_API_KEY;
     if (!APIFY_API_KEY) {
       throw new ConvexError("APIFY_API_KEY is not set");
