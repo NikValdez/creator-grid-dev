@@ -238,19 +238,19 @@ export const getOnboardedUsersWithoutCampaigns = internalQuery({
       }
 
       // Check if this creator has any contracts (campaign participation)
-      const contracts = await ctx.db
+      const contract = await ctx.db
         .query("creatorContracts")
         .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
-        .collect();
+        .first();
 
       // Check if this creator has any applications (campaign applications)
-      const applications = await ctx.db
+      const application = await ctx.db
         .query("creatorApplications")
         .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
-        .collect();
+        .first();
 
       // If no contracts and no applications, they haven't joined any campaigns
-      if (contracts.length === 0 && applications.length === 0) {
+      if (!contract && !application) {
         onboardedUsersWithoutCampaigns.push({ ...user, creator });
       }
     }
