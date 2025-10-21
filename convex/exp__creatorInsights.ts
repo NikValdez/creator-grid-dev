@@ -59,6 +59,13 @@ export const exp__downloadAndStoreImage = internalAction({
   },
 });
 
+// Helper function to convert channel ID to uploads playlist ID
+// Channel ID format: UCxxxxxxxxxxxxxxxxxxxxxx
+// Uploads playlist ID: UUxxxxxxxxxxxxxxxxxxxxxx (replace UC with UU)
+const getUploadsPlaylistId = (channelId: string): string => {
+  return channelId.replace(/^UC/, "UU");
+};
+
 export const exp__processCreatorProfileYT = action({
   args: {
     handle: v.string(),
@@ -166,9 +173,10 @@ export const exp__processCreatorProfileYT = action({
       throw new ConvexError("Failed to create creator profile");
     }
 
-    // 2. Get creator videos and update db
+    // 2. Get creator videos using PlaylistItems API (100x cheaper than Search API)
+    const uploadsPlaylistId = getUploadsPlaylistId(channel.id);
     const videoIdsResponse = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?key=${process.env.YOUTUBE_API_KEY}&channelId=${channel.id}&part=snippet,id&order=date&maxResults=5&type=video`,
+      `https://www.googleapis.com/youtube/v3/playlistItems?key=${process.env.YOUTUBE_API_KEY}&playlistId=${uploadsPlaylistId}&part=snippet&maxResults=5&order=date`,
     );
 
     if (!videoIdsResponse.ok) {
@@ -180,7 +188,8 @@ export const exp__processCreatorProfileYT = action({
     console.log(
       "Video IDs",
       videoIdsData.items.map(
-        (item: { id: { videoId: string } }) => item.id.videoId,
+        (item: { snippet: { resourceId: { videoId: string } } }) =>
+          item.snippet.resourceId.videoId,
       ),
     );
 
@@ -189,7 +198,8 @@ export const exp__processCreatorProfileYT = action({
       internal.exp__creatorInsights.exp__processCreatorVideoYT,
       {
         videoIds: videoIdsData.items.map(
-          (item: { id: { videoId: string } }) => item.id.videoId,
+          (item: { snippet: { resourceId: { videoId: string } } }) =>
+            item.snippet.resourceId.videoId,
         ),
         creatorId: profileId,
       },

@@ -1289,6 +1289,13 @@ type InstagramProfileVideo = {
   videoPlayCount: number;
 };
 
+// Helper function to convert channel ID to uploads playlist ID
+// Channel ID format: UCxxxxxxxxxxxxxxxxxxxxxx
+// Uploads playlist ID: UUxxxxxxxxxxxxxxxxxxxxxx (replace UC with UU)
+const getUploadsPlaylistId = (channelId: string): string => {
+  return channelId.replace(/^UC/, "UU");
+};
+
 export const retrieveYTProfileVideos = internalAction({
   args: {
     handle: v.string(),
@@ -1300,8 +1307,11 @@ export const retrieveYTProfileVideos = internalAction({
     );
 
     if (!response.ok) {
-      throw new ConvexError("Failed to fetch creator profile");
+      throw new ConvexError(
+        `Failed to fetch creator profile: ${response.text()}`,
+      );
     }
+    console.log("Response", response);
 
     console.log("Response", response);
     console.log("handle", args.handle);
@@ -1315,13 +1325,15 @@ export const retrieveYTProfileVideos = internalAction({
       throw new ConvexError("Creator profile not found");
     }
 
-    // 2. Get creator videos
+    // 2. Get creator videos using PlaylistItems API (100x cheaper than Search API)
+    const uploadsPlaylistId = getUploadsPlaylistId(channel.id);
     const videoIdsResponse = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?key=${process.env.YOUTUBE_API_KEY}&channelId=${channel.id}&part=snippet,id&order=date&maxResults=10&type=video`,
+      `https://www.googleapis.com/youtube/v3/playlistItems?key=${process.env.YOUTUBE_API_KEY}&playlistId=${uploadsPlaylistId}&part=snippet&maxResults=10&order=date`,
     );
 
     if (!videoIdsResponse.ok) {
-      throw new ConvexError("Failed to fetch creator videos");
+      const errorText = await videoIdsResponse.text();
+      throw new ConvexError(`Failed to fetch creator videos: ${errorText}`);
     }
 
     const videoIdsData = await videoIdsResponse.json();
@@ -1329,13 +1341,15 @@ export const retrieveYTProfileVideos = internalAction({
     console.log(
       "Video IDs",
       videoIdsData.items.map(
-        (item: { id: { videoId: string } }) => item.id.videoId,
+        (item: { snippet: { resourceId: { videoId: string } } }) =>
+          item.snippet.resourceId.videoId,
       ),
     );
 
     // 3. Get detailed video information
     const videoIds = videoIdsData.items.map(
-      (item: { id: { videoId: string } }) => item.id.videoId,
+      (item: { snippet: { resourceId: { videoId: string } } }) =>
+        item.snippet.resourceId.videoId,
     );
 
     const videosResponse = await fetch(
