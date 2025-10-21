@@ -1670,9 +1670,9 @@ export const processBatchOfUsersChannelVideos = internalAction({
             continue;
           }
 
-          // Schedule the tracking action for this user
+          // Schedule the tracking action for this user (10 second delay between each)
           await ctx.scheduler.runAfter(
-            300 * processedCount, // Stagger the requests to avoid rate limiting
+            10000 * processedCount, // 10000 ms = 10 seconds per user
             internal.socials.trackChannelVideosToMixpanelInternal,
             {
               channelLink: user.mainVideoChannelLink,
