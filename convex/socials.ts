@@ -1626,3 +1626,90 @@ export const trackChannelVideosToMixpanelInternal = internalAction({
     }
   },
 });
+
+/**
+ * Internal action to process a single batch of users with channel links
+ * This processes users in batches to avoid timeouts
+ */
+export const processBatchOfUsersChannelVideos = internalAction({
+  args: {
+    cursor: v.union(v.string(), v.null()),
+    numItems: v.number(),
+  },
+  async handler(ctx, args) {
+    try {
+      // Get a batch of users
+      const batchResult = await ctx.runQuery(
+        internal.app.getUsersWithChannelLinksBatch,
+        {
+          cursor: args.cursor,
+          numItems: args.numItems,
+        },
+      );
+
+      const { users, continueCursor, isDone } = batchResult;
+
+      if (users.length === 0) {
+        console.log("No users found in this batch");
+        return { processed: 0 };
+      }
+
+      console.log(
+        `Processing batch of ${users.length} users with channel links`,
+      );
+
+      let processedCount = 0;
+
+      // Process each user in this batch
+      for (const user of users) {
+        try {
+          if (!user.email || !user.mainVideoChannelLink) {
+            console.log(
+              `Skipping user ${user._id}: missing email or channel link`,
+            );
+            continue;
+          }
+
+          // Schedule the tracking action for this user
+          await ctx.scheduler.runAfter(
+            300 * processedCount, // Stagger the requests to avoid rate limiting
+            internal.socials.trackChannelVideosToMixpanelInternal,
+            {
+              channelLink: user.mainVideoChannelLink,
+              userEmail: user.email,
+            },
+          );
+
+          processedCount++;
+          console.log(
+            `Scheduled tracking for user ${user._id} with email ${user.email}`,
+          );
+        } catch (error) {
+          console.error(
+            `Error scheduling tracking for user ${user._id}:`,
+            error,
+          );
+        }
+      }
+
+      // Schedule next batch recursively if not done
+      if (!isDone) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.socials.processBatchOfUsersChannelVideos,
+          {
+            cursor: continueCursor,
+            numItems: args.numItems,
+          },
+        );
+      }
+
+      console.log(`Processed ${processedCount} users in this batch`);
+
+      return { processed: processedCount };
+    } catch (error) {
+      console.error("Error in processBatchOfUsersChannelVideos:", error);
+      throw error;
+    }
+  },
+});

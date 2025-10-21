@@ -515,3 +515,42 @@ export const getCreatorInvoicesAndPayouts = query({
     };
   },
 });
+
+/**
+ * Internal query to get users who have a mainVideoChannelLink with pagination
+ * Used for batch processing channel video tracking
+ */
+export const getUsersWithChannelLinksBatch = internalQuery({
+  args: {
+    cursor: v.union(v.string(), v.null()),
+    numItems: v.number(),
+  },
+  handler: async (ctx, args) => {
+    // Retrieve users in batches for efficient processing
+    const { page, continueCursor, isDone } = await ctx.db
+      .query("users")
+      .filter((q) => q.neq(q.field("mainVideoChannelLink"), undefined))
+      .order("desc")
+      .paginate(args);
+
+    if (page.length === 0) {
+      console.log("No more users to process");
+      return {
+        users: [],
+        continueCursor: null,
+        isDone: true,
+      };
+    }
+
+    // Filter to only include users that have both email and mainVideoChannelLink
+    const validUsers = page.filter(
+      (user) => user.email && user.mainVideoChannelLink,
+    );
+
+    return {
+      users: validUsers,
+      continueCursor,
+      isDone,
+    };
+  },
+});
