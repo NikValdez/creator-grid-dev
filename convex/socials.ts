@@ -1688,6 +1688,7 @@ export const processBatchOfUsersChannelVideos = internalAction({
             console.log(
               "Skipping users with youtube channel links, it's already been tracked.",
             );
+            continue;
           }
 
           // Schedule the tracking action for this user (10 second delay between each)
