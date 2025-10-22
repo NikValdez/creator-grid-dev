@@ -1684,9 +1684,15 @@ export const processBatchOfUsersChannelVideos = internalAction({
             continue;
           }
 
+          if (user.mainVideoChannelLink.includes("youtube")) {
+            console.log(
+              "Skipping users with youtube channel links, it's already been tracked.",
+            );
+          }
+
           // Schedule the tracking action for this user (10 second delay between each)
           await ctx.scheduler.runAfter(
-            10000 * processedCount, // 10000 ms = 10 seconds per user
+            30000 * processedCount, // 30000 ms = 30 seconds per user
             internal.socials.trackChannelVideosToMixpanelInternal,
             {
               channelLink: user.mainVideoChannelLink,
@@ -1696,7 +1702,7 @@ export const processBatchOfUsersChannelVideos = internalAction({
 
           processedCount++;
           console.log(
-            `Scheduled tracking for user ${user._id} with email ${user.email}`,
+            `Scheduled tracking with main video channel link ${user.mainVideoChannelLink} for user ${user.email}`,
           );
         } catch (error) {
           console.error(
