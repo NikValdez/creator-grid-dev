@@ -26,14 +26,7 @@ type ContentType = {
 };
 
 export const Route = createFileRoute("/")({
-  beforeLoad: () => {
-    if (import.meta.env.PROD) {
-      // Redirect to the specified URL without adding to browser history
-      window.location.replace(
-        "https://creatorgrid.io/campaigns?campaignId=nd7er550em78r0sx5xz1emfkxh7n0yt7",
-      );
-    }
-  },
+  beforeLoad: () => {},
   component: Index,
 });
 
