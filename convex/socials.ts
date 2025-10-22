@@ -1649,6 +1649,7 @@ export const processBatchOfUsersChannelVideos = internalAction({
   args: {
     cursor: v.union(v.string(), v.null()),
     numItems: v.number(),
+    totalProcessedCount: v.optional(v.number()), // Track total processed count across all batches
   },
   async handler(ctx, args) {
     try {
@@ -1672,7 +1673,7 @@ export const processBatchOfUsersChannelVideos = internalAction({
         `Processing batch of ${users.length} users with channel links`,
       );
 
-      let processedCount = 0;
+      let currentTotalProcessed = args.totalProcessedCount || 0;
 
       // Process each user in this batch
       for (const user of users) {
@@ -1691,9 +1692,12 @@ export const processBatchOfUsersChannelVideos = internalAction({
             continue;
           }
 
-          // Schedule the tracking action for this user (10 second delay between each)
+          // Calculate delay based on total processed count across all batches
+          const delayMs = currentTotalProcessed * 30000; // 30 seconds per user
+
+          // Schedule the tracking action for this user
           await ctx.scheduler.runAfter(
-            30000 * processedCount, // 30000 ms = 30 seconds per user
+            delayMs,
             internal.socials.trackChannelVideosToMixpanelInternal,
             {
               channelLink: user.mainVideoChannelLink,
@@ -1701,9 +1705,9 @@ export const processBatchOfUsersChannelVideos = internalAction({
             },
           );
 
-          processedCount++;
+          currentTotalProcessed++;
           console.log(
-            `Scheduled tracking with main video channel link ${user.mainVideoChannelLink} for user ${user.email}`,
+            `Scheduled tracking with main video channel link ${user.mainVideoChannelLink} for user ${user.email} (delay: ${delayMs}ms)`,
           );
         } catch (error) {
           console.error(
@@ -1721,13 +1725,14 @@ export const processBatchOfUsersChannelVideos = internalAction({
           {
             cursor: continueCursor,
             numItems: args.numItems,
+            totalProcessedCount: currentTotalProcessed,
           },
         );
       }
 
-      console.log(`Processed ${processedCount} users in this batch`);
+      console.log(`Processed ${currentTotalProcessed} users in this batch`);
 
-      return { processed: processedCount };
+      return { processed: currentTotalProcessed };
     } catch (error) {
       console.error("Error in processBatchOfUsersChannelVideos:", error);
       throw error;
