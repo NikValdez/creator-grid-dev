@@ -1,30 +1,31 @@
 import {
-	BarChart3,
-	Check,
-	Copy,
-	Edit3,
-	Film,
-	Link,
-	Loader2,
-	RefreshCw,
-	Shuffle,
-	ThumbsUp,
-	Trash2,
-	Wand2,
-	X,
+  BarChart3,
+  Check,
+  Copy,
+  Edit3,
+  Film,
+  Link,
+  Loader2,
+  RefreshCw,
+  Shuffle,
+  ThumbsUp,
+  Trash2,
+  Wand2,
+  X,
 } from "lucide-react";
 import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { GROW_EVENTS } from "@/constants/analyticsEvents";
 import { HookAnalytics } from "./HookAnalytics";
 import { HookScriptGeneration } from "./HookScriptGeneration";
 import { Id } from "~/convex/_generated/dataModel";
@@ -138,7 +139,7 @@ export const HookDetailDialog = ({
     if (!hook || !creatorProfileId) return;
 
     // Track hook variation generation start
-    track("User generated variations of a hook", {
+    track(GROW_EVENTS.HOOK_VARIATIONS_GENERATED, {
       creator_profile_id: creatorProfileId,
       original_hook_text: hook.text,
       original_hook_category: hook.category,
@@ -223,7 +224,7 @@ export const HookDetailDialog = ({
 
     // Track hook removal
     if (hookToRemove) {
-      track("Hook Action Taken", {
+      track(GROW_EVENTS.HOOK_REMOVED, {
         action: "remove_variation",
         hook_text: hookToRemove.text,
         hook_category: hookToRemove.category,
@@ -507,7 +508,7 @@ export const HookDetailDialog = ({
             <Button
               onClick={() => {
                 // Track view change
-                track("Dialog View Changed", {
+                track(GROW_EVENTS.DIALOG_VIEW_CHANGED, {
                   from_view: currentView,
                   to_view: "script",
                   stage: stage,
@@ -647,7 +648,7 @@ export const HookDetailDialog = ({
             <Button
               onClick={() => {
                 // Track view change to analytics
-                track("Dialog View Changed", {
+                track(GROW_EVENTS.DIALOG_VIEW_CHANGED, {
                   from_view: currentView,
                   to_view: "analytics",
                   stage: stage,
@@ -1008,7 +1009,7 @@ export const HookDetailDialog = ({
                             size="sm"
                             onClick={() => {
                               // Track copy action from dialog
-                              track("Hook Action Taken", {
+                              track(GROW_EVENTS.HOOK_COPIED, {
                                 action: "copy_from_dialog",
                                 hook_text: generatedHook.text,
                                 hook_category: generatedHook.category,

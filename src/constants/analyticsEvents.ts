@@ -5,167 +5,111 @@
 
 // User Authentication Events
 export const AUTH_EVENTS = {
-  USER_SIGNED_UP: "User Signed Up",
-  USER_SIGNED_IN: "User Signed In",
-  USER_SIGNED_OUT: "User Signed Out",
-  USER_DAILY_LOGIN: "User Daily Login",
-  VERIFICATION_CODE_SENT: "Verification Code Sent",
-  VERIFICATION_CODE_VERIFIED: "Verification Code Verified",
-  PASSWORD_RESET_REQUESTED: "Password Reset Requested",
-  PASSWORD_RESET_COMPLETED: "Password Reset Completed",
+  USER_SIGNED_UP: "User Signed Up", // When user completes registration
+  USER_SIGNED_IN: "User Signed In", // When user successfully logs in
+  USER_DAILY_LOGIN: "User Daily Login", // When user logs in for the first time in a day
+  VERIFICATION_CODE_SENT: "Verification Code Sent", // When verification code is sent to user
 } as const;
 
 // Onboarding Events
 export const ONBOARDING_EVENTS = {
-  ONBOARDING_STARTED: "Onboarding Started",
-  ONBOARDING_STEP_COMPLETED: "Onboarding Step Completed",
-  ONBOARDING_PROFILE_DETAILS_COMPLETED: "Onboarding Profile Details Completed",
-  USER_TYPE_SELECTED: "User Type Selected",
-  CREATOR_PROFILE_CREATED: "Creator Profile Created",
-  APP_CREATED: "App Created",
-  ONBOARDING_COMPLETED: "Onboarding Completed",
+  ONBOARDING_STEP_COMPLETED: "Onboarding Step Completed", // When user completes any onboarding step
+  ONBOARDING_PROFILE_DETAILS_COMPLETED: "Onboarding Profile Details Completed", // When user completes profile setup
+  USER_TYPE_SELECTED: "User Type Selected", // When user selects creator or founder type
+  CREATOR_PROFILE_CREATED: "Creator Profile Created", // When creator profile is created
+  ONBOARDING_COMPLETED: "Onboarding Completed", // When user completes entire onboarding flow
 } as const;
 
 // Social Account Events
 export const SOCIAL_EVENTS = {
-  CONNECTION_ATTEMPTED: "Social Account Connection Attempted",
-  CONNECTION_SUCCESSFUL: "Social Account Connected Successfully",
-  CONNECTION_FAILED: "Social Account Connection Failed",
-  ADDITIONAL_ACCOUNT_CONNECTED: "Additional Social Account Connected",
-  ACCOUNT_DISCONNECTED: "Social Account Disconnected",
-  ACCOUNT_RECONNECTED: "Social Account Reconnected",
-  STATS_REFRESHED: "Social Account Stats Refreshed",
+  CONNECTION_ATTEMPTED: "Social Account Connection Attempted", // When user tries to connect social account
+  CONNECTION_SUCCESSFUL: "Social Account Connected Successfully", // When social account connection succeeds
+  ADDITIONAL_ACCOUNT_CONNECTED: "Additional Social Account Connected", // When user connects additional social account
 } as const;
 
 // Stripe Payment Events
 export const STRIPE_EVENTS = {
   // Payment Setup (Founder Cards)
-  PAYMENT_METHOD_SETUP_INITIATED: "Stripe Payment Method Setup Initiated",
-  PAYMENT_METHOD_SETUP_COMPLETED: "Stripe Payment Method Setup Completed",
-  PAYMENT_METHOD_SETUP_FAILED: "Stripe Payment Method Setup Failed",
-  PAYMENT_METHOD_REMOVED: "Stripe Payment Method Removed",
+  PAYMENT_METHOD_SETUP_INITIATED: "Stripe Payment Method Setup Initiated", // When user starts setting up payment method
+  PAYMENT_METHOD_SETUP_COMPLETED: "Stripe Payment Method Setup Completed", // When payment method setup succeeds
+  PAYMENT_METHOD_SETUP_FAILED: "Stripe Payment Method Setup Failed", // When payment method setup fails
 
   // Connect Account (Creator Payouts)
   CONNECT_ACCOUNT_CREATION_INITIATED:
-    "Stripe Connect Account Creation Initiated",
-  CONNECT_ACCOUNT_CREATION_COMPLETED:
-    "Stripe Connect Account Creation Completed",
-  CONNECT_ACCOUNT_CREATION_FAILED: "Stripe Connect Account Creation Failed",
+    "Stripe Connect Account Creation Initiated", // When creator starts creating Stripe Connect account
+  CONNECT_ACCOUNT_CREATION_FAILED: "Stripe Connect Account Creation Failed", // When Stripe Connect account creation fails
   CONNECT_ACCOUNT_ONBOARDING_STARTED:
-    "Stripe Connect Account Onboarding Started",
-  CONNECT_ACCOUNT_ONBOARDING_COMPLETED:
-    "Stripe Connect Account Onboarding Completed",
-  CONNECT_ACCOUNT_VIEWED: "Stripe Connect Account Dashboard Viewed",
-
-  // Payments
-  PAYMENT_INITIATED: "Payment Initiated",
-  PAYMENT_COMPLETED: "Payment Completed",
-  PAYMENT_FAILED: "Payment Failed",
-  PAYOUT_INITIATED: "Payout Initiated",
-  PAYOUT_COMPLETED: "Payout Completed",
-  PAYOUT_FAILED: "Payout Failed",
+    "Stripe Connect Account Onboarding Started", // When creator starts Stripe Connect onboarding
 } as const;
 
 // App/Campaign Management Events
 export const APP_EVENTS = {
-  APP_CREATED: "App Created",
-  APP_UPDATED: "App Updated",
-  APP_DELETED: "App Deleted",
-  APP_SETTINGS_VIEWED: "App Settings Viewed",
-} as const;
-
-export const CAMPAIGN_EVENTS = {
-  CAMPAIGN_CREATED: "Campaign Created",
-  CAMPAIGN_UPDATED: "Campaign Updated",
-  CAMPAIGN_DELETED: "Campaign Deleted",
-  CAMPAIGN_LAUNCHED: "Campaign Launched",
-  CAMPAIGN_PAUSED: "Campaign Paused",
-  CAMPAIGN_ENDED: "Campaign Ended",
-  CAMPAIGN_VIEWED: "Campaign Viewed",
-  CAMPAIGN_ANALYTICS_VIEWED: "Campaign Analytics Viewed",
+  APP_CREATED: "App Created", // When app is created
 } as const;
 
 // Partnership/Contract Events
 export const PARTNERSHIP_EVENTS = {
-  CAMPAIGN_JOINED: "Campaign Joined",
-  APPLICATION_SUBMITTED: "Partnership Application Submitted",
-  APPLICATION_APPROVED: "Partnership Application Approved",
-  APPLICATION_REJECTED: "Partnership Application Rejected",
-  CONTRACT_SIGNED: "Contract Signed",
-  CONTRACT_VIEWED: "Contract Viewed",
-  CONTRACT_DISPUTED: "Contract Disputed",
+  CAMPAIGN_JOINED: "Campaign Joined", // When creator joins a campaign
+  APPLICATION_SUBMITTED: "Partnership Application Submitted", // When creator submits partnership application
 } as const;
 
 // Video Events
 export const VIDEO_EVENTS = {
-  VIDEO_UPLOAD_INITIATED: "Video Upload Initiated",
-  VIDEO_UPLOAD_COMPLETED: "Video Upload Completed",
-  VIDEO_UPLOAD_FAILED: "Video Upload Failed",
-  VIDEO_SUBMITTED: "Video Submitted for Review",
-  VIDEO_AI_REVIEWED: "Video AI Reviewed",
-  VIDEO_APPROVED: "Video Approved",
-  VIDEO_REJECTED: "Video Rejected",
-  VIDEO_ANALYTICS_UPDATED: "Video Analytics Updated",
-  VIDEO_VIEWED: "Video Viewed",
-  VIDEO_DELETED: "Video Deleted",
-} as const;
-
-// Chat Events
-export const CHAT_EVENTS = {
-  CHAT_OPENED: "Chat Opened",
-  CHAT_CLOSED: "Chat Closed",
-  MESSAGE_SENT: "Message Sent",
-  MESSAGE_RECEIVED: "Message Received",
+  VIDEO_SUBMITTED: "Video Submitted for Review", // When video is submitted for review
+  VIDEO_AI_REVIEWED: "Video AI Reviewed", // When AI reviews video content
+  VIDEO_APPROVED: "Video Approved", // When video is approved by reviewer
+  VIDEO_REJECTED: "Video Rejected", // When video is rejected by reviewer
 } as const;
 
 // Navigation Events
 export const NAVIGATION_EVENTS = {
-  PAGE_VIEWED: "Page Viewed",
-  DASHBOARD_VIEWED: "Dashboard Viewed",
-  SETTINGS_VIEWED: "Settings Viewed",
-  BILLING_VIEWED: "Billing Settings Viewed",
-  GROW_STUDIO_ACCESSED: "Grow Studio Accessed",
-  PARTNERSHIPS_VIEWED: "Partnerships Page Viewed",
+  PAGE_VIEWED: "Page View", // Generic page view tracking
 } as const;
 
 // Grow Studio Events (Content Generator)
 export const GROW_EVENTS = {
-  HOOK_BATCH_GENERATED: "Hook Batch Generated",
-  HOOK_GENERATION_COMPLETED: "Hook Generation Completed",
-  ADDITIONAL_HOOKS_GENERATED: "Additional Hook Generation Completed",
-  HOOK_VARIATIONS_GENERATED: "User generated variations of a hook",
+  HOOK_BATCH_GENERATED: "User generated a batch of hooks", // When user generates initial batch of hooks
+  HOOK_GENERATION_COMPLETED: "Hook Generation Completed", // When hook generation process finishes
+  ADDITIONAL_HOOKS_GENERATED: "Additional Hook Generation Completed", // When user generates more hooks after initial batch
+  HOOK_VARIATIONS_GENERATED: "User generated variations of a hook", // When user creates variations of existing hooks
   HOOK_COPIED: "Hook Action Taken", // with action: "copy_to_clipboard"
   HOOK_LIKED: "Hook Action Taken", // with action: "like"/"unlike"
   HOOK_MARKED_FILMED: "Hook Action Taken", // with action: "mark_as_filmed"
   HOOK_MARKED_POSTED: "Hook Action Taken", // with action: "mark_as_posted"
   HOOK_REMOVED: "Hook Action Taken", // with action: "remove_variation"
-  DIALOG_VIEW_CHANGED: "Dialog View Changed",
-  MONETIZE_CLICKED: "Monetize Button Clicked",
+  DIALOG_VIEW_CHANGED: "Dialog View Changed", // When user switches between different views in hook dialog
+  MONETIZE_CLICKED: "Monetize Button Clicked", // When user clicks monetize button in grow studio
 } as const;
 
-// Invite Events
-export const INVITE_EVENTS = {
-  INVITE_SENT: "Invite Sent",
-  INVITE_ACCEPTED: "Invite Accepted",
-  INVITE_REJECTED: "Invite Rejected",
-  INVITE_VIEWED: "Invite Viewed",
-} as const;
-
-// UTM Tracking
+// UTM Tracking (not really used atm, this is done by framer)
 export const UTM_EVENTS = {
-  UTM_CAMPAIGN_LANDING: "UTM Campaign Landing",
+  UTM_CAMPAIGN_LANDING: "UTM Campaign Landing", // When user lands on page with UTM parameters
 } as const;
 
 // A/B Test Events
 export const EXPERIMENT_EVENTS = {
-  ONBOARDING_REDIRECT: "Onboarding Redirect Experiment",
+  ONBOARDING_REDIRECT: "Onboarding Redirect Experiment", // A/B test for onboarding flow redirection
 } as const;
 
-// Errors and Issues
-export const ERROR_EVENTS = {
-  ERROR_OCCURRED: "Error Occurred",
-  API_ERROR: "API Error",
-  NETWORK_ERROR: "Network Error",
+// Marketing and Promotional Events
+export const MARKETING_EVENTS = {
+  TRY_FREE_AI_TOOLS_CLICKED: "Try free AI tools", // When user clicks "Try free AI tools" button
+  CAMPAIGN_CLICKED: "Campaign Clicked", // When user clicks on a campaign
+} as const;
+
+// Onboarding and Channel Events
+export const ONBOARDING_CHANNEL_EVENTS = {
+  CHANNEL_VIDEOS_RETRIEVED: "Onboarding Channel Videos Retrieved", // When user's channel videos are retrieved during onboarding
+} as const;
+
+// Auto-Enrollment Events
+export const AUTO_ENROLLMENT_EVENTS = {
+  CAMPAIGN_AUTO_ENROLLED_AFTER_LOGIN: "Campaign Auto-Enrolled After Login", // When user is automatically enrolled in campaign after login
+} as const;
+
+// Test Events
+export const TEST_EVENTS = {
+  TEST_EVENT: "Test Event", // For testing Mixpanel integration
 } as const;
 
 // Export all event constants
@@ -175,16 +119,16 @@ export const ANALYTICS_EVENTS = {
   ...SOCIAL_EVENTS,
   ...STRIPE_EVENTS,
   ...APP_EVENTS,
-  ...CAMPAIGN_EVENTS,
   ...PARTNERSHIP_EVENTS,
   ...VIDEO_EVENTS,
-  ...CHAT_EVENTS,
   ...NAVIGATION_EVENTS,
   ...GROW_EVENTS,
-  ...INVITE_EVENTS,
   ...UTM_EVENTS,
   ...EXPERIMENT_EVENTS,
-  ...ERROR_EVENTS,
+  ...MARKETING_EVENTS,
+  ...ONBOARDING_CHANNEL_EVENTS,
+  ...AUTO_ENROLLMENT_EVENTS,
+  ...TEST_EVENTS,
 } as const;
 
 // Type for all event names

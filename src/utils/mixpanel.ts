@@ -1,3 +1,9 @@
+import {
+  NAVIGATION_EVENTS,
+  TEST_EVENTS,
+  UTM_EVENTS,
+} from "@/constants/analyticsEvents";
+
 import mixpanel from "mixpanel-browser";
 
 // Track if Mixpanel is properly initialized and working
@@ -108,7 +114,7 @@ export const analytics = {
   trackPageView: (pageName: string, properties?: Record<string, unknown>) => {
     if (!isMixpanelEnabled() || !mixpanelWorking) return;
     try {
-      mixpanel.track("Page View", {
+      mixpanel.track(NAVIGATION_EVENTS.PAGE_VIEWED, {
         page: pageName,
         ...properties,
       });
@@ -164,7 +170,7 @@ export const analytics = {
   // Test function to verify tracking works
   testTrack: () => {
     console.log("Testing Mixpanel tracking...");
-    analytics.track("Test Event", {
+    analytics.track(TEST_EVENTS.TEST_EVENT, {
       test_property: "test_value",
       timestamp: new Date().toISOString(),
     });
@@ -191,7 +197,7 @@ export const analytics = {
         console.log("Tracking UTM campaign:", campaignName, properties);
       }
 
-      analytics.track("UTM Campaign Landing", properties);
+      analytics.track(UTM_EVENTS.UTM_CAMPAIGN_LANDING, properties);
     } catch (error) {
       if (import.meta.env.DEV) {
         console.warn("UTM campaign tracking failed:", error);

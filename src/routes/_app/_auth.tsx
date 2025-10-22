@@ -1,4 +1,9 @@
 import {
+  AUTH_EVENTS,
+  AUTO_ENROLLMENT_EVENTS,
+  SOCIAL_EVENTS,
+} from "@/constants/analyticsEvents";
+import {
   Outlet,
   createFileRoute,
   useLocation,
@@ -94,7 +99,7 @@ function AuthLayout() {
 
     if (lastLoginDate !== today) {
       // Track login event
-      track("User Daily Login", {
+      track(AUTH_EVENTS.USER_DAILY_LOGIN, {
         user_id: user._id,
         email: user.email,
         login_date: today,
@@ -213,7 +218,7 @@ function AuthLayout() {
             });
 
             // Track successful enrollment
-            track("Campaign Auto-Enrolled After Login", {
+            track(AUTO_ENROLLMENT_EVENTS.CAMPAIGN_AUTO_ENROLLED_AFTER_LOGIN, {
               user_id: user._id,
               campaign_id: pendingCampaign._id,
               campaign_name: pendingCampaign.name,
@@ -424,7 +429,7 @@ function AuthLayout() {
     if (newPlatforms.length > 0 || (accountsIncrease && hasOAuthParams)) {
       // Track successful connection
       newPlatforms.forEach((platform) => {
-        track("Social Account Connected Successfully", {
+        track(SOCIAL_EVENTS.CONNECTION_SUCCESSFUL, {
           platform: platform,
           user_id: user._id,
           creator_id: user.creator?._id,
@@ -439,7 +444,7 @@ function AuthLayout() {
 
       // If accounts increased but no new platforms (multiple accounts on same platform)
       if (accountsIncrease && newPlatforms.length === 0) {
-        track("Additional Social Account Connected", {
+        track(SOCIAL_EVENTS.ADDITIONAL_ACCOUNT_CONNECTED, {
           user_id: user._id,
           creator_id: user.creator._id,
           timestamp: new Date().toISOString(),

@@ -13,6 +13,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import { Id } from "~/convex/_generated/dataModel";
+import { SOCIAL_EVENTS } from "@/constants/analyticsEvents";
 import { Switch } from "@/components/ui/switch";
 import { Trash2 } from "lucide-react";
 import { Upload } from "lucide-react";
@@ -717,7 +718,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             onConnectPlatform={() => {
               openSocialConnectDialog("tiktok", async () => {
                 // Track social account connection attempt
-                track("Social Account Connection Attempted", {
+                track(SOCIAL_EVENTS.CONNECTION_ATTEMPTED, {
                   platform: "tiktok",
                   user_id: user._id,
                   creator_id: creator?._id,
@@ -769,7 +770,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             onConnectPlatform={() => {
               openSocialConnectDialog("instagram", async () => {
                 // Track social account connection attempt
-                track("Social Account Connection Attempted", {
+                track(SOCIAL_EVENTS.CONNECTION_ATTEMPTED, {
                   platform: "instagram",
                   user_id: user._id,
                   creator_id: creator?._id,
@@ -821,7 +822,7 @@ export function CreatorSettings({ user }: CreatorSettingsProps) {
             onConnectPlatform={async () => {
               // openSocialConnectDialog("youtube", async () => {
               // Track social account connection attempt
-              track("Social Account Connection Attempted", {
+              track(SOCIAL_EVENTS.CONNECTION_ATTEMPTED, {
                 platform: "youtube",
                 user_id: user._id,
                 creator_id: creator?._id,

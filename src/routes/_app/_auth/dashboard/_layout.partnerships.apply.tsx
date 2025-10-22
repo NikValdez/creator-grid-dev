@@ -7,6 +7,7 @@ import { usePaginatedQuery, useQuery } from "convex/react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { MARKETING_EVENTS } from "@/constants/analyticsEvents";
 import PartnershipApplication from "@/components/Partnership/PartnershipApplication";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { Progress } from "@/components/ui/progress";
@@ -239,10 +240,13 @@ function ApplyPartnership() {
                     <Button
                       onClick={() => {
                         // Track click event in Mixpanel
-                        mixpanel.track("Try free AI tools", {
-                          source: "No Campaigns Empty State",
-                          location: window.location.pathname,
-                        });
+                        mixpanel.track(
+                          MARKETING_EVENTS.TRY_FREE_AI_TOOLS_CLICKED,
+                          {
+                            source: "No Campaigns Empty State",
+                            location: window.location.pathname,
+                          },
+                        );
                         window.open(`${window.location.origin}/grow`, "_blank");
                       }}
                       className="relative bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white font-medium rounded-lg px-6 py-3 shadow-lg transition-all hover:shadow-xl hover:scale-105"
@@ -304,7 +308,7 @@ function ApplyPartnership() {
                           className="cursor-pointer p-6 transition-all hover:bg-secondary/50 hover:shadow-md"
                           onClick={() => {
                             // Track campaign click in Mixpanel
-                            mixpanel.track("Campaign Clicked", {
+                            mixpanel.track(MARKETING_EVENTS.CAMPAIGN_CLICKED, {
                               campaign_id: campaign._id,
                               campaign_name: campaign.name,
                               app_id: campaign.appId,

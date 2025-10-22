@@ -2,6 +2,7 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 
 import { ContentHooks } from "@/components/Grow/ContentHooks";
+import { GROW_EVENTS } from "@/constants/analyticsEvents";
 import { Id } from "~/convex/_generated/dataModel";
 import { api } from "~/convex/_generated/api";
 import { createFileRoute } from "@tanstack/react-router";
@@ -246,7 +247,7 @@ function ContentProducerPage() {
     const lastGenerationDate = localStorage.getItem(lastGenerationDateKey);
     const isFirstBatchToday = lastGenerationDate !== today;
 
-    track("User generated a batch of hooks", {
+    track(GROW_EVENTS.HOOK_BATCH_GENERATED, {
       creator_profile_id: creatorProfile._id,
       creator_handle: creatorProfile.handle,
       creator_platform: creatorProfile.platform,
@@ -363,7 +364,7 @@ function ContentProducerPage() {
       localStorage.setItem(lastGenerationDateKey, today);
 
       // Track successful hook generation
-      track("Hook Generation Completed", {
+      track(GROW_EVENTS.HOOK_GENERATION_COMPLETED, {
         creator_profile_id: creatorProfile._id,
         creator_handle: creatorProfile.handle,
         creator_platform: creatorProfile.platform,
@@ -415,7 +416,7 @@ function ContentProducerPage() {
   const copyToClipboard = async (text: string) => {
     try {
       // Track hook copy action
-      track("Hook Action Taken", {
+      track(GROW_EVENTS.HOOK_COPIED, {
         action: "copy_to_clipboard",
         hook_text: text,
         creator_profile_id: creatorProfile?._id,
@@ -447,7 +448,7 @@ function ContentProducerPage() {
       const isCurrentlyLiked = likedHooks.has(hook.text);
 
       // Track hook action
-      track("Hook Action Taken", {
+      track(GROW_EVENTS.HOOK_COPIED, {
         action: isCurrentlyLiked ? "unlike" : "like",
         hook_text: hook.text,
         hook_category: hook.category,
@@ -515,7 +516,7 @@ function ContentProducerPage() {
 
     try {
       // Track hook action
-      track("Hook Action Taken", {
+      track(GROW_EVENTS.HOOK_COPIED, {
         action: "mark_as_filmed",
         hook_text: hookText,
         creator_profile_id: creatorProfile._id,
@@ -610,7 +611,7 @@ function ContentProducerPage() {
 
     try {
       // Track hook action
-      track("Hook Action Taken", {
+      track(GROW_EVENTS.HOOK_COPIED, {
         action: "drag_to_liked",
         hook_text: hook.text,
         hook_category: hook.category,
@@ -782,7 +783,7 @@ function ContentProducerPage() {
 
     try {
       // Track hook action
-      track("Hook Action Taken", {
+      track(GROW_EVENTS.HOOK_COPIED, {
         action: "mark_as_posted",
         hook_text: hookText,
         creator_profile_id: creatorProfile._id,
@@ -898,7 +899,7 @@ function ContentProducerPage() {
       setDisplayedHooks((prev) => [...prev, ...hooksWithIds.slice(0, 10)]);
 
       // Track successful additional hook generation
-      track("Additional Hook Generation Completed", {
+      track(GROW_EVENTS.ADDITIONAL_HOOKS_GENERATED, {
         creator_profile_id: creatorProfile._id,
         creator_handle: creatorProfile.handle,
         creator_platform: creatorProfile.platform,

@@ -37,6 +37,7 @@ import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.i
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Route as LeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.leaderboard";
 import { Logo } from "@/components/ui/logo";
+import { MARKETING_EVENTS } from "@/constants/analyticsEvents";
 import { Route as OpportunitiesRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Route as PayoutsRoute } from "@/routes/_app/_auth/dashboard/_layout.payouts";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
@@ -442,7 +443,7 @@ export function Navigation({ user }: { user: User }) {
               <Button
                 onClick={() => {
                   // Track click event in Mixpanel
-                  mixpanel.track("Try free AI tools", {
+                  mixpanel.track(MARKETING_EVENTS.TRY_FREE_AI_TOOLS_CLICKED, {
                     source: "Navigation Bar",
                     location: window.location.pathname,
                   });

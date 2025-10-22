@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sidebar";
 
 import { Button } from "@/components/ui/button";
+import { GROW_EVENTS } from "@/constants/analyticsEvents";
 import { ProfileSelector } from "./ProfileSelector";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { useMixpanel } from "@/hooks/useMixpanel";
@@ -128,7 +129,7 @@ export const GrowSidebar = ({
                 size="sm"
                 className="w-full bg-amber-600 hover:bg-amber-700 text-white"
                 onClick={() => {
-                  track("Monetize Button Clicked", {
+                  track(GROW_EVENTS.MONETIZE_CLICKED, {
                     location: "grow_sidebar",
                     page_path: location.pathname,
                     timestamp: new Date().toISOString(),
