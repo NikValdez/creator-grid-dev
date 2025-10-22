@@ -160,8 +160,8 @@ export default function BillingSettings() {
   const getCustomerSessionClientSecret = useAction(
     api.stripe.getCustomerSessionClientSecret,
   );
-  const getUserStripeConnectAccount = useAction(
-    api.stripe.getUserStripeConnectAccount,
+  const checkUserStripeConnectAccount = useAction(
+    api.stripe.checkUserStripeConnectAccount,
   );
   const createStripeConnectAccount = useAction(
     api.stripe.createStripeConnectAccount,
@@ -239,28 +239,28 @@ export default function BillingSettings() {
       setConnectAccountLoading(true);
       setConnectAccountError(null);
 
-      getUserStripeConnectAccount({})
-        .then((account) => {
-          setConnectAccount(account);
+      checkUserStripeConnectAccount({})
+        .then((result) => {
+          if (result.hasAccount && result.account) {
+            setConnectAccount(result.account);
+          } else {
+            setConnectAccount(null);
+            setConnectAccountError("No Stripe Connect account found");
+          }
         })
         .catch((error) => {
-          console.error("Error fetching Stripe Connect account:", error);
+          console.error("Error checking Stripe Connect account:", error);
           const errorMessage =
-            error.message || "No Stripe Connect account found";
+            error.message || "Failed to check payment account";
           setConnectAccountError(errorMessage);
 
-          // Only show toast for unexpected errors, not for "account not found" cases
-          if (
-            !errorMessage.includes("not found") &&
-            !errorMessage.includes("No Stripe Connect account")
-          ) {
-            toast({
-              title: "Error",
-              description:
-                "Failed to load payment account information. Please try again.",
-              variant: "destructive",
-            });
-          }
+          // Only show toast for actual errors, not for missing accounts
+          toast({
+            title: "Error",
+            description:
+              "Failed to load payment account information. Please try again.",
+            variant: "destructive",
+          });
         })
         .finally(() => {
           setConnectAccountLoading(false);
