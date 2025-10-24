@@ -1,4 +1,6 @@
-import { internalMutation } from "@cvx/_generated/server";
+import { internalMutation, mutation } from "@cvx/_generated/server";
+
+import { ConvexError } from "convex/values";
 
 // export const migrateContractsToCampaigns = internalMutation({
 //   args: {},
@@ -89,5 +91,53 @@ export const changeProdEmailsForDevEmails = internalMutation({
         });
       }
     }
+  },
+});
+
+/**
+ * Adds the user with email "creators@creatorgrid.io" as an admin of all apps they're not already admin of.
+ * This is done by ensuring that this user has an "admin" appFounders record for every app.
+ */
+export const makeCreatorsEmailAdminOfAllApps = mutation({
+  args: {},
+  handler: async (ctx) => {
+    // 1. Locate the userId for creators@creatorgrid.io
+    const creatorsUser = await ctx.db
+      .query("users")
+      .withIndex("email", (q) => q.eq("email", "creators@creatorgrid.io"))
+      .unique();
+    if (!creatorsUser) {
+      throw new ConvexError("No user found with email creators@creatorgrid.io");
+    }
+    const creatorsUserId = creatorsUser._id;
+
+    // 2. Collect all apps
+    const allApps = await ctx.db.query("apps").collect();
+
+    let addedCount = 0;
+
+    for (const app of allApps) {
+      // 3. Check if this user is already an admin for this app via appFounders
+      const existingAdmin = await ctx.db
+        .query("appFounders")
+        .withIndex("by_user_and_app", (q) =>
+          q.eq("userId", creatorsUserId).eq("appId", app._id),
+        )
+        .unique();
+      if (!existingAdmin) {
+        await ctx.db.insert("appFounders", {
+          userId: creatorsUserId,
+          appId: app._id,
+          role: "admin",
+        });
+        addedCount += 1;
+      }
+    }
+
+    return {
+      message: `Added "creators@creatorgrid.io" as admin to ${addedCount} apps.`,
+      updatedApps: addedCount,
+      totalApps: allApps.length,
+    };
   },
 });
