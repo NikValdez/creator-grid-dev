@@ -3,6 +3,7 @@ import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { DEMO_IDS } from "@/mock/demo";
 import { Header } from "@/components/ui/header";
 import { Navigation } from "./-ui.navigation";
+import { OnboardingWidget } from "@/components/Generic/OnboardingWidget";
 import { TermsAcknowledgmentDialog } from "@/components/ui/TermsAcknowledgmentDialog";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
@@ -46,6 +47,7 @@ function DashboardLayout() {
       <Navigation user={user} />
       <Header user={user} />
       <Outlet />
+      <OnboardingWidget />
       <TermsAcknowledgmentDialog
         open={shouldShowPopup}
         onClose={markAsAcknowledged}

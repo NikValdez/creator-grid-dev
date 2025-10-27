@@ -41,6 +41,7 @@ import type * as migrations from "../migrations.js";
 import type * as mixpanel from "../mixpanel.js";
 import type * as node from "../node.js";
 import type * as notifications from "../notifications.js";
+import type * as onboarding from "../onboarding.js";
 import type * as otp_ResendOTP from "../otp/ResendOTP.js";
 import type * as otp_VerificationCodeEmail from "../otp/VerificationCodeEmail.js";
 import type * as partnerships from "../partnerships.js";
@@ -100,6 +101,7 @@ declare const fullApi: ApiFromModules<{
   mixpanel: typeof mixpanel;
   node: typeof node;
   notifications: typeof notifications;
+  onboarding: typeof onboarding;
   "otp/ResendOTP": typeof otp_ResendOTP;
   "otp/VerificationCodeEmail": typeof otp_VerificationCodeEmail;
   partnerships: typeof partnerships;

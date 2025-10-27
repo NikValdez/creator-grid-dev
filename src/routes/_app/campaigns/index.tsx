@@ -1,6 +1,6 @@
 import { Info, Loader2, Play } from "lucide-react";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
@@ -183,6 +183,13 @@ function PublicCampaignView() {
       campaignId,
     }),
   );
+
+  // Track campaign review for onboarding widget when campaign loads
+  useEffect(() => {
+    if (campaign && user?.creator) {
+      localStorage.setItem("hasReviewedCampaign", "true");
+    }
+  }, [campaign, user?.creator]);
 
   // Fetch application data to check if user already enrolled
   const { data: applicationData } = useQuery({

@@ -214,6 +214,8 @@ export function Navigation({ user }: { user: User }) {
       )
     : false;
 
+  console.log(shouldHideOpportunities);
+
   if (!user) {
     return null;
   }
@@ -414,7 +416,8 @@ export function Navigation({ user }: { user: User }) {
                     </DropdownMenuItem>
                   )}
 
-                  {user.creator && !shouldHideOpportunities && (
+                  {(user.appsList.length === 0 && !shouldHideOpportunities) ||
+                  TEAM_USER_IDS.includes(user._id) ? (
                     <DropdownMenuItem
                       className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
                       onClick={() => {
@@ -429,7 +432,7 @@ export function Navigation({ user }: { user: User }) {
                         </p>
                       </div>
                     </DropdownMenuItem>
-                  )}
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
@@ -443,15 +446,21 @@ export function Navigation({ user }: { user: User }) {
               <Button
                 onClick={() => {
                   // Track click event in Mixpanel
-                  mixpanel.track(MARKETING_EVENTS.TRY_FREE_AI_TOOLS_CLICKED, {
-                    source: "Navigation Bar",
-                    location: window.location.pathname,
-                  });
-                  window.open(`${window.location.origin}/grow`, "_blank");
+                  mixpanel.track(
+                    MARKETING_EVENTS.JOIN_UGC_ACCELERATOR_CLICKED,
+                    {
+                      source: "Navigation Bar",
+                      location: window.location.pathname,
+                    },
+                  );
+                  window.open(
+                    `https://go.sparkle.so/UGCAccelerator-frm-directory`,
+                    "_blank",
+                  );
                 }}
                 variant="default"
               >
-                Try our free AI tools ✨
+                Join our UGC Accelerator 🚀
               </Button>
             </div>
           )}

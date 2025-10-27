@@ -541,7 +541,9 @@ const schema = defineSchema({
       v.literal("needs_revision"),
     ),
     videoStorageId: v.id("_storage"),
-  }).index("by_project", ["projectId"]),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_and_status", ["projectId", "status"]),
 
   creatorVideoComments: defineTable({
     versionId: v.id("creatorVideoVersion"),

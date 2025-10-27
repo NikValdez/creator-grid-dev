@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Id } from "@cvx/_generated/dataModel";
 import StatusBadge from "@/components/Generic/StatusBadge";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { VideoFeedbackDetail } from "./VideoFeedbackDetail";
 import { VideoProject } from "@/types/types";
 import { api } from "@cvx/_generated/api";
@@ -340,6 +341,19 @@ export const PartnershipFeedbackVideos = ({
     }),
   );
 
+  // Get current user to check if they're a team member
+  const { data: currentUser } = useQuery({
+    ...convexQuery(api.app.getCurrentUser, {}),
+  });
+
+  // Get contract to check campaign settings
+  const { data: contractData } = useQuery({
+    ...convexQuery(api.partnerships.getPartnershipHistoricalPerformance, {
+      contractId,
+      accountType: creatorId ? "creator" : "founder",
+    }),
+  });
+
   const generateUploadUrl = useConvexMutation(api.app.generateUploadUrl);
 
   const { mutateAsync: createProject } = useMutation({
@@ -363,9 +377,32 @@ export const PartnershipFeedbackVideos = ({
     }
   }, [initialProjectId]);
 
-  // Derive the selected project from the projects array to ensure it's always up-to-date
+  // Check if current user is a team member
+  const isCreatorGridTeamMember = currentUser
+    ? TEAM_USER_IDS.includes(currentUser._id)
+    : false;
+
+  // Filter projects based on teamVideoReviewRequired
+  const filteredProjects =
+    projects?.filter((project) => {
+      // If teamVideoReviewRequired is true and user is a founder (not a creator) and not a team member,
+      // only show approved video projects
+      const campaign = contractData?.campaign;
+      if (
+        campaign &&
+        campaign.teamVideoReviewRequired &&
+        !creatorId && // Only filter for founders, not creators
+        !isCreatorGridTeamMember
+      ) {
+        const latestVersion = project.versions[project.versions.length - 1];
+        return latestVersion?.status === "approved";
+      }
+      return true;
+    }) || [];
+
+  // Derive the selected project from the filtered projects array to ensure it's always up-to-date
   const selectedProject = selectedProjectId
-    ? projects?.find((p) => p.projectId === selectedProjectId) || null
+    ? filteredProjects?.find((p) => p.projectId === selectedProjectId) || null
     : null;
 
   const { startUpload } = useUploadFiles(generateUploadUrl, {
@@ -454,8 +491,8 @@ export const PartnershipFeedbackVideos = ({
       <VideoFeedbackDetail
         project={selectedProject}
         allLinkedVideos={
-          projects
-            ? projects
+          filteredProjects
+            ? filteredProjects
                 .map((p) => p.contractVideoId)
                 .filter((id): id is Id<"contractVideos"> => id !== undefined)
             : []
@@ -550,7 +587,7 @@ export const PartnershipFeedbackVideos = ({
 
       {/* Project Browser */}
       <ProjectBrowser
-        projects={projects || []}
+        projects={filteredProjects}
         selectedProjectId={selectedProjectId}
         onSelectProject={handleSelectProject}
         onCreateProject={() => setShowNewProjectForm(true)}

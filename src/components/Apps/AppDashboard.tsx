@@ -174,10 +174,12 @@ export default function AppDashboard({
   // Check if Video Drafts tab should be shown
   const shouldShowVideoDraftsTab = Boolean(
     effectiveDashboardData?.campaign?.manualVideoReviewRequired &&
-      effectiveDashboardData?.videoProjectsDetails &&
       effectiveDashboardData.videoProjectsDetails.length > 0 &&
-      effectiveDashboardData.campaign.teamVideoReviewRequired &&
-      isCreatorGridTeamMember &&
+      ((effectiveDashboardData.campaign.teamVideoReviewRequired &&
+        isCreatorGridTeamMember) ||
+        effectiveDashboardData.videoProjectsDetails.some(
+          (project) => project.status === "approved",
+        )) &&
       effectiveDashboardData.videoProjectsDetails.some(
         (project) => project.status !== "draft",
       ),
@@ -264,7 +266,7 @@ export default function AppDashboard({
         }
 
         // If team video review is required and user is not a CreatorGrid team member and not in demo,
-        // only include creators who have at least one approved video
+        // only include creators who have at least one approved video or video project
         const campaign = effectiveDashboardData?.campaign;
         if (
           campaign &&
@@ -272,13 +274,21 @@ export default function AppDashboard({
           !isCreatorGridTeamMember &&
           !isDemo
         ) {
-          const creatorApprovedVideos =
+          const hasApprovedPublishedVideo =
             effectiveDashboardData?.publishedVideos?.some(
               (video) =>
                 video.creatorId === contract.creatorId &&
                 video.status === "approved",
             );
-          return creatorApprovedVideos;
+
+          const hasApprovedVideoProject =
+            effectiveDashboardData?.videoProjectsDetails?.some(
+              (project) =>
+                project.creatorId === contract.creatorId &&
+                project.status === "approved",
+            );
+
+          return hasApprovedPublishedVideo || hasApprovedVideoProject;
         }
 
         return true;
@@ -337,7 +347,24 @@ export default function AppDashboard({
       }
 
       // Filter by video project status
-      return selectedVideoProjectStatuses.includes(project.status);
+      if (!selectedVideoProjectStatuses.includes(project.status)) {
+        return false;
+      }
+
+      // If teamVideoReviewRequired is true and user is a founder (not a creator) and not a team member,
+      // only show approved video projects
+      const campaign = effectiveDashboardData?.campaign;
+      if (
+        campaign &&
+        campaign.teamVideoReviewRequired &&
+        !isCreatorGridTeamMember &&
+        !isDemo
+      ) {
+        // This filtering only applies to founders, not creators viewing their own projects
+        return project.status === "approved";
+      }
+
+      return true;
     }) || [];
 
   // Calculate filtered video status counts based on selected contract statuses

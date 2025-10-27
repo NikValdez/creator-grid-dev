@@ -332,9 +332,7 @@ export default function CampaignsList({
                           </div>
                         ) : (
                           <div className="text-center">
-                            {campaign.creatorContracts?.filter(
-                              (contract) => contract.status === "active",
-                            ).length || 0}
+                            {campaign.approvedCreatorsCount || 0}
                           </div>
                         )}
                       </td>

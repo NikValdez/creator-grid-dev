@@ -1444,3 +1444,18 @@ export const getActiveCreatorsCount = query({
     return uniqueCreatorIds.size;
   },
 });
+
+export const getTotalCreatorsCount = query({
+  args: {},
+  handler: async (ctx, _) => {
+    // Get all contracts regardless of status
+    const allContracts = await ctx.db.query("creatorContracts").collect();
+
+    // Get unique creator IDs
+    const uniqueCreatorIds = new Set(
+      allContracts.map((contract) => contract.creatorId),
+    );
+
+    return uniqueCreatorIds.size;
+  },
+});

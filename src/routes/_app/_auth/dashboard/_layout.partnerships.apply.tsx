@@ -87,7 +87,7 @@ function ApplyPartnership() {
     { initialNumItems: 10 },
   );
 
-  const activeCreatorsCount = useQuery(api.partnerships.getActiveCreatorsCount);
+  const totalCreatorsCount = useQuery(api.partnerships.getTotalCreatorsCount);
 
   // Fetch user's active partnerships to filter them out
   const { results: userPartnerships } = usePaginatedQuery(
@@ -200,11 +200,7 @@ function ApplyPartnership() {
                       ))}
                     </div>
                     <p className="text-base text-primary/60">
-                      Join{" "}
-                      {activeCreatorsCount && activeCreatorsCount < 10
-                        ? "500+"
-                        : (activeCreatorsCount ?? "...")}{" "}
-                      creators
+                      Join {totalCreatorsCount ?? "..."} creators
                     </p>
                   </div>
                 </div>
@@ -280,11 +276,35 @@ function ApplyPartnership() {
                         .includes(searchQuery.toLowerCase()),
                     )
                     .map((campaign) => {
-                      const budgetPercentage = campaign.prizePool
-                        ? ((campaign.prizePool - campaign.remainingBudget) /
-                            campaign.prizePool) *
-                          100
-                        : 0;
+                      // Calculate time left and progress
+                      const now = Date.now();
+                      const endDate = campaign.endDate || null;
+                      let timeLeftText = "";
+                      let timeProgress = 0;
+                      let daysLeft = 0;
+
+                      if (endDate) {
+                        const timeLeft = endDate - now;
+                        daysLeft = Math.ceil(timeLeft / (1000 * 60 * 60 * 24));
+
+                        if (daysLeft > 0) {
+                          timeLeftText =
+                            daysLeft === 1
+                              ? "1 day left"
+                              : `${daysLeft} days left`;
+                        } else {
+                          timeLeftText = "Expired";
+                        }
+
+                        // Calculate progress (assuming 30 days total for visualization)
+                        // You can adjust this if you have a startDate field
+                        const totalDays = 30;
+                        const daysElapsed = totalDays - daysLeft;
+                        timeProgress = Math.min(
+                          Math.max((daysElapsed / totalDays) * 100, 0),
+                          100,
+                        );
+                      }
 
                       const cpmRate = campaign.predefinedCpm || null;
 
@@ -307,6 +327,9 @@ function ApplyPartnership() {
                           key={campaign._id}
                           className="cursor-pointer p-6 transition-all hover:bg-secondary/50 hover:shadow-md"
                           onClick={() => {
+                            // Track campaign review for onboarding widget
+                            localStorage.setItem("hasReviewedCampaign", "true");
+
                             // Track campaign click in Mixpanel
                             mixpanel.track(MARKETING_EVENTS.CAMPAIGN_CLICKED, {
                               campaign_id: campaign._id,
@@ -384,22 +407,36 @@ function ApplyPartnership() {
                               )}
                             </div>
 
-                            {/* Budget Progress */}
-                            {campaign.prizePool && (
+                            {/* Time Left Progress */}
+                            {endDate && (
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between text-sm">
                                   <span className="text-primary/60">
-                                    Budget Remaining
+                                    Time left:
                                   </span>
-                                  <span className="font-semibold text-primary">
-                                    $
-                                    {campaign.remainingBudget?.toLocaleString() ??
-                                      0}{" "}
-                                    / ${campaign.prizePool.toLocaleString()}
+                                  <span className="font-semibold text-primary flex items-center gap-1">
+                                    {timeLeftText === "Expired" ? (
+                                      <span className="text-red-500">
+                                        ⚠️ {timeLeftText}
+                                      </span>
+                                    ) : (
+                                      <>
+                                        <span
+                                          className={
+                                            daysLeft <= 3
+                                              ? "text-yellow-500"
+                                              : ""
+                                          }
+                                        >
+                                          {daysLeft <= 3 && "⚠️ "}
+                                          {timeLeftText}
+                                        </span>
+                                      </>
+                                    )}
                                   </span>
                                 </div>
                                 <Progress
-                                  value={budgetPercentage}
+                                  value={timeProgress}
                                   className="h-2"
                                 />
                               </div>

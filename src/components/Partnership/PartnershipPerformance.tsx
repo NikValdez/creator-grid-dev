@@ -138,10 +138,29 @@ export function PartnershipPerformance({
   );
 
   // Filter out unpublished videos that already have a contractVideoId
+  // Also filter based on teamVideoReviewRequired
   const unpublishedVideos =
-    partnershipData.unpublishedVideosWithVersions.filter(
-      (video) => !video.contractVideoId,
-    );
+    partnershipData.unpublishedVideosWithVersions.filter((video) => {
+      // Filter out videos that already have a contractVideoId
+      if (video.contractVideoId) {
+        return false;
+      }
+
+      // If teamVideoReviewRequired is true and user is a founder (not a creator) and not a team member,
+      // only show approved video projects
+      const campaign = partnershipData.campaign;
+      if (
+        campaign &&
+        campaign.teamVideoReviewRequired &&
+        !creatorId && // Only filter for founders, not creators
+        !isCreatorGridTeamMember
+      ) {
+        const latestVersion = video.versions[video.versions.length - 1];
+        return latestVersion?.status === "approved";
+      }
+
+      return true;
+    });
 
   // For challenge campaigns, only count approved videos in main stats
   // For non-challenge campaigns, count all videos as before

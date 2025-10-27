@@ -214,37 +214,58 @@ export const getCampaigns = query({
           submittedCreatorsCount = creatorsWithSubmissions.size;
         }
 
-        const approvedCreatorsCount = await (async () => {
-          const creatorsWithApprovedVideos = new Set();
-          for (const contract of creatorContracts) {
-            const approvedVideo = await ctx.db
-              .query("contractVideos")
-              .withIndex("by_contract_and_status", (q) =>
-                q.eq("contractId", contract._id).eq("status", "approved"),
-              )
-              .first();
-            if (approvedVideo) {
-              creatorsWithApprovedVideos.add(contract.creatorId);
-            }
-          }
-          return creatorsWithApprovedVideos.size;
-        })();
+        // Single pass to check for approved videos - collect both creators and contracts
+        const creatorsWithApprovedVideos = new Set();
+        const contractsWithApprovedVideos = new Set();
 
-        if (campaign.teamVideoReviewRequired) {
-          // Only include contracts with at least one approved video
-          const filteredContracts = [];
-          for (const contract of creatorContracts) {
-            const approvedVideo = await ctx.db
-              .query("contractVideos")
-              .withIndex("by_contract_and_status", (q) =>
-                q.eq("contractId", contract._id).eq("status", "approved"),
-              )
-              .first();
-            if (approvedVideo) {
-              filteredContracts.push(contract);
+        for (const contract of creatorContracts) {
+          let hasApprovedVideo = false;
+
+          // Check for approved contractVideos
+          const approvedVideo = await ctx.db
+            .query("contractVideos")
+            .withIndex("by_contract_and_status", (q) =>
+              q.eq("contractId", contract._id).eq("status", "approved"),
+            )
+            .first();
+
+          if (approvedVideo) {
+            hasApprovedVideo = true;
+          } else {
+            // Check for approved creatorVideoProjects
+            const videoProjects = await ctx.db
+              .query("creatorVideoProjects")
+              .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+              .collect();
+
+            for (const project of videoProjects) {
+              const approvedVersion = await ctx.db
+                .query("creatorVideoVersion")
+                .withIndex("by_project_and_status", (q) =>
+                  q.eq("projectId", project._id).eq("status", "approved"),
+                )
+                .first();
+
+              if (approvedVersion) {
+                hasApprovedVideo = true;
+                break;
+              }
             }
           }
-          creatorContracts = filteredContracts;
+
+          if (hasApprovedVideo) {
+            creatorsWithApprovedVideos.add(contract.creatorId);
+            contractsWithApprovedVideos.add(contract._id);
+          }
+        }
+
+        const approvedCreatorsCount = creatorsWithApprovedVideos.size;
+
+        // Filter contracts if teamVideoReviewRequired
+        if (campaign.teamVideoReviewRequired) {
+          creatorContracts = creatorContracts.filter((contract) =>
+            contractsWithApprovedVideos.has(contract._id),
+          );
         }
         return {
           ...campaign,

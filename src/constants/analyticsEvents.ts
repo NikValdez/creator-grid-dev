@@ -95,6 +95,7 @@ export const EXPERIMENT_EVENTS = {
 export const MARKETING_EVENTS = {
   TRY_FREE_AI_TOOLS_CLICKED: "Try free AI tools", // When user clicks "Try free AI tools" button
   CAMPAIGN_CLICKED: "Campaign Clicked", // When user clicks on a campaign
+  JOIN_UGC_ACCELERATOR_CLICKED: "Join UGC Accelerator Clicked", // When user clicks on "Join UGC Accelerator" button
 } as const;
 
 // Onboarding and Channel Events
