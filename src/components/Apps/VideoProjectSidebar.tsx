@@ -96,6 +96,16 @@ export function VideoProjectSidebar({
     return "brand";
   }, [user, activeVersion?.status]);
 
+  // Reset version-specific state when switching to a different project
+  useEffect(() => {
+    // Ensures the newly opened project defaults to its latest version
+    setActiveVersion(null);
+    setPendingStatus(null);
+    setRejectionReason("");
+    setShowAddComment(false);
+    setNewCommentText("");
+  }, [project?.projectId]);
+
   // Fetch project details including versions
   const {
     data: projectDetails,

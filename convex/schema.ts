@@ -598,10 +598,6 @@ const schema = defineSchema({
       v.literal("brand_reviewing"),
       v.literal("approved"), // Final approval by brand - ready to publish
       v.literal("rejected"), // Final rejection by brand
-
-      // deprecated
-      v.literal("review"),
-      v.literal("needs_revision"),
     ),
     videoStorageId: v.id("_storage"),
   })
