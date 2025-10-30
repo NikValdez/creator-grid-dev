@@ -1421,7 +1421,7 @@ export const retrieveInstagramProfileVideos = internalAction({
       enhanceUserSearchWithFacebookPage: false,
       isUserReelFeedURL: false,
       isUserTaggedFeedURL: false,
-      resultsLimit: 10,
+      resultsLimit: 1,
       resultsType: "stories",
       searchLimit: 1,
       searchType: "hashtag",
@@ -1432,6 +1432,136 @@ export const retrieveInstagramProfileVideos = internalAction({
 
     // Return the video items
     return items.map((item) => item as InstagramProfileVideo);
+  },
+});
+
+// Public action: retrieve Instagram profile videos by handle (for competitors UI)
+export const retrieveInstagramProfileVideosAction = action({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const APIFY_API_KEY = process.env.APIFY_API_KEY;
+    if (!APIFY_API_KEY) {
+      throw new ConvexError("APIFY_API_KEY is not set");
+    }
+
+    const client = new ApifyClient({
+      token: APIFY_API_KEY,
+    });
+
+    const input = {
+      addParentData: false,
+      directUrls: [`https://www.instagram.com/${args.handle}/`],
+      enhanceUserSearchWithFacebookPage: false,
+      isUserReelFeedURL: false,
+      isUserTaggedFeedURL: false,
+      resultsLimit: 1,
+      resultsType: "stories",
+      searchLimit: 1,
+      searchType: "hashtag",
+    };
+
+    const run = await client.actor("shu8hvrXbJbY3Eb9W").call(input);
+    const { items } = await client.dataset(run.defaultDatasetId).listItems();
+
+    return items as InstagramProfileVideo[];
+  },
+});
+
+// Public action: retrieve recent YouTube Shorts by handle
+export const retrieveYTShortsProfileVideos = action({
+  args: {
+    handle: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Get channel by handle
+    const channelRes = await fetch(
+      `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&forHandle=${args.handle}&key=${process.env.YOUTUBE_API_KEY}`,
+    );
+    if (!channelRes.ok) {
+      throw new ConvexError("Failed to fetch YouTube channel by handle");
+    }
+    const channelData = await channelRes.json();
+    const channel = channelData.items?.[0];
+    if (!channel) {
+      throw new ConvexError("YouTube channel not found for handle");
+    }
+
+    // Search for recent short videos from the channel
+    const searchUrl = new URL("https://www.googleapis.com/youtube/v3/search");
+    searchUrl.searchParams.set("key", process.env.YOUTUBE_API_KEY as string);
+    searchUrl.searchParams.set("part", "snippet");
+    searchUrl.searchParams.set("channelId", channel.id);
+    searchUrl.searchParams.set("maxResults", "10");
+    searchUrl.searchParams.set("order", "date");
+    searchUrl.searchParams.set("type", "video");
+    // Not perfect, but approximates shorts (<4 minutes)
+    searchUrl.searchParams.set("videoDuration", "short");
+
+    const searchRes = await fetch(searchUrl.toString());
+    if (!searchRes.ok) {
+      throw new ConvexError("Failed to search YouTube videos");
+    }
+    const searchData = await searchRes.json();
+    const videoIds: string[] = (searchData.items || []).map(
+      (i: { id: { videoId: string } }) => i.id.videoId,
+    );
+
+    if (videoIds.length === 0)
+      return [] as Array<{
+        id: string;
+        title: string;
+        description: string;
+        publishedAt: string;
+        statistics: {
+          viewCount: number;
+          likeCount: number;
+          commentCount: number;
+        };
+        url: string;
+      }>;
+
+    const videosRes = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?key=${process.env.YOUTUBE_API_KEY}&id=${videoIds.join(",")}&part=snippet,statistics,contentDetails`,
+    );
+    if (!videosRes.ok) {
+      throw new ConvexError("Failed to fetch YouTube videos");
+    }
+    const videosData = await videosRes.json();
+
+    return (videosData.items || []).map(
+      (video: {
+        id: string;
+        snippet: { title: string; description: string; publishedAt: string };
+        statistics: {
+          viewCount?: string;
+          likeCount?: string;
+          commentCount?: string;
+        };
+      }) => ({
+        id: video.id,
+        title: video.snippet.title,
+        description: video.snippet.description,
+        publishedAt: video.snippet.publishedAt,
+        statistics: {
+          viewCount: parseInt(video.statistics.viewCount || "0"),
+          likeCount: parseInt(video.statistics.likeCount || "0"),
+          commentCount: parseInt(video.statistics.commentCount || "0"),
+        },
+        url: `https://www.youtube.com/watch?v=${video.id}`,
+      }),
+    );
   },
 });
 

@@ -30,6 +30,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
+import { Route as CampaignRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout.competitors";
 import { Route as CreatorContractRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { DEMO_IDS } from "@/mock/demo";
@@ -724,11 +725,7 @@ export function Navigation({ user }: { user: User }) {
               {videoProjects &&
                 videoProjects.length > 0 &&
                 (() => {
-                  const draftAndRevisionCount = videoProjects.filter(
-                    (project) =>
-                      project.status === "draft" ||
-                      project.status === "needs_revision",
-                  ).length;
+                  const videoCount = videoProjects.length;
 
                   return (
                     <div
@@ -746,9 +743,9 @@ export function Navigation({ user }: { user: User }) {
                         )}
                       >
                         My Videos
-                        {draftAndRevisionCount > 0 && (
+                        {videoCount > 0 && (
                           <span className="inline-flex items-center justify-center rounded-full bg-yellow-500/20 px-2 py-0.5 text-xs font-medium text-yellow-700 dark:bg-yellow-500/30 dark:text-yellow-400">
-                            {draftAndRevisionCount}
+                            {videoCount}
                           </span>
                         )}
                       </Link>
@@ -788,6 +785,25 @@ export function Navigation({ user }: { user: User }) {
                   )}
                 >
                   Contract/Support
+                </Link>
+              </div>
+              <div
+                className={cn(
+                  `flex h-12 items-center border-b-2`,
+                  "border-transparent",
+                )}
+              >
+                <Link
+                  to={
+                    CampaignRoute.fullPath +
+                    "?selectedCampaignId=" +
+                    selectedContract?.campaign._id
+                  }
+                  className={cn(
+                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                  )}
+                >
+                  Creator Brief
                 </Link>
               </div>
             </>

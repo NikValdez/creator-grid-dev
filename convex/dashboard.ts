@@ -305,6 +305,29 @@ export const getAppFoundersDashboard = query({
           const creatorProfile = await ctx.db.get(creator.userId);
           if (!creatorProfile) return null;
 
+          // Fetch connected social channels for this creator
+          const creatorAuth = await ctx.db
+            .query("creatorAuthTokens")
+            .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+            .first();
+
+          const socials = {
+            instagram:
+              creatorAuth?.instagram
+                ?.map((acc) => acc.handle)
+                .filter(Boolean) || [],
+            tiktok:
+              creatorAuth?.tiktok?.map((acc) => acc.handle).filter(Boolean) ||
+              [],
+            youtube:
+              creatorAuth?.youtube?.map((acc) => acc.handle).filter(Boolean) ||
+              [],
+          } as {
+            instagram: string[];
+            tiktok: string[];
+            youtube: string[];
+          };
+
           // Get all contracts for this creator
           const creatorContracts = appCreatorContracts.filter(
             (c) => c.creatorId === creatorId,
@@ -315,6 +338,7 @@ export const getAppFoundersDashboard = query({
             ...creator,
             name: creatorProfile.name,
             contract,
+            socials,
           }));
         }),
     ).then((creatorsArrays) =>

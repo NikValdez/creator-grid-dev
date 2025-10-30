@@ -655,6 +655,49 @@ export default function AppDashboard({
     }
   };
 
+  const renderCreatorSocials = (creator: any) => {
+    if (!creator || !creator.socials) return <span className="text-xs text-primary/60">-</span>;
+    const { instagram = [], tiktok = [], youtube = [] } = creator.socials as {
+      instagram?: string[];
+      tiktok?: string[];
+      youtube?: string[];
+    };
+
+    const platforms: Array<{ key: string; handle: string; url: string }> = [];
+    if (tiktok[0]) {
+      const h = tiktok[0].replace(/^@/, "");
+      platforms.push({ key: "tiktok", handle: h, url: `https://www.tiktok.com/@${h}` });
+    }
+    if (instagram[0]) {
+      const h = instagram[0].replace(/^@/, "");
+      platforms.push({ key: "instagram", handle: h, url: `https://www.instagram.com/${h}` });
+    }
+    if (youtube[0]) {
+      const h = youtube[0].replace(/^@/, "");
+      // Prefer @handle URL; if handle isn't actually an @handle, this still works for channels with handles
+      platforms.push({ key: "youtube", handle: h, url: `https://www.youtube.com/@${h}` });
+    }
+
+    if (platforms.length === 0) return <span className="text-xs text-primary/60">-</span>;
+
+    return (
+      <div className="flex items-center gap-2">
+        {platforms.slice(0, 3).map((p) => (
+          <a
+            key={p.key}
+            href={p.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Open ${p.key} @${p.handle}`}
+            className="inline-flex h-5 w-5 items-center justify-center hover:opacity-80 transition-opacity"
+          >
+            <PlatformIcon platform={p.key} />
+          </a>
+        ))}
+      </div>
+    );
+  };
+
   // Show loading state
   if (isLoading) {
     return (
@@ -1080,6 +1123,9 @@ export default function AppDashboard({
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Creator
                         </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Socials
+                        </th>
                         <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
                           Platform
                         </th>
@@ -1146,6 +1192,9 @@ export default function AppDashboard({
                                 >
                                   {creator?.name ?? "Unnamed Creator"}
                                 </button>
+                              </td>
+                              <td className="px-6 py-4">
+                                {renderCreatorSocials(creator)}
                               </td>
                               <td className="px-6 py-4">
                                 <div className="flex justify-center">
@@ -1297,6 +1346,9 @@ export default function AppDashboard({
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Creator
                         </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Socials
+                        </th>
                         <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
                           Status
                         </th>
@@ -1327,6 +1379,13 @@ export default function AppDashboard({
                               {project.creatorName}
                             </span>
                           </td>
+                            <td className="px-6 py-4">
+                              {renderCreatorSocials(
+                                filteredCreatorsAndContracts.find(
+                                  (c) => c._id === project.creatorId,
+                                ),
+                              )}
+                            </td>
                           <td className="px-6 py-4">
                             <div className="flex justify-center">
                               {project.status === "brand_reviewing" ? (
@@ -1387,6 +1446,9 @@ export default function AppDashboard({
                         </th>
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Contract Status
+                        </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Socials
                         </th>
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                           Total Views
@@ -1487,6 +1549,9 @@ export default function AppDashboard({
                                     status={creator.contract.status}
                                   />
                                 )}
+                              </td>
+                              <td className="px-6 py-4">
+                                {renderCreatorSocials(creator)}
                               </td>
                               <td className="px-6 py-4 text-right text-sm text-primary">
                                 {formatNumber(totalViews)}

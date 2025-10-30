@@ -22,6 +22,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useConvexAction, useConvexMutation } from "@convex-dev/react-query";
 
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +37,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VideoEmbed } from "@/components/ui/video-embed";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useQuery as useConvexQuery } from "convex/react";
@@ -37,11 +45,13 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 
+type PlatformOption = "tiktok" | "instagram" | "youtube-shorts";
+
 interface CompetitorVideo {
   id: string;
   url: string;
   description: string;
-  platform: "tiktok";
+  platform: PlatformOption;
   views: number;
   likes: number;
   comments: number;
@@ -59,6 +69,7 @@ export default function CompetitorAnalysis() {
     (appId as unknown as string) === (DEMO_IDS.appId as unknown as string);
   const { toast } = useToast();
   const [userHandle, setUserHandle] = useState("");
+  const [platform, setPlatform] = useState<PlatformOption>("tiktok");
   const [videos, setVideos] = useState<CompetitorVideo[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [selectedVideos, setSelectedVideos] = useState<Set<string>>(new Set());
@@ -94,6 +105,12 @@ export default function CompetitorAnalysis() {
   const retrieveTTProfileVideos = useConvexAction(
     api.socials.retrieveTTProfileVideos,
   );
+  const retrieveIGProfileVideos = useConvexAction(
+    api.socials.retrieveInstagramProfileVideosAction,
+  );
+  const retrieveYTShortsProfileVideos = useConvexAction(
+    api.socials.retrieveYTShortsProfileVideos,
+  );
   const { mutateAsync: addCompetitorVideosAction } = useMutation({
     mutationFn: useConvexMutation(api.competitors.addCompetitorVideos),
   });
@@ -101,10 +118,7 @@ export default function CompetitorAnalysis() {
     mutationFn: useConvexMutation(api.competitors.removeCompetitorVideos),
   });
 
-  const getVideoId = (url: string) => {
-    const tiktokMatch = url.match(/video\/(\d+)/);
-    return tiktokMatch ? tiktokMatch[1] : null;
-  };
+  // Using shared VideoEmbed component for all platforms
 
   const handleSearch = async () => {
     if (!userHandle.trim()) {
@@ -119,36 +133,91 @@ export default function CompetitorAnalysis() {
 
     setIsSearching(true);
     try {
-      const response = await retrieveTTProfileVideos({
-        handle: userHandle,
-      });
+      let transformedVideos: CompetitorVideo[] = [];
 
-      // Transform the response to match our interface
-      const transformedVideos: CompetitorVideo[] =
-        response?.map(
-          (video: {
-            id: string;
-            webVideoUrl: string;
-            text?: string;
-            playCount?: number;
-            diggCount?: number;
-            commentCount?: number;
-            shareCount?: number;
-            authorMeta: { name: string };
-            hashtags?: { name: string }[];
-          }) => ({
-            id: video.id,
-            url: video.webVideoUrl,
-            description: video.text || "No description",
-            platform: "tiktok" as const,
-            views: video.playCount || 0,
-            likes: video.diggCount || 0,
-            comments: video.commentCount || 0,
-            shares: video.shareCount || 0,
-            userHandle: video.authorMeta.name,
-            hashtags: video.hashtags?.map((tag) => tag.name) || [],
-          }),
-        ) || [];
+      if (platform === "tiktok") {
+        const response = await retrieveTTProfileVideos({ handle: userHandle });
+        transformedVideos =
+          response?.map(
+            (video: {
+              id: string;
+              webVideoUrl: string;
+              text?: string;
+              playCount?: number;
+              diggCount?: number;
+              commentCount?: number;
+              shareCount?: number;
+              authorMeta: { name: string };
+              hashtags?: { name: string }[];
+            }) => ({
+              id: video.id,
+              url: video.webVideoUrl,
+              description: video.text || "No description",
+              platform: "tiktok" as const,
+              views: video.playCount || 0,
+              likes: video.diggCount || 0,
+              comments: video.commentCount || 0,
+              shares: video.shareCount || 0,
+              userHandle: video.authorMeta.name,
+              hashtags: video.hashtags?.map((tag) => tag.name) || [],
+            }),
+          ) || [];
+      } else if (platform === "instagram") {
+        const response = await retrieveIGProfileVideos({ handle: userHandle });
+        transformedVideos =
+          response?.map(
+            (video: {
+              id: string;
+              url: string;
+              caption?: string;
+              likesCount?: number;
+              commentsCount?: number;
+              videoPlayCount?: number;
+              ownerUsername?: string;
+              hashtags?: string[];
+            }) => ({
+              id: video.id,
+              url: video.url,
+              description: video.caption || "No description",
+              platform: "instagram" as const,
+              views: video.videoPlayCount || 0,
+              likes: video.likesCount || 0,
+              comments: video.commentsCount || 0,
+              shares: 0,
+              userHandle: video.ownerUsername || userHandle,
+              hashtags: video.hashtags || [],
+            }),
+          ) || [];
+      } else if (platform === "youtube-shorts") {
+        const response = await retrieveYTShortsProfileVideos({
+          handle: userHandle,
+        });
+        transformedVideos =
+          response?.map(
+            (video: {
+              id: string;
+              url: string;
+              title?: string;
+              description?: string;
+              statistics?: {
+                viewCount?: number;
+                likeCount?: number;
+                commentCount?: number;
+              };
+            }) => ({
+              id: video.id,
+              url: video.url,
+              description: video.title || video.description || "No description",
+              platform: "youtube-shorts" as const,
+              views: video.statistics?.viewCount || 0,
+              likes: video.statistics?.likeCount || 0,
+              comments: video.statistics?.commentCount || 0,
+              shares: 0,
+              userHandle: userHandle,
+              hashtags: [],
+            }),
+          ) || [];
+      }
 
       setVideos(transformedVideos);
       setSelectedVideos(new Set()); // Reset selection
@@ -286,7 +355,10 @@ export default function CompetitorAnalysis() {
   };
 
   const getPlatformColor = (platform: string) => {
-    return platform === "tiktok" ? "bg-pink-500" : "bg-gray-500";
+    if (platform === "tiktok") return "bg-pink-500";
+    if (platform === "instagram")
+      return "bg-gradient-to-r from-purple-500 via-pink-500 to-yellow-500";
+    return "bg-red-600"; // youtube-shorts
   };
 
   const isVideoSaved = (videoUrl: string) => {
@@ -350,18 +422,48 @@ export default function CompetitorAnalysis() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Search className="h-5 w-5" />
-            Search TikTok Competitor Videos
+            Search Competitor Videos
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="userHandle">TikTok Handle *</Label>
-            <Input
-              id="userHandle"
-              placeholder="Enter TikTok handle (without @)"
-              value={userHandle}
-              onChange={(e) => setUserHandle(e.target.value)}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label>Platform *</Label>
+              <Select
+                value={platform}
+                onValueChange={(v) => setPlatform(v as PlatformOption)}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Select platform" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tiktok">TikTok</SelectItem>
+                  <SelectItem value="instagram">Instagram</SelectItem>
+                  <SelectItem value="youtube-shorts">YouTube Shorts</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="userHandle">
+                {platform === "tiktok"
+                  ? "TikTok Handle *"
+                  : platform === "instagram"
+                    ? "Instagram Handle *"
+                    : "YouTube Handle *"}
+              </Label>
+              <Input
+                id="userHandle"
+                placeholder={
+                  platform === "tiktok"
+                    ? "Enter TikTok handle (without @)"
+                    : platform === "instagram"
+                      ? "Enter Instagram handle (without @)"
+                      : "Enter YouTube handle (without @)"
+                }
+                value={userHandle}
+                onChange={(e) => setUserHandle(e.target.value)}
+              />
+            </div>
           </div>
 
           <Button
@@ -455,27 +557,11 @@ export default function CompetitorAnalysis() {
                                   </div>
                                 </div>
 
-                                <div className="rounded-lg bg-black overflow-hidden mb-4">
-                                  <div className="aspect-[9/16] w-full max-w-[325px] mx-auto relative">
-                                    {getVideoId(video.videoUrl) && (
-                                      <iframe
-                                        src={`https://www.tiktok.com/embed/v2/${getVideoId(video.videoUrl)}`}
-                                        style={{
-                                          width: "100%",
-                                          height: "100%",
-                                          position: "absolute",
-                                          left: "0px",
-                                          top: "0px",
-                                          border: "none",
-                                          overflow: "hidden",
-                                        }}
-                                        scrolling="no"
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                        allowFullScreen
-                                      />
-                                    )}
-                                  </div>
-                                </div>
+                                <VideoEmbed
+                                  url={video.videoUrl}
+                                  platform="tiktok"
+                                  className="mb-4"
+                                />
 
                                 <div className="text-xs text-muted-foreground">
                                   Added{" "}
@@ -643,27 +729,15 @@ export default function CompetitorAnalysis() {
                         </div>
                       )}
 
-                      <div className="rounded-lg bg-black overflow-hidden mb-4">
-                        <div className="aspect-[9/16] w-full max-w-[325px] mx-auto relative">
-                          {getVideoId(video.url) && (
-                            <iframe
-                              src={`https://www.tiktok.com/embed/v2/${getVideoId(video.url)}`}
-                              style={{
-                                width: "100%",
-                                height: "100%",
-                                position: "absolute",
-                                left: "0px",
-                                top: "0px",
-                                border: "none",
-                                overflow: "hidden",
-                              }}
-                              scrolling="no"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                              allowFullScreen
-                            />
-                          )}
-                        </div>
-                      </div>
+                      <VideoEmbed
+                        url={video.url}
+                        platform={
+                          video.platform === "youtube-shorts"
+                            ? "youtube"
+                            : video.platform
+                        }
+                        className="mb-4"
+                      />
 
                       <div className="space-y-2">
                         <p className="text-sm text-muted-foreground line-clamp-2">
