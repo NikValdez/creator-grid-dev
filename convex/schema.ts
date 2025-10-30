@@ -120,6 +120,9 @@ const schema = defineSchema({
     isPublic: v.boolean(), // if true, the campaign is public and can be seen by all creators & can be applied to by all creators
     applicationNotRequired: v.optional(v.boolean()), // if true, creators will automatically get added to the campaign
 
+    // Video approval workflow settings
+    allowCreatorsToPostDirectlyToSocials: v.optional(v.boolean()), // if true, creators can post without having to submit a video project
+    aiReviewRequired: v.optional(v.boolean()), // if true, the AI will review all videos
     teamVideoReviewRequired: v.optional(v.boolean()), // if true, the campaign will require video review by the team
     manualVideoReviewRequired: v.optional(v.boolean()), // if true, the campaign will require manual review of videos by the founder
     prizePool: v.optional(v.number()), // budget set by the founder of the campaign
@@ -435,20 +438,28 @@ const schema = defineSchema({
     creatorId: v.id("creators"),
     appId: v.id("apps"),
 
-    // this is mainly for challenge campaigns
+    // Video review workflow status
     status: v.optional(
       v.union(
         v.literal("ai_reviewing"),
+        v.literal("ai_approved"),
+        v.literal("ai_rejected"),
         v.literal("team_reviewing"),
+        v.literal("team_rejected"),
+        v.literal("brand_reviewing"),
+        v.literal("approved"), // Final approval state (video is good to go)
+        v.literal("rejected"), // Final rejection state
+
+        // deprecated
         v.literal("needs_manual_review"),
-        v.literal("approved"),
-        v.literal("rejected"),
       ),
     ),
 
+    // DEPRECATED: These single-text fields are replaced by contractVideoDiscussions table
+    // Kept for backward compatibility during migration
     rejectionReason: v.optional(v.string()),
-    contestReason: v.optional(v.string()), // reason provided by creator when contesting a rejection
-    manualReviewReason: v.optional(v.string()), // reason provided by founder during manual review
+    contestReason: v.optional(v.string()),
+    manualReviewReason: v.optional(v.string()),
 
     // Video details
     url: v.string(),
@@ -491,6 +502,45 @@ const schema = defineSchema({
       "appId",
     ]),
 
+  // Discussions/feedback for published videos (contractVideos)
+  // Replaces the old single-text rejectionReason/contestReason/manualReviewReason fields
+  contractVideoDiscussions: defineTable({
+    contractVideoId: v.id("contractVideos"),
+    author: v.id("users"), // Can be creator or brand
+    authorType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+      v.literal("ai"),
+    ),
+    message: v.string(),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id("_storage"),
+          name: v.string(),
+          type: v.string(), // MIME type
+          size: v.number(),
+        }),
+      ),
+    ),
+    // For threaded discussions
+    replyTo: v.optional(v.id("contractVideoDiscussions")),
+    // Track what action was taken (optional - for audit trail)
+    action: v.optional(
+      v.union(
+        v.literal("rejected"),
+        v.literal("approved"),
+        v.literal("requested_revision"),
+        v.literal("contested"),
+        v.literal("comment"),
+      ),
+    ),
+  })
+    .index("by_contract_video", ["contractVideoId"])
+    .index("by_author", ["author"])
+    .index("by_contract_video_and_author", ["contractVideoId", "author"]),
+
   // Video analytics get updates at least once a day at midnight, but can have
   // more than 1 update per day if the video state changes.
   contractVideoAnalytics: defineTable({
@@ -502,11 +552,15 @@ const schema = defineSchema({
     shares: v.optional(v.number()),
     state: v.optional(
       v.union(
+        v.literal("ai_reviewing"),
+        v.literal("ai_approved"),
+        v.literal("ai_rejected"),
+        v.literal("team_reviewing"),
+        v.literal("team_rejected"),
+        v.literal("brand_reviewing"),
         v.literal("approved"),
         v.literal("rejected"),
-        v.literal("team_reviewing"),
-        v.literal("needs_revision"),
-        v.literal("ai_reviewing"),
+        // Deprecated - kept for backwards compatibility with old analytics data
         v.literal("needs_manual_review"),
       ),
     ), // current state at time of snapshot
@@ -535,9 +589,18 @@ const schema = defineSchema({
   creatorVideoVersion: defineTable({
     projectId: v.id("creatorVideoProjects"),
     status: v.union(
-      v.literal("draft"),
+      v.literal("draft"), // Creator is working on it
+      v.literal("ai_reviewing"),
+      v.literal("ai_approved"),
+      v.literal("ai_rejected"),
+      v.literal("team_reviewing"),
+      v.literal("team_rejected"),
+      v.literal("brand_reviewing"),
+      v.literal("approved"), // Final approval by brand - ready to publish
+      v.literal("rejected"), // Final rejection by brand
+
+      // deprecated
       v.literal("review"),
-      v.literal("approved"),
       v.literal("needs_revision"),
     ),
     videoStorageId: v.id("_storage"),

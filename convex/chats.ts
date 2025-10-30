@@ -6,7 +6,7 @@ import { paginationOptsValidator } from "convex/server";
 
 export const getChatMessages = query({
   args: {
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(v.literal("creator"), v.literal("brand")),
     creatorId: v.id("creators"),
     campaignId: v.id("campaigns"),
     paginationOpts: paginationOptsValidator,
@@ -37,7 +37,7 @@ export const getChatMessages = query({
 
 export const sendMessage = mutation({
   args: {
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(v.literal("creator"), v.literal("brand")),
     creatorId: v.id("creators"),
     campaignId: v.id("campaigns"),
     message: v.string(),
@@ -136,7 +136,7 @@ export const sendMessage = mutation({
       return;
     }
 
-    if (args.accountType === "founder") {
+    if (args.accountType === "brand") {
       await ctx.scheduler.runAfter(
         0,
         internal.email.templates.creatorEmail.sendCreatorChatNotificationEmail,

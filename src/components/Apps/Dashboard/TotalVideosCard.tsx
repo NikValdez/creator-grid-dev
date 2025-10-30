@@ -26,14 +26,21 @@ export const TotalVideosCard = ({
     switch (status) {
       case "draft":
         return "Drafts";
-      case "review":
+      case "ai_reviewing":
+      case "team_reviewing":
+      case "brand_reviewing":
         return "To Review";
       case "approved":
+      case "ai_approved":
         return "Approved";
-      case "needs_revision":
-        return "Needs Revision";
+      case "rejected":
+      case "ai_rejected":
+      case "team_rejected":
+        return "Rejected";
       default:
-        return status;
+        return (
+          status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ")
+        );
     }
   };
 
@@ -138,11 +145,16 @@ export const TotalVideosCard = ({
                   switch (status) {
                     case "draft":
                       return "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
-                    case "review":
+                    case "ai_reviewing":
+                    case "team_reviewing":
+                    case "brand_reviewing":
                       return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800";
                     case "approved":
+                    case "ai_approved":
                       return "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800";
-                    case "needs_revision":
+                    case "rejected":
+                    case "ai_rejected":
+                    case "team_rejected":
                       return "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800";
                     default:
                       return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700";

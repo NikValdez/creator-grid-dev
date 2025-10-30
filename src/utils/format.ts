@@ -66,7 +66,9 @@ export const getStatusColor = (status: string) => {
     case "action_required":
     case "rejected":
       return "text-red-500";
-    case "submitted":
+    case "ai_reviewing":
+    case "team_reviewing":
+    case "brand_reviewing":
       return "text-blue-500";
     case "expired":
       return "text-gray-500";
@@ -79,8 +81,12 @@ export const getStatusColor = (status: string) => {
 
 export const getStatusDisplayText = (status: string) => {
   switch (status) {
-    case "submitted":
-      return "Waiting for Review";
+    case "ai_reviewing":
+      return "AI Reviewing";
+    case "team_reviewing":
+      return "Team Reviewing";
+    case "brand_reviewing":
+      return "Brand Reviewing";
     case "action_required":
       return "Waiting for Creator";
     case "pendingApproval":
@@ -96,7 +102,9 @@ export const getStatusDisplayText = (status: string) => {
     case "terminated":
       return "Terminated";
     default:
-      return status.charAt(0).toUpperCase() + status.slice(1);
+      return (
+        status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ")
+      );
   }
 };
 

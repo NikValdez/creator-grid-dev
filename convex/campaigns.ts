@@ -322,6 +322,10 @@ export const createUpdateCampaign = mutation({
       ),
     ),
     prizePool: v.optional(v.number()),
+    // Video approval workflow settings
+    allowCreatorsToPostDirectlyToSocials: v.optional(v.boolean()),
+    aiReviewRequired: v.optional(v.boolean()),
+    teamVideoReviewRequired: v.optional(v.boolean()),
     manualVideoReviewRequired: v.optional(v.boolean()),
     budgetCpmMin: v.optional(v.number()),
     budgetCpmMax: v.optional(v.number()),
@@ -404,6 +408,12 @@ export const createUpdateCampaign = mutation({
         endDate: args.endDate ?? campaign.endDate,
         creatorBrief: args.creatorBrief ?? campaign.creatorBrief,
         creatorCriteria: args.creatorCriteria ?? campaign.creatorCriteria,
+        allowCreatorsToPostDirectlyToSocials:
+          args.allowCreatorsToPostDirectlyToSocials ??
+          campaign.allowCreatorsToPostDirectlyToSocials,
+        aiReviewRequired: args.aiReviewRequired ?? campaign.aiReviewRequired,
+        teamVideoReviewRequired:
+          args.teamVideoReviewRequired ?? campaign.teamVideoReviewRequired,
         manualVideoReviewRequired:
           args.manualVideoReviewRequired ?? campaign.manualVideoReviewRequired,
         prizePool: args.prizePool ?? campaign.prizePool,
@@ -432,6 +442,10 @@ export const createUpdateCampaign = mutation({
         endDate: args.endDate,
         creatorBrief: args.creatorBrief,
         creatorCriteria: args.creatorCriteria,
+        allowCreatorsToPostDirectlyToSocials:
+          args.allowCreatorsToPostDirectlyToSocials,
+        aiReviewRequired: args.aiReviewRequired,
+        teamVideoReviewRequired: args.teamVideoReviewRequired,
         manualVideoReviewRequired: args.manualVideoReviewRequired,
         prizePool: args.prizePool,
         budgetCpmMin: args.budgetCpmMin,

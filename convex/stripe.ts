@@ -1176,7 +1176,7 @@ export const makePayment = action({
       api.helpers.isCampaignFounderOrCampaignCreator,
       {
         campaignId: contract.campaignId,
-        accountType: "founder",
+        accountType: "brand",
       },
     );
 

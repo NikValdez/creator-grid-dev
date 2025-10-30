@@ -1076,7 +1076,7 @@ export const getPartnershipInternal = internalQuery({
 export const getPartnershipHistoricalPerformance = query({
   args: {
     contractId: v.id("creatorContracts"),
-    accountType: v.union(v.literal("founder"), v.literal("creator")),
+    accountType: v.union(v.literal("brand"), v.literal("creator")),
   },
   handler: async (ctx, args) => {
     const contract = await ctx.db.get(args.contractId);

@@ -337,7 +337,7 @@ export const PartnershipFeedbackVideos = ({
   const { data: projects, refetch } = useQuery(
     convexQuery(api.creator_internal_videos.getPaginatedCreatorVideoProjects, {
       contractId,
-      accountType: creatorId ? "creator" : "founder",
+      accountType: creatorId ? "creator" : "brand",
     }),
   );
 
@@ -350,7 +350,7 @@ export const PartnershipFeedbackVideos = ({
   const { data: contractData } = useQuery({
     ...convexQuery(api.partnerships.getPartnershipHistoricalPerformance, {
       contractId,
-      accountType: creatorId ? "creator" : "founder",
+      accountType: creatorId ? "creator" : "brand",
     }),
   });
 
@@ -417,7 +417,7 @@ export const PartnershipFeedbackVideos = ({
 
         await createProject({
           contractId,
-          accountType: creatorId ? "creator" : "founder",
+          accountType: creatorId ? "creator" : "brand",
           videoStorageId: uploadResponse.storageId,
           title: newProjectTitle,
         });

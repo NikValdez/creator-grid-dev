@@ -1145,13 +1145,13 @@ export const getDemoVideoProjects = (appName: string = "TechFlow Pro") => {
       title: `${appName} Product Demo Video`,
       contractId: DEMO_IDS.contractId,
       contractVideoId: undefined,
-      status: "review" as const,
+      status: "brand_reviewing" as const,
       createdAt: Date.now() - 5 * 24 * 60 * 60 * 1000, // 5 days ago
       creatorId: "demo_creator_002",
       versions: [
         {
           id: "demo_version_001" as Id<"creatorVideoVersion">,
-          status: "review" as const,
+          status: "brand_reviewing" as const,
           videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
           duration: 180, // 3 minutes
         },

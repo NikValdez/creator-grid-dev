@@ -86,10 +86,10 @@ export const NewPostDialog = ({
   const createPost = useAction(api.videos.addPartnershipVideo);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Query for approved unlinked video projects (only if campaign has manual review)
+  // Query for approved unlinked video projects (only if video projects are required)
   const approvedUnlinkedProjects = useQuery(
     api.videos.getApprovedUnlinkedVideoProjects,
-    contract?._id && campaign?.manualVideoReviewRequired
+    contract?._id && campaign?.allowCreatorsToPostDirectlyToSocials === false
       ? { contractId: contract._id }
       : "skip",
   );
@@ -101,14 +101,14 @@ export const NewPostDialog = ({
   // Set upload mode to video when URL mode shouldn't be shown
   useEffect(() => {
     const shouldShowUrlMode =
-      !campaign?.manualVideoReviewRequired ||
+      campaign?.allowCreatorsToPostDirectlyToSocials !== false ||
       (approvedUnlinkedProjects && approvedUnlinkedProjects.length > 0);
 
     if (!shouldShowUrlMode && uploadMode === "url") {
       setUploadMode("video");
     }
   }, [
-    campaign?.manualVideoReviewRequired,
+    campaign?.allowCreatorsToPostDirectlyToSocials,
     approvedUnlinkedProjects,
     uploadMode,
   ]);
@@ -313,22 +313,25 @@ export const NewPostDialog = ({
   // Check if campaign is active
   const isCampaignActive = campaign?.status === "active";
   const isInfluencerCampaign =
-    campaign?.type === "influencer" || campaign?.manualVideoReviewRequired;
+    campaign?.type === "influencer" ||
+    campaign?.allowCreatorsToPostDirectlyToSocials === false;
 
   // Determine if we should show URL input for linking to approved projects
   const hasApprovedUnlinkedProjects =
-    campaign?.manualVideoReviewRequired &&
+    campaign?.allowCreatorsToPostDirectlyToSocials === false &&
     approvedUnlinkedProjects &&
     approvedUnlinkedProjects.length > 0;
 
-  // For manual review campaigns, show URL input only if there are approved unlinked projects
+  // For campaigns requiring video projects, show URL input only if there are approved unlinked projects
   const shouldShowUrlMode =
-    !campaign?.manualVideoReviewRequired || hasApprovedUnlinkedProjects;
+    campaign?.allowCreatorsToPostDirectlyToSocials !== false ||
+    hasApprovedUnlinkedProjects;
 
   // Determine if user can upload videos without prerequisites
-  // (for campaigns with manual review, they can upload videos for approval without social/stripe)
+  // (for campaigns requiring video projects, they can upload videos for approval without social/stripe)
   const canUploadWithoutPrerequisites =
-    campaign?.manualVideoReviewRequired && !shouldShowUrlMode;
+    campaign?.allowCreatorsToPostDirectlyToSocials === false &&
+    !shouldShowUrlMode;
 
   if (!contract || !campaign || !isCampaignActive) {
     return (

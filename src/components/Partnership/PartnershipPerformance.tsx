@@ -85,7 +85,7 @@ export function PartnershipPerformance({
     api.partnerships.getPartnershipHistoricalPerformance,
     {
       contractId,
-      accountType: creatorId ? "creator" : "founder",
+      accountType: creatorId ? "creator" : "brand",
     },
   );
 

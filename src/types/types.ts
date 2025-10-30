@@ -22,7 +22,18 @@ export interface Comment {
 
 export interface VideoVersion {
   id: Id<"creatorVideoVersion">;
-  status: "draft" | "review" | "approved" | "needs_revision";
+  status:
+    | "draft"
+    | "ai_reviewing"
+    | "ai_approved"
+    | "ai_rejected"
+    | "team_reviewing"
+    | "team_rejected"
+    | "brand_reviewing"
+    | "approved"
+    | "rejected"
+    | "review"
+    | "needs_revision";
   videoUrl: string | Id<"_storage">;
   duration?: number;
 }
@@ -42,7 +53,7 @@ export interface VideoProject {
   projectId: Id<"creatorVideoProjects">;
   contractId: Id<"creatorContracts">;
   contractVideoId?: Id<"contractVideos">;
-  status: "draft" | "review" | "approved" | "needs_revision";
+  status: VideoVersion["status"]; // Use the same status as VideoVersion
   title: string;
   versions: VideoVersion[];
   createdAt: number;

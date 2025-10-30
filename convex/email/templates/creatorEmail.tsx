@@ -50,7 +50,7 @@ type ChatNotificationOptions = CreatorEmailOptions & {
 
 type VideoStatusUpdateOptions = CreatorEmailOptions & {
   projectTitle: string;
-  status: "approved" | "needs_revision";
+  status: "approved" | "rejected" | "team_rejected";
   founderMessage?: string;
   contractId: Id<"creatorContracts">;
   projectId: Id<"creatorVideoProjects">;
@@ -400,8 +400,7 @@ export function VideoStatusUpdateEmail({
     <Html>
       <Head />
       <Preview>
-        Video "{projectTitle}"{" "}
-        {status === "approved" ? "Approved" : "Needs Revision"}
+        Video "{projectTitle}" {status === "approved" ? "Approved" : "Rejected"}
       </Preview>
       <Body
         style={{
@@ -420,7 +419,12 @@ export function VideoStatusUpdateEmail({
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>Hello,</Text>
           <Text style={{ fontSize: "16px", lineHeight: "26px" }}>
             Your video "{projectTitle}" for {appName} has been{" "}
-            {status === "approved" ? "approved" : "marked as needing revision"}.
+            {status === "approved"
+              ? "approved"
+              : status === "rejected"
+                ? "rejected"
+                : "rejected by the team"}
+            .
           </Text>
 
           {founderMessage && (
@@ -445,7 +449,8 @@ export function VideoStatusUpdateEmail({
             <Text
               style={{ fontSize: "16px", lineHeight: "26px", color: "#28a745" }}
             >
-              🎉 Congratulations! Your video has been approved and is now live.
+              🎉 Congratulations! Your video has been approved and is ready to
+              publish.
             </Text>
           ) : (
             <Text
@@ -1116,14 +1121,24 @@ export const sendVideoStatusUpdateEmail = internalAction({
     contractId: v.id("creatorContracts"),
     projectId: v.id("creatorVideoProjects"),
     versionId: v.id("creatorVideoVersion"),
-    status: v.union(v.literal("approved"), v.literal("needs_revision")),
+    status: v.union(
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("team_rejected"),
+    ),
     founderMessage: v.optional(v.string()),
   },
   handler: async (_, args) => {
     const html = renderVideoStatusUpdateEmail(args);
+    const statusText =
+      args.status === "approved"
+        ? "Approved"
+        : args.status === "rejected"
+          ? "Rejected"
+          : "Rejected by Team";
     await sendEmail({
       to: args.email,
-      subject: `Video "${args.projectTitle}" ${args.status === "approved" ? "Approved" : "Needs Revision"} - ${args.appName}`,
+      subject: `Video "${args.projectTitle}" ${statusText} - ${args.appName}`,
       html,
     });
   },

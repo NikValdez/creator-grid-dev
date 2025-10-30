@@ -52,21 +52,6 @@ export const StatusDialog = ({
               : []),
           ],
         };
-      case "needs_manual_review":
-        return {
-          title: "Needs Manual Review",
-          description:
-            "This video is awaiting manual review by the app founders",
-          details: [
-            { label: "Status", value: "Needs Manual Review" },
-            ...(video.contestReason
-              ? [{ label: "Contest Reason", value: video.contestReason }]
-              : []),
-            ...(video.rejectionReason
-              ? [{ label: "Original Rejection", value: video.rejectionReason }]
-              : []),
-          ],
-        };
       case "approved":
         return {
           title: "Video Approved",
@@ -147,6 +132,7 @@ export default function StatusBadge({
 }: StatusBadgeProps) {
   const getStatusColor = (status: string) => {
     switch (status) {
+      // Contract statuses
       case "active":
         return "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400";
       case "pendingApproval":
@@ -157,22 +143,41 @@ export default function StatusBadge({
         return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
       case "pending":
         return "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400";
+
+      // Video statuses - Initial
+      case "draft":
+        return "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400";
+
+      // AI Review
+      case "ai_reviewing":
+        return "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400";
+      case "ai_approved":
+        return "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400";
+      case "ai_rejected":
+        return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
+
+      // Team Review
+      case "team_reviewing":
+        return "bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400";
+      case "team_rejected":
+        return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
+
+      // Brand Review
+      case "brand_reviewing":
+        return "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/20 dark:text-indigo-400";
+
+      // Final statuses
       case "approved":
         return "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400";
       case "rejected":
         return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
-      case "ai_reviewing":
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400";
-      case "team_reviewing":
-        return "bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400";
+
+      // Deprecated (keep for backwards compatibility)
       case "needs_manual_review":
-        return "bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-400";
-      case "draft":
-        return "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400";
+        return "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/20 dark:text-indigo-400";
       case "review":
         return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400";
-      case "needs_revision":
-        return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
+
       default:
         return "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400";
     }
@@ -180,16 +185,44 @@ export default function StatusBadge({
 
   const getStatusText = (status: string) => {
     switch (status) {
+      // Contract statuses
       case "pendingApproval":
         return "Pending Approval";
-      case "needs_manual_review":
-        return "Manual Review";
+
+      // Video statuses - Initial
+      case "draft":
+        return "Draft";
+
+      // AI Review
       case "ai_reviewing":
-        return "AI Review";
+        return "🤖 AI Reviewing";
+      case "ai_approved":
+        return "✅ AI Approved";
+      case "ai_rejected":
+        return "❌ AI Rejected";
+
+      // Team Review
       case "team_reviewing":
-        return "Team Review";
-      case "needs_revision":
-        return "Needs Revision";
+        return "👥 Team Reviewing";
+      case "team_rejected":
+        return "❌ Team Rejected";
+
+      // Brand Review
+      case "brand_reviewing":
+        return "👤 Brand Reviewing";
+
+      // Final statuses
+      case "approved":
+        return "✅ Approved";
+      case "rejected":
+        return "❌ Rejected";
+
+      // Deprecated (keep for backwards compatibility)
+      case "needs_manual_review":
+        return "👤 Manual Review";
+      case "review":
+        return "Under Review";
+
       default:
         return status.charAt(0).toUpperCase() + status.slice(1);
     }

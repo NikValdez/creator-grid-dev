@@ -14,13 +14,14 @@ import {
   X,
 } from "lucide-react";
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Comment } from "@/types/types";
 import { ConvexError } from "convex/values";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
@@ -30,6 +31,32 @@ import { useConvexMutation } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
+
+// Simple markdown to HTML converter
+const markdownToHtml = (markdown: string): string => {
+  if (!markdown) return "";
+
+  let html = markdown;
+
+  // Convert bold (**text** or __text__) - must be done before italic
+  html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/__(.+?)__/g, "<strong>$1</strong>");
+
+  // Convert italic (*text* or _text_) - after bold to avoid conflicts
+  html = html.replace(/\*(.+?)\*/g, "<em>$1</em>");
+  html = html.replace(/_(.+?)_/g, "<em>$1</em>");
+
+  // Convert links [text](url)
+  html = html.replace(
+    /\[([^\]]+)\]\(([^)]+)\)/g,
+    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
+  );
+
+  // Convert line breaks
+  html = html.replace(/\n/g, "<br>");
+
+  return html;
+};
 
 // Extended comment type for comparison mode
 type CommentWithVersion = Comment & {
@@ -172,15 +199,25 @@ const RenderReplies = ({
                   </span>
                   <Badge
                     variant={
+                      TEAM_USER_IDS.includes(
+                        (reply.author as Doc<"users">)._id,
+                      ) ||
                       appFounders.includes((reply.author as Doc<"users">)._id)
                         ? "default"
                         : "secondary"
                     }
                     className="text-xs py-0"
                   >
-                    {appFounders.includes((reply.author as Doc<"users">)._id)
-                      ? "Founder"
-                      : "Creator"}
+                    {TEAM_USER_IDS.includes((reply.author as Doc<"users">)._id)
+                      ? "Team"
+                      : (reply.author as Doc<"users">).email ===
+                          "system@creatorgrid.io"
+                        ? "System"
+                        : appFounders.includes(
+                              (reply.author as Doc<"users">)._id,
+                            )
+                          ? "Brand"
+                          : "Creator"}
                   </Badge>
                 </div>
               </div>
@@ -222,7 +259,12 @@ const RenderReplies = ({
                 </div>
               ) : (
                 <>
-                  <p className="text-xs text-primary mb-1">{reply.message}</p>
+                  <div
+                    className="text-xs text-primary mb-1 rich-text-display"
+                    dangerouslySetInnerHTML={{
+                      __html: markdownToHtml(reply.message),
+                    }}
+                  />
 
                   {/* Display attachments for replies */}
                   {reply.attachments && reply.attachments.length > 0 && (
@@ -237,20 +279,23 @@ const RenderReplies = ({
                   )}
 
                   <div className="flex items-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setShowReplyForm((prev) => ({
-                          ...prev,
-                          [reply._id]: !prev[reply._id],
-                        }))
-                      }
-                      className="h-5 px-2 text-xs"
-                    >
-                      <Reply className="h-2 w-2 mr-1" />
-                      Reply
-                    </Button>
+                    {(reply.author as Doc<"users">).email !==
+                      "system@creatorgrid.io" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          setShowReplyForm((prev) => ({
+                            ...prev,
+                            [reply._id]: !prev[reply._id],
+                          }))
+                        }
+                        className="h-5 px-2 text-xs"
+                      >
+                        <Reply className="h-2 w-2 mr-1" />
+                        Reply
+                      </Button>
+                    )}
                     {currentUser &&
                       (reply.author as Doc<"users">)._id ===
                         currentUser._id && (
@@ -445,6 +490,21 @@ export const CommentSidebar = ({
   isCompareMode = false,
   isLoading = false,
 }: CommentSidebarProps) => {
+  // Filter comments based on user role and teamVideoReviewRequired
+  const filteredComments = useMemo(() => {
+    if (!comments || !currentUser) return comments;
+
+    const isTeamMember = TEAM_USER_IDS.includes(currentUser._id);
+
+    // Team members always see everything
+    if (isTeamMember) {
+      return comments;
+    }
+
+    // For brand accounts, check if teamVideoReviewRequired is enabled
+    // This filtering is now handled on the backend, so we just return the comments
+    return comments;
+  }, [comments, currentUser]);
   const { toast } = useToast();
   const [replyContent, setReplyContent] = useState<{ [key: string]: string }>(
     {},
@@ -658,7 +718,7 @@ export const CommentSidebar = ({
     setShowEditForm((prev) => ({ ...prev, [commentId]: true }));
   };
 
-  const sortedComments = [...comments].sort(
+  const sortedComments = [...filteredComments].sort(
     (a, b) => b._creationTime - a._creationTime,
   );
 
@@ -714,6 +774,9 @@ export const CommentSidebar = ({
                       </span>
                       <Badge
                         variant={
+                          TEAM_USER_IDS.includes(
+                            (comment.author as Doc<"users">)._id,
+                          ) ||
                           appFounders.includes(
                             (comment.author as Doc<"users">)._id,
                           )
@@ -721,11 +784,18 @@ export const CommentSidebar = ({
                             : "secondary"
                         }
                       >
-                        {appFounders.includes(
+                        {TEAM_USER_IDS.includes(
                           (comment.author as Doc<"users">)._id,
                         )
-                          ? "Founder"
-                          : "Creator"}
+                          ? "Team"
+                          : (comment.author as Doc<"users">).email ===
+                              "system@creatorgrid.io"
+                            ? "System"
+                            : appFounders.includes(
+                                  (comment.author as Doc<"users">)._id,
+                                )
+                              ? "Brand"
+                              : "Creator"}
                       </Badge>
                       {/* Show version badge in compare mode */}
                       {isCompareMode && comment._versionInfo && (
@@ -793,9 +863,12 @@ export const CommentSidebar = ({
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-primary mb-2">
-                      {comment.message}
-                    </p>
+                    <div
+                      className="text-sm text-primary mb-2 rich-text-display"
+                      dangerouslySetInnerHTML={{
+                        __html: markdownToHtml(comment.message),
+                      }}
+                    />
                   )}
 
                   {/* Display attachments */}
@@ -811,20 +884,23 @@ export const CommentSidebar = ({
                   )}
 
                   <div className="flex items-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setShowReplyForm((prev) => ({
-                          ...prev,
-                          [comment._id]: !prev[comment._id],
-                        }))
-                      }
-                      className="h-6 px-2 text-xs"
-                    >
-                      <Reply className="h-3 w-3 mr-1" />
-                      Reply
-                    </Button>
+                    {(comment.author as Doc<"users">).email !==
+                      "system@creatorgrid.io" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          setShowReplyForm((prev) => ({
+                            ...prev,
+                            [comment._id]: !prev[comment._id],
+                          }))
+                        }
+                        className="h-6 px-2 text-xs"
+                      >
+                        <Reply className="h-3 w-3 mr-1" />
+                        Reply
+                      </Button>
+                    )}
                     {currentUser &&
                       (comment.author as Doc<"users">)._id ===
                         currentUser._id && (

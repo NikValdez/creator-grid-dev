@@ -29,7 +29,7 @@ export const getCreatorDashboard = query({
           draft: 0,
           review: 0,
           approved: 0,
-          needs_revision: 0,
+          rejected: 0,
         },
         campaign: null,
       };
@@ -104,7 +104,7 @@ export const getCreatorDashboard = query({
       draft: 0,
       review: 0,
       approved: 0,
-      needs_revision: 0,
+      rejected: 0,
     };
 
     const videoProjects = await ctx.db
@@ -123,12 +123,20 @@ export const getCreatorDashboard = query({
 
       if (status === "draft") {
         videoStatusCounts.draft++;
-      } else if (status === "review") {
+      } else if (
+        status === "ai_reviewing" ||
+        status === "team_reviewing" ||
+        status === "brand_reviewing"
+      ) {
         videoStatusCounts.review++;
       } else if (status === "approved") {
         videoStatusCounts.approved++;
-      } else if (status === "needs_revision") {
-        videoStatusCounts.needs_revision++;
+      } else if (
+        status === "rejected" ||
+        status === "ai_rejected" ||
+        status === "team_rejected"
+      ) {
+        videoStatusCounts.rejected++;
       }
     }
 
@@ -217,7 +225,7 @@ export const getAppFoundersDashboard = query({
         draft: number;
         review: number;
         approved: number;
-        needs_revision: number;
+        rejected: number;
       }
     > = {};
 
@@ -230,7 +238,7 @@ export const getAppFoundersDashboard = query({
           draft: 0,
           review: 0,
           approved: 0,
-          needs_revision: 0,
+          rejected: 0,
         };
       }
 
@@ -251,12 +259,20 @@ export const getAppFoundersDashboard = query({
         // Count statuses for breakdown, grouped by contract status
         if (status === "draft") {
           videoStatusCountsByContractStatus[contractStatus].draft++;
-        } else if (status === "review") {
+        } else if (
+          status === "ai_reviewing" ||
+          status === "team_reviewing" ||
+          status === "brand_reviewing"
+        ) {
           videoStatusCountsByContractStatus[contractStatus].review++;
         } else if (status === "approved") {
           videoStatusCountsByContractStatus[contractStatus].approved++;
-        } else if (status === "needs_revision") {
-          videoStatusCountsByContractStatus[contractStatus].needs_revision++;
+        } else if (
+          status === "rejected" ||
+          status === "ai_rejected" ||
+          status === "team_rejected"
+        ) {
+          videoStatusCountsByContractStatus[contractStatus].rejected++;
         }
       }
     }
@@ -430,7 +446,7 @@ export const getAppFoundersVideoDashboard = query({
         draft: number;
         review: number;
         approved: number;
-        needs_revision: number;
+        rejected: number;
       }
     > = {};
 
@@ -451,7 +467,7 @@ export const getAppFoundersVideoDashboard = query({
           draft: 0,
           review: 0,
           approved: 0,
-          needs_revision: 0,
+          rejected: 0,
         };
       }
 
@@ -489,12 +505,20 @@ export const getAppFoundersVideoDashboard = query({
         // Count statuses for breakdown, grouped by contract status
         if (status === "draft") {
           videoStatusCountsByContractStatus[contract.status].draft++;
-        } else if (status === "review") {
+        } else if (
+          status === "ai_reviewing" ||
+          status === "team_reviewing" ||
+          status === "brand_reviewing"
+        ) {
           videoStatusCountsByContractStatus[contract.status].review++;
         } else if (status === "approved") {
           videoStatusCountsByContractStatus[contract.status].approved++;
-        } else if (status === "needs_revision") {
-          videoStatusCountsByContractStatus[contract.status].needs_revision++;
+        } else if (
+          status === "rejected" ||
+          status === "ai_rejected" ||
+          status === "team_rejected"
+        ) {
+          videoStatusCountsByContractStatus[contract.status].rejected++;
         }
       }
     }

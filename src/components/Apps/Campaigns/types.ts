@@ -16,6 +16,10 @@ export interface CreateCampaignData {
   type: "CiR" | "influencer" | "challenge";
   isPublic: boolean;
   applicationNotRequired?: boolean;
+  // Video approval workflow settings
+  allowCreatorsToPostDirectlyToSocials?: boolean;
+  aiReviewRequired?: boolean;
+  teamVideoReviewRequired?: boolean;
   manualVideoReviewRequired?: boolean;
   allowedChannels?: ("tiktok" | "youtube" | "youtube-shorts" | "instagram")[];
   validationRequirements?: string;
@@ -54,6 +58,10 @@ export interface Campaign {
   type: "CiR" | "influencer" | "challenge";
   isPublic: boolean;
   applicationNotRequired?: boolean;
+  // Video approval workflow settings
+  allowCreatorsToPostDirectlyToSocials?: boolean;
+  aiReviewRequired?: boolean;
+  teamVideoReviewRequired?: boolean;
   manualVideoReviewRequired?: boolean;
   allowedChannels?: (
     | "tiktok"

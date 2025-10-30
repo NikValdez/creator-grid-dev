@@ -266,14 +266,26 @@ export default function CreatorDashboard({
           ) : (
             <TotalVideosCard
               publishedCount={dashboardData?.videos.length ?? 0}
-              videoStatusCounts={
-                dashboardData?.videoStatusCounts ?? {
-                  draft: 0,
-                  review: 0,
-                  approved: 0,
-                  needs_revision: 0,
-                }
-              }
+              videoStatusCounts={{
+                draft: dashboardData?.videoStatusCounts?.draft ?? 0,
+                review: dashboardData?.videoStatusCounts?.review ?? 0,
+                approved: dashboardData?.videoStatusCounts?.approved ?? 0,
+                needs_revision: dashboardData?.videoStatusCounts
+                  ? "needs_revision" in dashboardData.videoStatusCounts
+                    ? (
+                        dashboardData.videoStatusCounts as unknown as {
+                          needs_revision: number;
+                        }
+                      ).needs_revision
+                    : "rejected" in dashboardData.videoStatusCounts
+                      ? (
+                          dashboardData.videoStatusCounts as unknown as {
+                            rejected: number;
+                          }
+                        ).rejected
+                      : 0
+                  : 0,
+              }}
               logo={selectedContract?.app.logo}
               onUnpublishedClick={handleUnpublishedVideosClick}
             />
@@ -458,17 +470,18 @@ export default function CreatorDashboard({
                             <div className="flex items-center justify-center gap-2">
                               <StatusBadge
                                 status={post.status || "pending"}
-                                clickable={true}
+                                clickable={false}
                                 video={post}
                                 campaignType={dashboardData?.campaign?.type}
                               />
-                              {post.status === "rejected" &&
-                                !post.manualReviewReason && (
-                                  <ContestDialog
-                                    video={post}
-                                    onContestSubmitted={refetchDashboardData}
-                                  />
-                                )}
+                              {(post.status === "rejected" ||
+                                post.status === "ai_rejected" ||
+                                post.status === "team_rejected") && (
+                                <ContestDialog
+                                  video={post}
+                                  onContestSubmitted={refetchDashboardData}
+                                />
+                              )}
                             </div>
                           </td>
                         )}

@@ -328,12 +328,18 @@ Be thorough in your analysis of both the video content and engagement patterns.`
         throw new ConvexError("Failed to generate content");
       }
 
-      // Determine the review status
-      const videoStatus = campaign.teamVideoReviewRequired
-        ? "team_reviewing"
-        : genResponse.text.includes("APPROVED")
-          ? "approved"
-          : "rejected";
+      // Use the new AI review workflow
+      const approved = genResponse.text.includes("APPROVED");
+
+      // Call the proper workflow mutation
+      const reviewResult = await ctx.runMutation(
+        internal.videoReview.aiReviewContractVideo,
+        {
+          videoId: existingVideo._id,
+          approved,
+          feedback: genResponse.text,
+        },
+      );
 
       try {
         const creator = await ctx.runQuery(
@@ -355,19 +361,19 @@ Be thorough in your analysis of both the video content and engagement patterns.`
           throw new ConvexError("Creator user not found");
         }
 
-        const founders = await ctx.runQuery(
-          internal.campaigns.getCampaignFoundersByCampaignId,
+        const founders = [
           {
-            campaignId: campaign._id,
+            user: {
+              email: "pablo.simko@gmail.com",
+            },
           },
-        );
-
-        if (!founders) {
-          throw new ConvexError("Founders not found");
-        }
+        ];
 
         // Check if response contains tag 512 indicating AI content
-        if (genResponse.text.includes("512")) {
+        if (
+          genResponse.text.includes("512") &&
+          process.env.NODE_ENVIRONMENT === "production"
+        ) {
           // Send email to founder about AI content detection
           await ctx.runAction(
             internal.email.templates.founderEmail.sendGenericEmail,
@@ -402,7 +408,8 @@ Be thorough in your analysis of both the video content and engagement patterns.`
               app_id: campaign.app._id,
               app_name: campaign.app.name,
               creator_id: existingVideo.creatorId,
-              review_status: videoStatus,
+              review_status: reviewResult.newStatus,
+              approved: approved,
               has_ai_content: genResponse.text.includes("512"),
               team_review_required: campaign.teamVideoReviewRequired,
               video_stats: videoStats
@@ -419,17 +426,6 @@ Be thorough in your analysis of both the video content and engagement patterns.`
       } catch (error) {
         console.error("Error in post-review processing:", error);
       }
-
-      await ctx.runMutation(internal.videos.createUpdateVideoStats, {
-        url: existingVideo.url,
-        creatorId: existingVideo.creatorId,
-        status: videoStatus,
-        rejectionReason:
-          genResponse.text.includes("REJECTED") ||
-          campaign.teamVideoReviewRequired
-            ? genResponse.text
-            : undefined,
-      });
     } else {
       throw new ConvexError(`No video file found for video: ${args.url}`);
     }
@@ -1212,5 +1208,162 @@ ${exampleFormat}`;
     });
 
     return formattedInfo;
+  },
+});
+
+/**
+ * AI Review for Video Versions/Projects
+ * Called when a creator submits a video project for review
+ */
+export const ai_reviewVideoVersion = internalAction({
+  args: {
+    versionId: v.id("creatorVideoVersion"),
+  },
+  handler: async (ctx, args) => {
+    // Get version by ID
+    const versionData = await ctx.runQuery(
+      internal.creator_internal_videos.getVideoVersionInternal,
+      {
+        versionId: args.versionId,
+      },
+    );
+
+    if (!versionData) {
+      throw new ConvexError("Video version not found");
+    }
+
+    const project = await ctx.runQuery(
+      internal.creator_internal_videos.getVideoProjectInternal,
+      {
+        projectId: versionData.projectId,
+      },
+    );
+
+    if (!project) {
+      throw new ConvexError("Video project not found");
+    }
+
+    const contract = await ctx.runQuery(
+      internal.partnerships.getPartnershipInternal,
+      {
+        contractId: project.contractId,
+      },
+    );
+
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const campaign = await ctx.runQuery(
+      internal.campaigns.getCampaignByContractId,
+      {
+        contractId: project.contractId,
+      },
+    );
+
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    // Get video file URL from storage
+    const videoUrl = await ctx.storage.getUrl(versionData.videoStorageId);
+    if (!videoUrl) {
+      throw new ConvexError("Video file not found");
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY || "",
+    });
+
+    // Download and upload video to Gemini
+    const response = await fetch(videoUrl);
+    if (!response.ok) {
+      throw new ConvexError("Failed to download video");
+    }
+
+    const videoData = await response.arrayBuffer();
+    const videoBlob = new Blob([videoData], { type: "video/mp4" });
+
+    const uploadedFile = await ai.files.upload({
+      file: videoBlob,
+      config: { mimeType: "video/mp4" },
+    });
+
+    if (!uploadedFile.name) {
+      throw new ConvexError("File upload did not return a valid name");
+    }
+
+    // Wait for file to be processed
+    let myfile = await ai.files.get({ name: uploadedFile.name });
+    if (!myfile.uri) {
+      throw new ConvexError("File processing did not return a valid URI");
+    }
+    while (myfile.state === "PROCESSING") {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      myfile = await ai.files.get({ name: uploadedFile.name });
+    }
+
+    if (myfile.state !== "ACTIVE") {
+      throw new ConvexError(`File processing failed: ${myfile.state}`);
+    }
+
+    // Generate review prompt
+    const prompt = `This video has been submitted by a creator for ${campaign.app.name} marketing campaign. ${campaign.app.name} is an app which describes itself as ${campaign.app.description}
+
+The creator was given these instructions for what they must include in the video in order to get paid: ${campaign.validationRequirements}
+
+Based on these instructions, please review the video and determine if the creator has met the requirements.
+
+EVALUATION CRITERIA:
+1. Content Requirements: Does the video meet all the specified requirements in the campaign instructions?
+2. Quality: Is the video of sufficient quality (good lighting, audio, editing)?
+3. Authenticity: Does the video feel authentic and engaging?
+
+Additionally, analyze if the video contains any AI-generated elements (such as AI voices, faces, backgrounds, or other content). If you detect AI-generated content, include "Tag: 512" in your response. Note that the presence of AI-generated content should not affect the approval/rejection decision.
+
+If all criteria are met, return "APPROVED".
+If any fail, return "REJECTED" and provide a detailed reason explaining:
+- Which content requirements were not met (if any)
+- What quality issues were observed (if any)
+- What the creator needs to do to fix the issues
+
+Be thorough in your analysis.`;
+
+    const genResponse = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: createUserContent([
+        createPartFromUri(myfile.uri || "", myfile.mimeType || "video/mp4"),
+        prompt,
+      ]),
+    });
+
+    if (!genResponse.text) {
+      throw new ConvexError("Failed to generate AI review");
+    }
+
+    const approved = genResponse.text.includes("APPROVED");
+    const hasAIContent = genResponse.text.includes("512");
+
+    // Clean up uploaded file
+    try {
+      await ai.files.delete({ name: uploadedFile.name });
+    } catch (error) {
+      console.warn("Failed to delete uploaded file from Gemini:", error);
+    }
+
+    // Call the internal mutation to process the AI review result
+    await ctx.runMutation(internal.videoReview.aiReviewVideoVersion, {
+      versionId: args.versionId,
+      approved,
+      feedback: genResponse.text,
+    });
+
+    // Track in analytics if needed
+    console.log(`AI Review completed for version ${args.versionId}:`, {
+      approved,
+      hasAIContent,
+    });
+
+    return { approved, feedback: genResponse.text };
   },
 });

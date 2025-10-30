@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/tooltip";
 import { getTemplateBrief, getTemplateCreatorCriteria } from "./constants";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useConvex, useQuery } from "convex/react";
 import { useConvexMutation, useConvexQuery } from "@convex-dev/react-query";
 
 import { APPROVED_STRIPE_CONNECT_COUNTRIES } from "@/constants/approvedCountries";
@@ -45,13 +46,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Switch } from "@/components/ui/switch";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { Textarea } from "@/components/ui/textarea";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { api } from "@cvx/_generated/api";
 import { countries } from "countries-list";
 import getUnicodeFlagIcon from "country-flag-icons/unicode";
 import { useAccount } from "@/state/useAccount";
-import { useConvex } from "convex/react";
 import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { useUploadFiles } from "@xixixao/uploadstuff/react";
@@ -59,6 +60,7 @@ import { useUploadFiles } from "@xixixao/uploadstuff/react";
 // Extended campaign interface for missing properties
 interface ExtendedCampaign extends Campaign {
   manualVideoReviewRequired?: boolean;
+  teamVideoReviewRequired?: boolean;
   creatorCriteria?: CreatorCriterion[];
   prizePool?: number;
 }
@@ -80,6 +82,12 @@ export default function EditCampaignDialog({
   const extendedCampaign = campaign as ExtendedCampaign;
   const { demoModeEnabled } = useAccount();
 
+  // Get current user to check if they're a team member
+  const currentUser = useQuery(api.app.getCurrentUser, {});
+  const isTeamMember = currentUser
+    ? TEAM_USER_IDS.includes(currentUser._id)
+    : false;
+
   // Check if we're in demo mode
   const isDemo =
     demoModeEnabled &&
@@ -94,6 +102,10 @@ export default function EditCampaignDialog({
     applicationNotRequired: campaign.applicationNotRequired,
     manualVideoReviewRequired:
       extendedCampaign.manualVideoReviewRequired || false,
+    teamVideoReviewRequired: extendedCampaign.teamVideoReviewRequired ?? true, // Default to true
+    aiReviewRequired: campaign.aiReviewRequired || false,
+    allowCreatorsToPostDirectlyToSocials:
+      campaign.allowCreatorsToPostDirectlyToSocials || false,
     allowedChannels: campaign.allowedChannels as (
       | "tiktok"
       | "youtube"
@@ -225,6 +237,10 @@ export default function EditCampaignDialog({
       applicationNotRequired: campaign.applicationNotRequired,
       manualVideoReviewRequired:
         extendedCampaign.manualVideoReviewRequired || false,
+      teamVideoReviewRequired: extendedCampaign.teamVideoReviewRequired ?? true, // Default to true
+      aiReviewRequired: campaign.aiReviewRequired || false,
+      allowCreatorsToPostDirectlyToSocials:
+        campaign.allowCreatorsToPostDirectlyToSocials || false,
       allowedChannels: campaign.allowedChannels as (
         | "tiktok"
         | "youtube"
@@ -315,6 +331,12 @@ export default function EditCampaignDialog({
     api.campaigns.getAppAdditionalInfo,
     isDemo ? "skip" : { appId: campaign.appId },
   );
+
+  // Fetch brand/app to display brand-specific team name
+  const appInfo = useConvexQuery(api.apps.getApp, {
+    appId: campaign.appId,
+  });
+  const brandName = appInfo?.name || "Brand";
 
   const editPermissions = useConvexQuery(
     api.campaigns.getCampaignEditPermissions,
@@ -1293,6 +1315,10 @@ export default function EditCampaignDialog({
         isPublic: formData.isPublic,
         applicationNotRequired: formData.applicationNotRequired,
         manualVideoReviewRequired: formData.manualVideoReviewRequired,
+        teamVideoReviewRequired: formData.teamVideoReviewRequired,
+        aiReviewRequired: formData.aiReviewRequired,
+        allowCreatorsToPostDirectlyToSocials:
+          formData.allowCreatorsToPostDirectlyToSocials,
         allowedChannels: formData.allowedChannels,
         validationRequirements: formData.validationRequirements,
         creatorBrief: formData.creatorBrief?.trim() || undefined,
@@ -1881,31 +1907,130 @@ export default function EditCampaignDialog({
               )}
             </div>
 
-            {/* Manual Video Review */}
+            {/* Video Workflow Settings */}
             <div className="space-y-3">
               <div className="space-y-2">
                 <Label className="text-sm font-medium">
-                  Video Review Process
+                  Video Review & Posting Workflow
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  {canEditRestrictedFields
-                    ? "Enable manual review to allow creators to submit videos for feedback and require manual approval for each video."
-                    : "Shows whether manual video review is enabled for this campaign."}
+                  Configure how creators submit videos and post content for this
+                  campaign. These settings can be changed at any time.
                 </p>
               </div>
-              <div className="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+
+              {/* Allow Direct Posting */}
+              <div className="flex items-center justify-between p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
+                <div className="space-y-1">
+                  <div className="flex items-center space-x-2">
+                    <Label
+                      htmlFor="allowDirectPosting"
+                      className="text-sm font-medium text-green-800 dark:text-green-300"
+                    >
+                      Allow Direct Posting{" "}
+                      {formData.allowCreatorsToPostDirectlyToSocials
+                        ? "Enabled"
+                        : "Disabled"}
+                    </Label>
+                  </div>
+                  <p className="text-xs text-green-600 dark:text-green-400">
+                    Creators can upload videos directly to social media without
+                    going through the video submission & feedback process.
+                    <span className="block mt-1 font-medium">
+                      ⚠️ Not recommended if using AI or Manual Review.
+                    </span>
+                  </p>
+                </div>
+                <Switch
+                  id="allowDirectPosting"
+                  checked={formData.allowCreatorsToPostDirectlyToSocials}
+                  onCheckedChange={(checked) =>
+                    setFormData({
+                      ...formData,
+                      allowCreatorsToPostDirectlyToSocials: checked,
+                    })
+                  }
+                />
+              </div>
+
+              {/* AI Review */}
+              <div className="flex items-center justify-between p-4 bg-purple-50 dark:bg-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                <div className="space-y-1">
+                  <div className="flex items-center space-x-2">
+                    <Label
+                      htmlFor="aiReview"
+                      className="text-sm font-medium text-purple-800 dark:text-purple-300"
+                    >
+                      AI Review{" "}
+                      {formData.aiReviewRequired ? "Enabled" : "Disabled"}
+                    </Label>
+                  </div>
+                  <p className="text-xs text-purple-600 dark:text-purple-400">
+                    Creators must submit videos for AI review before posting
+                  </p>
+                </div>
+                <Switch
+                  id="aiReview"
+                  checked={formData.aiReviewRequired}
+                  onCheckedChange={(checked) =>
+                    setFormData({
+                      ...formData,
+                      aiReviewRequired: checked,
+                    })
+                  }
+                />
+              </div>
+
+              {/* SuperAdmin Review (uses team review toggle) - Only visible to team members */}
+              {isTeamMember && (
+                <div className="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                  <div className="space-y-1">
+                    <div className="flex items-center space-x-2">
+                      <Label
+                        htmlFor="teamVideoReview"
+                        className="text-sm font-medium text-blue-800 dark:text-blue-300"
+                      >
+                        SuperAdmin Review{" "}
+                        {formData.teamVideoReviewRequired
+                          ? "Enabled"
+                          : "Disabled"}
+                      </Label>
+                    </div>
+                    <p className="text-xs text-blue-600 dark:text-blue-400">
+                      Creators must submit videos for SuperAdmin approval
+                    </p>
+                  </div>
+                  <Switch
+                    id="teamVideoReview"
+                    checked={formData.teamVideoReviewRequired}
+                    onCheckedChange={(checked) =>
+                      setFormData({
+                        ...formData,
+                        teamVideoReviewRequired: checked,
+                      })
+                    }
+                  />
+                </div>
+              )}
+
+              {/* <brand> Team Review (uses manual review toggle) */}
+              <div className="flex items-center justify-between p-4 bg-purple-50 dark:bg-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800">
                 <div className="space-y-1">
                   <div className="flex items-center space-x-2">
                     <Label
                       htmlFor="manualVideoReview"
-                      className="text-sm font-medium text-blue-800 dark:text-blue-300"
+                      className="text-sm font-medium text-purple-800 dark:text-purple-300"
                     >
-                      Manual Video Review{" "}
+                      {brandName} Team Review{" "}
                       {formData.manualVideoReviewRequired
                         ? "Enabled"
                         : "Disabled"}
                     </Label>
                   </div>
+                  <p className="text-xs text-purple-600 dark:text-purple-400">
+                    Creators must submit videos for {brandName} Team approval
+                    before posting
+                  </p>
                 </div>
                 <Switch
                   id="manualVideoReview"
@@ -1916,23 +2041,350 @@ export default function EditCampaignDialog({
                       manualVideoReviewRequired: checked,
                     })
                   }
-                  disabled={!canEditRestrictedFields}
                 />
               </div>
-              {formData.manualVideoReviewRequired && (
+
+              {/* Info boxes based on selected options - only show ONE message */}
+              {formData.teamVideoReviewRequired &&
+              formData.manualVideoReviewRequired &&
+              formData.aiReviewRequired &&
+              formData.allowCreatorsToPostDirectlyToSocials ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">
+                      Team + AI + Manual Review + Direct Posting:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators post videos directly to social media, then
+                        submit them for review
+                      </li>
+                      <li>
+                        • Step 1: AI reviews submissions against guidelines
+                      </li>
+                      <li>
+                        • Step 2: CreatorGrid team reviews AI-approved videos
+                      </li>
+                      <li>
+                        • Step 3: You manually review and provide feedback on
+                        team-approved videos already live on social media
+                      </li>
+                      <li>
+                        • ⚠️ If rejected at any stage, creators must delete the
+                        video from social media and repost after making changes
+                      </li>
+                      <li>
+                        • Only fully approved videos are tracked for earnings
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.teamVideoReviewRequired &&
+                formData.manualVideoReviewRequired &&
+                formData.allowCreatorsToPostDirectlyToSocials ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">
+                      Team + Manual Review + Direct Posting:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators post videos directly to social media, then
+                        submit them for review
+                      </li>
+                      <li>• Step 1: CreatorGrid team reviews submissions</li>
+                      <li>
+                        • Step 2: You manually review and provide feedback on
+                        team-approved videos already live on social media
+                      </li>
+                      <li>
+                        • ⚠️ If rejected at any stage, creators must delete the
+                        video from social media and repost after making changes
+                      </li>
+                      <li>• Only approved videos are tracked for earnings</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.teamVideoReviewRequired &&
+                formData.aiReviewRequired &&
+                formData.allowCreatorsToPostDirectlyToSocials ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">
+                      Team + AI Review + Direct Posting:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators post videos directly to social media, then
+                        submit them for review
+                      </li>
+                      <li>
+                        • Step 1: AI automatically checks submissions against
+                        your campaign guidelines
+                      </li>
+                      <li>
+                        • Step 2: CreatorGrid team reviews AI-approved videos
+                      </li>
+                      <li>
+                        • ⚠️ If rejected at any stage, creators must delete the
+                        video from social media and repost after making changes
+                      </li>
+                      <li>• Only approved videos are tracked for earnings</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.teamVideoReviewRequired &&
+                formData.manualVideoReviewRequired &&
+                formData.aiReviewRequired ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">
+                      Team + AI + Manual Review Process:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators must submit videos for review before posting
+                        to social media
+                      </li>
+                      <li>
+                        • Step 1: AI automatically reviews against guidelines
+                      </li>
+                      <li>
+                        • Step 2: CreatorGrid team reviews AI-approved videos
+                      </li>
+                      <li>
+                        • Step 3: You manually review and approve all
+                        team-approved videos
+                      </li>
+                      <li>
+                        • Only videos that pass all three reviews can be posted
+                        and tracked for earnings
+                      </li>
+                      <li>
+                        • Combines automated efficiency with team and human
+                        oversight for maximum quality control
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.teamVideoReviewRequired &&
+                formData.manualVideoReviewRequired ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">
+                      Team + Manual Review Process:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators must submit videos for review before posting
+                        to social media
+                      </li>
+                      <li>
+                        • Step 1: CreatorGrid team reviews all submissions
+                      </li>
+                      <li>
+                        • Step 2: You manually review and approve all
+                        team-approved videos
+                      </li>
+                      <li>
+                        • Only videos that pass both reviews can be posted and
+                        tracked for earnings
+                      </li>
+                      <li>
+                        • Combines team oversight with human control for quality
+                        assurance
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.teamVideoReviewRequired &&
+                formData.aiReviewRequired ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">
+                      Team + AI Review Process:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators must submit videos for review before posting
+                        to social media
+                      </li>
+                      <li>
+                        • Step 1: AI automatically reviews against guidelines
+                      </li>
+                      <li>
+                        • Step 2: CreatorGrid team reviews AI-approved videos
+                      </li>
+                      <li>
+                        • Only videos that pass both reviews can be posted and
+                        tracked for earnings
+                      </li>
+                      <li>
+                        • Combines automated efficiency with team oversight for
+                        quality control
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.teamVideoReviewRequired ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">Team Review Process:</p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators must submit videos for CreatorGrid team
+                        approval before posting to social media
+                      </li>
+                      <li>
+                        • CreatorGrid team reviews and provides feedback on all
+                        submissions
+                      </li>
+                      <li>
+                        • Only team-approved videos can be posted and tracked
+                        for earnings
+                      </li>
+                      <li>
+                        • Perfect for maintaining high quality standards with
+                        team oversight
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.manualVideoReviewRequired &&
+                formData.aiReviewRequired &&
+                formData.allowCreatorsToPostDirectlyToSocials ? (
+                <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-amber-700 dark:text-amber-300">
+                    <p className="font-medium mb-1">
+                      AI + Manual Review + Direct Posting:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators post videos directly to social media, then
+                        submit them for review
+                      </li>
+                      <li>
+                        • Step 1: AI reviews submissions against guidelines
+                      </li>
+                      <li>
+                        • Step 2: You manually review and provide feedback on
+                        videos already live on social media
+                      </li>
+                      <li>
+                        • ⚠️ If rejected at any stage, creators must delete the
+                        video from social media and repost after making changes
+                      </li>
+                      <li>
+                        • Only fully approved videos are tracked for earnings
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.manualVideoReviewRequired &&
+                formData.allowCreatorsToPostDirectlyToSocials ? (
+                <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-amber-700 dark:text-amber-300">
+                    <p className="font-medium mb-1">
+                      Manual Review + Direct Posting:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators post videos directly to social media, then
+                        submit them for your review
+                      </li>
+                      <li>
+                        • You review and provide feedback on videos already live
+                        on social media
+                      </li>
+                      <li>
+                        • ⚠️ If rejected, creators must delete the video from
+                        social media and repost after making changes
+                      </li>
+                      <li>• Only approved videos are tracked for earnings</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.aiReviewRequired &&
+                formData.allowCreatorsToPostDirectlyToSocials ? (
+                <div className="flex items-start space-x-2 p-3 bg-purple-50 dark:bg-purple-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-purple-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-purple-700 dark:text-purple-300">
+                    <p className="font-medium mb-1">
+                      AI Review + Direct Posting:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators post videos directly to social media, then
+                        submit them for AI review
+                      </li>
+                      <li>
+                        • AI automatically checks submissions against your
+                        campaign guidelines
+                      </li>
+                      <li>
+                        • ⚠️ If rejected, creators must delete the video from
+                        social media and repost after making changes
+                      </li>
+                      <li>• Only approved videos are tracked for earnings</li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.manualVideoReviewRequired &&
+                formData.aiReviewRequired ? (
+                <div className="flex items-start space-x-2 p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-indigo-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                    <p className="font-medium mb-1">
+                      AI + Manual Review Process:
+                    </p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators must submit videos for review before posting
+                        to social media
+                      </li>
+                      <li>
+                        • Step 1: AI automatically reviews against guidelines
+                      </li>
+                      <li>
+                        • Step 2: You manually review and approve all
+                        AI-approved videos
+                      </li>
+                      <li>
+                        • Only videos that pass both reviews can be posted and
+                        tracked for earnings
+                      </li>
+                      <li>
+                        • Combines automated efficiency with human oversight for
+                        maximum quality control
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.manualVideoReviewRequired ? (
                 <div className="flex items-start space-x-2 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg">
                   <Info className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
                   <div className="text-xs text-amber-700 dark:text-amber-300">
                     <p className="font-medium mb-1">Manual Review Process:</p>
                     <ul className="space-y-0.5">
                       <li>
-                        • Creators upload videos for your review and feedback
+                        • Creators must submit videos for your approval before
+                        posting to social media
                       </li>
                       <li>
-                        • You can request changes or approve for publishing
+                        • You review and provide feedback on all submissions
                       </li>
                       <li>
-                        • Only approved videos will be tracked for earnings
+                        • Only approved videos can be posted and tracked for
+                        earnings
                       </li>
                       <li>
                         • Perfect for maintaining brand quality and messaging
@@ -1940,13 +2392,54 @@ export default function EditCampaignDialog({
                     </ul>
                   </div>
                 </div>
-              )}
-              {!canEditRestrictedFields && (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Video review settings cannot be changed after creators have
-                  joined or the campaign has ended.
-                </p>
-              )}
+              ) : formData.aiReviewRequired ? (
+                <div className="flex items-start space-x-2 p-3 bg-purple-50 dark:bg-purple-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-purple-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-purple-700 dark:text-purple-300">
+                    <p className="font-medium mb-1">AI Review Process:</p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators must submit videos for AI review before
+                        posting to social media
+                      </li>
+                      <li>
+                        • AI automatically checks submissions against your
+                        campaign guidelines
+                      </li>
+                      <li>
+                        • Provides automated feedback on content quality and
+                        compliance
+                      </li>
+                      <li>
+                        • Speeds up the review process while maintaining quality
+                        standards
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : formData.allowCreatorsToPostDirectlyToSocials ? (
+                <div className="flex items-start space-x-2 p-3 bg-green-50 dark:bg-green-950/20 rounded-lg">
+                  <Info className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-green-700 dark:text-green-300">
+                    <p className="font-medium mb-1">Direct Posting Enabled:</p>
+                    <ul className="space-y-0.5">
+                      <li>
+                        • Creators can upload videos directly to social media
+                        without submitting for review
+                      </li>
+                      <li>• No review or approval process required</li>
+                      <li>
+                        • Videos are automatically tracked via social media
+                        platform APIs after posting
+                      </li>
+                      <li>
+                        • Best for trusted partnerships and streamlined
+                        workflows
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             {/* Campaign Budget */}

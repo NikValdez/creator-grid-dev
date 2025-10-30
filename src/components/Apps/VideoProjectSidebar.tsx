@@ -7,7 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { CommentSidebar } from "@/components/Partnership/VideoFeedback/CommentSi
 import { ConvexError } from "convex/values";
 import { Id } from "@cvx/_generated/dataModel";
 import StatusBadge from "@/components/Generic/StatusBadge";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { Textarea } from "@/components/ui/textarea";
 import { VIDEO_EVENTS } from "@/constants/analyticsEvents";
 import { api } from "@cvx/_generated/api";
@@ -28,7 +29,16 @@ import { useToast } from "@/components/ui/use-toast";
 interface VideoProject {
   creatorName: string;
   projectTitle: string;
-  status: "draft" | "review" | "approved" | "needs_revision";
+  status:
+    | "draft"
+    | "ai_reviewing"
+    | "ai_approved"
+    | "ai_rejected"
+    | "team_reviewing"
+    | "team_rejected"
+    | "brand_reviewing"
+    | "approved"
+    | "rejected";
   contractStatus: string;
   projectId: Id<"creatorVideoProjects">;
   creatorId: Id<"creators">;
@@ -42,6 +52,7 @@ interface VideoProjectSidebarProps {
   isOpen: boolean;
   onClose: () => void;
   onRefetch: () => void;
+  teamVideoReviewRequired?: boolean;
 }
 
 export function VideoProjectSidebar({
@@ -49,18 +60,41 @@ export function VideoProjectSidebar({
   isOpen,
   onClose,
   onRefetch,
+  teamVideoReviewRequired = false,
 }: VideoProjectSidebarProps) {
   const { toast } = useToast();
   const { track } = useMixpanel();
   const [pendingStatus, setPendingStatus] = useState<
-    "approved" | "needs_revision" | null
+    "approved" | "rejected" | "brand_reviewing" | "team_rejected" | null
   >(null);
-  const [revisionReason, setRevisionReason] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
   const [isDownloadingVersion, setIsDownloadingVersion] = useState(false);
   const [showAddComment, setShowAddComment] = useState(false);
   const [newCommentText, setNewCommentText] = useState("");
 
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
+
+  // State for active version - defaults to latest
+  const [activeVersion, setActiveVersion] = useState<{
+    id: Id<"creatorVideoVersion">;
+    status: string;
+    videoUrl: string;
+  } | null>(null);
+
+  // Determine account type based on user role and video status
+  const accountType: "team" | "brand" = useMemo(() => {
+    if (!user || !activeVersion) return "brand";
+
+    const isTeamMember = TEAM_USER_IDS.includes(user._id);
+    const isTeamReviewStage = activeVersion.status.includes("team_");
+
+    // Use "team" account type if user is a team member AND status is team_reviewing
+    if (isTeamMember && isTeamReviewStage) {
+      return "team";
+    }
+
+    return "brand";
+  }, [user, activeVersion?.status]);
 
   // Fetch project details including versions
   const {
@@ -71,8 +105,8 @@ export function VideoProjectSidebar({
     ...convexQuery(
       api.creator_internal_videos.getPaginatedCreatorVideoProjects,
       {
-        contractId: project?.contractId as Id<"creatorContracts">,
-        accountType: "founder",
+        contractId: (project?.contractId || "") as Id<"creatorContracts">,
+        accountType,
       },
     ),
     enabled: !!project?.contractId,
@@ -82,13 +116,6 @@ export function VideoProjectSidebar({
   const currentProjectDetails = projectDetails?.find(
     (p) => p.projectId === project?.projectId,
   );
-
-  // State for active version - defaults to latest
-  const [activeVersion, setActiveVersion] = useState<{
-    id: Id<"creatorVideoVersion">;
-    status: string;
-    videoUrl: string;
-  } | null>(null);
 
   // Update active version when project details load or change
   useEffect(() => {
@@ -142,9 +169,9 @@ export function VideoProjectSidebar({
   // Query for comments on the active version
   const { data: commentsResults, isPending: commentsLoading } = useQuery({
     ...convexQuery(api.creator_internal_videos.getVersionComments, {
-      projectId: project?.projectId as Id<"creatorVideoProjects">,
-      accountType: "founder",
-      versionId: activeVersion?.id as Id<"creatorVideoVersion">,
+      projectId: (project?.projectId || "") as Id<"creatorVideoProjects">,
+      accountType,
+      versionId: (activeVersion?.id || "") as Id<"creatorVideoVersion">,
     }),
     enabled: !!project?.projectId && !!activeVersion?.id,
   });
@@ -152,13 +179,18 @@ export function VideoProjectSidebar({
   // Query for app founders
   const { data: appFounders } = useQuery({
     ...convexQuery(api.creator_internal_videos.getAppFoundersByProjectId, {
-      projectId: project?.projectId as Id<"creatorVideoProjects">,
+      projectId: (project?.projectId || "") as Id<"creatorVideoProjects">,
     }),
     enabled: !!project?.projectId,
   });
 
   const handleStatusChange = async (
-    newStatus: "draft" | "review" | "approved" | "needs_revision",
+    newStatus:
+      | "draft"
+      | "approved"
+      | "rejected"
+      | "brand_reviewing"
+      | "team_rejected",
     comment?: string,
   ) => {
     if (!project || !activeVersion) return;
@@ -168,7 +200,7 @@ export function VideoProjectSidebar({
       if (comment && comment.trim()) {
         await addComment({
           versionId: activeVersion.id,
-          accountType: "founder",
+          accountType,
           message: comment.trim(),
           timestampRange: {
             start: 0,
@@ -181,7 +213,7 @@ export function VideoProjectSidebar({
         projectId: project.projectId,
         versionId: activeVersion.id,
         status: newStatus,
-        accountType: "founder",
+        accountType,
       });
 
       // Track video approval by brand/founder
@@ -197,16 +229,29 @@ export function VideoProjectSidebar({
           previous_status: project.status,
           timestamp: new Date().toISOString(),
         });
+      } else if (newStatus === "brand_reviewing") {
+        // Track team approval (sends to brand review)
+        track(VIDEO_EVENTS.VIDEO_APPROVED, {
+          user_id: user?._id,
+          project_id: project.projectId,
+          version_id: activeVersion.id,
+          contract_id: project.contractId,
+          creator_id: project.creatorId,
+          project_title: project.projectTitle,
+          approval_type: "team",
+          previous_status: project.status,
+          timestamp: new Date().toISOString(),
+        });
       }
 
       toast({
         title: "Status updated",
-        description: `Video status has been changed to ${newStatus}`,
+        description: `Video status has been changed to ${newStatus.replace("_", " ")}`,
       });
 
       // Reset pending state
       setPendingStatus(null);
-      setRevisionReason("");
+      setRejectionReason("");
 
       // Force refetch of both dashboard data and project details
       onRefetch();
@@ -269,7 +314,7 @@ export function VideoProjectSidebar({
     try {
       await addComment({
         versionId: activeVersion.id,
-        accountType: "founder",
+        accountType,
         message: content,
         replyTo: commentId,
         timestampRange: {
@@ -300,7 +345,7 @@ export function VideoProjectSidebar({
     try {
       await deleteComment({
         commentId,
-        accountType: "founder",
+        accountType,
       });
       toast({
         title: "Comment deleted",
@@ -328,7 +373,7 @@ export function VideoProjectSidebar({
       await editComment({
         commentId,
         message: content,
-        accountType: "founder",
+        accountType,
       });
       toast({
         title: "Comment updated",
@@ -354,7 +399,7 @@ export function VideoProjectSidebar({
     try {
       await addComment({
         versionId: activeVersion.id,
-        accountType: "founder",
+        accountType,
         message: newCommentText.trim(),
         timestampRange: {
           start: 0,
@@ -382,6 +427,67 @@ export function VideoProjectSidebar({
       });
     }
   };
+
+  // Filter comments based on user role and teamVideoReviewRequired
+  const filteredComments = useMemo(() => {
+    if (!commentsResults?.comments || !user)
+      return commentsResults?.comments || [];
+
+    const isTeamMember = TEAM_USER_IDS.includes(user._id);
+
+    // Team members always see everything
+    if (isTeamMember) {
+      return commentsResults.comments;
+    }
+
+    // If teamVideoReviewRequired is false, brand accounts see everything
+    if (!teamVideoReviewRequired) {
+      return commentsResults.comments;
+    }
+
+    // If teamVideoReviewRequired is true, brand accounts should only see:
+    // 1. Their own comments
+    // 2. Comments/replies posted AFTER their first initial comment
+
+    // Find the brand user's first comment
+    const brandUserFirstComment = commentsResults.comments.find((comment) => {
+      const authorId =
+        typeof comment.author === "object"
+          ? comment.author._id
+          : comment.author;
+      return authorId === user._id;
+    });
+
+    // If they haven't commented yet, they see nothing
+    if (!brandUserFirstComment) {
+      return [];
+    }
+
+    const firstCommentTime = brandUserFirstComment._creationTime;
+
+    // Filter: show user's own comments OR comments after their first comment
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const filterCommentsRecursively = (comments: any[]): any[] => {
+      return comments
+        .filter((comment) => {
+          const authorId =
+            typeof comment.author === "object"
+              ? comment.author._id
+              : comment.author;
+          return (
+            authorId === user._id || comment._creationTime > firstCommentTime
+          );
+        })
+        .map((comment) => ({
+          ...comment,
+          replies: comment.replies
+            ? filterCommentsRecursively(comment.replies)
+            : [],
+        }));
+    };
+
+    return filterCommentsRecursively(commentsResults.comments);
+  }, [commentsResults?.comments, user, teamVideoReviewRequired]);
 
   if (!project) return null;
 
@@ -553,11 +659,19 @@ export function VideoProjectSidebar({
                         pendingStatus || activeVersion?.status || project.status
                       }
                       onValueChange={(value) => {
-                        if (
-                          value === "approved" ||
-                          value === "needs_revision"
-                        ) {
-                          setPendingStatus(value);
+                        if (accountType === "team") {
+                          // Team members can approve (send to brand_reviewing) or reject
+                          if (
+                            value === "brand_reviewing" ||
+                            value === "team_rejected"
+                          ) {
+                            setPendingStatus(value);
+                          }
+                        } else {
+                          // Founders can approve or reject
+                          if (value === "approved" || value === "rejected") {
+                            setPendingStatus(value);
+                          }
                         }
                       }}
                     >
@@ -565,74 +679,99 @@ export function VideoProjectSidebar({
                         <SelectValue placeholder="Select a status" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="needs_revision">
-                          Needs Revision
-                        </SelectItem>
-                        {/* Only allow approved if no other version is already approved */}
-                        {!currentProjectDetails?.versions.some(
-                          (v) =>
-                            v.status === "approved" &&
-                            v.id !== activeVersion?.id,
-                        ) && <SelectItem value="approved">Approved</SelectItem>}
+                        {accountType === "team" ? (
+                          <>
+                            <SelectItem value="team_rejected">
+                              Reject Video
+                            </SelectItem>
+                            {/* Always allow team to send to brand team review */}
+                            <SelectItem value="brand_reviewing">
+                              Approve & Send to Brand Team
+                            </SelectItem>
+                          </>
+                        ) : (
+                          <>
+                            <SelectItem value="rejected">
+                              Reject Video
+                            </SelectItem>
+                            {/* Only allow approved if no other version is already approved */}
+                            {!currentProjectDetails?.versions.some(
+                              (v) =>
+                                v.status === "approved" &&
+                                v.id !== activeVersion?.id,
+                            ) && (
+                              <SelectItem value="approved">
+                                Approve Video
+                              </SelectItem>
+                            )}
+                          </>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
 
                   {/* Confirmation UI based on pendingStatus */}
-                  {pendingStatus === "approved" && (
+                  {(pendingStatus === "approved" ||
+                    pendingStatus === "brand_reviewing") && (
                     <div className="space-y-3 p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
                       <p className="text-sm font-medium text-primary">
-                        Are you sure you want to approve this video?
+                        {pendingStatus === "approved"
+                          ? "Are you sure you want to approve this video?"
+                          : "Are you sure you want to send this video to the Brand Team for review?"}
                       </p>
                       <div className="flex gap-2">
                         <Button
-                          onClick={() => handleStatusChange("approved")}
+                          onClick={() => handleStatusChange(pendingStatus)}
                           className="flex-1"
                         >
-                          Confirm Approval
+                          {pendingStatus === "approved"
+                            ? "Confirm Approval"
+                            : "Send to Brand Team"}
                         </Button>
                         <Button
                           onClick={() => setPendingStatus(null)}
                           variant="outline"
                           className="flex-1"
                         >
-                          Discard Changes
+                          Cancel
                         </Button>
                       </div>
                     </div>
                   )}
 
-                  {pendingStatus === "needs_revision" && (
-                    <div className="space-y-3 p-4 bg-yellow-50 dark:bg-yellow-950/20 rounded-lg border border-yellow-200 dark:border-yellow-900">
+                  {(pendingStatus === "rejected" ||
+                    pendingStatus === "team_rejected") && (
+                    <div className="space-y-3 p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900">
                       <p className="text-sm font-medium text-primary">
-                        Please explain what needs to be revised:
+                        Please explain why this video is being rejected:
                       </p>
                       <Textarea
-                        placeholder="Explain what changes are needed..."
-                        value={revisionReason}
-                        onChange={(e) => setRevisionReason(e.target.value)}
+                        placeholder="Explain what issues were found..."
+                        value={rejectionReason}
+                        onChange={(e) => setRejectionReason(e.target.value)}
                         className="resize-none min-h-[100px]"
                         autoFocus
                       />
                       <div className="flex gap-2">
                         <Button
                           onClick={() =>
-                            handleStatusChange("needs_revision", revisionReason)
+                            handleStatusChange(pendingStatus, rejectionReason)
                           }
-                          disabled={!revisionReason.trim()}
+                          disabled={!rejectionReason.trim()}
                           className="flex-1"
+                          variant="destructive"
                         >
-                          Request Revision
+                          Confirm Rejection
                         </Button>
                         <Button
                           onClick={() => {
                             setPendingStatus(null);
-                            setRevisionReason("");
+                            setRejectionReason("");
                           }}
                           variant="outline"
                           className="flex-1"
                         >
-                          Discard Changes
+                          Cancel
                         </Button>
                       </div>
                     </div>
@@ -703,7 +842,7 @@ export function VideoProjectSidebar({
                     ) : (
                       <div className="space-y-4">
                         <CommentSidebar
-                          comments={commentsResults?.comments ?? []}
+                          comments={filteredComments}
                           appFounders={appFounders ?? []}
                           onReply={handleReply}
                           onSeekToComment={() => {}} // Video seeking not needed in sidebar

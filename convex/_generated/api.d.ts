@@ -51,6 +51,8 @@ import type * as socials from "../socials.js";
 import type * as stripe from "../stripe.js";
 import type * as stripeApp from "../stripeApp.js";
 import type * as topyappers from "../topyappers.js";
+import type * as videoApprovalHelpers from "../videoApprovalHelpers.js";
+import type * as videoReview from "../videoReview.js";
 import type * as videos from "../videos.js";
 
 import type {
@@ -111,6 +113,8 @@ declare const fullApi: ApiFromModules<{
   stripe: typeof stripe;
   stripeApp: typeof stripeApp;
   topyappers: typeof topyappers;
+  videoApprovalHelpers: typeof videoApprovalHelpers;
+  videoReview: typeof videoReview;
   videos: typeof videos;
 }>;
 declare const fullApiWithMounts: typeof fullApi;

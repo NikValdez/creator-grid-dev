@@ -120,7 +120,11 @@ export const resolveUrlRedirects = internalAction({
 // Even though the user should have access to both, we want to show the appropriate data.
 export const isCampaignFounderOrCampaignCreator = query({
   args: {
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
     campaignId: v.optional(v.id("campaigns")),
   },
   handler: async (ctx, args) => {
@@ -165,6 +169,7 @@ export const isCampaignFounderOrCampaignCreator = query({
 
       return isCampaignCreator ? isCampaignCreator.creatorId : false;
     } else {
+      // Both "brand" and "team" are treated as founders/brand side
       const isCampaignFounder = await ctx.db
         .query("appFounders")
         .withIndex("by_user_and_app", (q) =>

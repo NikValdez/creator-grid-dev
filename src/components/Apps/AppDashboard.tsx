@@ -44,7 +44,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 
-type Video = Doc<"contractVideos">;
+type Video = Doc<"contractVideos"> & {
+  // Allow for demo data compatibility
+  views?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+  bookmarks?: number;
+  earnings?: number;
+};
 
 // Define the contract status type
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
@@ -52,13 +60,25 @@ type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 // Define the video status type
 type VideoStatus =
   | "ai_reviewing"
+  | "ai_approved"
+  | "ai_rejected"
   | "team_reviewing"
-  | "needs_manual_review"
+  | "team_rejected"
+  | "brand_reviewing"
   | "approved"
   | "rejected";
 
 // Define the video project status type
-type VideoProjectStatus = "draft" | "review" | "approved" | "needs_revision";
+type VideoProjectStatus =
+  | "draft"
+  | "ai_reviewing"
+  | "ai_approved"
+  | "ai_rejected"
+  | "team_reviewing"
+  | "team_rejected"
+  | "brand_reviewing"
+  | "approved"
+  | "rejected";
 
 // Define the video project type for sidebar
 interface VideoProject {
@@ -151,38 +171,142 @@ export default function AppDashboard({
     ),
   );
 
-  // Get all unique video statuses from all videos (publishedVideos contains all videos, not just published ones)
+  // Check if Video Drafts tab should be shown
+  const shouldShowVideoDraftsTab = Boolean(
+    isCreatorGridTeamMember ||
+      effectiveDashboardData?.videoProjectsDetails.some(
+        (project) =>
+          project.status.includes("brand") ||
+          project.status === "approved" ||
+          project.status === "rejected",
+      ),
+  );
+
+  // Filter creators and videos based on selected contract statuses
+  const filteredCreatorsAndContracts =
+    effectiveDashboardData?.appCreatorContracts
+      .filter((contract) => {
+        // Filter by selected contract statuses
+        if (!selectedStatuses.includes(contract.status)) {
+          return false;
+        }
+
+        // If team video review is required and user is not a CreatorGrid team member and not in demo,
+        // only include creators who have at least one video or video project in a brand-visible state
+        const campaign = effectiveDashboardData?.campaign;
+        if (
+          campaign &&
+          campaign.teamVideoReviewRequired &&
+          !isCreatorGridTeamMember &&
+          !isDemo
+        ) {
+          const hasBrandVisiblePublishedVideo =
+            effectiveDashboardData?.publishedVideos?.some(
+              (video) =>
+                video.creatorId === contract.creatorId &&
+                (video.status === "brand_reviewing" ||
+                  video.status === "approved" ||
+                  video.status === "rejected"),
+            );
+
+          const hasBrandVisibleVideoProject =
+            effectiveDashboardData?.videoProjectsDetails?.some(
+              (project) =>
+                project.creatorId === contract.creatorId &&
+                (project.status.includes("brand") ||
+                  project.status === "approved" ||
+                  project.status === "rejected"),
+            );
+
+          return hasBrandVisiblePublishedVideo || hasBrandVisibleVideoProject;
+        }
+
+        return true;
+      })
+      .map((contract) => {
+        const creator = effectiveDashboardData?.allCreators.find(
+          (c) => c._id === contract.creatorId,
+        );
+        if (!creator) return null;
+        return {
+          ...creator,
+          contract,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null) || [];
+
+  const filteredCreatorIds = new Set(
+    filteredCreatorsAndContracts.map((creator) => creator._id),
+  );
+
+  // Get all unique video statuses from videos that the current user can actually see
   const allVideoStatuses: VideoStatus[] = Array.from(
     new Set(
       effectiveDashboardData?.publishedVideos
+        .filter((video) => {
+          // Apply the same visibility logic as in filteredVideos
+          // Filter by contract status (creator must be in filtered list)
+          if (!filteredCreatorIds.has(video.creatorId)) {
+            return false;
+          }
+
+          // If teamVideoReviewRequired is true and user is not a team member,
+          // only show brand-visible videos (brand_reviewing, approved, rejected)
+          const campaign = effectiveDashboardData?.campaign;
+          if (
+            campaign &&
+            campaign.teamVideoReviewRequired &&
+            !isCreatorGridTeamMember &&
+            !isDemo
+          ) {
+            return (
+              video.status === "brand_reviewing" ||
+              video.status === "approved" ||
+              video.status === "rejected"
+            );
+          }
+
+          return true;
+        })
         .map((video) => video.status)
         .filter((status): status is VideoStatus => status !== undefined) || [],
     ),
   );
 
-  // Get all unique video project statuses
+  // Get all unique video project statuses from projects that the current user can actually see
   const allVideoProjectStatuses: VideoProjectStatus[] = Array.from(
     new Set(
       effectiveDashboardData?.videoProjectsDetails
-        ?.map((project) => project.status)
+        ?.filter((project) => {
+          // Apply the same visibility logic as in filteredVideoProjects
+          // Filter by contract status
+          if (!selectedStatuses.includes(project.contractStatus)) {
+            return false;
+          }
+
+          // If user is a CreatorGrid team member, show all video projects
+          if (isCreatorGridTeamMember) {
+            return true;
+          }
+
+          // If teamVideoReviewRequired is true and user is not a team member,
+          // only show projects with brand-related statuses or approved/rejected
+          const campaign = effectiveDashboardData?.campaign;
+          if (campaign && campaign.teamVideoReviewRequired && !isDemo) {
+            return (
+              project.status.includes("brand") ||
+              project.status === "approved" ||
+              project.status === "rejected"
+            );
+          }
+
+          return true;
+        })
+        .map((project) => project.status)
         .filter(
           (status): status is VideoProjectStatus => status !== undefined,
         ) || [],
     ),
-  );
-
-  // Check if Video Drafts tab should be shown
-  const shouldShowVideoDraftsTab = Boolean(
-    effectiveDashboardData?.campaign?.manualVideoReviewRequired &&
-      effectiveDashboardData.videoProjectsDetails.length > 0 &&
-      ((effectiveDashboardData.campaign.teamVideoReviewRequired &&
-        isCreatorGridTeamMember) ||
-        effectiveDashboardData.videoProjectsDetails.some(
-          (project) => project.status === "approved",
-        )) &&
-      effectiveDashboardData.videoProjectsDetails.some(
-        (project) => project.status !== "draft",
-      ),
   );
 
   // Initialize selectedStatuses intelligently when data loads (only once)
@@ -210,7 +334,12 @@ export default function AppDashboard({
       allVideoStatuses.length > 0
     ) {
       // Check if our default statuses exist in the data
-      const defaultVideoStatuses = ["approved", "needs_manual_review"];
+      const defaultVideoStatuses = [
+        "approved",
+        "brand_reviewing",
+        "team_reviewing",
+        "ai_reviewing",
+      ];
       const availableDefaults = defaultVideoStatuses.filter((status) =>
         allVideoStatuses.includes(status as VideoStatus),
       );
@@ -233,9 +362,12 @@ export default function AppDashboard({
     if (shouldShowVideoDraftsTab && allVideoProjectStatuses.length > 0) {
       // Check if our default statuses exist in the data
       const defaultVideoProjectStatuses = [
-        "review",
+        "ai_reviewing",
+        "ai_approved",
+        "team_reviewing",
+        "brand_reviewing",
         "approved",
-        "needs_revision",
+        "rejected",
       ];
       const availableDefaults = defaultVideoProjectStatuses.filter((status) =>
         allVideoProjectStatuses.includes(status as VideoProjectStatus),
@@ -256,59 +388,6 @@ export default function AppDashboard({
     }
   }, [shouldShowVideoDraftsTab, allVideoProjectStatuses.length]);
 
-  // Filter creators and videos based on selected contract statuses
-  const filteredCreatorsAndContracts =
-    effectiveDashboardData?.appCreatorContracts
-      .filter((contract) => {
-        // Filter by selected contract statuses
-        if (!selectedStatuses.includes(contract.status)) {
-          return false;
-        }
-
-        // If team video review is required and user is not a CreatorGrid team member and not in demo,
-        // only include creators who have at least one approved video or video project
-        const campaign = effectiveDashboardData?.campaign;
-        if (
-          campaign &&
-          campaign.teamVideoReviewRequired &&
-          !isCreatorGridTeamMember &&
-          !isDemo
-        ) {
-          const hasApprovedPublishedVideo =
-            effectiveDashboardData?.publishedVideos?.some(
-              (video) =>
-                video.creatorId === contract.creatorId &&
-                video.status === "approved",
-            );
-
-          const hasApprovedVideoProject =
-            effectiveDashboardData?.videoProjectsDetails?.some(
-              (project) =>
-                project.creatorId === contract.creatorId &&
-                project.status === "approved",
-            );
-
-          return hasApprovedPublishedVideo || hasApprovedVideoProject;
-        }
-
-        return true;
-      })
-      .map((contract) => {
-        const creator = effectiveDashboardData?.allCreators.find(
-          (c) => c._id === contract.creatorId,
-        );
-        if (!creator) return null;
-        return {
-          ...creator,
-          contract,
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null) || [];
-
-  const filteredCreatorIds = new Set(
-    filteredCreatorsAndContracts.map((creator) => creator._id),
-  );
-
   const filteredVideos =
     effectiveDashboardData?.publishedVideos.filter((video) => {
       // Filter by contract status (creator must be in filtered list)
@@ -324,7 +403,7 @@ export default function AppDashboard({
       }
 
       // If teamVideoReviewRequired is true and user is not a team member,
-      // only show approved videos
+      // only show brand-visible videos (brand_reviewing, approved, rejected)
       const campaign = effectiveDashboardData?.campaign;
       if (
         campaign &&
@@ -332,7 +411,11 @@ export default function AppDashboard({
         !isCreatorGridTeamMember &&
         !isDemo
       ) {
-        return video.status === "approved";
+        return (
+          video.status === "brand_reviewing" ||
+          video.status === "approved" ||
+          video.status === "rejected"
+        );
       }
 
       return true;
@@ -351,17 +434,20 @@ export default function AppDashboard({
         return false;
       }
 
-      // If teamVideoReviewRequired is true and user is a founder (not a creator) and not a team member,
-      // only show approved video projects
+      // If user is a CreatorGrid team member, show all video projects
+      if (isCreatorGridTeamMember) {
+        return true;
+      }
+
+      // If teamVideoReviewRequired is true and user is not a team member,
+      // only show projects with brand-related statuses or approved/rejected
       const campaign = effectiveDashboardData?.campaign;
-      if (
-        campaign &&
-        campaign.teamVideoReviewRequired &&
-        !isCreatorGridTeamMember &&
-        !isDemo
-      ) {
-        // This filtering only applies to founders, not creators viewing their own projects
-        return project.status === "approved";
+      if (campaign && campaign.teamVideoReviewRequired && !isDemo) {
+        return (
+          project.status.includes("brand") ||
+          project.status === "approved" ||
+          project.status === "rejected"
+        );
       }
 
       return true;
@@ -383,7 +469,12 @@ export default function AppDashboard({
         filteredVideoStatusCounts.draft += counts.draft;
         filteredVideoStatusCounts.review += counts.review;
         filteredVideoStatusCounts.approved += counts.approved;
-        filteredVideoStatusCounts.needs_revision += counts.needs_revision;
+        filteredVideoStatusCounts.needs_revision +=
+          "needs_revision" in counts
+            ? counts.needs_revision
+            : "rejected" in counts
+              ? (counts as { rejected: number }).rejected
+              : 0;
       }
     });
   }
@@ -685,7 +776,7 @@ export default function AppDashboard({
                 <span className="text-sm text-primary/60">Total Views</span>
                 <span className="text-xl font-bold text-primary">
                   {formatNumber(
-                    filteredVideos.reduce(
+                    (filteredVideos as Video[]).reduce(
                       (sum: number, video: Video) => sum + (video.views ?? 0),
                       0,
                     ),
@@ -722,7 +813,7 @@ export default function AppDashboard({
                 </span>
                 <span className="text-xl font-bold text-primary">
                   {(() => {
-                    const totalViews = filteredVideos.reduce(
+                    const totalViews = (filteredVideos as Video[]).reduce(
                       (sum: number, video: Video) => sum + (video.views ?? 0),
                       0,
                     );
@@ -739,7 +830,7 @@ export default function AppDashboard({
               </div>
             </div>
           </div>
-          <MedianPerformanceCard videos={filteredVideos} />
+          <MedianPerformanceCard videos={filteredVideos as Video[]} />
         </div>
 
         <Tabs
@@ -827,9 +918,7 @@ export default function AppDashboard({
 
                 {/* Video Status Filter (for challenge campaigns) */}
                 {effectiveDashboardData?.campaign?.type === "challenge" &&
-                  allVideoStatuses.length > 0 &&
-                  (!effectiveDashboardData?.campaign?.teamVideoReviewRequired ||
-                    isCreatorGridTeamMember) && (
+                  allVideoStatuses.length > 0 && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="outline" size="sm">
@@ -1030,7 +1119,7 @@ export default function AppDashboard({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {filteredVideos.map((post: Video) => {
+                      {(filteredVideos as Video[]).map((post: Video) => {
                         const creator = filteredCreatorsAndContracts.find(
                           (c) => c._id === post.creatorId,
                         );
@@ -1069,19 +1158,31 @@ export default function AppDashboard({
                                 "challenge" && (
                                 <td className="px-6 py-4">
                                   <div className="flex items-center justify-center gap-2">
-                                    <StatusBadge
-                                      status={post.status || "pending"}
-                                      clickable={true}
-                                      video={post}
-                                      campaignType={
-                                        effectiveDashboardData?.campaign?.type
-                                      }
-                                    />
-                                    {(post.status === "needs_manual_review" ||
-                                      post.status === "ai_reviewing" ||
+                                    {post.status === "brand_reviewing" ? (
+                                      <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                                        Pending your review
+                                      </span>
+                                    ) : (
+                                      <StatusBadge
+                                        status={post.status || "pending"}
+                                        clickable={false}
+                                        video={post}
+                                        campaignType={
+                                          effectiveDashboardData?.campaign?.type
+                                        }
+                                      />
+                                    )}
+                                    {(post.status === "ai_reviewing" ||
                                       post.status === "team_reviewing" ||
+                                      post.status === "brand_reviewing" ||
                                       post.status === "approved") && (
-                                      <ManualReviewDialog video={post} />
+                                      <ManualReviewDialog
+                                        video={post}
+                                        teamVideoReviewRequired={
+                                          effectiveDashboardData?.campaign
+                                            ?.teamVideoReviewRequired ?? false
+                                        }
+                                      />
                                     )}
                                   </div>
                                 </td>
@@ -1228,7 +1329,13 @@ export default function AppDashboard({
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex justify-center">
-                              <StatusBadge status={project.status} />
+                              {project.status === "brand_reviewing" ? (
+                                <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                                  Pending your review
+                                </span>
+                              ) : (
+                                <StatusBadge status={project.status} />
+                              )}
                             </div>
                           </td>
                           <td className="px-6 py-4">
@@ -1307,7 +1414,9 @@ export default function AppDashboard({
                         // Calculate earnings for each creator and prepare data for sorting
                         const creatorsWithEarnings =
                           filteredCreatorsAndContracts.map((creator) => {
-                            const creatorVideos = filteredVideos.filter(
+                            const creatorVideos = (
+                              filteredVideos as Video[]
+                            ).filter(
                               (video: Video) => video.creatorId === creator._id,
                             );
 
@@ -1328,7 +1437,7 @@ export default function AppDashboard({
                               earningsCPM,
                             } = calculateEarningsForContract(
                               creator.contract as Doc<"creatorContracts">,
-                              validCreatorVideos,
+                              validCreatorVideos as Doc<"contractVideos">[],
                             );
 
                             const totalEarnings =
@@ -1410,6 +1519,9 @@ export default function AppDashboard({
           isOpen={isVideoProjectSidebarOpen}
           onClose={handleCloseSidebar}
           onRefetch={handleRefetchDashboard}
+          teamVideoReviewRequired={
+            effectiveDashboardData?.campaign?.teamVideoReviewRequired ?? false
+          }
         />
       </div>
     </div>

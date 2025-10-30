@@ -1,6 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import {
+  getFirstReviewStage,
+  getVideoVersionStatus,
+} from "./videoApprovalHelpers";
+import {
   internalMutation,
   internalQuery,
   mutation,
@@ -12,7 +16,11 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 export const getPaginatedCreatorVideoProjects = query({
   args: {
     contractId: v.id("creatorContracts"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -28,7 +36,7 @@ export const getPaginatedCreatorVideoProjects = query({
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
       {
-        accountType: args.accountType,
+        accountType: args.accountType as "creator" | "brand",
         campaignId: contract.campaignId,
       },
     );
@@ -79,7 +87,11 @@ export const getPaginatedCreatorVideoProjects = query({
 export const createCreatorVideoProject = mutation({
   args: {
     contractId: v.id("creatorContracts"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
     videoStorageId: v.id("_storage"),
     title: v.string(),
   },
@@ -96,7 +108,10 @@ export const createCreatorVideoProject = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -121,7 +136,11 @@ export const createCreatorVideoProject = mutation({
 export const deleteCreatorVideoProject = mutation({
   args: {
     projectId: v.id("creatorVideoProjects"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -141,7 +160,10 @@ export const deleteCreatorVideoProject = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
     if (!isAppFounderOrCreator) {
       throw new ConvexError("Unauthorized");
@@ -200,7 +222,11 @@ export const deleteCreatorVideoProject = mutation({
 export const getProjectVersions = query({
   args: {
     projectId: v.id("creatorVideoProjects"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -220,7 +246,10 @@ export const getProjectVersions = query({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -239,7 +268,11 @@ export const getProjectVersions = query({
 export const getVersionComments = query({
   args: {
     projectId: v.id("creatorVideoProjects"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
     versionId: v.id("creatorVideoVersion"),
   },
   handler: async (ctx, args) => {
@@ -260,7 +293,10 @@ export const getVersionComments = query({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -319,7 +355,11 @@ export const getVersionComments = query({
 export const addVersionComment = mutation({
   args: {
     versionId: v.id("creatorVideoVersion"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
     message: v.string(),
     replyTo: v.optional(v.id("creatorVideoComments")),
     timestampRange: v.object({
@@ -366,7 +406,10 @@ export const addVersionComment = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -432,7 +475,11 @@ export const addVersionComment = mutation({
 export const deleteVersionComment = mutation({
   args: {
     commentId: v.id("creatorVideoComments"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -462,7 +509,10 @@ export const deleteVersionComment = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -491,7 +541,11 @@ export const editVersionComment = mutation({
   args: {
     commentId: v.id("creatorVideoComments"),
     message: v.string(),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -521,7 +575,10 @@ export const editVersionComment = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -548,7 +605,11 @@ export const submitVersionForReview = mutation({
   args: {
     projectId: v.id("creatorVideoProjects"),
     versionId: v.id("creatorVideoVersion"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -573,7 +634,10 @@ export const submitVersionForReview = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -609,7 +673,11 @@ export const submitVersionForReview = mutation({
 
     if (version.status === "approved") {
       throw new ConvexError("Version is already approved");
-    } else if (version.status === "review") {
+    } else if (
+      version.status === "ai_reviewing" ||
+      version.status === "team_reviewing" ||
+      version.status === "brand_reviewing"
+    ) {
       throw new ConvexError("Version is already in review");
     }
 
@@ -620,11 +688,32 @@ export const submitVersionForReview = mutation({
       );
     }
 
+    // Determine the first review stage based on campaign settings
+    const firstStage = getFirstReviewStage(campaign);
+
+    let newStatus: string;
+    if (firstStage === "none") {
+      // No review required, approve immediately
+      newStatus = "approved";
+    } else {
+      // Move to first review stage
+      newStatus = getVideoVersionStatus(firstStage, "reviewing") as string;
+    }
+
+    // Update status
     await ctx.db.patch(args.versionId, {
-      status: "review",
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      status: newStatus as any,
     });
 
-    // Send email notification to founders
+    // If AI review is the first stage, trigger AI review
+    if (firstStage === "ai") {
+      await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideoVersion, {
+        versionId: args.versionId,
+      });
+    }
+
+    // Send notifications and emails based on the first stage
     const app = await ctx.db.get(contract.appId);
     if (!app) {
       throw new ConvexError("App not found");
@@ -648,7 +737,9 @@ export const submitVersionForReview = mutation({
       .collect();
 
     const founderEmails = [];
-    if (!campaign.teamVideoReviewRequired) {
+
+    // Only send founder notifications if brand review is the first stage (no AI or team review before it)
+    if (firstStage === "brand") {
       for (const founder of founders) {
         await ctx.db.insert("notifications", {
           userId: founder.userId,
@@ -663,26 +754,30 @@ export const submitVersionForReview = mutation({
           founderEmails.push(founderInfo.email as string);
         }
       }
-    }
 
-    if (founderEmails.length > 0 && !campaign.teamVideoReviewRequired) {
-      await ctx.scheduler.runAfter(
-        0,
-        internal.email.templates.founderEmail.sendVideoSubmissionForReviewEmail,
-        {
-          appName: app.name,
-          creatorName: (creatorUser.name as string) || "Unknown Creator",
-          projectTitle: project.title,
-          contractId: project.contractId,
-          projectId: project._id,
-          versionId: version._id,
-          founderEmails,
-        },
-      );
+      if (founderEmails.length > 0) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.templates.founderEmail
+            .sendVideoSubmissionForReviewEmail,
+          {
+            appName: app.name,
+            creatorName: (creatorUser.name as string) || "Unknown Creator",
+            projectTitle: project.title,
+            contractId: project.contractId,
+            projectId: project._id,
+            versionId: version._id,
+            founderEmails,
+          },
+        );
+      }
     }
+    // If team review is first, send notification to team (TODO: implement team notification system)
+    // For now, team members will see it in their dashboard
 
     return {
       success: true,
+      newStatus,
     };
   },
 });
@@ -690,7 +785,11 @@ export const submitVersionForReview = mutation({
 export const uploadNewVersion = mutation({
   args: {
     projectId: v.id("creatorVideoProjects"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
     videoStorageId: v.id("_storage"),
   },
   handler: async (ctx, args) => {
@@ -711,7 +810,10 @@ export const uploadNewVersion = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -774,13 +876,18 @@ export const uploadNewVersion = mutation({
 export const updateVersionStatus = mutation({
   args: {
     projectId: v.id("creatorVideoProjects"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
     versionId: v.id("creatorVideoVersion"),
     status: v.union(
       v.literal("draft"),
-      v.literal("review"),
       v.literal("approved"),
-      v.literal("needs_revision"),
+      v.literal("rejected"),
+      v.literal("brand_reviewing"),
+      v.literal("team_rejected"),
     ),
   },
   handler: async (ctx, args) => {
@@ -806,7 +913,10 @@ export const updateVersionStatus = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -839,8 +949,12 @@ export const updateVersionStatus = mutation({
       status: args.status,
     });
 
-    // Send email notification to creator when status is approved or needs_revision
-    if (args.status === "approved" || args.status === "needs_revision") {
+    // Send email notification to creator when status changes to a terminal state
+    if (
+      args.status === "approved" ||
+      args.status === "rejected" ||
+      args.status === "team_rejected"
+    ) {
       const app = await ctx.db.get(contract.appId);
       if (!app) {
         throw new ConvexError("App not found");
@@ -862,9 +976,16 @@ export const updateVersionStatus = mutation({
         throw new ConvexError("Creator user or email not found");
       }
 
+      const statusMessage =
+        args.status === "approved"
+          ? "approved"
+          : args.status === "rejected"
+            ? "rejected"
+            : "rejected by team";
+
       await ctx.db.insert("notifications", {
         userId: creator.userId,
-        message: `Your video ${project.title} has had its status updated to: ${args.status === "approved" ? "approved" : "needs revision"}`,
+        message: `Your video ${project.title} has been ${statusMessage}`,
         redirectTo: `${process.env.SITE_URL}/partnerships/${project.contractId}?tab=videos&projectId=${project._id}&versionId=${version._id}`,
         isRead: false,
         creatorId: creator._id,
@@ -917,7 +1038,11 @@ export const getAppFoundersByProjectId = query({
 
 export const getCreatorConnectedAccounts = query({
   args: {
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
   },
   handler: async (ctx, args) => {
     const user = await getAuthUserId(ctx);
@@ -979,7 +1104,11 @@ export const getCreatorConnectedAccounts = query({
 export const updateProjectPlannedPlatforms = mutation({
   args: {
     projectId: v.id("creatorVideoProjects"),
-    accountType: v.union(v.literal("creator"), v.literal("founder")),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
     plannedPlatforms: v.array(
       v.object({
         platform: v.union(
@@ -1010,7 +1139,10 @@ export const updateProjectPlannedPlatforms = mutation({
 
     const isAppFounderOrCreator = await ctx.runQuery(
       api.helpers.isCampaignFounderOrCampaignCreator,
-      { accountType: args.accountType, campaignId: contract.campaignId },
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
     );
 
     if (!isAppFounderOrCreator) {
@@ -1061,6 +1193,15 @@ export const getVideoProjectInternal = internalQuery({
   },
   handler: async (ctx, args) => {
     return await ctx.db.get(args.projectId);
+  },
+});
+
+export const getVideoVersionInternal = internalQuery({
+  args: {
+    versionId: v.id("creatorVideoVersion"),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.get(args.versionId);
   },
 });
 

@@ -52,7 +52,16 @@ const VideoStatusCard = ({
 };
 
 // Define video status type
-type VideoStatus = "draft" | "review" | "approved" | "needs_revision";
+type VideoStatus =
+  | "draft"
+  | "ai_reviewing"
+  | "ai_approved"
+  | "ai_rejected"
+  | "team_reviewing"
+  | "team_rejected"
+  | "brand_reviewing"
+  | "approved"
+  | "rejected";
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 
 function VideosOverview() {
@@ -82,7 +91,17 @@ function VideosOverview() {
       videoDashboardData?.videoProjectsDetails
         .map((video) => video.status)
         .filter((status): status is VideoStatus =>
-          ["draft", "review", "approved", "needs_revision"].includes(status),
+          [
+            "draft",
+            "ai_reviewing",
+            "ai_approved",
+            "ai_rejected",
+            "team_reviewing",
+            "team_rejected",
+            "brand_reviewing",
+            "approved",
+            "rejected",
+          ].includes(status),
         ) || [],
     ),
   );
@@ -114,8 +133,10 @@ function VideosOverview() {
         // Otherwise use default unpublished statuses
         const defaultUnpublishedStatuses = [
           "draft",
-          "review",
-          "needs_revision",
+          "ai_reviewing",
+          "ai_approved",
+          "team_reviewing",
+          "brand_reviewing",
         ];
         const availableDefaultStatuses = defaultUnpublishedStatuses.filter(
           (status) => allStatuses.includes(status as VideoStatus),
@@ -148,10 +169,16 @@ function VideosOverview() {
     (video) => video.status === "draft",
   ).length;
   const totalReviewCount = videosFromSelectedContracts.filter(
-    (video) => video.status === "review",
+    (video) =>
+      video.status === "ai_reviewing" ||
+      video.status === "team_reviewing" ||
+      video.status === "brand_reviewing",
   ).length;
-  const totalNeedsRevisionCount = videosFromSelectedContracts.filter(
-    (video) => video.status === "needs_revision",
+  const totalRejectedCount = videosFromSelectedContracts.filter(
+    (video) =>
+      video.status === "rejected" ||
+      video.status === "ai_rejected" ||
+      video.status === "team_rejected",
   ).length;
   const totalApprovedCount = videosFromSelectedContracts.filter(
     (video) => video.status === "approved",
@@ -212,14 +239,21 @@ function VideosOverview() {
     switch (status) {
       case "draft":
         return "Draft";
-      case "review":
+      case "ai_reviewing":
+      case "team_reviewing":
+      case "brand_reviewing":
         return "In Review";
       case "approved":
+      case "ai_approved":
         return "Approved";
-      case "needs_revision":
-        return "Needs Revision";
+      case "rejected":
+      case "ai_rejected":
+      case "team_rejected":
+        return "Rejected";
       default:
-        return status;
+        return (
+          status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ")
+        );
     }
   };
 
@@ -235,9 +269,9 @@ function VideosOverview() {
             icon={<FileVideo className="h-5 w-5 text-primary/60" />}
           />
           <VideoStatusCard
-            title="Needs Revision"
-            count={totalNeedsRevisionCount}
-            subtitle="Pending creator revisions"
+            title="Rejected"
+            count={totalRejectedCount}
+            subtitle="Videos that were rejected"
             icon={<AlertCircle className="h-5 w-5 text-primary/60" />}
           />
           <VideoStatusCard

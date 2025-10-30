@@ -10,6 +10,10 @@ import {
 } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { calculateVideoEarnings, normalizeVideoUrl } from "./helpers";
+import {
+  getContractVideoStatus,
+  getFirstReviewStage,
+} from "./videoApprovalHelpers";
 
 import { getAuthUserId } from "@convex-dev/auth/server";
 
@@ -250,6 +254,18 @@ export const addPartnershipVideo = action({
     // since this is per video, we handle the total views cpm + base monthly fee in another function
     const earnings = calculateVideoEarnings(partnership, stats);
 
+    // Determine the initial status based on campaign review requirements
+    const firstStage = getFirstReviewStage(campaign);
+    let initialStatus: Doc<"contractVideos">["status"];
+
+    if (firstStage === "none") {
+      // No review required, approve immediately
+      initialStatus = "approved";
+    } else {
+      // Move to first review stage
+      initialStatus = getContractVideoStatus(firstStage, "reviewing");
+    }
+
     const contractVideoId: Id<"contractVideos"> = await ctx.runMutation(
       internal.videos.createUpdateVideoStats,
       {
@@ -259,12 +275,16 @@ export const addPartnershipVideo = action({
         creatorId: creator.id,
         title: stats.title,
         postDate: stats.postDate,
-        status:
-          campaign.type === "challenge" || campaign.manualVideoReviewRequired
-            ? campaign.manualVideoReviewRequired
-              ? "needs_manual_review"
-              : "ai_reviewing"
-            : undefined,
+        status: initialStatus as
+          | "ai_reviewing"
+          | "ai_approved"
+          | "ai_rejected"
+          | "team_reviewing"
+          | "team_rejected"
+          | "brand_reviewing"
+          | "approved"
+          | "rejected"
+          | undefined,
         platform: stats.platform,
         views: stats.views,
         likes: stats.likes,
@@ -286,13 +306,15 @@ export const addPartnershipVideo = action({
       );
     }
 
-    if (campaign.type === "challenge") {
-      if (process.env.NODE_ENVIRONMENT === "production") {
-        await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
-          url: normalizedUrl,
-          creatorId: creator.id,
-        });
+    // If AI review is the first stage, trigger AI review
+    if (firstStage === "ai") {
+      await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
+        url: normalizedUrl,
+        creatorId: creator.id,
+      });
 
+      // For challenge campaigns, schedule a second review after 5 days
+      if (campaign.type === "challenge") {
         await ctx.scheduler.runAfter(
           5 * 24 * 60 * 60 * 1000,
           internal.node.ai_reviewVideo,
@@ -470,8 +492,11 @@ export const createUpdateVideoStats = internalMutation({
     status: v.optional(
       v.union(
         v.literal("ai_reviewing"),
+        v.literal("ai_approved"),
+        v.literal("ai_rejected"),
         v.literal("team_reviewing"),
-        v.literal("needs_manual_review"),
+        v.literal("team_rejected"),
+        v.literal("brand_reviewing"),
         v.literal("approved"),
         v.literal("rejected"),
       ),
@@ -1172,9 +1197,10 @@ export const contestVideoDecision = mutation({
       );
     }
 
-    // Update video status to needs_manual_review and store contest reason
+    // Update video status to brand_reviewing and store contest reason
+    // Founders will manually review the contested video
     await ctx.db.patch(args.videoId, {
-      status: "needs_manual_review",
+      status: "brand_reviewing",
       contestReason: args.contestReason,
       lastUpdated: Date.now(),
     });
@@ -1286,9 +1312,9 @@ export const manualReviewVideoDecision = mutation({
       );
     }
 
-    // Allow manual review for videos that need manual review or are being reviewed by AI
+    // Allow manual review for videos that are in reviewing states
     if (
-      video.status === "needs_manual_review" ||
+      video.status === "brand_reviewing" ||
       video.status === "team_reviewing"
     ) {
       // Update video status and manual review reason

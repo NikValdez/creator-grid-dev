@@ -29,11 +29,13 @@ import { CommentSidebar } from "./CommentSidebar";
 import { ConvexError } from "convex/values";
 import { PopupCommentForm } from "./CommentPopUpForm";
 import StatusBadge from "@/components/Generic/StatusBadge";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { VideoPlayer } from "./VideoPlayer";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useAccount } from "@/state/useAccount";
 import { useConvexMutation } from "@convex-dev/react-query";
+import { useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
@@ -150,14 +152,6 @@ export const VideoFeedbackDetail = ({
     ),
   });
 
-  // Query for connected accounts (only for creators)
-  const { data: connectedAccounts } = useQuery({
-    ...convexQuery(api.creator_internal_videos.getCreatorConnectedAccounts, {
-      accountType: isCreator ? "creator" : "founder",
-    }),
-    enabled: isCreator,
-  });
-
   const { startUpload } = useUploadFiles(generateUploadUrl, {
     onUploadComplete: async (uploaded) => {
       if (fileInputRef.current) {
@@ -176,7 +170,7 @@ export const VideoFeedbackDetail = ({
 
         await uploadNewVersionMutation({
           projectId: project.projectId,
-          accountType: isCreator ? "creator" : "founder",
+          accountType,
           videoStorageId: uploadResponse.storageId,
         });
 
@@ -268,6 +262,33 @@ export const VideoFeedbackDetail = ({
     setCurrentTime(0);
   }, [activeVersion.id]);
 
+  // Determine account type based on user role and video status
+  // For creators, always use "creator"
+  // For founders/team, use "team" if user is a team member AND status is team_reviewing, otherwise "brand"
+  const accountType: "creator" | "team" | "brand" = useMemo(() => {
+    if (isCreator) return "creator";
+
+    if (!user || !activeVersion) return "brand";
+
+    const isTeamMember = TEAM_USER_IDS.includes(user._id);
+    const isTeamReviewStage = activeVersion.status.includes("team_");
+
+    // Use "team" account type if user is a team member AND status is team_reviewing
+    if (isTeamMember && isTeamReviewStage) {
+      return "team";
+    }
+
+    return "brand";
+  }, [isCreator, user, activeVersion?.status]);
+
+  // Query for connected accounts (only for creators)
+  const { data: connectedAccounts } = useQuery({
+    ...convexQuery(api.creator_internal_videos.getCreatorConnectedAccounts, {
+      accountType,
+    }),
+    enabled: isCreator,
+  });
+
   // Handle version selection and URL update
   const handleVersionSelect = (version: VideoVersion) => {
     setActiveVersion(version);
@@ -284,21 +305,54 @@ export const VideoFeedbackDetail = ({
   const { data: commentsResults, isPending: commentsLoading } = useQuery(
     convexQuery(api.creator_internal_videos.getVersionComments, {
       projectId: project.projectId,
-      accountType: isCreator ? "creator" : "founder",
+      accountType,
       versionId: activeVersion.id,
     }),
   );
+
+  // Filter comments based on user role and teamVideoReviewRequired
+  const filteredComments = useMemo(() => {
+    if (!commentsResults?.comments || !user) return commentsResults?.comments;
+
+    const isTeamMember = TEAM_USER_IDS.includes(user._id);
+
+    // Team members always see everything
+    if (isTeamMember) {
+      return commentsResults.comments;
+    }
+
+    // For brand accounts, check if teamVideoReviewRequired is enabled
+    // This filtering is now handled on the backend, so we just return the comments
+    return commentsResults.comments;
+  }, [commentsResults?.comments, user]);
 
   // Add query for compare version comments
   const { data: compareCommentsResults, isPending: compareCommentsLoading } =
     useQuery({
       ...convexQuery(api.creator_internal_videos.getVersionComments, {
         projectId: project.projectId,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
         versionId: compareVersion?.id as Id<"creatorVideoVersion">,
       }),
       enabled: isCompareMode && !!compareVersion,
     });
+
+  // Filter compare comments based on user role and teamVideoReviewRequired
+  const filteredCompareComments = useMemo(() => {
+    if (!compareCommentsResults?.comments || !user)
+      return compareCommentsResults?.comments;
+
+    const isTeamMember = TEAM_USER_IDS.includes(user._id);
+
+    // Team members always see everything
+    if (isTeamMember) {
+      return compareCommentsResults.comments;
+    }
+
+    // For brand accounts, check if teamVideoReviewRequired is enabled
+    // This filtering is now handled on the backend, so we just return the comments
+    return compareCommentsResults.comments;
+  }, [compareCommentsResults?.comments, user]);
 
   // Query for published videos when version is approved
   const { data: publishedVideos, isLoading: publishedVideosLoading } = useQuery(
@@ -401,7 +455,7 @@ export const VideoFeedbackDetail = ({
     try {
       await addComment({
         versionId: activeVersion.id,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
         message: content,
         timestampRange: {
           start: commentFormData.time ?? commentFormData.range?.start,
@@ -450,7 +504,7 @@ export const VideoFeedbackDetail = ({
     try {
       await addComment({
         versionId: activeVersion.id,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
         message: content,
         replyTo: commentId,
         timestampRange: {
@@ -484,14 +538,21 @@ export const VideoFeedbackDetail = ({
     }
   };
 
-  const handleStatusChange = async (status: VideoVersion["status"]) => {
+  const handleStatusChange = async (
+    status:
+      | "draft"
+      | "approved"
+      | "rejected"
+      | "brand_reviewing"
+      | "team_rejected",
+  ) => {
     if (!activeVersion) return;
     try {
       await updateVersionStatus({
         projectId: project.projectId,
         versionId: activeVersion.id,
         status: status,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
       });
       refetch();
       toast({
@@ -525,7 +586,7 @@ export const VideoFeedbackDetail = ({
       await submitVersionForReview({
         projectId: project.projectId,
         versionId: activeVersion.id,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
       });
       refetch();
       toast({
@@ -558,7 +619,7 @@ export const VideoFeedbackDetail = ({
     try {
       await updatePlannedPlatforms({
         projectId: project.projectId,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
         plannedPlatforms: selectedPlatforms,
       });
 
@@ -573,7 +634,7 @@ export const VideoFeedbackDetail = ({
       await submitVersionForReview({
         projectId: project.projectId,
         versionId: activeVersion.id,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
       });
 
       refetch();
@@ -660,7 +721,7 @@ export const VideoFeedbackDetail = ({
       try {
         await deleteComment({
           commentId,
-          accountType: isCreator ? "creator" : "founder",
+          accountType,
         });
         toast({
           title: "Comment deleted",
@@ -688,7 +749,7 @@ export const VideoFeedbackDetail = ({
       await editComment({
         commentId,
         message: content,
-        accountType: isCreator ? "creator" : "founder",
+        accountType,
       });
       toast({
         title: "Comment updated",
@@ -716,7 +777,7 @@ export const VideoFeedbackDetail = ({
       try {
         await deleteProject({
           projectId: project.projectId,
-          accountType: isCreator ? "creator" : "founder",
+          accountType,
         });
 
         toast({
@@ -1199,29 +1260,57 @@ export const VideoFeedbackDetail = ({
               <span className="text-sm text-primary/60">Status:</span>
 
               {isFounder ? (
-                // Founder sees full status dropdown
+                // Founder sees simplified actions (not raw status dropdown)
                 <div className="flex items-center gap-2">
-                  <Select
-                    value={activeVersion.status}
-                    onValueChange={(value) =>
-                      handleStatusChange(value as VideoVersion["status"])
-                    }
-                  >
-                    <SelectTrigger className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="draft">Draft</SelectItem>
-                      <SelectItem value="review">In Review</SelectItem>
-                      <SelectItem value="needs_revision">
-                        Needs Revision
-                      </SelectItem>
-                      {!project.versions.some(
-                        (v) =>
-                          v.status === "approved" && v.id !== activeVersion.id,
-                      ) && <SelectItem value="approved">Approved</SelectItem>}
-                    </SelectContent>
-                  </Select>
+                  <StatusBadge status={activeVersion.status} />
+                  {/* Only show action buttons for reviewing statuses */}
+                  {(activeVersion.status?.includes("reviewing") ||
+                    activeVersion.status === "ai_approved") && (
+                    <div className="flex gap-2">
+                      {/* Show approve button for founders - only for brand_reviewing status */}
+                      {accountType === "brand" &&
+                        activeVersion.status === "brand_reviewing" && (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => handleStatusChange("approved")}
+                            disabled={project.versions.some(
+                              (v) =>
+                                v.status === "approved" &&
+                                v.id !== activeVersion.id,
+                            )}
+                          >
+                            Approve
+                          </Button>
+                        )}
+                      {/* Show team approve button for team members - sends to brand_reviewing */}
+                      {accountType === "team" &&
+                        activeVersion.status === "team_reviewing" && (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() =>
+                              handleStatusChange("brand_reviewing")
+                            }
+                          >
+                            Approve
+                          </Button>
+                        )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          handleStatusChange(
+                            accountType === "team"
+                              ? "team_rejected"
+                              : "rejected",
+                          )
+                        }
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  )}
                   {activeVersion.status === "approved" && (
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-primary/60">
@@ -1289,8 +1378,7 @@ export const VideoFeedbackDetail = ({
                 <div className="flex items-center gap-3">
                   <StatusBadge status={activeVersion.status} />
                   {project.versions.some((v) => v.status !== "approved") &&
-                    (activeVersion.status === "draft" ||
-                      activeVersion.status === "needs_revision") && (
+                    activeVersion.status === "draft" && (
                       <Button size="sm" onClick={handleSubmitForReview}>
                         Submit for Review
                       </Button>
@@ -1340,7 +1428,7 @@ export const VideoFeedbackDetail = ({
                 <VideoPlayer
                   version={activeVersion}
                   videoDuration={videoDuration}
-                  comments={commentsResults?.comments ?? []}
+                  comments={filteredComments ?? []}
                   onTimeUpdate={setCurrentTime}
                   currentTime={currentTime}
                   selectedRange={selectedRange}
@@ -1379,7 +1467,7 @@ export const VideoFeedbackDetail = ({
                   <VideoPlayer
                     version={compareVersion}
                     videoDuration={compareVideoDuration}
-                    comments={compareCommentsResults?.comments ?? []}
+                    comments={filteredCompareComments ?? []}
                     onTimeUpdate={setCompareCurrentTime}
                     currentTime={compareCurrentTime}
                     selectedRange={null}
@@ -1412,7 +1500,7 @@ export const VideoFeedbackDetail = ({
               comments={
                 isCompareMode && compareCommentsResults
                   ? [
-                      ...(commentsResults?.comments ?? []).map((comment) => ({
+                      ...(filteredComments ?? []).map((comment) => ({
                         ...comment,
                         _versionInfo: {
                           versionNumber:
@@ -1422,24 +1510,22 @@ export const VideoFeedbackDetail = ({
                           versionId: activeVersion.id,
                         },
                       })),
-                      ...(compareCommentsResults.comments ?? []).map(
-                        (comment) => ({
-                          ...comment,
-                          _versionInfo: {
-                            versionNumber:
-                              project.versions.findIndex(
-                                (v) => v.id === (compareVersion?.id || ""),
-                              ) + 1,
-                            versionId: compareVersion?.id || "",
-                          },
-                        }),
-                      ),
+                      ...(filteredCompareComments ?? []).map((comment) => ({
+                        ...comment,
+                        _versionInfo: {
+                          versionNumber:
+                            project.versions.findIndex(
+                              (v) => v.id === (compareVersion?.id || ""),
+                            ) + 1,
+                          versionId: compareVersion?.id || "",
+                        },
+                      })),
                     ].sort(
                       (a, b) =>
                         (a.timestampRange?.start || 0) -
                         (b.timestampRange?.start || 0),
                     )
-                  : (commentsResults?.comments ?? [])
+                  : (filteredComments ?? [])
               }
               appFounders={appFounders ?? []}
               onReply={handleReply}
