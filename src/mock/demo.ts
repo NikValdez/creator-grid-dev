@@ -162,6 +162,7 @@ export const generateDemoCampaign = (appName: string = "TechFlow Pro") => ({
   prizePool: 50000,
   applicationNotRequired: true,
   teamVideoReviewRequired: false,
+  aiReviewRequired: false,
   creatorBrief: `We're launching ${appName}, a revolutionary productivity app that helps users streamline their workflow. We want creators to showcase how our app transforms daily tasks and improves efficiency.
 
 Key features to highlight:

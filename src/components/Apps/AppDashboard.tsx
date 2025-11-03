@@ -5,6 +5,8 @@ import {
   Download,
   Eye,
   Filter,
+  Folder,
+  Trash,
 } from "lucide-react";
 import { DEMO_IDS, getDemoAppFounderDashboard } from "@/mock/demo";
 import { Doc, Id } from "@cvx/_generated/dataModel";
@@ -24,10 +26,12 @@ import {
 } from "./Dashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import CampaignAnalytics from "./CampaignAnalytics";
+import { ConvexError } from "convex/values";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import PlatformIcon from "../Generic/PlatformIcon";
 import StatusBadge from "../Generic/StatusBadge";
@@ -40,8 +44,8 @@ import { convexQuery } from "@convex-dev/react-query";
 import { format } from "date-fns";
 import { useAccount } from "@/state/useAccount";
 import { useAction } from "convex/react";
+import { useConvexMutation } from "@convex-dev/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 
 type Video = Doc<"contractVideos"> & {
@@ -120,6 +124,7 @@ export default function AppDashboard({
   const [downloadingVideos, setDownloadingVideos] = useState<Set<string>>(
     new Set(),
   );
+  const [deletingVideos, setDeletingVideos] = useState<Set<string>>(new Set());
   // State for current tab
   const [currentTab, setCurrentTab] = useState("posts");
   // State for sorting
@@ -154,12 +159,24 @@ export default function AppDashboard({
     ? getDemoAppFounderDashboard(demoAppName)
     : dashboardData;
 
+  // Check if campaign has any review workflow enabled
+  const campaign = effectiveDashboardData?.campaign;
+  const hasReviewWorkflow = Boolean(
+    campaign?.manualVideoReviewRequired ||
+      campaign?.teamVideoReviewRequired ||
+      campaign?.aiReviewRequired,
+  );
+
   // Check if current user is a team member
   const isCreatorGridTeamMember = currentUser
     ? TEAM_USER_IDS.includes(currentUser._id)
     : false;
 
   const getDownloadUrlMutation = useAction(api.socials.getDownloadUrl);
+
+  const { mutateAsync: deleteContractVideo } = useMutation({
+    mutationFn: useConvexMutation(api.videos.deleteContractVideo),
+  });
 
   // Get all unique contract statuses
   const allStatuses: ContractStatus[] = Array.from(
@@ -453,6 +470,40 @@ export default function AppDashboard({
       return true;
     }) || [];
 
+  // Create a map of published video IDs to their linked video projects
+  const videoToProjectMap = useMemo(() => {
+    const map = new Map<string, VideoProject>();
+    if (effectiveDashboardData?.videoProjectsDetails) {
+      for (const project of effectiveDashboardData.videoProjectsDetails) {
+        // Check if this project has a contractVideoId (is linked to a published video)
+        // TypeScript might not recognize contractVideoId if it's from demo data
+        const contractVideoId =
+          "contractVideoId" in project
+            ? (project as { contractVideoId?: string | null }).contractVideoId
+            : null;
+
+        if (contractVideoId) {
+          const videoProject: VideoProject = {
+            creatorName: project.creatorName,
+            projectTitle: project.projectTitle,
+            status: project.status as VideoProjectStatus,
+            contractStatus: project.contractStatus,
+            projectId: project.projectId as Id<"creatorVideoProjects">,
+            creatorId: project.creatorId as Id<"creators">,
+            contractId: project.contractId as Id<"creatorContracts">,
+            createdAt: project.createdAt,
+            linkedVideoTitle:
+              project.linkedVideoTitle !== null
+                ? project.linkedVideoTitle
+                : undefined,
+          };
+          map.set(contractVideoId, videoProject);
+        }
+      }
+    }
+    return map;
+  }, [effectiveDashboardData?.videoProjectsDetails]);
+
   // Calculate filtered video status counts based on selected contract statuses
   const filteredVideoStatusCounts = {
     draft: 0,
@@ -599,6 +650,57 @@ export default function AppDashboard({
     }
   };
 
+  const handleVideoDelete = async (video: Video) => {
+    if (isDemo) {
+      toast({
+        title: "Demo Mode",
+        description: "Video deletion is not available in demo mode",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (
+      !window.confirm(
+        `Are you sure you want to delete "${video.title || "this video"}"? This action cannot be undone and will remove all associated analytics data.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setDeletingVideos((prev) => new Set(prev).add(video._id));
+
+      await deleteContractVideo({
+        videoId: video._id,
+      });
+
+      toast({
+        title: "Video deleted",
+        description: "The video has been deleted successfully",
+      });
+
+      // Refetch dashboard data to update the list
+      refetchDashboard();
+    } catch (error) {
+      console.error("Error deleting video:", error);
+      toast({
+        title: "Error deleting video",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "There was an error deleting the video",
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingVideos((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(video._id);
+        return newSet;
+      });
+    }
+  };
+
   const handleUnpublishedVideosClick = (status?: string) => {
     navigate({
       to: "/dashboard/videosoverview",
@@ -636,7 +738,10 @@ export default function AppDashboard({
       creatorId: project.creatorId,
       contractId: project.contractId,
       createdAt: project.createdAt,
-      linkedVideoTitle: project.linkedVideoTitle,
+      linkedVideoTitle:
+        project.linkedVideoTitle !== null
+          ? project.linkedVideoTitle
+          : undefined,
     };
 
     setSelectedVideoProject(videoProject);
@@ -655,9 +760,15 @@ export default function AppDashboard({
     }
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const renderCreatorSocials = (creator: any) => {
-    if (!creator || !creator.socials) return <span className="text-xs text-primary/60">-</span>;
-    const { instagram = [], tiktok = [], youtube = [] } = creator.socials as {
+    if (!creator || !creator.socials)
+      return <span className="text-xs text-primary/60">-</span>;
+    const {
+      instagram = [],
+      tiktok = [],
+      youtube = [],
+    } = creator.socials as {
       instagram?: string[];
       tiktok?: string[];
       youtube?: string[];
@@ -666,19 +777,32 @@ export default function AppDashboard({
     const platforms: Array<{ key: string; handle: string; url: string }> = [];
     if (tiktok[0]) {
       const h = tiktok[0].replace(/^@/, "");
-      platforms.push({ key: "tiktok", handle: h, url: `https://www.tiktok.com/@${h}` });
+      platforms.push({
+        key: "tiktok",
+        handle: h,
+        url: `https://www.tiktok.com/@${h}`,
+      });
     }
     if (instagram[0]) {
       const h = instagram[0].replace(/^@/, "");
-      platforms.push({ key: "instagram", handle: h, url: `https://www.instagram.com/${h}` });
+      platforms.push({
+        key: "instagram",
+        handle: h,
+        url: `https://www.instagram.com/${h}`,
+      });
     }
     if (youtube[0]) {
       const h = youtube[0].replace(/^@/, "");
       // Prefer @handle URL; if handle isn't actually an @handle, this still works for channels with handles
-      platforms.push({ key: "youtube", handle: h, url: `https://www.youtube.com/@${h}` });
+      platforms.push({
+        key: "youtube",
+        handle: h,
+        url: `https://www.youtube.com/@${h}`,
+      });
     }
 
-    if (platforms.length === 0) return <span className="text-xs text-primary/60">-</span>;
+    if (platforms.length === 0)
+      return <span className="text-xs text-primary/60">-</span>;
 
     return (
       <div className="flex items-center gap-2">
@@ -1121,6 +1245,9 @@ export default function AppDashboard({
                           Title
                         </th>
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
+                          Username
+                        </th>
+                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Creator
                         </th>
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
@@ -1129,12 +1256,14 @@ export default function AppDashboard({
                         <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
                           Platform
                         </th>
-                        {effectiveDashboardData?.campaign?.type ===
-                          "challenge" && (
+                        {hasReviewWorkflow && (
                           <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
                             Status
                           </th>
                         )}
+                        <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                          Video Project
+                        </th>
                         <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                           Views
                         </th>
@@ -1162,6 +1291,9 @@ export default function AppDashboard({
                         <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
                           Download
                         </th>
+                        <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                          Delete
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -1170,6 +1302,7 @@ export default function AppDashboard({
                           (c) => c._id === post.creatorId,
                         );
                         const isDownloading = downloadingVideos.has(post._id);
+                        const isDeleting = deletingVideos.has(post._id);
                         return (
                           <TooltipProvider key={post._id}>
                             <tr className="hover:bg-secondary/50">
@@ -1182,6 +1315,80 @@ export default function AppDashboard({
                                 >
                                   {truncateText(post.title ?? "No title")}
                                 </a>
+                              </td>
+                              <td className="px-6 py-4">
+                                {(() => {
+                                  if (
+                                    !creator ||
+                                    !("socials" in creator) ||
+                                    !creator.socials ||
+                                    !post.platform
+                                  ) {
+                                    return (
+                                      <span className="text-sm text-primary">
+                                        -
+                                      </span>
+                                    );
+                                  }
+                                  const socials = creator.socials as {
+                                    instagram?: string[];
+                                    tiktok?: string[];
+                                    youtube?: string[];
+                                  };
+                                  const platform = post.platform.toLowerCase();
+                                  let handle = "";
+                                  let url = "";
+
+                                  if (
+                                    platform === "tiktok" &&
+                                    socials.tiktok?.[0]
+                                  ) {
+                                    handle = socials.tiktok[0].replace(
+                                      /^@/,
+                                      "",
+                                    );
+                                    url = `https://www.tiktok.com/@${handle}`;
+                                  } else if (
+                                    platform === "instagram" &&
+                                    socials.instagram?.[0]
+                                  ) {
+                                    handle = socials.instagram[0].replace(
+                                      /^@/,
+                                      "",
+                                    );
+                                    url = `https://www.instagram.com/${handle}`;
+                                  } else if (
+                                    (platform === "youtube" ||
+                                      platform === "youtube-shorts") &&
+                                    socials.youtube?.[0]
+                                  ) {
+                                    handle = socials.youtube[0].replace(
+                                      /^@/,
+                                      "",
+                                    );
+                                    url = `https://www.youtube.com/@${handle}`;
+                                  }
+
+                                  if (handle && url) {
+                                    return (
+                                      <a
+                                        href={url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-sm text-primary hover:underline"
+                                        title={`Open ${platform} profile @${handle}`}
+                                      >
+                                        @{handle}
+                                      </a>
+                                    );
+                                  }
+
+                                  return (
+                                    <span className="text-sm text-primary">
+                                      -
+                                    </span>
+                                  );
+                                })()}
                               </td>
                               <td className="px-6 py-4">
                                 <button
@@ -1203,8 +1410,7 @@ export default function AppDashboard({
                                   />
                                 </div>
                               </td>
-                              {effectiveDashboardData?.campaign?.type ===
-                                "challenge" && (
+                              {hasReviewWorkflow && (
                                 <td className="px-6 py-4">
                                   <div className="flex items-center justify-center gap-2">
                                     {post.status === "brand_reviewing" ? (
@@ -1236,6 +1442,42 @@ export default function AppDashboard({
                                   </div>
                                 </td>
                               )}
+                              <td className="px-6 py-4">
+                                <div className="flex justify-center">
+                                  {(() => {
+                                    const linkedProject = videoToProjectMap.get(
+                                      post._id,
+                                    );
+                                    if (linkedProject) {
+                                      return (
+                                        <Button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleVideoProjectClick(
+                                              linkedProject,
+                                            );
+                                          }}
+                                          size="sm"
+                                          variant="ghost"
+                                          className="h-8 px-2 text-xs hover:bg-secondary"
+                                          title={`View project: ${linkedProject.projectTitle}`}
+                                        >
+                                          <Folder className="h-4 w-4 mr-1" />
+                                          {truncateText(
+                                            linkedProject.projectTitle,
+                                            20,
+                                          )}
+                                        </Button>
+                                      );
+                                    }
+                                    return (
+                                      <span className="text-xs text-primary/40">
+                                        -
+                                      </span>
+                                    );
+                                  })()}
+                                </div>
+                              </td>
                               <td className="px-6 py-4 text-right text-sm text-primary">
                                 {formatNumber(post.views ?? 0)}
                               </td>
@@ -1304,6 +1546,30 @@ export default function AppDashboard({
                                   </Button>
                                 </div>
                               </td>
+                              <td className="px-6 py-4">
+                                <div className="flex justify-center">
+                                  <Button
+                                    onClick={() => handleVideoDelete(post)}
+                                    disabled={isDeleting || isDemo}
+                                    size="sm"
+                                    variant="destructive"
+                                    className="h-8 w-8 p-0"
+                                    title={
+                                      isDeleting
+                                        ? "Deleting..."
+                                        : isDemo
+                                          ? "Not available in demo mode"
+                                          : "Delete video"
+                                    }
+                                  >
+                                    {isDeleting ? (
+                                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                    ) : (
+                                      <Trash className="h-4 w-4" />
+                                    )}
+                                  </Button>
+                                </div>
+                              </td>
                             </tr>
                           </TooltipProvider>
                         );
@@ -1365,9 +1631,25 @@ export default function AppDashboard({
                         <tr
                           key={project.projectId}
                           className="cursor-pointer hover:bg-secondary/50"
-                          onClick={() =>
-                            handleVideoProjectClick(project as VideoProject)
-                          }
+                          onClick={() => {
+                            const videoProject: VideoProject = {
+                              creatorName: project.creatorName,
+                              projectTitle: project.projectTitle,
+                              status: project.status as VideoProjectStatus,
+                              contractStatus: project.contractStatus,
+                              projectId:
+                                project.projectId as Id<"creatorVideoProjects">,
+                              creatorId: project.creatorId as Id<"creators">,
+                              contractId:
+                                project.contractId as Id<"creatorContracts">,
+                              createdAt: project.createdAt,
+                              linkedVideoTitle:
+                                project.linkedVideoTitle !== null
+                                  ? project.linkedVideoTitle
+                                  : undefined,
+                            };
+                            handleVideoProjectClick(videoProject);
+                          }}
                         >
                           <td className="px-6 py-4">
                             <span className="text-sm font-medium text-primary">
@@ -1379,13 +1661,13 @@ export default function AppDashboard({
                               {project.creatorName}
                             </span>
                           </td>
-                            <td className="px-6 py-4">
-                              {renderCreatorSocials(
-                                filteredCreatorsAndContracts.find(
-                                  (c) => c._id === project.creatorId,
-                                ),
-                              )}
-                            </td>
+                          <td className="px-6 py-4">
+                            {renderCreatorSocials(
+                              filteredCreatorsAndContracts.find(
+                                (c) => c._id === project.creatorId,
+                              ),
+                            )}
+                          </td>
                           <td className="px-6 py-4">
                             <div className="flex justify-center">
                               {project.status === "brand_reviewing" ? (

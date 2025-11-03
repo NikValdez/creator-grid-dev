@@ -1368,6 +1368,79 @@ export const manualReviewVideoDecision = mutation({
   },
 });
 
+export const deleteContractVideo = mutation({
+  args: {
+    videoId: v.id("contractVideos"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const video = await ctx.db.get(args.videoId);
+    if (!video) {
+      throw new ConvexError("Video not found");
+    }
+
+    const contract = await ctx.db.get(video.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    // Verify the user is a founder of this app
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", contract.appId),
+      )
+      .first();
+
+    if (!isAppFounder) {
+      throw new ConvexError(
+        "Unauthorized - only app founders can delete published videos",
+      );
+    }
+
+    // Unlink this video from any video projects that reference it
+    const allProjects = await ctx.db
+      .query("creatorVideoProjects")
+      .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+      .collect();
+
+    const linkedProjects = allProjects.filter(
+      (project) => project.contractVideoId === args.videoId,
+    );
+
+    for (const project of linkedProjects) {
+      await ctx.db.patch(project._id, {
+        contractVideoId: undefined,
+      });
+    }
+
+    // Delete any analytics snapshots associated with this video
+    const analyticsSnapshots = await ctx.db
+      .query("contractVideoAnalytics")
+      .withIndex("by_contract_video", (q) =>
+        q.eq("contractVideoId", args.videoId),
+      )
+      .collect();
+
+    for (const snapshot of analyticsSnapshots) {
+      await ctx.db.delete(snapshot._id);
+    }
+
+    // Note: Comments are version-level (creatorVideoComments), not video-level,
+    // so we don't need to delete comments here. The video projects linked to this
+    // video will be unlinked above, but the comments remain with the versions.
+
+    // Delete the video record
+    await ctx.db.delete(args.videoId);
+
+    return { success: true };
+  },
+});
+
 // only used for testing/emergencies
 export const deleteAllInstagramVideos = internalMutation({
   args: {

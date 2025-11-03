@@ -1,4 +1,4 @@
-import { Download, Loader2, MessageSquare } from "lucide-react";
+import { Download, Loader2, MessageSquare, Trash } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -173,6 +173,12 @@ export function VideoProjectSidebar({
   const { mutateAsync: editComment } = useMutation({
     mutationFn: useConvexMutation(
       api.creator_internal_videos.editVersionComment,
+    ),
+  });
+
+  const { mutateAsync: deleteProject } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creator_internal_videos.deleteCreatorVideoProject,
     ),
   });
 
@@ -438,6 +444,44 @@ export function VideoProjectSidebar({
     }
   };
 
+  const handleDeleteProject = async () => {
+    if (!project) return;
+
+    if (
+      !window.confirm(
+        `Are you sure you want to delete the project "${project.projectTitle}"? This action cannot be undone and will delete all versions and comments.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await deleteProject({
+        projectId: project.projectId,
+        accountType,
+      });
+
+      toast({
+        title: "Project deleted",
+        description: "The project has been deleted successfully",
+      });
+
+      // Close the sidebar and refetch dashboard data
+      onClose();
+      onRefetch();
+    } catch (error) {
+      console.error("Error deleting project:", error);
+      toast({
+        title: "Error deleting project",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "There was an error deleting the project",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Filter comments based on user role and teamVideoReviewRequired
   const filteredComments = useMemo(() => {
     if (!commentsResults?.comments || !user)
@@ -525,39 +569,49 @@ export function VideoProjectSidebar({
 
               {/* Right Side - Information and Actions */}
               <div className="overflow-y-auto p-6 space-y-6 h-screen">
-                {/* Header with Download Button */}
+                {/* Header with Download and Delete Buttons */}
                 <div className="flex items-center justify-between pb-4 border-b border-border">
                   <h3 className="font-medium text-primary text-lg">
                     Video Details
                   </h3>
-                  <Button
-                    variant="outline"
-                    className="relative right-4"
-                    size="sm"
-                    onClick={handleDownloadActiveVersion}
-                    disabled={isDownloadingVersion || !activeVersion}
-                    title={
-                      isDownloadingVersion
-                        ? "Downloading..."
-                        : `Download version ${
-                            (currentProjectDetails?.versions.findIndex(
-                              (v) => v.id === activeVersion?.id,
-                            ) ?? -1) + 1
-                          }`
-                    }
-                  >
-                    {isDownloadingVersion ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Downloading...
-                      </>
-                    ) : (
-                      <>
-                        <Download className="h-4 w-4 mr-2" />
-                        Download
-                      </>
-                    )}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDeleteProject}
+                      title="Delete project"
+                    >
+                      <Trash className="h-4 w-4 mr-2" />
+                      Delete
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleDownloadActiveVersion}
+                      disabled={isDownloadingVersion || !activeVersion}
+                      title={
+                        isDownloadingVersion
+                          ? "Downloading..."
+                          : `Download version ${
+                              (currentProjectDetails?.versions.findIndex(
+                                (v) => v.id === activeVersion?.id,
+                              ) ?? -1) + 1
+                            }`
+                      }
+                    >
+                      {isDownloadingVersion ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Downloading...
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-4 w-4 mr-2" />
+                          Download
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Version Selector */}

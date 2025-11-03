@@ -374,6 +374,7 @@ export const getAppFoundersDashboard = query({
       contractId: string;
       createdAt: number;
       linkedVideoTitle: string | null;
+      contractVideoId: string | null;
     }> = [];
 
     if (campaign?.manualVideoReviewRequired) {
@@ -402,9 +403,11 @@ export const getAppFoundersDashboard = query({
 
           // Get linked contract video info if it exists
           let linkedVideoTitle = null;
+          let contractVideoId = null;
           if (project.contractVideoId) {
             const linkedVideo = await ctx.db.get(project.contractVideoId);
             linkedVideoTitle = linkedVideo?.title || null;
+            contractVideoId = project.contractVideoId;
           }
 
           // Add to detailed list
@@ -418,6 +421,7 @@ export const getAppFoundersDashboard = query({
             contractId: contract._id,
             createdAt: project._creationTime,
             linkedVideoTitle,
+            contractVideoId,
           });
         }
       }

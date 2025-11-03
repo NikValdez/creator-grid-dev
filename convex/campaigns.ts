@@ -158,8 +158,6 @@ export const getCampaigns = query({
       throw new ConvexError("App not found");
     }
 
-    console.log("args.appId", args.appId);
-    console.log("userId", userId);
     const appFounder = await ctx.db
       .query("appFounders")
       .withIndex("by_user_and_app", (q) =>
