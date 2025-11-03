@@ -1538,3 +1538,89 @@ export const getLeaderboardData = query({
       .filter((stats) => stats.totalVideos > 0);
   },
 });
+
+export const getUGCAcceleratorLeaderboardData = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    // Get the creator record to check if they're a UGC Accelerator member
+    const creator = await ctx.db
+      .query("creators")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    // Get all UGC Accelerator members
+    const ugcAcceleratorCreators = await ctx.db
+      .query("creators")
+      .withIndex("by_isUGCAcceleratorMember", (q) =>
+        q.eq("isUGCAcceleratorMember", true),
+      )
+      .collect();
+
+    const creatorIds = new Set(ugcAcceleratorCreators.map((c) => c._id));
+
+    // Get all approved videos
+    const allVideos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_status", (q) => q.eq("status", "approved"))
+      .collect();
+
+    // Filter to only videos from UGC Accelerator creators
+    const ugcAcceleratorVideos = allVideos.filter((video) =>
+      creatorIds.has(video.creatorId),
+    );
+
+    // Group videos by creator and calculate total views
+    const creatorStats = new Map();
+
+    for (const video of ugcAcceleratorVideos) {
+      const creator = await ctx.db.get(video.creatorId);
+      if (!creator) continue;
+
+      const creatorUser = await ctx.db.get(creator.userId);
+      if (!creatorUser) continue;
+
+      const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
+        ...creatorUser,
+      });
+
+      const stats = creatorStats.get(creator._id) || {
+        creatorId: creator._id,
+        name: creatorUser.name,
+        avatarUrl: avatarUrl || undefined,
+        totalViews: 0,
+        totalLikes: 0,
+        totalVideos: 0,
+        videos: [],
+      };
+
+      stats.totalViews += video.views || 0;
+      stats.totalLikes += video.likes || 0;
+      stats.totalVideos += 1;
+      stats.videos.push({
+        title: video.title,
+        url: video.url,
+        views: video.views,
+        likes: video.likes,
+        platform: video.platform,
+        postDate: video.postDate,
+      });
+
+      creatorStats.set(creator._id, stats);
+    }
+
+    // Convert to array and sort by total views
+    return Array.from(creatorStats.values())
+      .sort((a, b) => b.totalViews - a.totalViews)
+      .filter((stats) => stats.totalVideos > 0);
+  },
+});

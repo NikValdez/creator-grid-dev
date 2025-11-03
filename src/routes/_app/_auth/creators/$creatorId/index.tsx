@@ -19,13 +19,15 @@ import {
   getStatusDisplayText,
 } from "@/utils/format";
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import ApplicationVideoLink from "@/components/Partnership/ApplicationVideoLink";
 import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import CreatorSocialCard from "@/components/Creators/CreatorSocialCard";
 import { Id } from "@cvx/_generated/dataModel";
+import { Switch } from "@/components/ui/switch";
+import { TEAM_USER_IDS } from "@/constants/userIds";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@cvx/_generated/api";
 import { cn } from "@/utils/misc";
@@ -47,14 +49,41 @@ export const Route = createFileRoute("/_app/_auth/creators/$creatorId/")({
 function CreatorProfile() {
   const { creatorId } = Route.useParams();
   const { appId } = useAccount();
-  const { creator } = Route.useRouteContext();
+  const { creator: routeCreator } = Route.useRouteContext();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Fetch creator data using query hook so it updates when invalidated
+  const { data: creator } = useQuery({
+    ...convexQuery(api.creators.getCreatorByCreatorId, {
+      creatorId: creatorId as Id<"creators">,
+    }),
+    // Use route creator as initial data
+    initialData: routeCreator,
+  });
+
+  // Get current user to check if they're a team member
+  const { data: currentUser } = useQuery({
+    ...convexQuery(api.app.getCurrentUser, {}),
+  });
+
+  // Check if current user is a team member
+  const isCreatorGridTeamMember = currentUser
+    ? TEAM_USER_IDS.includes(currentUser._id)
+    : false;
+
   const { mutateAsync: rejectApplication } = useMutation({
     mutationFn: useConvexMutation(api.applications.rejectApplication),
   });
   const { mutateAsync: createPartnership, isPending: isCreatingPartnership } =
     useMutation({
       mutationFn: useConvexMutation(api.partnerships.createUpdatePartnership),
+    });
+  const { mutateAsync: updateUGCAcceleratorMember, isPending: isUpdatingUGC } =
+    useMutation({
+      mutationFn: useConvexMutation(
+        api.creators.updateUserIsUGCAcceleratorMember,
+      ),
     });
   const [showContractForm, setShowContractForm] = useState(false);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
@@ -295,6 +324,46 @@ function CreatorProfile() {
                     <Mail className="h-4 w-4" />
                     <span className="break-all">{creator.email}</span>
                   </div>
+                  {isCreatorGridTeamMember && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-primary/40">
+                        UGC Accelerator Member
+                      </span>
+                      <Switch
+                        checked={creator.isUGCAcceleratorMember ?? false}
+                        onCheckedChange={async (checked) => {
+                          try {
+                            await updateUGCAcceleratorMember({
+                              creatorId: creatorId as Id<"creators">,
+                              isUGCAcceleratorMember: checked,
+                            });
+                            // Invalidate creator query to refetch updated data
+                            await queryClient.invalidateQueries({
+                              queryKey: [
+                                "query",
+                                api.creators.getCreatorByCreatorId,
+                                { creatorId: creatorId as Id<"creators"> },
+                              ],
+                            });
+                            toast({
+                              title: "Success",
+                              description: `UGC Accelerator Member status ${checked ? "enabled" : "disabled"}`,
+                            });
+                          } catch (error) {
+                            toast({
+                              title: "Error",
+                              description:
+                                error instanceof ConvexError
+                                  ? error.data
+                                  : "Failed to update status",
+                              variant: "destructive",
+                            });
+                          }
+                        }}
+                        disabled={isUpdatingUGC}
+                      />
+                    </div>
+                  )}
                   {creator.phone && (
                     <div className="flex items-center gap-1.5">
                       <Phone className="h-4 w-4" />

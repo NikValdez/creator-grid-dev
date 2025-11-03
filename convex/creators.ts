@@ -182,6 +182,7 @@ export const getCreatorByCreatorId = query({
       userId: creator.userId,
       profileImage: userInfo.image,
       phone: userInfo.phone,
+      isUGCAcceleratorMember: creator.isUGCAcceleratorMember ?? false,
       tiktokHandles: creatorSocials?.tiktok
         ?.filter((tiktok) => tiktok.isPublic !== false)
         .map((tiktok) => ({
@@ -476,6 +477,21 @@ export const getCreatorAuthTokens = internalQuery({
       .query("creatorAuthTokens")
       .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
       .first();
+  },
+});
+
+export const updateUserIsUGCAcceleratorMember = mutation({
+  args: {
+    creatorId: v.id("creators"),
+    isUGCAcceleratorMember: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    // Update the creator's isUGCAcceleratorMember field
+    await ctx.db.patch(args.creatorId, {
+      isUGCAcceleratorMember: args.isUGCAcceleratorMember,
+    });
+
+    return { success: true };
   },
 });
 

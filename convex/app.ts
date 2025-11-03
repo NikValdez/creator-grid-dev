@@ -135,7 +135,12 @@ export const getCurrentUser = query({
     return {
       ...user,
       avatarUrl: avatarUrl || undefined,
-      creator,
+      creator: creator
+        ? {
+            ...creator,
+            isUGCAcceleratorMember: creator.isUGCAcceleratorMember ?? false,
+          }
+        : null,
       creatorSocials,
       creatorPartnerships,
       appsList: appsList.filter(

@@ -1,13 +1,15 @@
 import { ExternalLink, Target } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { useRef, useState } from "react";
 
 import { Button } from "../ui/button";
 import { VideoEmbed } from "../ui/video-embed";
 import { api } from "@cvx/_generated/api";
+import { convexQuery } from "@convex-dev/react-query";
 import { getDemoLeaderboard } from "@/mock/demo";
 import { useAccount } from "@/state/useAccount";
-import { useQuery } from "convex/react";
+import { useQuery } from "@tanstack/react-query";
 
 interface Video {
   title: string;
@@ -46,14 +48,29 @@ export function CreatorLeaderboard() {
   const [selectedCreator, setSelectedCreator] = useState<CreatorStats | null>(
     null,
   );
-  const { contractId } = useAccount();
+  const { contractId, creatorId } = useAccount();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("current");
 
   // Demo mode is only for founders, not creators - disable this component in demo mode
   const isDemo = false; // Creator leaderboard not available in founder demo mode
 
-  const leaderboardData = useQuery(api.videos.getLeaderboardData, {
-    contractId: contractId,
+  // Get current user to check if they're a UGC Accelerator member
+  const { data: currentUser } = useQuery({
+    ...convexQuery(api.app.getCurrentUser, {}),
+  });
+
+  const isUGCAcceleratorMember =
+    currentUser?.creator?.isUGCAcceleratorMember ?? false;
+
+  // Current campaign leaderboard
+  const { data: leaderboardData } = useQuery({
+    ...convexQuery(api.videos.getLeaderboardData, { contractId: contractId }),
+  });
+
+  // UGC Accelerator leaderboard (all-time)
+  const { data: ugcAcceleratorLeaderboardData } = useQuery({
+    ...convexQuery(api.videos.getUGCAcceleratorLeaderboardData, {}),
   });
 
   // Use demo data when in demo mode
@@ -61,7 +78,12 @@ export function CreatorLeaderboard() {
     ? getDemoLeaderboard()
     : leaderboardData;
 
-  const { creatorId } = useAccount();
+  // Determine which leaderboard to show based on active tab
+  const displayedLeaderboardData =
+    activeTab === "ugc" && isUGCAcceleratorMember
+      ? ugcAcceleratorLeaderboardData
+      : effectiveLeaderboardData;
+
   const currentUserRef = useRef<HTMLDivElement>(null);
 
   const handleCreatorClick = (creator: CreatorStats) => {
@@ -79,13 +101,19 @@ export function CreatorLeaderboard() {
   };
 
   // Find current user's position in leaderboard
-  const currentUserPosition = effectiveLeaderboardData?.findIndex(
+  const currentUserPosition = displayedLeaderboardData?.findIndex(
     (creator) => creator.creatorId === creatorId,
   );
   const isCurrentUserOnLeaderboard =
     currentUserPosition !== undefined && currentUserPosition >= 0;
 
-  if (!effectiveLeaderboardData || !contractId) {
+  // Show loading if we need contractId but don't have it, or if data is not loaded
+  const isLoading =
+    activeTab === "current" &&
+    (!displayedLeaderboardData || !contractId) &&
+    !isDemo;
+
+  if (isLoading) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
@@ -93,9 +121,34 @@ export function CreatorLeaderboard() {
     );
   }
 
+  // Don't show leaderboard if no data and not loading
+  if (!displayedLeaderboardData || displayedLeaderboardData.length === 0) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <div className="text-center">
+          <p className="text-sm text-muted-foreground">
+            {activeTab === "ugc"
+              ? "No UGC Accelerator members have posted videos yet."
+              : "Post 1 video to get on the leaderboard!"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="flex w-full flex-col gap-4 p-6">
+        {/* Tabs for UGC Accelerator members */}
+        {isUGCAcceleratorMember && (
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="w-full justify-start">
+              <TabsTrigger value="current">Current Campaign</TabsTrigger>
+              <TabsTrigger value="ugc">UGC Accelerator</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+
         {/* Header with Jump to Me button */}
         <div className="flex items-center justify-between">
           <div className="invisible w-0"></div>
@@ -123,7 +176,7 @@ export function CreatorLeaderboard() {
         </div>
 
         <div className="grid grid-cols-1 gap-4">
-          {effectiveLeaderboardData.map((creator, index) => {
+          {displayedLeaderboardData.map((creator, index) => {
             const rank = index + 1;
             const isCurrentUser = creator.creatorId === creatorId;
 
