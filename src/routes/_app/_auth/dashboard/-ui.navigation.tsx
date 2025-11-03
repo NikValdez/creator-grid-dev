@@ -447,21 +447,15 @@ export function Navigation({ user }: { user: User }) {
               <Button
                 onClick={() => {
                   // Track click event in Mixpanel
-                  mixpanel.track(
-                    MARKETING_EVENTS.JOIN_UGC_ACCELERATOR_CLICKED,
-                    {
-                      source: "Navigation Bar",
-                      location: window.location.pathname,
-                    },
-                  );
-                  window.open(
-                    `https://go.sparkle.so/UGCAccelerator-frm-directory`,
-                    "_blank",
-                  );
+                  mixpanel.track(MARKETING_EVENTS.BECOME_CIR, {
+                    source: "Navigation Bar",
+                    location: window.location.pathname,
+                  });
+                  window.open(`https://go.sparkle.so/CG-Web`, "_blank");
                 }}
                 variant="default"
               >
-                Join our UGC Accelerator 🚀
+                Become a Creator-in-Residence 🚀
               </Button>
             </div>
           )}
