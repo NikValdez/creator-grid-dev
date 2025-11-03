@@ -30,7 +30,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
-import { Route as CampaignRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
+import { Route as CampaignsRoute } from "@/routes/_app/campaigns/index";
 import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout.competitors";
 import { Route as CreatorContractRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { DEMO_IDS } from "@/mock/demo";
@@ -793,18 +793,20 @@ export function Navigation({ user }: { user: User }) {
                   "border-transparent",
                 )}
               >
-                <Link
-                  to={
-                    CampaignRoute.fullPath +
-                    "?selectedCampaignId=" +
+                <a
+                  href={
+                    CampaignsRoute.fullPath +
+                    "?campaignId=" +
                     selectedContract?.campaign._id
                   }
                   className={cn(
                     `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
                   )}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
                   Creator Brief
-                </Link>
+                </a>
               </div>
             </>
           )}
