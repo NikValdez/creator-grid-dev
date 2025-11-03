@@ -1,9 +1,12 @@
+import * as XLSX from "xlsx-js-style";
+
 import {
   ChevronDown,
   ChevronUp,
   DollarSign,
   Download,
   Eye,
+  FileSpreadsheet,
   Filter,
   Folder,
   Trash,
@@ -31,6 +34,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import CampaignAnalytics from "./CampaignAnalytics";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConvexError } from "convex/values";
 import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$creatorId/index";
 import PlatformIcon from "../Generic/PlatformIcon";
@@ -135,6 +139,11 @@ export default function AppDashboard({
     useState<VideoProject | null>(null);
   const [isVideoProjectSidebarOpen, setIsVideoProjectSidebarOpen] =
     useState(false);
+  // State for export selection
+  const [isExportMode, setIsExportMode] = useState(false);
+  const [selectedVideoIds, setSelectedVideoIds] = useState<Set<string>>(
+    new Set(),
+  );
 
   // Get current user to check if they're a team member
   const { data: currentUser } = useQuery({
@@ -760,6 +769,365 @@ export default function AppDashboard({
     }
   };
 
+  const handleToggleExportMode = () => {
+    setIsExportMode(!isExportMode);
+    setSelectedVideoIds(new Set());
+  };
+
+  const handleToggleVideoSelection = (videoId: string) => {
+    setSelectedVideoIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(videoId)) {
+        newSet.delete(videoId);
+      } else {
+        newSet.add(videoId);
+      }
+      return newSet;
+    });
+  };
+
+  const handleSelectAllVideos = () => {
+    setSelectedVideoIds(new Set(filteredVideos.map((v) => v._id)));
+  };
+
+  const handleDeselectAllVideos = () => {
+    setSelectedVideoIds(new Set());
+  };
+
+  const handleExportToExcel = () => {
+    if (selectedVideoIds.size === 0) {
+      toast({
+        title: "No videos selected",
+        description: "Please select at least one video to export",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      // Get selected videos
+      const selectedVideos = filteredVideos.filter((v) =>
+        selectedVideoIds.has(v._id),
+      );
+
+      // Prepare data for export (excluding earnings column)
+      const exportData = selectedVideos.map((video) => {
+        const creator = filteredCreatorsAndContracts.find(
+          (c) => c._id === video.creatorId,
+        );
+
+        // Get platform handle
+        let platformHandle = "-";
+        if (creator && "socials" in creator && creator.socials) {
+          const socials = creator.socials as {
+            instagram?: string[];
+            tiktok?: string[];
+            youtube?: string[];
+          };
+          const platform = video.platform?.toLowerCase();
+          if (platform === "tiktok" && socials.tiktok?.[0]) {
+            platformHandle = socials.tiktok[0].replace(/^@/, "");
+          } else if (platform === "instagram" && socials.instagram?.[0]) {
+            platformHandle = socials.instagram[0].replace(/^@/, "");
+          } else if (
+            (platform === "youtube" || platform === "youtube-shorts") &&
+            socials.youtube?.[0]
+          ) {
+            platformHandle = socials.youtube[0].replace(/^@/, "");
+          }
+        }
+
+        return {
+          Title: video.title ?? "No title",
+          "Platform Handle": "@" + platformHandle,
+          Creator: creator?.name ?? "Unnamed Creator",
+          Platform: video.platform ?? "-",
+          Status: video.status ?? "-",
+          Views: video.views ?? 0,
+          Likes: video.likes ?? 0,
+          Bookmarks:
+            video.platform === "youtube" ||
+            video.platform === "youtube-shorts" ||
+            video.platform === "tiktok"
+              ? "N/A"
+              : (video.bookmarks ?? 0),
+          Shares:
+            video.platform === "youtube" || video.platform === "youtube-shorts"
+              ? "N/A"
+              : (video.shares ?? 0),
+          Comments: video.comments ?? 0,
+          "Date Posted": video.postDate
+            ? format(new Date(video.postDate), "dd/MM/yyyy")
+            : "",
+          "Last Updated": video.lastUpdated
+            ? format(new Date(video.lastUpdated), "dd/MM/yyyy")
+            : "-",
+          URL: video.url,
+        };
+      });
+
+      // Calculate summary metrics
+      const totalViews = selectedVideos.reduce(
+        (sum, video) => sum + (video.views ?? 0),
+        0,
+      );
+
+      const viewCounts = selectedVideos
+        .map((video) => video.views ?? 0)
+        .filter((views) => views > 0)
+        .sort((a, b) => a - b);
+      const medianViews =
+        viewCounts.length === 0
+          ? 0
+          : viewCounts.length % 2 === 0
+            ? (viewCounts[Math.floor(viewCounts.length / 2) - 1] +
+                viewCounts[Math.floor(viewCounts.length / 2)]) /
+              2
+            : viewCounts[Math.floor(viewCounts.length / 2)];
+
+      // Calculate total cost for selected videos only
+      // Group videos by contract to calculate earnings
+      const videosByContract = new Map<string, typeof selectedVideos>();
+      selectedVideos.forEach((video) => {
+        const contractId = video.contractId;
+        if (!videosByContract.has(contractId)) {
+          videosByContract.set(contractId, []);
+        }
+        videosByContract.get(contractId)?.push(video);
+      });
+
+      let totalCost = 0;
+      videosByContract.forEach((videos) => {
+        const creator = filteredCreatorsAndContracts.find((c) =>
+          videos.some((v) => v.creatorId === c._id),
+        );
+        if (creator?.contract) {
+          const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
+            calculateEarningsForContract(
+              creator.contract as Doc<"creatorContracts">,
+              videos as Doc<"contractVideos">[],
+            );
+          totalCost += earningsFlatFee + earningsPerVideoBonus + earningsCPM;
+        }
+      });
+
+      const cpm = totalViews > 0 ? (totalCost / totalViews) * 1000 : 0;
+
+      const totalVideos = selectedVideos.length;
+      const totalLikes = selectedVideos.reduce(
+        (sum, video) => sum + (video.likes ?? 0),
+        0,
+      );
+      const totalComments = selectedVideos.reduce(
+        (sum, video) => sum + (video.comments ?? 0),
+        0,
+      );
+
+      // Create summary section with formulas
+      const summaryData = [
+        ["Campaign Summary", "", ""],
+        ["Total Videos", totalVideos, ""],
+        ["Total Views", totalViews, ""], // Keep as number for formula reference
+        ["CPM (Cost Per 1K Views)", cpm, ""], // Keep as number for formula reference
+        ["Total Cost", "", ""], // Formula will be calculated
+        ["", "", ""], // Empty row for spacing
+        ["Median Views Per Video", formatNumber(Math.round(medianViews)), ""],
+        ["Total Likes", formatNumber(totalLikes), ""],
+        ["Total Comments", formatNumber(totalComments), ""],
+        ["", "", ""], // Empty row for spacing
+      ];
+
+      // Create video data
+      const videoHeaders = [
+        [
+          "Title",
+          "Platform Handle",
+          "Creator",
+          "Platform",
+          "Status",
+          "Views",
+          "Likes",
+          "Bookmarks",
+          "Shares",
+          "Comments",
+          "Date Posted",
+          "Last Updated",
+          "URL",
+        ],
+      ];
+      const videoRows = exportData.map((row) => [
+        row.Title,
+        row["Platform Handle"],
+        row.Creator,
+        row.Platform,
+        row.Status,
+        row.Views,
+        row.Likes,
+        row.Bookmarks,
+        row.Shares,
+        row.Comments,
+        row["Date Posted"],
+        row["Last Updated"],
+        row.URL,
+      ]);
+
+      // Combine all data
+      const allData = [...summaryData, ...videoHeaders, ...videoRows];
+
+      // Create workbook and worksheet
+      const ws = XLSX.utils.aoa_to_sheet(allData);
+
+      // Add formulas and formatting after creating the sheet
+      // Total Cost = (Total Views / 1000) * CPM
+      // Row 4 (0-indexed) = Total Cost
+      // Row 2 (0-indexed) = Total Views
+      // Row 3 (0-indexed) = CPM
+      // So: B5 = (B3/1000)*B4
+      const totalCostCell = ws["B5"];
+      if (totalCostCell) {
+        totalCostCell.t = "n";
+        totalCostCell.f = "(B3/1000)*B4";
+        totalCostCell.z = "$#,##0.00";
+      }
+
+      // Format CPM as currency
+      const cpmCell = ws["B4"];
+      if (cpmCell) {
+        cpmCell.z = "$#,##0.00";
+      }
+
+      // Format Total Views as number with commas
+      const totalViewsCell = ws["B3"];
+      if (totalViewsCell) {
+        totalViewsCell.z = "#,##0";
+      }
+
+      // Define styles
+      const headerStyle = {
+        fill: { fgColor: { rgb: "366092" } }, // Dark blue background
+        font: { bold: true, color: { rgb: "FFFFFF" }, sz: 12 },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: {
+          top: { style: "thin", color: { rgb: "000000" } },
+          bottom: { style: "thin", color: { rgb: "000000" } },
+          left: { style: "thin", color: { rgb: "000000" } },
+          right: { style: "thin", color: { rgb: "000000" } },
+        },
+      };
+
+      const titleStyle = {
+        fill: { fgColor: { rgb: "D9E1F2" } }, // Light blue background
+        font: { bold: true, sz: 11 },
+        border: {
+          top: { style: "thin", color: { rgb: "000000" } },
+          bottom: { style: "thin", color: { rgb: "000000" } },
+          left: { style: "thin", color: { rgb: "000000" } },
+          right: { style: "thin", color: { rgb: "000000" } },
+        },
+      };
+
+      const valueStyle = {
+        alignment: { horizontal: "right" },
+        border: {
+          top: { style: "thin", color: { rgb: "000000" } },
+          bottom: { style: "thin", color: { rgb: "000000" } },
+          left: { style: "thin", color: { rgb: "000000" } },
+          right: { style: "thin", color: { rgb: "000000" } },
+        },
+      };
+
+      const regularBorderStyle = {
+        border: {
+          top: { style: "thin", color: { rgb: "D0D0D0" } },
+          bottom: { style: "thin", color: { rgb: "D0D0D0" } },
+          left: { style: "thin", color: { rgb: "D0D0D0" } },
+          right: { style: "thin", color: { rgb: "D0D0D0" } },
+        },
+      };
+
+      // Find the range of data
+      const range = XLSX.utils.decode_range(ws["!ref"] || "A1");
+
+      // Apply styling to all cells
+      for (let row = range.s.r; row <= range.e.r; row++) {
+        for (let col = range.s.c; col <= range.e.c; col++) {
+          const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+          if (!ws[cellAddress]) continue;
+
+          const cell = ws[cellAddress];
+
+          // Summary title (row 0)
+          if (row === 0) {
+            cell.s = {
+              ...titleStyle,
+              alignment: { horizontal: "left" },
+            };
+          }
+          // Summary data rows (rows 1-9)
+          else if (row >= 1 && row <= 9) {
+            if (col === 0) {
+              // Left column with labels
+              cell.s = { ...titleStyle };
+            } else if (col === 1 || col === 2) {
+              // Value columns
+              cell.s = { ...valueStyle };
+            }
+          }
+          // Header row for video data (row 10)
+          else if (row === 10) {
+            cell.s = { ...headerStyle };
+          }
+          // Data rows (row 11 onwards)
+          else if (row > 10) {
+            cell.s = { ...regularBorderStyle };
+          }
+        }
+      }
+
+      // Set column widths for better readability
+      ws["!cols"] = [
+        { wch: 30 }, // Title
+        { wch: 15 }, // Platform Handle
+        { wch: 20 }, // Creator
+        { wch: 10 }, // Platform
+        { wch: 15 }, // Status
+        { wch: 10 }, // Views
+        { wch: 10 }, // Likes
+        { wch: 10 }, // Bookmarks
+        { wch: 10 }, // Shares
+        { wch: 10 }, // Comments
+        { wch: 12 }, // Date Posted
+        { wch: 12 }, // Last Updated
+        { wch: 40 }, // URL
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Videos");
+
+      // Generate filename with timestamp
+      const filename = `campaign-videos-${format(new Date(), "yyyy-MM-dd-HHmm")}.xlsx`;
+
+      // Write file
+      XLSX.writeFile(wb, filename);
+
+      toast({
+        title: "Export successful",
+        description: `Exported ${selectedVideoIds.size} video(s) to ${filename}`,
+      });
+
+      // Reset export mode
+      setIsExportMode(false);
+      setSelectedVideoIds(new Set());
+    } catch (error) {
+      console.error("Error exporting to Excel:", error);
+      toast({
+        title: "Export failed",
+        description: "Failed to export videos. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const renderCreatorSocials = (creator: any) => {
     if (!creator || !creator.socials)
@@ -1018,6 +1386,54 @@ export default function AppDashboard({
             {/* Only show filters on posts, creators, and video-drafts tabs */}
             {currentTab !== "analytics" && (
               <div className="flex items-center gap-2">
+                {/* Export Button for Superadmins */}
+                {isCreatorGridTeamMember && currentTab === "posts" && (
+                  <>
+                    {isExportMode ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          onClick={handleToggleExportMode}
+                          variant="outline"
+                          size="sm"
+                        >
+                          Cancel Export
+                        </Button>
+                        <Button
+                          onClick={handleSelectAllVideos}
+                          variant="outline"
+                          size="sm"
+                        >
+                          Select All
+                        </Button>
+                        <Button
+                          onClick={handleDeselectAllVideos}
+                          variant="outline"
+                          size="sm"
+                        >
+                          Deselect All
+                        </Button>
+                        <Button
+                          onClick={handleExportToExcel}
+                          variant="default"
+                          size="sm"
+                          disabled={selectedVideoIds.size === 0}
+                        >
+                          <FileSpreadsheet className="h-4 w-4 mr-2" />
+                          Export ({selectedVideoIds.size})
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        onClick={handleToggleExportMode}
+                        variant="outline"
+                        size="sm"
+                      >
+                        <FileSpreadsheet className="h-4 w-4 mr-2" />
+                        Export
+                      </Button>
+                    )}
+                  </>
+                )}
                 {/* Contract Status Filter */}
                 {allStatuses.length > 0 && (
                   <DropdownMenu>
@@ -1241,6 +1657,24 @@ export default function AppDashboard({
                   <table className="w-full">
                     <thead className="border-b border-border bg-secondary">
                       <tr>
+                        {isCreatorGridTeamMember && isExportMode && (
+                          <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                            <Checkbox
+                              checked={
+                                selectedVideoIds.size ===
+                                  filteredVideos.length &&
+                                filteredVideos.length > 0
+                              }
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  handleSelectAllVideos();
+                                } else {
+                                  handleDeselectAllVideos();
+                                }
+                              }}
+                            />
+                          </th>
+                        )}
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Title
                         </th>
@@ -1306,6 +1740,16 @@ export default function AppDashboard({
                         return (
                           <TooltipProvider key={post._id}>
                             <tr className="hover:bg-secondary/50">
+                              {isCreatorGridTeamMember && isExportMode && (
+                                <td className="px-6 py-4 text-center">
+                                  <Checkbox
+                                    checked={selectedVideoIds.has(post._id)}
+                                    onCheckedChange={() =>
+                                      handleToggleVideoSelection(post._id)
+                                    }
+                                  />
+                                </td>
+                              )}
                               <td className="px-6 py-4">
                                 <a
                                   href={post.url}
