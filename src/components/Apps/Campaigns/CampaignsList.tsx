@@ -19,7 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatDate, formatNumber } from "@/utils/format";
+import { formatCurrency, formatDate, formatNumber } from "@/utils/format";
 import { useEffect, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
 
@@ -86,6 +86,13 @@ export default function CampaignsList({
     : campaigns;
   const effectiveIsLoading = isDemo ? false : isLoadingCampaigns;
   const effectiveStatus = isDemo ? "Exhausted" : campaignsStatus;
+
+  // Check if any campaign has a prizePool to show Budget column
+  const hasAnyCampaignWithPrizePool =
+    effectiveCampaigns?.some(
+      (campaign) =>
+        campaign.prizePool !== undefined && campaign.prizePool !== null,
+    ) ?? false;
 
   // Expand all campaigns with top performers by default (only once on initial load)
   useEffect(() => {
@@ -488,6 +495,11 @@ export default function CampaignsList({
                         </th>
                       </>
                     )}
+                    {hasAnyCampaignWithPrizePool && (
+                      <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
+                        Budget Remaining
+                      </th>
+                    )}
                     <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                       End Date
                     </th>
@@ -650,11 +662,50 @@ export default function CampaignsList({
                               </td>
                             </>
                           )}
+                          {hasAnyCampaignWithPrizePool && (
+                            <td className="px-6 py-4 text-right text-sm text-primary">
+                              {campaign.prizePool !== undefined &&
+                              campaign.prizePool !== null ? (
+                                formatCurrency(campaign.prizePool)
+                              ) : (
+                                <span className="text-primary/60">-</span>
+                              )}
+                            </td>
+                          )}
                           <td className="px-6 py-4 text-sm text-primary">
                             {campaign.endDate ? (
-                              formatDate(
-                                new Date(campaign.endDate).toISOString(),
-                              )
+                              <div className="flex flex-col">
+                                <span>
+                                  {formatDate(
+                                    new Date(campaign.endDate).toISOString(),
+                                  )}
+                                </span>
+                                {(() => {
+                                  const endDate = new Date(campaign.endDate);
+                                  const now = new Date();
+                                  const diffTime =
+                                    endDate.getTime() - now.getTime();
+                                  const diffDays = Math.ceil(
+                                    diffTime / (1000 * 60 * 60 * 24),
+                                  );
+                                  if (diffDays > 0) {
+                                    return (
+                                      <span className="text-xs text-primary/60">
+                                        {diffDays} day
+                                        {diffDays !== 1 ? "s" : ""} left
+                                      </span>
+                                    );
+                                  } else if (diffDays === 0) {
+                                    return (
+                                      <span className="text-xs text-primary/60">
+                                        Ends today
+                                      </span>
+                                    );
+                                  }
+                                  // Don't show anything for past dates
+                                  return null;
+                                })()}
+                              </div>
                             ) : (
                               <span className="text-primary/60">
                                 No end date
@@ -681,7 +732,15 @@ export default function CampaignsList({
                         {topPerformers.length > 0 && isExpanded && (
                           <tr className="bg-secondary/30 hover:bg-secondary/40">
                             <td
-                              colSpan={isCreatorGridTeam ? 10 : 8}
+                              colSpan={
+                                isCreatorGridTeam
+                                  ? hasAnyCampaignWithPrizePool
+                                    ? 11
+                                    : 10
+                                  : hasAnyCampaignWithPrizePool
+                                    ? 9
+                                    : 8
+                              }
                               className="px-6 py-4"
                             >
                               <div className="flex items-center gap-2 mb-2">
