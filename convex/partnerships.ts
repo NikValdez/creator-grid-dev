@@ -1307,7 +1307,7 @@ export const joinCampaignWithoutApplication = mutation({
       appId: campaign.appId,
       status: "active" as const,
       startDate: Date.now(),
-      endDate: campaign.endDate || Date.now() + 30 * 24 * 60 * 60 * 1000, // Default to 30 days if no end date
+      endDate: campaign.endDate || Date.now() + 365 * 24 * 60 * 60 * 1000, // Default to 365 days if no end date
       currency: "usd" as const,
       requiredVideos: {
         count: 0,
