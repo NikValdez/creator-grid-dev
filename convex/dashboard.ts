@@ -610,3 +610,294 @@ export const getCreatorCampaigns = query({
     );
   },
 });
+
+export const getAppCampaignsAggregateStats = query({
+  args: {
+    appId: v.id("apps"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", userId).eq("appId", args.appId),
+      )
+      .first();
+
+    if (!isAppFounder) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Get all campaigns for this app
+    const campaigns = await ctx.db
+      .query("campaigns")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    // Get all contracts for all campaigns
+    const allContracts = await ctx.db
+      .query("creatorContracts")
+      .withIndex("by_app", (q) => q.eq("appId", args.appId))
+      .collect();
+
+    // Get all videos for all contracts
+    const allVideos: Doc<"contractVideos">[] = [];
+    for (const contract of allContracts) {
+      const videos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+        .collect();
+      allVideos.push(...videos);
+    }
+
+    // Calculate total views across all campaigns
+    const totalViews = allVideos.reduce(
+      (sum, video) => sum + (video.views || 0),
+      0,
+    );
+
+    // Calculate videos by platform
+    const videosByPlatform: Record<string, number> = {};
+    for (const video of allVideos) {
+      const platform = video.platform || "unknown";
+      videosByPlatform[platform] = (videosByPlatform[platform] || 0) + 1;
+    }
+
+    // Calculate unique creators by campaign type
+    const creatorsByCampaignType: Record<string, Set<string>> = {
+      CiR: new Set(),
+      influencer: new Set(),
+      challenge: new Set(),
+    };
+
+    // Create a map of campaign ID to campaign type
+    const campaignTypeMap = new Map<
+      string,
+      "CiR" | "influencer" | "challenge"
+    >();
+    for (const campaign of campaigns) {
+      campaignTypeMap.set(campaign._id, campaign.type);
+    }
+
+    // Group creators by campaign type
+    for (const contract of allContracts) {
+      const campaignType = campaignTypeMap.get(contract.campaignId);
+      if (campaignType && creatorsByCampaignType[campaignType]) {
+        creatorsByCampaignType[campaignType].add(contract.creatorId);
+      }
+    }
+
+    // Calculate total unique creators across all types (deduplicated)
+    const allUniqueCreators = new Set<string>();
+    for (const contract of allContracts) {
+      allUniqueCreators.add(contract.creatorId);
+    }
+
+    // Convert Sets to counts
+    const uniqueCreatorsByType: Record<string, number> = {
+      CiR: creatorsByCampaignType.CiR.size,
+      influencer: creatorsByCampaignType.influencer.size,
+      challenge: creatorsByCampaignType.challenge.size,
+    };
+
+    // Calculate per-campaign stats
+    const campaignStats: Array<{
+      campaignId: string;
+      totalViews: number;
+      totalVideos: number;
+      videosByPlatform: Record<string, number>;
+      uniqueCreators: number;
+      topPerformers: Array<{
+        creatorId: string;
+        name: string;
+        avatarUrl: string | null;
+        totalViews: number;
+        totalLikes: number;
+        totalVideos: number;
+      }>;
+    }> = [];
+
+    for (const campaign of campaigns) {
+      // Get contracts for this campaign
+      const campaignContracts = allContracts.filter(
+        (contract) => contract.campaignId === campaign._id,
+      );
+
+      // Get videos for this campaign
+      const campaignVideos: Doc<"contractVideos">[] = [];
+      for (const contract of campaignContracts) {
+        const videos = await ctx.db
+          .query("contractVideos")
+          .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+          .collect();
+        campaignVideos.push(...videos);
+      }
+
+      // Calculate views for this campaign
+      const campaignViews = campaignVideos.reduce(
+        (sum, video) => sum + (video.views || 0),
+        0,
+      );
+
+      // Calculate videos by platform for this campaign
+      const campaignVideosByPlatform: Record<string, number> = {};
+      for (const video of campaignVideos) {
+        const platform = video.platform || "unknown";
+        campaignVideosByPlatform[platform] =
+          (campaignVideosByPlatform[platform] || 0) + 1;
+      }
+
+      // Calculate unique creators for this campaign
+      const campaignUniqueCreators = new Set<string>();
+      for (const contract of campaignContracts) {
+        campaignUniqueCreators.add(contract.creatorId);
+      }
+
+      // Calculate top 3 performers (creators with most views)
+      const creatorStatsMap = new Map<
+        string,
+        {
+          creatorId: string;
+          totalViews: number;
+          totalLikes: number;
+          totalVideos: number;
+        }
+      >();
+
+      for (const contract of campaignContracts) {
+        // Get videos for this contract (exclude rejected)
+        const contractVideos = campaignVideos.filter(
+          (v) => v.contractId === contract._id && v.status !== "rejected",
+        );
+
+        if (contractVideos.length === 0) continue;
+
+        const totalViews = contractVideos.reduce(
+          (sum, v) => sum + (v.views || 0),
+          0,
+        );
+        const totalLikes = contractVideos.reduce(
+          (sum, v) => sum + (v.likes || 0),
+          0,
+        );
+
+        creatorStatsMap.set(contract.creatorId, {
+          creatorId: contract.creatorId,
+          totalViews,
+          totalLikes,
+          totalVideos: contractVideos.length,
+        });
+      }
+
+      // Get top 3 creators by views
+      const topPerformersData: Array<{
+        creatorId: string;
+        name: string;
+        avatarUrl: string | null;
+        totalViews: number;
+        totalLikes: number;
+        totalVideos: number;
+      }> = [];
+
+      const sortedCreators = Array.from(creatorStatsMap.entries())
+        .sort((a, b) => b[1].totalViews - a[1].totalViews)
+        .slice(0, 3);
+
+      for (const [creatorId, stats] of sortedCreators) {
+        const creator = await ctx.db.get(creatorId as Id<"creators">);
+        if (!creator) continue;
+
+        const user = await ctx.db.get(creator.userId);
+        if (!user) continue;
+
+        topPerformersData.push({
+          creatorId,
+          name: user.name || "Unknown Creator",
+          avatarUrl: user.image || null,
+          totalViews: stats.totalViews,
+          totalLikes: stats.totalLikes,
+          totalVideos: stats.totalVideos,
+        });
+      }
+
+      campaignStats.push({
+        campaignId: campaign._id,
+        totalViews: campaignViews,
+        totalVideos: campaignVideos.length,
+        videosByPlatform: campaignVideosByPlatform,
+        uniqueCreators: campaignUniqueCreators.size,
+        topPerformers: topPerformersData,
+      });
+    }
+
+    // Calculate top 5 highest performing content across all campaigns
+    // Filter to only approved videos (exclude rejected and null status videos)
+    const approvedVideos = allVideos.filter(
+      (video) => video.status === "approved",
+    );
+
+    // Sort by views descending and take top 5
+    const topVideos = approvedVideos
+      .sort((a, b) => (b.views || 0) - (a.views || 0))
+      .slice(0, 5);
+
+    // Get creator and video details for top videos
+    const topContent: Array<{
+      videoId: string;
+      videoTitle: string;
+      platform: string;
+      views: number;
+      likes: number;
+      creatorId: string;
+      creatorName: string;
+      creatorAvatarUrl: string | null;
+      campaignId: string;
+      campaignName: string;
+    }> = [];
+
+    for (const video of topVideos) {
+      // Get contract to find creator and campaign
+      const contract = allContracts.find((c) => c._id === video.contractId);
+      if (!contract) continue;
+
+      // Get creator
+      const creator = await ctx.db.get(contract.creatorId as Id<"creators">);
+      if (!creator) continue;
+
+      // Get creator user profile
+      const creatorUser = await ctx.db.get(creator.userId);
+      if (!creatorUser) continue;
+
+      // Get campaign
+      const campaign = await ctx.db.get(contract.campaignId as Id<"campaigns">);
+      if (!campaign) continue;
+
+      topContent.push({
+        videoId: video._id,
+        videoTitle: video.title || "Untitled Video",
+        platform: video.platform || "unknown",
+        views: video.views || 0,
+        likes: video.likes || 0,
+        creatorId: contract.creatorId,
+        creatorName: creatorUser.name || "Unknown Creator",
+        creatorAvatarUrl: creatorUser.image || null,
+        campaignId: campaign._id,
+        campaignName: campaign.name,
+      });
+    }
+
+    return {
+      totalViews,
+      videosByPlatform,
+      uniqueCreatorsByType,
+      totalUniqueCreators: allUniqueCreators.size,
+      campaignStats,
+      topContent,
+    };
+  },
+});
