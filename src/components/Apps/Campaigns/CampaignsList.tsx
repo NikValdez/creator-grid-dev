@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  BarChart3,
   ChevronDown,
   ChevronUp,
   Eye,
@@ -250,10 +251,21 @@ export default function CampaignsList({
               Manage your marketing campaigns and creator partnerships
             </p>
           </div>
-          <Button onClick={handleCreateCampaign}>
-            <Plus className="w-4 h-4 mr-2" />
-            Create Campaign
-          </Button>
+          <div className="flex items-center gap-2">
+            {isCreatorGridTeam && (
+              <Button
+                variant="outline"
+                onClick={() => navigate({ to: "/dashboard/meta" })}
+              >
+                <BarChart3 className="w-4 h-4 mr-2" />
+                Meta Dashboard
+              </Button>
+            )}
+            <Button onClick={handleCreateCampaign}>
+              <Plus className="w-4 h-4 mr-2" />
+              Create Campaign
+            </Button>
+          </div>
         </div>
 
         {/* Stats Cards Section - Only visible for CreatorGrid team members */}
