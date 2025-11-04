@@ -655,15 +655,20 @@ export const getAppCampaignsAggregateStats = query({
       allVideos.push(...videos);
     }
 
-    // Calculate total views across all campaigns
-    const totalViews = allVideos.reduce(
+    // Filter to only approved videos for view calculations
+    const approvedVideosForStats = allVideos.filter(
+      (video) => video.status === "approved",
+    );
+
+    // Calculate total views across all campaigns (approved videos only)
+    const totalViews = approvedVideosForStats.reduce(
       (sum, video) => sum + (video.views || 0),
       0,
     );
 
-    // Calculate videos by platform
+    // Calculate videos by platform (approved videos only)
     const videosByPlatform: Record<string, number> = {};
-    for (const video of allVideos) {
+    for (const video of approvedVideosForStats) {
       const platform = video.platform || "unknown";
       videosByPlatform[platform] = (videosByPlatform[platform] || 0) + 1;
     }
@@ -738,15 +743,20 @@ export const getAppCampaignsAggregateStats = query({
         campaignVideos.push(...videos);
       }
 
-      // Calculate views for this campaign
-      const campaignViews = campaignVideos.reduce(
+      // Filter to only approved videos for this campaign
+      const approvedCampaignVideos = campaignVideos.filter(
+        (video) => video.status === "approved",
+      );
+
+      // Calculate views for this campaign (approved videos only)
+      const campaignViews = approvedCampaignVideos.reduce(
         (sum, video) => sum + (video.views || 0),
         0,
       );
 
-      // Calculate videos by platform for this campaign
+      // Calculate videos by platform for this campaign (approved videos only)
       const campaignVideosByPlatform: Record<string, number> = {};
-      for (const video of campaignVideos) {
+      for (const video of approvedCampaignVideos) {
         const platform = video.platform || "unknown";
         campaignVideosByPlatform[platform] =
           (campaignVideosByPlatform[platform] || 0) + 1;
@@ -770,9 +780,9 @@ export const getAppCampaignsAggregateStats = query({
       >();
 
       for (const contract of campaignContracts) {
-        // Get videos for this contract (exclude rejected)
-        const contractVideos = campaignVideos.filter(
-          (v) => v.contractId === contract._id && v.status !== "rejected",
+        // Get videos for this contract (approved only)
+        const contractVideos = approvedCampaignVideos.filter(
+          (v) => v.contractId === contract._id,
         );
 
         if (contractVideos.length === 0) continue;
@@ -828,7 +838,7 @@ export const getAppCampaignsAggregateStats = query({
       campaignStats.push({
         campaignId: campaign._id,
         totalViews: campaignViews,
-        totalVideos: campaignVideos.length,
+        totalVideos: approvedCampaignVideos.length,
         videosByPlatform: campaignVideosByPlatform,
         uniqueCreators: campaignUniqueCreators.size,
         topPerformers: topPerformersData,
@@ -836,13 +846,9 @@ export const getAppCampaignsAggregateStats = query({
     }
 
     // Calculate top 5 highest performing content across all campaigns
-    // Filter to only approved videos (exclude rejected and null status videos)
-    const approvedVideos = allVideos.filter(
-      (video) => video.status === "approved",
-    );
-
+    // Use already filtered approved videos
     // Sort by views descending and take top 5
-    const topVideos = approvedVideos
+    const topVideos = approvedVideosForStats
       .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, 5);
 
@@ -964,15 +970,20 @@ export const getAllAppsCampaignsAggregateStats = query({
       allVideos.push(...videos);
     }
 
-    // Calculate total views across all campaigns
-    const totalViews = allVideos.reduce(
+    // Filter to only approved videos for view calculations
+    const approvedVideosForStats = allVideos.filter(
+      (video) => video.status === "approved",
+    );
+
+    // Calculate total views across all campaigns (approved videos only)
+    const totalViews = approvedVideosForStats.reduce(
       (sum, video) => sum + (video.views || 0),
       0,
     );
 
-    // Calculate videos by platform
+    // Calculate videos by platform (approved videos only)
     const videosByPlatform: Record<string, number> = {};
-    for (const video of allVideos) {
+    for (const video of approvedVideosForStats) {
       const platform = video.platform || "unknown";
       videosByPlatform[platform] = (videosByPlatform[platform] || 0) + 1;
     }
@@ -1054,15 +1065,20 @@ export const getAllAppsCampaignsAggregateStats = query({
         campaignVideos.push(...videos);
       }
 
-      // Calculate views for this campaign
-      const campaignViews = campaignVideos.reduce(
+      // Filter to only approved videos for this campaign
+      const approvedCampaignVideos = campaignVideos.filter(
+        (video) => video.status === "approved",
+      );
+
+      // Calculate views for this campaign (approved videos only)
+      const campaignViews = approvedCampaignVideos.reduce(
         (sum, video) => sum + (video.views || 0),
         0,
       );
 
-      // Calculate videos by platform for this campaign
+      // Calculate videos by platform for this campaign (approved videos only)
       const campaignVideosByPlatform: Record<string, number> = {};
-      for (const video of campaignVideos) {
+      for (const video of approvedCampaignVideos) {
         const platform = video.platform || "unknown";
         campaignVideosByPlatform[platform] =
           (campaignVideosByPlatform[platform] || 0) + 1;
@@ -1086,9 +1102,9 @@ export const getAllAppsCampaignsAggregateStats = query({
       >();
 
       for (const contract of campaignContracts) {
-        // Get videos for this contract (exclude rejected)
-        const contractVideos = campaignVideos.filter(
-          (v) => v.contractId === contract._id && v.status !== "rejected",
+        // Get videos for this contract (approved only)
+        const contractVideos = approvedCampaignVideos.filter(
+          (v) => v.contractId === contract._id,
         );
 
         if (contractVideos.length === 0) continue;
@@ -1147,7 +1163,7 @@ export const getAllAppsCampaignsAggregateStats = query({
         appId: campaign.appId,
         appName: app.name,
         totalViews: campaignViews,
-        totalVideos: campaignVideos.length,
+        totalVideos: approvedCampaignVideos.length,
         videosByPlatform: campaignVideosByPlatform,
         uniqueCreators: campaignUniqueCreators.size,
         topPerformers: topPerformersData,
@@ -1158,13 +1174,9 @@ export const getAllAppsCampaignsAggregateStats = query({
     campaignStats.sort((a, b) => b.totalViews - a.totalViews);
 
     // Calculate top 5 highest performing content across all campaigns
-    // Filter to only approved videos (exclude rejected and null status videos)
-    const approvedVideos = allVideos.filter(
-      (video) => video.status === "approved",
-    );
-
+    // Use already filtered approved videos
     // Sort by views descending and take top 5
-    const topVideos = approvedVideos
+    const topVideos = approvedVideosForStats
       .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, 5);
 
