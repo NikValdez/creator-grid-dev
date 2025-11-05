@@ -1342,27 +1342,19 @@ export default function AppDashboard({
                   })()}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-primary/60">
-                  Cost Per 1K Views (CPM)
-                </span>
-                <span className="text-xl font-bold text-primary">
-                  {(() => {
-                    const totalViews = (filteredVideos as Video[]).reduce(
-                      (sum: number, video: Video) => sum + (video.views ?? 0),
-                      0,
-                    );
-                    const totalCost =
-                      effectiveDashboardData?.unpaidCreatorContractsToPay ?? 0;
-
-                    if (totalViews === 0 || totalCost === 0)
-                      return formatCurrency(0);
-
-                    const cpm = (totalCost / totalViews) * 1000;
-                    return formatCurrency(cpm);
-                  })()}
-                </span>
-              </div>
+              {effectiveDashboardData?.campaign?.predefinedCpm !==
+                undefined && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-primary/60">
+                    Cost Per 1K Views (CPM)
+                  </span>
+                  <span className="text-xl font-bold text-primary">
+                    {formatCurrency(
+                      effectiveDashboardData?.campaign?.predefinedCpm || 0,
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
           <MedianPerformanceCard videos={filteredVideos as Video[]} />

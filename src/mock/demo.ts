@@ -193,6 +193,7 @@ Show your audience how ${appName} saves time and reduces friction in real-world 
   enrolledCreatorsCount: DEMO_CREATORS.length, // All demo creators are enrolled
   submittedCreatorsCount: Math.floor(DEMO_CREATORS.length * 0.8), // 80% have submitted
   approvedCreatorsCount: Math.floor(DEMO_CREATORS.length * 0.6), // 60% have been approved
+  predefinedCpm: 5.0, // $5 CPM for all creators
 });
 
 // Default campaign for backward compatibility

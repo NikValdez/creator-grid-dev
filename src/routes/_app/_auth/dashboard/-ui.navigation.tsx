@@ -35,6 +35,7 @@ import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout
 import { Route as CreatorContractRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
 import { DEMO_IDS } from "@/mock/demo";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
+import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Route as LeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.leaderboard";
 import { Logo } from "@/components/ui/logo";
@@ -71,6 +72,7 @@ export function Navigation({ user }: { user: User }) {
   const isLeaderboardPath = matchRoute({ to: LeaderboardRoute.fullPath });
   const isCompetitorsPath = matchRoute({ to: CompetitorsRoute.fullPath });
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
+  const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsContentRef = useRef<HTMLDivElement>(null);
   const mixpanel = useMixpanel();
@@ -109,6 +111,12 @@ export function Navigation({ user }: { user: User }) {
   const videoProjects = useQuery(
     api.creator_internal_videos.getPaginatedCreatorVideoProjects,
     contractId && creatorId ? { contractId, accountType: "creator" } : "skip",
+  );
+
+  // Query to check if there are published videos for this contract
+  const hasPublishedVideos = useQuery(
+    api.videos.hasPublishedVideos,
+    contractId ? { contractId } : "skip",
   );
 
   // Mark visible notifications as read when dropdown opens
@@ -716,36 +724,45 @@ export function Navigation({ user }: { user: User }) {
           )}
           {contractId && creatorId && (
             <>
-              {videoProjects &&
-                videoProjects.length > 0 &&
-                (() => {
-                  const videoCount = videoProjects.length;
-
-                  return (
-                    <div
-                      className={cn(
-                        `flex h-12 items-center border-b-2`,
-                        "border-transparent",
-                      )}
-                    >
-                      <Link
-                        to={CreatorContractRoute.fullPath}
-                        params={{ partnershipId: contractId }}
-                        search={{ tab: "videos" }}
-                        className={cn(
-                          `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80 gap-2`,
-                        )}
-                      >
-                        My Videos
-                        {videoCount > 0 && (
-                          <span className="inline-flex items-center justify-center rounded-full bg-yellow-500/20 px-2 py-0.5 text-xs font-medium text-yellow-700 dark:bg-yellow-500/30 dark:text-yellow-400">
-                            {videoCount}
-                          </span>
-                        )}
-                      </Link>
-                    </div>
-                  );
-                })()}
+              <div
+                className={cn(
+                  `flex h-12 items-center border-b-2`,
+                  "border-transparent",
+                )}
+              >
+                <Link
+                  to={CreatorContractRoute.fullPath}
+                  params={{ partnershipId: contractId }}
+                  search={{ tab: "videos" }}
+                  className={cn(
+                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80 gap-2`,
+                  )}
+                >
+                  My Videos
+                  {videoProjects && videoProjects.length > 0 && (
+                    <span className="inline-flex items-center justify-center rounded-full bg-yellow-500/20 px-2 py-0.5 text-xs font-medium text-yellow-700 dark:bg-yellow-500/30 dark:text-yellow-400">
+                      {videoProjects.length}
+                    </span>
+                  )}
+                </Link>
+              </div>
+              {hasPublishedVideos && (
+                <div
+                  className={cn(
+                    `flex h-12 items-center border-b-2`,
+                    isGetInspiredPath ? "border-primary" : "border-transparent",
+                  )}
+                >
+                  <Link
+                    to={GetInspiredRoute.fullPath}
+                    className={cn(
+                      `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                    )}
+                  >
+                    Inspiration
+                  </Link>
+                </div>
+              )}
               {(selectedContract?.status === "active" ||
                 selectedContract?.status === "completed") && (
                 <div

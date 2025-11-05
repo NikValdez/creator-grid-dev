@@ -1068,6 +1068,20 @@ export const getCreatorPublishedVideosByContract = query({
   },
 });
 
+export const hasPublishedVideos = query({
+  args: {
+    contractId: v.id("creatorContracts"),
+  },
+  handler: async (ctx, args) => {
+    const video = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_contract", (q) => q.eq("contractId", args.contractId))
+      .first();
+
+    return !!video;
+  },
+});
+
 export const getApprovedUnlinkedVideoProjects = query({
   args: {
     contractId: v.id("creatorContracts"),
