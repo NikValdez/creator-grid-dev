@@ -1,17 +1,24 @@
-import * as XLSX from "xlsx-js-style";
-
 import {
   ChevronDown,
   ChevronUp,
   DollarSign,
   Download,
   Eye,
-  FileSpreadsheet,
   Filter,
   Folder,
+  Share2,
   Trash,
 } from "lucide-react";
 import { DEMO_IDS, getDemoAppFounderDashboard } from "@/mock/demo";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Doc, Id } from "@cvx/_generated/dataModel";
 import {
   DropdownMenu,
@@ -139,9 +146,9 @@ export default function AppDashboard({
     useState<VideoProject | null>(null);
   const [isVideoProjectSidebarOpen, setIsVideoProjectSidebarOpen] =
     useState(false);
-  // State for export selection
-  const [isExportMode, setIsExportMode] = useState(false);
-  const [selectedVideoIds, setSelectedVideoIds] = useState<Set<string>>(
+  // State for share static dashboard dialog
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [selectedCampaignIds, setSelectedCampaignIds] = useState<Set<string>>(
     new Set(),
   );
 
@@ -161,6 +168,14 @@ export default function AppDashboard({
       campaignId,
     }),
     enabled: !isDemo,
+  });
+
+  // Get all campaigns for the app to show in the share dialog
+  const { data: allCampaigns } = useQuery({
+    ...convexQuery(api.campaigns.getAllCampaigns, {
+      appId: appId as Id<"apps">,
+    }),
+    enabled: !isDemo && isShareDialogOpen,
   });
 
   // Use demo data when in demo mode
@@ -769,363 +784,47 @@ export default function AppDashboard({
     }
   };
 
-  const handleToggleExportMode = () => {
-    setIsExportMode(!isExportMode);
-    setSelectedVideoIds(new Set());
-  };
-
-  const handleToggleVideoSelection = (videoId: string) => {
-    setSelectedVideoIds((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(videoId)) {
-        newSet.delete(videoId);
-      } else {
-        newSet.add(videoId);
-      }
-      return newSet;
-    });
-  };
-
-  const handleSelectAllVideos = () => {
-    setSelectedVideoIds(new Set(filteredVideos.map((v) => v._id)));
-  };
-
-  const handleDeselectAllVideos = () => {
-    setSelectedVideoIds(new Set());
-  };
-
-  const handleExportToExcel = () => {
-    if (selectedVideoIds.size === 0) {
+  const handleShareStaticDashboard = () => {
+    if (selectedCampaignIds.size === 0) {
       toast({
-        title: "No videos selected",
-        description: "Please select at least one video to export",
+        title: "No campaigns selected",
+        description: "Please select at least one campaign to share.",
         variant: "destructive",
       });
       return;
     }
 
-    try {
-      // Get selected videos
-      const selectedVideos = filteredVideos.filter((v) =>
-        selectedVideoIds.has(v._id),
-      );
+    const campaignIdsArray = Array.from(selectedCampaignIds);
+    navigate({
+      to: "/static-dashboard",
+      search: {
+        campaignIds: campaignIdsArray.join(","),
+      },
+    });
+  };
 
-      // Prepare data for export (excluding earnings column)
-      const exportData = selectedVideos.map((video) => {
-        const creator = filteredCreatorsAndContracts.find(
-          (c) => c._id === video.creatorId,
-        );
-
-        // Get platform handle
-        let platformHandle = "-";
-        if (creator && "socials" in creator && creator.socials) {
-          const socials = creator.socials as {
-            instagram?: string[];
-            tiktok?: string[];
-            youtube?: string[];
-          };
-          const platform = video.platform?.toLowerCase();
-          if (platform === "tiktok" && socials.tiktok?.[0]) {
-            platformHandle = socials.tiktok[0].replace(/^@/, "");
-          } else if (platform === "instagram" && socials.instagram?.[0]) {
-            platformHandle = socials.instagram[0].replace(/^@/, "");
-          } else if (
-            (platform === "youtube" || platform === "youtube-shorts") &&
-            socials.youtube?.[0]
-          ) {
-            platformHandle = socials.youtube[0].replace(/^@/, "");
-          }
-        }
-
-        return {
-          Title: video.title ?? "No title",
-          "Platform Handle": "@" + platformHandle,
-          Creator: creator?.name ?? "Unnamed Creator",
-          Platform: video.platform ?? "-",
-          Status: video.status ?? "-",
-          Views: video.views ?? 0,
-          Likes: video.likes ?? 0,
-          Bookmarks:
-            video.platform === "youtube" ||
-            video.platform === "youtube-shorts" ||
-            video.platform === "tiktok"
-              ? "N/A"
-              : (video.bookmarks ?? 0),
-          Shares:
-            video.platform === "youtube" || video.platform === "youtube-shorts"
-              ? "N/A"
-              : (video.shares ?? 0),
-          Comments: video.comments ?? 0,
-          "Date Posted": video.postDate
-            ? format(new Date(video.postDate), "dd/MM/yyyy")
-            : "",
-          "Last Updated": video.lastUpdated
-            ? format(new Date(video.lastUpdated), "dd/MM/yyyy")
-            : "-",
-          URL: video.url,
-        };
-      });
-
-      // Calculate summary metrics
-      const totalViews = selectedVideos.reduce(
-        (sum, video) => sum + (video.views ?? 0),
-        0,
-      );
-
-      const viewCounts = selectedVideos
-        .map((video) => video.views ?? 0)
-        .filter((views) => views > 0)
-        .sort((a, b) => a - b);
-      const medianViews =
-        viewCounts.length === 0
-          ? 0
-          : viewCounts.length % 2 === 0
-            ? (viewCounts[Math.floor(viewCounts.length / 2) - 1] +
-                viewCounts[Math.floor(viewCounts.length / 2)]) /
-              2
-            : viewCounts[Math.floor(viewCounts.length / 2)];
-
-      // Calculate total cost for selected videos only
-      // Group videos by contract to calculate earnings
-      const videosByContract = new Map<string, typeof selectedVideos>();
-      selectedVideos.forEach((video) => {
-        const contractId = video.contractId;
-        if (!videosByContract.has(contractId)) {
-          videosByContract.set(contractId, []);
-        }
-        videosByContract.get(contractId)?.push(video);
-      });
-
-      let totalCost = 0;
-      videosByContract.forEach((videos) => {
-        const creator = filteredCreatorsAndContracts.find((c) =>
-          videos.some((v) => v.creatorId === c._id),
-        );
-        if (creator?.contract) {
-          const { earningsFlatFee, earningsPerVideoBonus, earningsCPM } =
-            calculateEarningsForContract(
-              creator.contract as Doc<"creatorContracts">,
-              videos as Doc<"contractVideos">[],
-            );
-          totalCost += earningsFlatFee + earningsPerVideoBonus + earningsCPM;
-        }
-      });
-
-      const cpm = totalViews > 0 ? (totalCost / totalViews) * 1000 : 0;
-
-      const totalVideos = selectedVideos.length;
-      const totalLikes = selectedVideos.reduce(
-        (sum, video) => sum + (video.likes ?? 0),
-        0,
-      );
-      const totalComments = selectedVideos.reduce(
-        (sum, video) => sum + (video.comments ?? 0),
-        0,
-      );
-
-      // Create summary section with formulas
-      const summaryData = [
-        ["Campaign Summary", "", ""],
-        ["Total Videos", totalVideos, ""],
-        ["Total Views", totalViews, ""], // Keep as number for formula reference
-        ["CPM (Cost Per 1K Views)", cpm, ""], // Keep as number for formula reference
-        ["Total Cost", "", ""], // Formula will be calculated
-        ["", "", ""], // Empty row for spacing
-        ["Median Views Per Video", formatNumber(Math.round(medianViews)), ""],
-        ["Total Likes", formatNumber(totalLikes), ""],
-        ["Total Comments", formatNumber(totalComments), ""],
-        ["", "", ""], // Empty row for spacing
-      ];
-
-      // Create video data
-      const videoHeaders = [
-        [
-          "Title",
-          "Platform Handle",
-          "Creator",
-          "Platform",
-          "Status",
-          "Views",
-          "Likes",
-          "Bookmarks",
-          "Shares",
-          "Comments",
-          "Date Posted",
-          "Last Updated",
-          "URL",
-        ],
-      ];
-      const videoRows = exportData.map((row) => [
-        row.Title,
-        row["Platform Handle"],
-        row.Creator,
-        row.Platform,
-        row.Status,
-        row.Views,
-        row.Likes,
-        row.Bookmarks,
-        row.Shares,
-        row.Comments,
-        row["Date Posted"],
-        row["Last Updated"],
-        row.URL,
-      ]);
-
-      // Combine all data
-      const allData = [...summaryData, ...videoHeaders, ...videoRows];
-
-      // Create workbook and worksheet
-      const ws = XLSX.utils.aoa_to_sheet(allData);
-
-      // Add formulas and formatting after creating the sheet
-      // Total Cost = (Total Views / 1000) * CPM
-      // Row 4 (0-indexed) = Total Cost
-      // Row 2 (0-indexed) = Total Views
-      // Row 3 (0-indexed) = CPM
-      // So: B5 = (B3/1000)*B4
-      const totalCostCell = ws["B5"];
-      if (totalCostCell) {
-        totalCostCell.t = "n";
-        totalCostCell.f = "(B3/1000)*B4";
-        totalCostCell.z = "$#,##0.00";
+  const handleCampaignSelect = (campaignId: string, checked: boolean) => {
+    setSelectedCampaignIds((prev) => {
+      const newSet = new Set(prev);
+      if (checked) {
+        newSet.add(campaignId);
+      } else {
+        newSet.delete(campaignId);
       }
+      return newSet;
+    });
+  };
 
-      // Format CPM as currency
-      const cpmCell = ws["B4"];
-      if (cpmCell) {
-        cpmCell.z = "$#,##0.00";
-      }
+  const handleSelectAllCampaigns = () => {
+    if (!allCampaigns) return;
+    const allCampaignIds = new Set(
+      allCampaigns.map((campaign) => campaign._id),
+    );
+    setSelectedCampaignIds(allCampaignIds);
+  };
 
-      // Format Total Views as number with commas
-      const totalViewsCell = ws["B3"];
-      if (totalViewsCell) {
-        totalViewsCell.z = "#,##0";
-      }
-
-      // Define styles
-      const headerStyle = {
-        fill: { fgColor: { rgb: "366092" } }, // Dark blue background
-        font: { bold: true, color: { rgb: "FFFFFF" }, sz: 12 },
-        alignment: { horizontal: "center", vertical: "center" },
-        border: {
-          top: { style: "thin", color: { rgb: "000000" } },
-          bottom: { style: "thin", color: { rgb: "000000" } },
-          left: { style: "thin", color: { rgb: "000000" } },
-          right: { style: "thin", color: { rgb: "000000" } },
-        },
-      };
-
-      const titleStyle = {
-        fill: { fgColor: { rgb: "D9E1F2" } }, // Light blue background
-        font: { bold: true, sz: 11 },
-        border: {
-          top: { style: "thin", color: { rgb: "000000" } },
-          bottom: { style: "thin", color: { rgb: "000000" } },
-          left: { style: "thin", color: { rgb: "000000" } },
-          right: { style: "thin", color: { rgb: "000000" } },
-        },
-      };
-
-      const valueStyle = {
-        alignment: { horizontal: "right" },
-        border: {
-          top: { style: "thin", color: { rgb: "000000" } },
-          bottom: { style: "thin", color: { rgb: "000000" } },
-          left: { style: "thin", color: { rgb: "000000" } },
-          right: { style: "thin", color: { rgb: "000000" } },
-        },
-      };
-
-      const regularBorderStyle = {
-        border: {
-          top: { style: "thin", color: { rgb: "D0D0D0" } },
-          bottom: { style: "thin", color: { rgb: "D0D0D0" } },
-          left: { style: "thin", color: { rgb: "D0D0D0" } },
-          right: { style: "thin", color: { rgb: "D0D0D0" } },
-        },
-      };
-
-      // Find the range of data
-      const range = XLSX.utils.decode_range(ws["!ref"] || "A1");
-
-      // Apply styling to all cells
-      for (let row = range.s.r; row <= range.e.r; row++) {
-        for (let col = range.s.c; col <= range.e.c; col++) {
-          const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
-          if (!ws[cellAddress]) continue;
-
-          const cell = ws[cellAddress];
-
-          // Summary title (row 0)
-          if (row === 0) {
-            cell.s = {
-              ...titleStyle,
-              alignment: { horizontal: "left" },
-            };
-          }
-          // Summary data rows (rows 1-9)
-          else if (row >= 1 && row <= 9) {
-            if (col === 0) {
-              // Left column with labels
-              cell.s = { ...titleStyle };
-            } else if (col === 1 || col === 2) {
-              // Value columns
-              cell.s = { ...valueStyle };
-            }
-          }
-          // Header row for video data (row 10)
-          else if (row === 10) {
-            cell.s = { ...headerStyle };
-          }
-          // Data rows (row 11 onwards)
-          else if (row > 10) {
-            cell.s = { ...regularBorderStyle };
-          }
-        }
-      }
-
-      // Set column widths for better readability
-      ws["!cols"] = [
-        { wch: 30 }, // Title
-        { wch: 15 }, // Platform Handle
-        { wch: 20 }, // Creator
-        { wch: 10 }, // Platform
-        { wch: 15 }, // Status
-        { wch: 10 }, // Views
-        { wch: 10 }, // Likes
-        { wch: 10 }, // Bookmarks
-        { wch: 10 }, // Shares
-        { wch: 10 }, // Comments
-        { wch: 12 }, // Date Posted
-        { wch: 12 }, // Last Updated
-        { wch: 40 }, // URL
-      ];
-
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Videos");
-
-      // Generate filename with timestamp
-      const filename = `campaign-videos-${format(new Date(), "yyyy-MM-dd-HHmm")}.xlsx`;
-
-      // Write file
-      XLSX.writeFile(wb, filename);
-
-      toast({
-        title: "Export successful",
-        description: `Exported ${selectedVideoIds.size} video(s) to ${filename}`,
-      });
-
-      // Reset export mode
-      setIsExportMode(false);
-      setSelectedVideoIds(new Set());
-    } catch (error) {
-      console.error("Error exporting to Excel:", error);
-      toast({
-        title: "Export failed",
-        description: "Failed to export videos. Please try again.",
-        variant: "destructive",
-      });
-    }
+  const handleDeselectAllCampaigns = () => {
+    setSelectedCampaignIds(new Set());
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1378,54 +1077,127 @@ export default function AppDashboard({
             {/* Only show filters on posts, creators, and video-drafts tabs */}
             {currentTab !== "analytics" && (
               <div className="flex items-center gap-2">
-                {/* Export Button for Superadmins */}
-                {isCreatorGridTeamMember && currentTab === "posts" && (
-                  <>
-                    {isExportMode ? (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          onClick={handleToggleExportMode}
-                          variant="outline"
-                          size="sm"
-                        >
-                          Cancel Export
+                {/* Share Static Dashboard Button (only for challenge campaigns) */}
+                {effectiveDashboardData?.campaign?.type === "challenge" &&
+                  currentTab === "posts" &&
+                  isCreatorGridTeamMember && (
+                    <Dialog
+                      open={isShareDialogOpen}
+                      onOpenChange={setIsShareDialogOpen}
+                    >
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm">
+                          <Share2 className="h-4 w-4 mr-2" />
+                          Share static dashboard
                         </Button>
-                        <Button
-                          onClick={handleSelectAllVideos}
-                          variant="outline"
-                          size="sm"
-                        >
-                          Select All
-                        </Button>
-                        <Button
-                          onClick={handleDeselectAllVideos}
-                          variant="outline"
-                          size="sm"
-                        >
-                          Deselect All
-                        </Button>
-                        <Button
-                          onClick={handleExportToExcel}
-                          variant="default"
-                          size="sm"
-                          disabled={selectedVideoIds.size === 0}
-                        >
-                          <FileSpreadsheet className="h-4 w-4 mr-2" />
-                          Export ({selectedVideoIds.size})
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        onClick={handleToggleExportMode}
-                        variant="outline"
-                        size="sm"
-                      >
-                        <FileSpreadsheet className="h-4 w-4 mr-2" />
-                        Export
-                      </Button>
-                    )}
-                  </>
-                )}
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
+                        <DialogHeader>
+                          <DialogTitle>Share Static Dashboard</DialogTitle>
+                          <DialogDescription>
+                            Select campaigns to include in the shareable
+                            dashboard. All approved videos from the selected
+                            campaigns will be displayed.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4 overflow-y-auto flex-1 px-1">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                              <Checkbox
+                                id="selectAllCampaigns"
+                                checked={
+                                  allCampaigns &&
+                                  selectedCampaignIds.size ===
+                                    allCampaigns.length &&
+                                  allCampaigns.length > 0
+                                }
+                                onCheckedChange={(checked) => {
+                                  if (checked) {
+                                    handleSelectAllCampaigns();
+                                  } else {
+                                    handleDeselectAllCampaigns();
+                                  }
+                                }}
+                                disabled={
+                                  !allCampaigns || allCampaigns.length === 0
+                                }
+                              />
+                              <label
+                                htmlFor="selectAllCampaigns"
+                                className="text-sm font-medium cursor-pointer"
+                              >
+                                Select All ({selectedCampaignIds.size}/
+                                {allCampaigns?.length || 0})
+                              </label>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleDeselectAllCampaigns}
+                              disabled={
+                                !allCampaigns || allCampaigns.length === 0
+                              }
+                            >
+                              Deselect All
+                            </Button>
+                          </div>
+                          <div className="border rounded-lg divide-y max-h-96 overflow-y-auto">
+                            {!allCampaigns ? (
+                              <div className="p-4 text-center text-sm text-primary/60">
+                                Loading campaigns...
+                              </div>
+                            ) : allCampaigns.length === 0 ? (
+                              <div className="p-4 text-center text-sm text-primary/60">
+                                No campaigns available
+                              </div>
+                            ) : (
+                              allCampaigns.map((campaign) => (
+                                <div
+                                  key={campaign._id}
+                                  className="flex items-center space-x-3 p-3 hover:bg-secondary/50"
+                                >
+                                  <Checkbox
+                                    id={`campaign-${campaign._id}`}
+                                    checked={selectedCampaignIds.has(
+                                      campaign._id,
+                                    )}
+                                    onCheckedChange={(checked) =>
+                                      handleCampaignSelect(
+                                        campaign._id,
+                                        checked === true,
+                                      )
+                                    }
+                                  />
+                                  <label
+                                    htmlFor={`campaign-${campaign._id}`}
+                                    className="flex-1 cursor-pointer"
+                                  >
+                                    <div className="text-sm font-medium text-primary">
+                                      {campaign.name || "Unnamed Campaign"}
+                                    </div>
+                                    <div className="text-xs text-primary/60">
+                                      {campaign.type || "Unknown type"}
+                                    </div>
+                                  </label>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button
+                            variant="outline"
+                            onClick={() => setIsShareDialogOpen(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button onClick={handleShareStaticDashboard}>
+                            Share Dashboard
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  )}
                 {/* Contract Status Filter */}
                 {allStatuses.length > 0 && (
                   <DropdownMenu>
@@ -1649,24 +1421,6 @@ export default function AppDashboard({
                   <table className="w-full">
                     <thead className="border-b border-border bg-secondary">
                       <tr>
-                        {isCreatorGridTeamMember && isExportMode && (
-                          <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
-                            <Checkbox
-                              checked={
-                                selectedVideoIds.size ===
-                                  filteredVideos.length &&
-                                filteredVideos.length > 0
-                              }
-                              onCheckedChange={(checked) => {
-                                if (checked) {
-                                  handleSelectAllVideos();
-                                } else {
-                                  handleDeselectAllVideos();
-                                }
-                              }}
-                            />
-                          </th>
-                        )}
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Title
                         </th>
@@ -1732,16 +1486,6 @@ export default function AppDashboard({
                         return (
                           <TooltipProvider key={post._id}>
                             <tr className="hover:bg-secondary/50">
-                              {isCreatorGridTeamMember && isExportMode && (
-                                <td className="px-6 py-4 text-center">
-                                  <Checkbox
-                                    checked={selectedVideoIds.has(post._id)}
-                                    onCheckedChange={() =>
-                                      handleToggleVideoSelection(post._id)
-                                    }
-                                  />
-                                </td>
-                              )}
                               <td className="px-6 py-4">
                                 <a
                                   href={post.url}

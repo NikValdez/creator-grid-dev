@@ -716,3 +716,369 @@ export const getCampaignTopVideos = query({
     };
   },
 });
+
+// Analytics queries for multiple campaigns (for static dashboard)
+export const getMultipleCampaignsVideoAnalytics = query({
+  args: {
+    campaignIds: v.array(v.id("campaigns")),
+  },
+  handler: async (ctx, args) => {
+    // Get all contracts for all selected campaigns
+    const allContracts: Doc<"creatorContracts">[] = [];
+    for (const campaignId of args.campaignIds) {
+      const contracts = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+        .collect();
+      allContracts.push(...contracts);
+    }
+
+    // Get all approved videos for these contracts
+    const allVideos: Doc<"contractVideos">[] = [];
+    for (const contract of allContracts) {
+      const videos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract_and_status", (q) =>
+          q.eq("contractId", contract._id).eq("status", "approved"),
+        )
+        .collect();
+      allVideos.push(...videos);
+    }
+
+    // Get analytics data for all videos
+    const videoAnalytics = new Map();
+    for (const video of allVideos) {
+      const analytics = await ctx.db
+        .query("contractVideoAnalytics")
+        .withIndex("by_contract_video", (q) =>
+          q.eq("contractVideoId", video._id),
+        )
+        .collect();
+
+      // Sort by date
+      analytics.sort((a, b) => a.date - b.date);
+
+      videoAnalytics.set(video._id, {
+        video,
+        analytics,
+      });
+    }
+
+    // Group by platform and calculate aggregated metrics
+    const platformData = new Map();
+    const allDates = new Set<string>();
+
+    // Collect all unique dates across all videos
+    for (const { analytics } of Array.from(videoAnalytics.values())) {
+      for (const entry of analytics) {
+        const dateKey = new Date(entry.date).toISOString().split("T")[0]; // YYYY-MM-DD
+        allDates.add(dateKey);
+      }
+    }
+
+    const sortedDates = Array.from(allDates).sort();
+
+    // Initialize platform data structure
+    for (const { video } of Array.from(videoAnalytics.values())) {
+      const platform = video.platform || "unknown";
+      if (!platformData.has(platform)) {
+        platformData.set(platform, {
+          platform,
+          totalVideos: 0,
+          currentViews: 0,
+          currentLikes: 0,
+          currentComments: 0,
+          currentShares: 0,
+          videos: [],
+          historicalData: [],
+        });
+      }
+    }
+
+    // Calculate historical aggregated data for each platform
+    for (const date of sortedDates) {
+      const platformTotals = new Map();
+
+      for (const { video, analytics } of Array.from(videoAnalytics.values())) {
+        const platform = video.platform || "unknown";
+        const dateKey = date; // date is already a string in YYYY-MM-DD format
+
+        // Find the latest analytics entry up to this date
+        const relevantAnalytics = analytics.filter(
+          (a: Doc<"contractVideoAnalytics">) =>
+            new Date(a.date).toISOString().split("T")[0] <= dateKey,
+        );
+
+        if (relevantAnalytics.length > 0) {
+          const latestAnalytics =
+            relevantAnalytics[relevantAnalytics.length - 1];
+
+          if (!platformTotals.has(platform)) {
+            platformTotals.set(platform, {
+              views: 0,
+              likes: 0,
+              comments: 0,
+              shares: 0,
+              videosWithData: new Set(),
+            });
+          }
+
+          const totals = platformTotals.get(platform);
+          totals.views += latestAnalytics.views || 0;
+          totals.likes += latestAnalytics.likes || 0;
+          totals.comments += latestAnalytics.comments || 0;
+          totals.shares += latestAnalytics.shares || 0;
+          totals.videosWithData.add(video._id);
+        }
+      }
+
+      // Update historical data for each platform
+      for (const [platform, totals] of platformTotals.entries()) {
+        if (!platformData.has(platform)) {
+          platformData.set(platform, {
+            platform,
+            totalVideos: 0,
+            currentViews: 0,
+            currentLikes: 0,
+            currentComments: 0,
+            currentShares: 0,
+            videos: [],
+            historicalData: [],
+          });
+        }
+
+        const platformInfo = platformData.get(platform);
+        platformInfo.historicalData.push({
+          date,
+          views: totals.views,
+          likes: totals.likes,
+          comments: totals.comments,
+          shares: totals.shares,
+          videosWithData: totals.videosWithData.size,
+        });
+      }
+    }
+
+    // Calculate current totals and add videos
+    const platformResults = [];
+    for (const [platform, platformInfo] of platformData.entries()) {
+      const latestData =
+        platformInfo.historicalData[platformInfo.historicalData.length - 1];
+      platformResults.push({
+        platform,
+        totalVideos: platformInfo.videos.length,
+        currentViews: latestData ? latestData.views : 0,
+        currentLikes: latestData ? latestData.likes : 0,
+        currentComments: latestData ? latestData.comments : 0,
+        currentShares: latestData ? latestData.shares : 0,
+        videos: platformInfo.videos,
+        historicalData: platformInfo.historicalData,
+      });
+    }
+
+    return {
+      platforms: platformResults.sort(
+        (a, b) => b.currentViews - a.currentViews,
+      ),
+    };
+  },
+});
+
+export const getMultipleCampaignsLeaderboard = query({
+  args: {
+    campaignIds: v.array(v.id("campaigns")),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    // Get all contracts for all selected campaigns
+    const allContracts: Doc<"creatorContracts">[] = [];
+    for (const campaignId of args.campaignIds) {
+      const contracts = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+        .collect();
+      allContracts.push(...contracts);
+    }
+
+    // Get creator stats
+    const creatorStats = new Map();
+
+    for (const contract of allContracts) {
+      // Get approved videos for this contract
+      const videos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract_and_status", (q) =>
+          q.eq("contractId", contract._id).eq("status", "approved"),
+        )
+        .collect();
+
+      if (videos.length === 0) continue; // Skip creators with no videos
+
+      // Get creator info
+      const creator = await ctx.db.get(contract.creatorId);
+      if (!creator) continue;
+
+      const user = await ctx.db.get(creator.userId);
+      if (!user) continue;
+
+      // Calculate totals
+      const totalViews = videos.reduce((sum, v) => sum + (v.views || 0), 0);
+      const totalLikes = videos.reduce((sum, v) => sum + (v.likes || 0), 0);
+
+      // Aggregate stats per creator (in case they have multiple contracts)
+      if (creatorStats.has(contract.creatorId)) {
+        const existing = creatorStats.get(contract.creatorId);
+        existing.totalViews += totalViews;
+        existing.totalLikes += totalLikes;
+        existing.totalVideos += videos.length;
+      } else {
+        creatorStats.set(contract.creatorId, {
+          creatorId: contract.creatorId,
+          name: user.name || "Unknown Creator",
+          avatarUrl: user.image || "/default-avatar.png",
+          totalViews,
+          totalLikes,
+          totalVideos: videos.length,
+        });
+      }
+    }
+
+    // Convert to array and sort by total views
+    const leaderboard = Array.from(creatorStats.values())
+      .sort((a, b) => b.totalViews - a.totalViews)
+      .slice(0, args.limit || 20);
+
+    return leaderboard;
+  },
+});
+
+export const getMultipleCampaignsTopVideos = query({
+  args: {
+    campaignIds: v.array(v.id("campaigns")),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    // Get all contracts for all selected campaigns
+    const allContracts: Doc<"creatorContracts">[] = [];
+    for (const campaignId of args.campaignIds) {
+      const contracts = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+        .collect();
+      allContracts.push(...contracts);
+    }
+
+    // Get all approved videos
+    const allVideos: Doc<"contractVideos">[] = [];
+    const creatorMap = new Map();
+
+    for (const contract of allContracts) {
+      const videos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract_and_status", (q) =>
+          q.eq("contractId", contract._id).eq("status", "approved"),
+        )
+        .collect();
+      allVideos.push(...videos);
+
+      // Cache creator info
+      if (!creatorMap.has(contract.creatorId)) {
+        const creator = await ctx.db.get(contract.creatorId);
+        if (creator) {
+          const user = await ctx.db.get(creator.userId);
+          if (user) {
+            // Get creator's auth tokens to calculate follower counts by platform
+            const authTokens = await ctx.db
+              .query("creatorAuthTokens")
+              .withIndex("by_creator", (q) =>
+                q.eq("creatorId", contract.creatorId),
+              )
+              .first();
+
+            // Pre-calculate follower counts for each platform (don't expose auth tokens)
+            const followerCounts = {
+              tiktok: authTokens?.tiktok?.[0]?.followerCount || 0,
+              instagram: authTokens?.instagram?.[0]?.followerCount || 0,
+              youtube: authTokens?.youtube?.[0]?.followerCount || 0,
+            };
+
+            creatorMap.set(contract.creatorId, {
+              name: user.name || "Unknown Creator",
+              avatarUrl: user.image || "/default-avatar.png",
+              followerCounts,
+            });
+          }
+        }
+      }
+    }
+
+    // Calculate median views
+    const viewCounts = allVideos
+      .map((v) => v.views || 0)
+      .filter((views) => views > 0)
+      .sort((a, b) => a - b);
+
+    const medianViews =
+      viewCounts.length > 0
+        ? viewCounts.length % 2 === 0
+          ? (viewCounts[Math.floor(viewCounts.length / 2) - 1] +
+              viewCounts[Math.floor(viewCounts.length / 2)]) /
+            2
+          : viewCounts[Math.floor(viewCounts.length / 2)]
+        : 0;
+
+    // Sort videos by views and take top N
+    const topVideos = allVideos
+      .sort((a, b) => (b.views || 0) - (a.views || 0))
+      .slice(0, args.limit || 5)
+      .map((video, index) => {
+        const creatorData = creatorMap.get(video.creatorId);
+        const medianMultiplier =
+          medianViews > 0 ? (video.views || 0) / medianViews : 0;
+
+        // Get follower count based on video platform
+        let followerCount = 0;
+        if (creatorData?.followerCounts) {
+          const platform = video.platform?.toLowerCase();
+
+          if (platform === "tiktok" && creatorData.followerCounts.tiktok > 0) {
+            followerCount = creatorData.followerCounts.tiktok;
+          } else if (
+            platform === "instagram" &&
+            creatorData.followerCounts.instagram > 0
+          ) {
+            followerCount = creatorData.followerCounts.instagram;
+          } else if (
+            platform === "youtube" &&
+            creatorData.followerCounts.youtube > 0
+          ) {
+            followerCount = creatorData.followerCounts.youtube;
+          }
+        }
+
+        return {
+          rank: index + 1,
+          videoId: video._id,
+          title: video.title || "Untitled Video",
+          url: video.url,
+          views: video.views || 0,
+          likes: video.likes || 0,
+          platform: video.platform || "unknown",
+          postDate: video.postDate,
+          medianMultiplier: Math.round(medianMultiplier * 10) / 10,
+          creatorId: video.creatorId,
+          creator: {
+            name: creatorData?.name || "Unknown Creator",
+            avatarUrl: creatorData?.avatarUrl || "/default-avatar.png",
+            followers: followerCount,
+          },
+        };
+      });
+
+    return {
+      videos: topVideos,
+      medianViews,
+      totalVideos: allVideos.length,
+    };
+  },
+});

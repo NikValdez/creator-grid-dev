@@ -14,6 +14,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { Route as rootRoute } from './routes/__root'
 import { Route as TermsImport } from './routes/terms'
+import { Route as StaticDashboardImport } from './routes/static-dashboard'
 import { Route as PrivacyImport } from './routes/privacy'
 import { Route as AffiliatesImport } from './routes/affiliates'
 import { Route as AppImport } from './routes/_app'
@@ -75,6 +76,11 @@ const AppAuthCreatorsCreatorIdImport = createFileRoute(
 
 const TermsRoute = TermsImport.update({
   path: '/terms',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const StaticDashboardRoute = StaticDashboardImport.update({
+  path: '/static-dashboard',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -383,6 +389,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyImport
+      parentRoute: typeof rootRoute
+    }
+    '/static-dashboard': {
+      id: '/static-dashboard'
+      path: '/static-dashboard'
+      fullPath: '/static-dashboard'
+      preLoaderRoute: typeof StaticDashboardImport
       parentRoute: typeof rootRoute
     }
     '/terms': {
@@ -774,6 +787,7 @@ export const routeTree = rootRoute.addChildren({
   }),
   AffiliatesRoute,
   PrivacyRoute,
+  StaticDashboardRoute,
   TermsRoute,
 })
 
@@ -789,6 +803,7 @@ export const routeTree = rootRoute.addChildren({
         "/_app",
         "/affiliates",
         "/privacy",
+        "/static-dashboard",
         "/terms"
       ]
     },
@@ -811,6 +826,9 @@ export const routeTree = rootRoute.addChildren({
     },
     "/privacy": {
       "filePath": "privacy.tsx"
+    },
+    "/static-dashboard": {
+      "filePath": "static-dashboard.tsx"
     },
     "/terms": {
       "filePath": "terms.tsx"

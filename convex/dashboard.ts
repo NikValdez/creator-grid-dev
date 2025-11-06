@@ -908,6 +908,91 @@ export const getAppCampaignsAggregateStats = query({
   },
 });
 
+export const getApprovedVideosForCampaigns = query({
+  args: {
+    campaignIds: v.array(v.id("campaigns")),
+  },
+  handler: async (ctx, args) => {
+    // Get all contracts for the selected campaigns
+    const contracts: Doc<"creatorContracts">[] = [];
+    for (const campaignId of args.campaignIds) {
+      const campaignContracts = await ctx.db
+        .query("creatorContracts")
+        .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+        .collect();
+      contracts.push(...campaignContracts);
+    }
+
+    // Get all approved videos from these contracts with contract mapping
+    const approvedVideos: Doc<"contractVideos">[] = [];
+    const videoToContractMap = new Map<
+      Id<"contractVideos">,
+      Id<"creatorContracts">
+    >();
+    const creatorMap = new Map<
+      Id<"creators">,
+      Doc<"creators"> & { name: string }
+    >();
+
+    for (const contract of contracts) {
+      const contractVideos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract_and_status", (q) =>
+          q.eq("contractId", contract._id).eq("status", "approved"),
+        )
+        .collect();
+
+      for (const video of contractVideos) {
+        approvedVideos.push(video);
+        videoToContractMap.set(video._id, contract._id);
+      }
+
+      // Cache creator info
+      if (!creatorMap.has(contract.creatorId)) {
+        const creator = await ctx.db.get(contract.creatorId);
+        if (!creator) continue;
+        const user = await ctx.db.get(creator?.userId);
+        if (user) {
+          creatorMap.set(contract.creatorId, {
+            ...creator,
+            name: user.name || "Unknown Creator",
+          });
+        }
+      }
+    }
+
+    // Get campaign info
+    const campaigns: Doc<"campaigns">[] = [];
+    for (const campaignId of args.campaignIds) {
+      const campaign = await ctx.db.get(campaignId);
+      if (campaign) {
+        campaigns.push(campaign);
+      }
+    }
+
+    // Create a map of contract ID to creator ID
+    const contractToCreatorMap = new Map<
+      Id<"creatorContracts">,
+      Id<"creators">
+    >();
+    for (const contract of contracts) {
+      contractToCreatorMap.set(contract._id, contract.creatorId);
+    }
+
+    return {
+      videos: approvedVideos,
+      creators: Array.from(creatorMap.values()),
+      campaigns,
+      videoToContractMap: Object.fromEntries(
+        Array.from(videoToContractMap.entries()).map(([k, v]) => [k, v]),
+      ),
+      contractToCreatorMap: Object.fromEntries(
+        Array.from(contractToCreatorMap.entries()).map(([k, v]) => [k, v]),
+      ),
+    };
+  },
+});
+
 export const getAllAppsCampaignsAggregateStats = query({
   args: {},
   handler: async (ctx) => {
