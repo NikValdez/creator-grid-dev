@@ -16,6 +16,7 @@ import { Eye, Info, Users, Video } from "lucide-react";
 import { TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TooltipProvider, Tooltip as UITooltip } from "@/components/ui/tooltip";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
+import { useEffect, useMemo } from "react";
 
 import { Card } from "@/components/ui/card";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
@@ -23,7 +24,6 @@ import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 
@@ -219,6 +219,40 @@ function StaticDashboard() {
     enabled: campaignIdsArray.length > 0,
   });
 
+  const primaryAppId = data?.campaigns?.[0]?.appId as Id<"apps"> | undefined;
+
+  const { data: appInfo } = useQuery({
+    ...convexQuery(api.apps.getApp, {
+      appId: primaryAppId as Id<"apps">,
+    }),
+    enabled: Boolean(primaryAppId),
+  });
+
+  const dashboardTitle = useMemo(() => {
+    if (appInfo?.name) {
+      return `${appInfo.name} Dashboard`;
+    }
+
+    const campaignNames =
+      data?.campaigns?.map((campaign) => campaign.name) ?? [];
+
+    if (campaignNames.length === 1) {
+      return `${campaignNames[0]} Dashboard`;
+    }
+
+    if (campaignNames.length > 1) {
+      return "Campaigns Dashboard";
+    }
+
+    return "Dashboard";
+  }, [appInfo?.name, data?.campaigns]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined" && dashboardTitle) {
+      document.title = dashboardTitle;
+    }
+  }, [dashboardTitle]);
+
   // Process data for charts - must be called before early returns
   const chartData = useMemo(() => {
     if (!analyticsData?.platforms?.length)
@@ -375,6 +409,12 @@ function StaticDashboard() {
     <TooltipProvider>
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-3xl font-bold text-primary">
+              {dashboardTitle}
+            </h1>
+          </div>
+
           {/* Stats Section */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             {/* Total Views Card */}
