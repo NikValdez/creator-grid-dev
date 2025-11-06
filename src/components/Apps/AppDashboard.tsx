@@ -116,6 +116,7 @@ export default function AppDashboard({
   const navigate = useNavigate();
   const { appId, demoModeEnabled, demoAppName } = useAccount();
   const { toast } = useToast();
+  const currentCampaignId = campaignId as unknown as string;
 
   // Check if we're in demo mode (founder demo only)
   const isDemo =
@@ -149,7 +150,7 @@ export default function AppDashboard({
   // State for share static dashboard dialog
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [selectedCampaignIds, setSelectedCampaignIds] = useState<Set<string>>(
-    new Set(),
+    () => new Set([currentCampaignId]),
   );
 
   // Get current user to check if they're a team member
@@ -367,6 +368,17 @@ export default function AppDashboard({
       setHasInitialized(true);
     }
   }, [allStatuses.length, hasInitialized]);
+
+  useEffect(() => {
+    setSelectedCampaignIds((prev) => {
+      if (prev.has(currentCampaignId)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(currentCampaignId);
+      return next;
+    });
+  }, [currentCampaignId]);
 
   // Initialize video status filters intelligently for challenge campaigns
   useEffect(() => {
@@ -794,7 +806,12 @@ export default function AppDashboard({
       return;
     }
 
-    const campaignIdsArray = Array.from(selectedCampaignIds);
+    const campaignIdsArray = [
+      currentCampaignId,
+      ...Array.from(selectedCampaignIds).filter(
+        (id) => id !== currentCampaignId,
+      ),
+    ];
     navigate({
       to: "/static-dashboard",
       search: {
@@ -805,26 +822,31 @@ export default function AppDashboard({
 
   const handleCampaignSelect = (campaignId: string, checked: boolean) => {
     setSelectedCampaignIds((prev) => {
+      if (!checked && campaignId === currentCampaignId) {
+        return prev;
+      }
       const newSet = new Set(prev);
       if (checked) {
         newSet.add(campaignId);
       } else {
         newSet.delete(campaignId);
       }
+      newSet.add(currentCampaignId);
       return newSet;
     });
   };
 
   const handleSelectAllCampaigns = () => {
     if (!allCampaigns) return;
-    const allCampaignIds = new Set(
-      allCampaigns.map((campaign) => campaign._id),
+    const allCampaignIds = new Set<string>(
+      allCampaigns.map((campaign) => campaign._id as unknown as string),
     );
+    allCampaignIds.add(currentCampaignId);
     setSelectedCampaignIds(allCampaignIds);
   };
 
   const handleDeselectAllCampaigns = () => {
-    setSelectedCampaignIds(new Set());
+    setSelectedCampaignIds(new Set([currentCampaignId]));
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1151,36 +1173,47 @@ export default function AppDashboard({
                                 No campaigns available
                               </div>
                             ) : (
-                              allCampaigns.map((campaign) => (
-                                <div
-                                  key={campaign._id}
-                                  className="flex items-center space-x-3 p-3 hover:bg-secondary/50"
-                                >
-                                  <Checkbox
-                                    id={`campaign-${campaign._id}`}
-                                    checked={selectedCampaignIds.has(
-                                      campaign._id,
-                                    )}
-                                    onCheckedChange={(checked) =>
-                                      handleCampaignSelect(
-                                        campaign._id,
-                                        checked === true,
-                                      )
-                                    }
-                                  />
-                                  <label
-                                    htmlFor={`campaign-${campaign._id}`}
-                                    className="flex-1 cursor-pointer"
+                              allCampaigns.map((campaign) => {
+                                const campaignIdString =
+                                  campaign._id as unknown as string;
+                                const isCurrentCampaign =
+                                  campaignIdString === currentCampaignId;
+
+                                return (
+                                  <div
+                                    key={campaign._id}
+                                    className="flex items-center space-x-3 p-3 hover:bg-secondary/50"
                                   >
-                                    <div className="text-sm font-medium text-primary">
-                                      {campaign.name || "Unnamed Campaign"}
-                                    </div>
-                                    <div className="text-xs text-primary/60">
-                                      {campaign.type || "Unknown type"}
-                                    </div>
-                                  </label>
-                                </div>
-                              ))
+                                    <Checkbox
+                                      id={`campaign-${campaign._id}`}
+                                      checked={
+                                        isCurrentCampaign ||
+                                        selectedCampaignIds.has(
+                                          campaignIdString,
+                                        )
+                                      }
+                                      onCheckedChange={(checked) =>
+                                        handleCampaignSelect(
+                                          campaignIdString,
+                                          checked === true,
+                                        )
+                                      }
+                                      disabled={isCurrentCampaign}
+                                    />
+                                    <label
+                                      htmlFor={`campaign-${campaign._id}`}
+                                      className="flex-1 cursor-pointer"
+                                    >
+                                      <div className="text-sm font-medium text-primary">
+                                        {campaign.name || "Unnamed Campaign"}
+                                      </div>
+                                      <div className="text-xs text-primary/60">
+                                        {campaign.type || "Unknown type"}
+                                      </div>
+                                    </label>
+                                  </div>
+                                );
+                              })
                             )}
                           </div>
                         </div>
