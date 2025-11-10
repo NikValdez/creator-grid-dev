@@ -6,6 +6,7 @@ import {
   Eye,
   Filter,
   Folder,
+  Info,
   Share2,
   Trash,
 } from "lucide-react";
@@ -35,6 +36,12 @@ import {
   TotalVideosCard,
 } from "./Dashboard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -47,7 +54,6 @@ import { Route as CreatorProfileRoute } from "@/routes/_app/_auth/creators/$crea
 import PlatformIcon from "../Generic/PlatformIcon";
 import StatusBadge from "../Generic/StatusBadge";
 import { TEAM_USER_IDS } from "@/constants/userIds";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { VideoProjectSidebar } from "./VideoProjectSidebar";
 import { api } from "@cvx/_generated/api";
 import { calculateEarningsForContract } from "@cvx/helpers";
@@ -1163,59 +1169,74 @@ export default function AppDashboard({
                               Deselect All
                             </Button>
                           </div>
-                          <div className="border rounded-lg divide-y max-h-96 overflow-y-auto">
-                            {!allCampaigns ? (
-                              <div className="p-4 text-center text-sm text-primary/60">
-                                Loading campaigns...
-                              </div>
-                            ) : allCampaigns.length === 0 ? (
-                              <div className="p-4 text-center text-sm text-primary/60">
-                                No campaigns available
-                              </div>
-                            ) : (
-                              allCampaigns.map((campaign) => {
-                                const campaignIdString =
-                                  campaign._id as unknown as string;
-                                const isCurrentCampaign =
-                                  campaignIdString === currentCampaignId;
+                          <TooltipProvider>
+                            <div className="border rounded-lg divide-y max-h-96 overflow-y-auto">
+                              {!allCampaigns ? (
+                                <div className="p-4 text-center text-sm text-primary/60">
+                                  Loading campaigns...
+                                </div>
+                              ) : allCampaigns.length === 0 ? (
+                                <div className="p-4 text-center text-sm text-primary/60">
+                                  No campaigns available
+                                </div>
+                              ) : (
+                                allCampaigns.map((campaign) => {
+                                  const campaignIdString =
+                                    campaign._id as unknown as string;
+                                  const isCurrentCampaign =
+                                    campaignIdString === currentCampaignId;
 
-                                return (
-                                  <div
-                                    key={campaign._id}
-                                    className="flex items-center space-x-3 p-3 hover:bg-secondary/50"
-                                  >
-                                    <Checkbox
-                                      id={`campaign-${campaign._id}`}
-                                      checked={
-                                        isCurrentCampaign ||
-                                        selectedCampaignIds.has(
-                                          campaignIdString,
-                                        )
-                                      }
-                                      onCheckedChange={(checked) =>
-                                        handleCampaignSelect(
-                                          campaignIdString,
-                                          checked === true,
-                                        )
-                                      }
-                                      disabled={isCurrentCampaign}
-                                    />
-                                    <label
-                                      htmlFor={`campaign-${campaign._id}`}
-                                      className="flex-1 cursor-pointer"
+                                  return (
+                                    <div
+                                      key={campaign._id}
+                                      className="flex items-center space-x-3 p-3 hover:bg-secondary/50"
                                     >
-                                      <div className="text-sm font-medium text-primary">
-                                        {campaign.name || "Unnamed Campaign"}
-                                      </div>
-                                      <div className="text-xs text-primary/60">
-                                        {campaign.type || "Unknown type"}
-                                      </div>
-                                    </label>
-                                  </div>
-                                );
-                              })
-                            )}
-                          </div>
+                                      <Checkbox
+                                        id={`campaign-${campaign._id}`}
+                                        checked={
+                                          isCurrentCampaign ||
+                                          selectedCampaignIds.has(
+                                            campaignIdString,
+                                          )
+                                        }
+                                        onCheckedChange={(checked) =>
+                                          handleCampaignSelect(
+                                            campaignIdString,
+                                            checked === true,
+                                          )
+                                        }
+                                        disabled={isCurrentCampaign}
+                                      />
+                                      <label
+                                        htmlFor={`campaign-${campaign._id}`}
+                                        className="flex-1 cursor-pointer"
+                                      >
+                                        <div className="text-sm font-medium text-primary">
+                                          {campaign.name || "Unnamed Campaign"}
+                                        </div>
+                                        <div className="text-xs text-primary/60">
+                                          {campaign.type || "Unknown type"}
+                                        </div>
+                                      </label>
+                                      {isCurrentCampaign && (
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <Info className="h-4 w-4 text-primary/40" />
+                                          </TooltipTrigger>
+                                          <TooltipContent>
+                                            <p>
+                                              Budget numbers will come from this
+                                              campaign
+                                            </p>
+                                          </TooltipContent>
+                                        </Tooltip>
+                                      )}
+                                    </div>
+                                  );
+                                })
+                              )}
+                            </div>
+                          </TooltipProvider>
                         </div>
                         <DialogFooter>
                           <Button
@@ -1463,9 +1484,6 @@ export default function AppDashboard({
                         <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
                           Creator
                         </th>
-                        <th className="px-6 py-3 text-left text-sm font-medium text-primary/60">
-                          Socials
-                        </th>
                         <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
                           Platform
                         </th>
@@ -1612,9 +1630,6 @@ export default function AppDashboard({
                                 >
                                   {creator?.name ?? "Unnamed Creator"}
                                 </button>
-                              </td>
-                              <td className="px-6 py-4">
-                                {renderCreatorSocials(creator)}
                               </td>
                               <td className="px-6 py-4">
                                 <div className="flex justify-center">

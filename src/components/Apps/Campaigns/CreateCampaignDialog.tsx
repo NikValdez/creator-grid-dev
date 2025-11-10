@@ -60,6 +60,7 @@ export default function CreateCampaignDialog({
   open,
   onOpenChange,
   appId,
+  campaignToDuplicate,
 }: CreateCampaignDialogProps) {
   const { demoModeEnabled } = useAccount();
 
@@ -586,8 +587,183 @@ export default function CreateCampaignDialog({
     }
   }, [open]);
 
-  // Auto-populate form fields with app additionalInfo
+  // Pre-populate form when duplicating a campaign
   useEffect(() => {
+    if (campaignToDuplicate && open) {
+      // Convert additionalInfo to problemsSolved and customerTestimonials
+      // First try campaign's additionalInfo, then fall back to app's additionalInfo
+      let problemsSolved = "";
+      let customerTestimonials: Array<{
+        testimonial: string;
+        customerName: string;
+      }> = [];
+
+      const additionalInfoSource =
+        campaignToDuplicate.additionalInfo || appAdditionalInfo || [];
+
+      if (additionalInfoSource.length > 0) {
+        const uspsItems = additionalInfoSource.filter(
+          (item) => item.type === "usps",
+        );
+        if (uspsItems.length > 0) {
+          problemsSolved = uspsItems
+            .map((item) => {
+              if (
+                item.description.includes("<") &&
+                item.description.includes(">")
+              ) {
+                return item.description;
+              } else {
+                return `<h3>${item.title}</h3><p>${item.description}</p>`;
+              }
+            })
+            .join("");
+        }
+
+        const testimonialItems = additionalInfoSource.filter(
+          (item) => item.type === "testimonial",
+        );
+        if (testimonialItems.length > 0) {
+          customerTestimonials = testimonialItems.map((item) => ({
+            testimonial: item.description,
+            customerName: item.title,
+          }));
+        }
+      }
+
+      // Convert videos to uploadedVideos format
+      const videos = (campaignToDuplicate.videos || []).map((video, index) => {
+        if (typeof video === "string" && video.startsWith("http")) {
+          return {
+            id: Date.now().toString() + index,
+            name:
+              video.includes("youtube.com") || video.includes("youtu.be")
+                ? "YouTube Video"
+                : video.includes("vimeo.com")
+                  ? "Vimeo Video"
+                  : "External Video",
+            url: video,
+          };
+        } else {
+          return {
+            id: video as string,
+            name: `Campaign Video ${index + 1}`,
+          };
+        }
+      });
+
+      // Convert inspirationVideos to inspirationVideos format
+      const inspirationVids = (campaignToDuplicate.inspirationVideos || []).map(
+        (video, index) => {
+          if (typeof video === "string" && video.startsWith("http")) {
+            return {
+              id: Date.now().toString() + index,
+              name:
+                video.includes("youtube.com") || video.includes("youtu.be")
+                  ? "YouTube Video"
+                  : video.includes("vimeo.com")
+                    ? "Vimeo Video"
+                    : video.includes("tiktok.com")
+                      ? "TikTok Video"
+                      : video.includes("instagram.com")
+                        ? "Instagram Video"
+                        : "External Video",
+              url: video,
+            };
+          } else {
+            return {
+              id: video as string,
+              name: `Inspiration Video ${index + 1}`,
+            };
+          }
+        },
+      );
+
+      // Convert URLs to campaignUrls format
+      const urls = (campaignToDuplicate.urls || []).map((url, index) => ({
+        id: Date.now().toString() + index,
+        title: url.title,
+        url: url.url,
+      }));
+
+      // Convert endDate timestamp to date string
+      const endDateStr = campaignToDuplicate.endDate
+        ? new Date(campaignToDuplicate.endDate).toISOString().split("T")[0]
+        : "";
+
+      // Pre-populate all form fields
+      setFormData({
+        name: `${campaignToDuplicate.name} (Copy)`,
+        type: campaignToDuplicate.type,
+        isPublic: campaignToDuplicate.isPublic,
+        applicationNotRequired: campaignToDuplicate.applicationNotRequired,
+        allowedChannels: (campaignToDuplicate.allowedChannels as (
+          | "tiktok"
+          | "youtube"
+          | "youtube-shorts"
+          | "instagram"
+        )[]) || ["tiktok", "youtube", "youtube-shorts", "instagram"],
+        budget: campaignToDuplicate.prizePool, // Convert prizePool to budget
+        allowCreatorsToPostDirectlyToSocials:
+          campaignToDuplicate.allowCreatorsToPostDirectlyToSocials ?? true,
+        aiReviewRequired: campaignToDuplicate.aiReviewRequired ?? false,
+        teamVideoReviewRequired:
+          campaignToDuplicate.teamVideoReviewRequired ?? true,
+        manualVideoReviewRequired:
+          campaignToDuplicate.manualVideoReviewRequired ?? false,
+        validationRequirements:
+          campaignToDuplicate.validationRequirements || "",
+        creatorBrief: campaignToDuplicate.creatorBrief || "",
+        creatorCriteria: campaignToDuplicate.creatorCriteria || undefined,
+        budgetCpmMin: campaignToDuplicate.budgetCpmMin,
+        budgetCpmMax: campaignToDuplicate.budgetCpmMax,
+        budgetFlatFeeMin: campaignToDuplicate.budgetFlatFeeMin,
+        budgetFlatFeeMax: campaignToDuplicate.budgetFlatFeeMax,
+        predefinedCpm: campaignToDuplicate.predefinedCpm,
+        problemsSolved,
+        customerTestimonials,
+        eligibleCountries:
+          campaignToDuplicate.eligibleCountries ||
+          APPROVED_STRIPE_CONNECT_COUNTRIES,
+      });
+
+      setCampaignType(campaignToDuplicate.type);
+      setEndDateInput(endDateStr);
+      setUploadedVideos(videos);
+      setCampaignUrls(urls);
+      setInspirationVideos(inspirationVids);
+    } else if (!campaignToDuplicate && open) {
+      // Reset form when opening without a campaign to duplicate
+      setFormData({
+        name: "",
+        type: "CiR",
+        isPublic: true,
+        allowedChannels: ["tiktok", "youtube", "youtube-shorts", "instagram"],
+        budget: undefined,
+        allowCreatorsToPostDirectlyToSocials: true,
+        aiReviewRequired: false,
+        teamVideoReviewRequired: true,
+        manualVideoReviewRequired: false,
+        problemsSolved: "",
+        customerTestimonials: [],
+        eligibleCountries: APPROVED_STRIPE_CONNECT_COUNTRIES,
+      });
+      setCampaignType("CiR");
+      setEndDateInput("");
+      setUploadedVideos([]);
+      setCampaignUrls([]);
+      setInspirationVideos([]);
+    }
+  }, [campaignToDuplicate, open, appAdditionalInfo]);
+
+  // Auto-populate form fields with app additionalInfo
+  // Skip this if we're duplicating a campaign (to preserve duplicated values)
+  useEffect(() => {
+    if (campaignToDuplicate) {
+      // Skip auto-population when duplicating - values are already set
+      return;
+    }
+
     if (appAdditionalInfo && appAdditionalInfo.length > 0) {
       // Check if appAdditionalInfo has actually changed (not just a re-render)
       const hasChanged =
@@ -672,6 +848,7 @@ export default function CreateCampaignDialog({
     appAdditionalInfo,
     formData.problemsSolved,
     formData.customerTestimonials,
+    campaignToDuplicate,
   ]);
 
   // Helper function to determine if applications are required
@@ -1043,10 +1220,13 @@ export default function CreateCampaignDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create New Campaign</DialogTitle>
+          <DialogTitle>
+            {campaignToDuplicate ? "Duplicate Campaign" : "Create New Campaign"}
+          </DialogTitle>
           <DialogDescription>
-            Set up a new marketing campaign to work with creators and track
-            performance.
+            {campaignToDuplicate
+              ? "Duplicate an existing campaign with all its settings. You can modify any fields before creating."
+              : "Set up a new marketing campaign to work with creators and track performance."}
           </DialogDescription>
         </DialogHeader>
 

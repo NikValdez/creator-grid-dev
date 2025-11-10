@@ -104,6 +104,7 @@ export interface CreateCampaignDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   appId: Id<"apps">;
+  campaignToDuplicate?: Campaign | null;
 }
 
 export interface EditCampaignDialogProps {

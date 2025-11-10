@@ -3,6 +3,7 @@ import {
   BarChart3,
   ChevronDown,
   ChevronUp,
+  Copy,
   Eye,
   HelpCircle,
   Loader2,
@@ -47,6 +48,8 @@ export default function CampaignsList({
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
+  const [duplicatingCampaign, setDuplicatingCampaign] =
+    useState<Campaign | null>(null);
   const { toast } = useToast();
   const { demoModeEnabled, demoAppName } = useAccount();
   const [showInviteCreatorDialog, setShowInviteCreatorDialog] = useState(false);
@@ -160,6 +163,20 @@ export default function CampaignsList({
     }
     setEditingCampaign(campaign);
     setShowEditDialog(true);
+  };
+
+  const handleDuplicateCampaign = (e: React.MouseEvent, campaign: Campaign) => {
+    e.stopPropagation(); // Prevent the row click from firing
+    if (isDemo) {
+      toast({
+        title: "Demo Mode",
+        description: "Campaign duplication is not available in demo mode",
+        variant: "destructive",
+      });
+      return;
+    }
+    setDuplicatingCampaign(campaign);
+    setShowCreateDialog(true);
   };
 
   const handleShareApplication = async () => {
@@ -441,8 +458,15 @@ export default function CampaignsList({
 
         <CreateCampaignDialog
           open={showCreateDialog}
-          onOpenChange={setShowCreateDialog}
+          onOpenChange={(open) => {
+            setShowCreateDialog(open);
+            if (!open) {
+              // Clear the duplicating campaign when dialog closes
+              setDuplicatingCampaign(null);
+            }
+          }}
           appId={appId}
+          campaignToDuplicate={duplicatingCampaign}
         />
 
         {editingCampaign && (
@@ -730,14 +754,28 @@ export default function CampaignsList({
                             )}
                           </td>
                           <td className="px-6 py-4 text-sm text-primary">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => handleEditCampaign(e, campaign)}
-                              className="hover:bg-secondary"
-                            >
-                              <Settings className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={(e) =>
+                                  handleDuplicateCampaign(e, campaign)
+                                }
+                                className="hover:bg-secondary"
+                                title="Duplicate campaign"
+                              >
+                                <Copy className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={(e) => handleEditCampaign(e, campaign)}
+                                className="hover:bg-secondary"
+                                title="Edit campaign"
+                              >
+                                <Settings className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                         {/* Top Performers Row */}

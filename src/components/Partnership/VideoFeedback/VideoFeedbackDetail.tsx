@@ -98,6 +98,12 @@ export const VideoFeedbackDetail = ({
   );
   const [manualPlatformInput, setManualPlatformInput] =
     useState<PlannedPlatform>({ platform: "youtube", handle: "" });
+  const [shouldAutoSubmit, setShouldAutoSubmit] = useState(false);
+  const [previousVersionCount, setPreviousVersionCount] = useState(
+    project.versions.length,
+  );
+  const [versionToAutoSubmit, setVersionToAutoSubmit] =
+    useState<Id<"creatorVideoVersion"> | null>(null);
 
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
   console.log("project", project);
@@ -174,15 +180,20 @@ export const VideoFeedbackDetail = ({
           videoStorageId: uploadResponse.storageId,
         });
 
+        // Set flag to auto-submit after refetch updates the project
+        setShouldAutoSubmit(true);
+        setPreviousVersionCount(project.versions.length);
+
+        // Refetch to get the updated project with the new version
+        refetch();
+
         toast({
           title: "New version uploaded",
-          description: "Your new video version has been uploaded successfully",
+          description: "Submitting for review...",
         });
 
         setShowUploadForm(false);
         setUploadFormData({ videoFile: null });
-
-        refetch();
       } catch (error) {
         console.error("Error uploading new version:", error);
         toast({
@@ -302,6 +313,33 @@ export const VideoFeedbackDetail = ({
     ),
   });
 
+  // Check for draft versions without platforms on load/refresh
+  // This ensures the platform dialog shows even after page refresh
+  useEffect(() => {
+    if (!isCreator || showPlatformSelectionDialog || !activeVersion) return;
+
+    // Check if the active version is in draft mode
+    if (activeVersion.status === "draft") {
+      // Check if platforms are not set
+      if (!project.plannedPlatforms || project.plannedPlatforms.length === 0) {
+        // Set the version to auto-submit and show the dialog
+        setVersionToAutoSubmit(activeVersion.id);
+        setShowPlatformSelectionDialog(true);
+        toast({
+          title: "Platforms required",
+          description: "Please select platforms before submitting for review",
+        });
+      }
+    }
+  }, [
+    isCreator,
+    activeVersion?.status,
+    activeVersion?.id,
+    project.plannedPlatforms,
+    showPlatformSelectionDialog,
+    toast,
+  ]);
+
   const { data: commentsResults, isPending: commentsLoading } = useQuery(
     convexQuery(api.creator_internal_videos.getVersionComments, {
       projectId: project.projectId,
@@ -363,6 +401,79 @@ export const VideoFeedbackDetail = ({
       enabled: activeVersion?.status === "approved",
     },
   );
+
+  // Auto-submit after upload when new version appears
+  useEffect(() => {
+    if (
+      shouldAutoSubmit &&
+      project.versions.length > previousVersionCount &&
+      isCreator
+    ) {
+      const latestVersion = project.versions[project.versions.length - 1];
+
+      // Check if platforms are set
+      if (project.plannedPlatforms && project.plannedPlatforms.length > 0) {
+        // Platforms are set, auto-submit
+        submitVersionForReview({
+          projectId: project.projectId,
+          versionId: latestVersion.id,
+          accountType,
+        })
+          .then(() => {
+            refetch();
+            toast({
+              title: "Version uploaded and submitted",
+              description:
+                "Your new version has been uploaded and automatically submitted for review",
+            });
+            setShouldAutoSubmit(false);
+            setPreviousVersionCount(project.versions.length);
+          })
+          .catch((error) => {
+            console.error("Error auto-submitting version:", error);
+            toast({
+              title: "Version uploaded",
+              description:
+                "Your new version has been uploaded. Please submit for review manually.",
+            });
+            setShouldAutoSubmit(false);
+          });
+      } else {
+        // No platforms set - show dialog so user knows they need to take action
+        // This is especially important for draft versions (newly uploaded versions are in draft)
+        // Always show the dialog for draft versions when platforms aren't set
+        if (latestVersion.status === "draft") {
+          setVersionToAutoSubmit(latestVersion.id);
+          setShowPlatformSelectionDialog(true);
+          toast({
+            title: "New version uploaded",
+            description: "Please select platforms before submitting for review",
+          });
+        } else {
+          // For non-draft versions, still show dialog but this shouldn't normally happen
+          setVersionToAutoSubmit(latestVersion.id);
+          setShowPlatformSelectionDialog(true);
+          toast({
+            title: "Platforms required",
+            description: "Please select platforms before submitting for review",
+          });
+        }
+        setShouldAutoSubmit(false);
+        setPreviousVersionCount(project.versions.length);
+      }
+    }
+  }, [
+    shouldAutoSubmit,
+    project.versions.length,
+    previousVersionCount,
+    project.plannedPlatforms,
+    project.projectId,
+    isCreator,
+    accountType,
+    submitVersionForReview,
+    refetch,
+    toast,
+  ]);
 
   // Helper function to toggle compare mode
   const handleToggleCompareMode = () => {
@@ -577,7 +688,8 @@ export const VideoFeedbackDetail = ({
 
     // Check if platforms are already set
     if (!selectedPlatforms || selectedPlatforms.length === 0) {
-      // Show platform selection dialog
+      // Show platform selection dialog and set version to auto-submit
+      setVersionToAutoSubmit(activeVersion.id);
       setShowPlatformSelectionDialog(true);
       return;
     }
@@ -630,18 +742,29 @@ export const VideoFeedbackDetail = ({
 
       setShowPlatformSelectionDialog(false);
 
+      // Determine which version to submit
+      // If versionToAutoSubmit is set (from auto-submit flow), use that
+      // Otherwise, use the active version
+      const versionIdToSubmit = versionToAutoSubmit || activeVersion.id;
+
       // Now submit for review
       await submitVersionForReview({
         projectId: project.projectId,
-        versionId: activeVersion.id,
+        versionId: versionIdToSubmit,
         accountType,
       });
+
+      // Clear the auto-submit version ID after submitting
+      if (versionToAutoSubmit) {
+        setVersionToAutoSubmit(null);
+      }
 
       refetch();
 
       toast({
         title: "Version submitted for review",
-        description: "Your version has been submitted for review",
+        description:
+          "Your version has been uploaded and automatically submitted for review",
       });
     } catch (error) {
       console.error("Error saving platforms or submitting for review:", error);
@@ -1182,7 +1305,10 @@ export const VideoFeedbackDetail = ({
             </Button>
             <Button
               variant="outline"
-              onClick={() => setShowPlatformSelectionDialog(false)}
+              onClick={() => {
+                setShowPlatformSelectionDialog(false);
+                setVersionToAutoSubmit(null);
+              }}
             >
               Cancel
             </Button>
