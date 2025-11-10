@@ -258,7 +258,10 @@ export const addPartnershipVideo = action({
     const firstStage = getFirstReviewStage(campaign);
     let initialStatus: Doc<"contractVideos">["status"];
 
-    if (firstStage === "none") {
+    // If linking an approved video project, approve immediately (skip review)
+    if (args.videoProjectId) {
+      initialStatus = "approved";
+    } else if (firstStage === "none") {
       // No review required, approve immediately
       initialStatus = "approved";
     } else {
@@ -306,8 +309,8 @@ export const addPartnershipVideo = action({
       );
     }
 
-    // If AI review is the first stage, trigger AI review
-    if (firstStage === "ai") {
+    // If AI review is the first stage, trigger AI review (skip if linking approved project)
+    if (firstStage === "ai" && !args.videoProjectId) {
       await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
         url: normalizedUrl,
         creatorId: creator.id,
