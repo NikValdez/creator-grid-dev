@@ -551,15 +551,54 @@ export const getVideoStats = internalAction({
       console.log(data);
 
       const video = data.items?.[0];
-      let isOwned = false;
-      for (const account of creatorAuthTokens.youtube || []) {
-        if (video.snippet?.channelTitle === account.handle) {
-          isOwned = true;
-          break;
+
+      // Check if video already exists in database - if so, skip ownership check
+      const existingVideo = await ctx.runQuery(
+        internal.videos.getCreatorVideoInternal,
+        {
+          url: args.url,
+          creatorId: args.creatorId,
+        },
+      );
+
+      // Only run ownership check if video doesn't exist yet
+      if (!existingVideo) {
+        const videoChannelId = video.snippet?.channelId;
+
+        if (!videoChannelId) {
+          throw new ConvexError("Could not determine video channel");
         }
-      }
-      if (!isOwned) {
-        throw new ConvexError("Video is not owned by the creator");
+
+        let isOwned = false;
+        for (const account of creatorAuthTokens.youtube || []) {
+          // Resolve the handle to channelId using YouTube API
+          try {
+            const handleResponse = await fetch(
+              `https://www.googleapis.com/youtube/v3/channels?part=id&forHandle=${account.handle.replace(/^@/, "")}&key=${process.env.YOUTUBE_API_KEY}`,
+            );
+
+            if (handleResponse.ok) {
+              const handleData = await handleResponse.json();
+              const accountChannelId = handleData.items?.[0]?.id;
+
+              if (accountChannelId === videoChannelId) {
+                isOwned = true;
+                break;
+              }
+            }
+          } catch (error) {
+            console.error(
+              `Error resolving handle ${account.handle} to channelId:`,
+              error,
+            );
+            // Continue to next account if this one fails
+            continue;
+          }
+        }
+
+        if (!isOwned) {
+          throw new ConvexError("Video is not owned by the creator");
+        }
       }
       if (data.items?.[0]) {
         // Check if the video is a YouTube Short by testing the shorts URL
