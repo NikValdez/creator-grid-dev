@@ -979,10 +979,20 @@ export const getApprovedVideosForCampaigns = query({
       contractToCreatorMap.set(contract._id, contract.creatorId);
     }
 
+    // Create a map of contract ID to contract for easy access to contract terms
+    const contractMap = new Map<
+      Id<"creatorContracts">,
+      Doc<"creatorContracts">
+    >();
+    for (const contract of contracts) {
+      contractMap.set(contract._id, contract);
+    }
+
     return {
       videos: approvedVideos,
       creators: Array.from(creatorMap.values()),
       campaigns,
+      contracts: Array.from(contractMap.values()),
       videoToContractMap: Object.fromEntries(
         Array.from(videoToContractMap.entries()).map(([k, v]) => [k, v]),
       ),

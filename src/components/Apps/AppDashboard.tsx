@@ -1105,153 +1105,151 @@ export default function AppDashboard({
             {/* Only show filters on posts, creators, and video-drafts tabs */}
             {currentTab !== "analytics" && (
               <div className="flex items-center gap-2">
-                {/* Share Static Dashboard Button (only for challenge campaigns) */}
-                {effectiveDashboardData?.campaign?.type === "challenge" &&
-                  currentTab === "posts" &&
-                  isCreatorGridTeamMember && (
-                    <Dialog
-                      open={isShareDialogOpen}
-                      onOpenChange={setIsShareDialogOpen}
-                    >
-                      <DialogTrigger asChild>
-                        <Button variant="outline" size="sm">
-                          <Share2 className="h-4 w-4 mr-2" />
-                          Share static dashboard
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
-                        <DialogHeader>
-                          <DialogTitle>Share Static Dashboard</DialogTitle>
-                          <DialogDescription>
-                            Select campaigns to include in the shareable
-                            dashboard. All approved videos from the selected
-                            campaigns will be displayed.
-                          </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-4 overflow-y-auto flex-1 px-1">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-2">
-                              <Checkbox
-                                id="selectAllCampaigns"
-                                checked={
-                                  allCampaigns &&
-                                  selectedCampaignIds.size ===
-                                    allCampaigns.length &&
-                                  allCampaigns.length > 0
+                {/* Share Static Dashboard Button */}
+                {currentTab === "posts" && isCreatorGridTeamMember && (
+                  <Dialog
+                    open={isShareDialogOpen}
+                    onOpenChange={setIsShareDialogOpen}
+                  >
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <Share2 className="h-4 w-4 mr-2" />
+                        Share static dashboard
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
+                      <DialogHeader>
+                        <DialogTitle>Share Static Dashboard</DialogTitle>
+                        <DialogDescription>
+                          Select campaigns to include in the shareable
+                          dashboard. All approved videos from the selected
+                          campaigns will be displayed.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 overflow-y-auto flex-1 px-1">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id="selectAllCampaigns"
+                              checked={
+                                allCampaigns &&
+                                selectedCampaignIds.size ===
+                                  allCampaigns.length &&
+                                allCampaigns.length > 0
+                              }
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  handleSelectAllCampaigns();
+                                } else {
+                                  handleDeselectAllCampaigns();
                                 }
-                                onCheckedChange={(checked) => {
-                                  if (checked) {
-                                    handleSelectAllCampaigns();
-                                  } else {
-                                    handleDeselectAllCampaigns();
-                                  }
-                                }}
-                                disabled={
-                                  !allCampaigns || allCampaigns.length === 0
-                                }
-                              />
-                              <label
-                                htmlFor="selectAllCampaigns"
-                                className="text-sm font-medium cursor-pointer"
-                              >
-                                Select All ({selectedCampaignIds.size}/
-                                {allCampaigns?.length || 0})
-                              </label>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={handleDeselectAllCampaigns}
+                              }}
                               disabled={
                                 !allCampaigns || allCampaigns.length === 0
                               }
+                            />
+                            <label
+                              htmlFor="selectAllCampaigns"
+                              className="text-sm font-medium cursor-pointer"
                             >
-                              Deselect All
-                            </Button>
+                              Select All ({selectedCampaignIds.size}/
+                              {allCampaigns?.length || 0})
+                            </label>
                           </div>
-                          <TooltipProvider>
-                            <div className="border rounded-lg divide-y max-h-96 overflow-y-auto">
-                              {!allCampaigns ? (
-                                <div className="p-4 text-center text-sm text-primary/60">
-                                  Loading campaigns...
-                                </div>
-                              ) : allCampaigns.length === 0 ? (
-                                <div className="p-4 text-center text-sm text-primary/60">
-                                  No campaigns available
-                                </div>
-                              ) : (
-                                allCampaigns.map((campaign) => {
-                                  const campaignIdString =
-                                    campaign._id as unknown as string;
-                                  const isCurrentCampaign =
-                                    campaignIdString === currentCampaignId;
-
-                                  return (
-                                    <div
-                                      key={campaign._id}
-                                      className="flex items-center space-x-3 p-3 hover:bg-secondary/50"
-                                    >
-                                      <Checkbox
-                                        id={`campaign-${campaign._id}`}
-                                        checked={
-                                          isCurrentCampaign ||
-                                          selectedCampaignIds.has(
-                                            campaignIdString,
-                                          )
-                                        }
-                                        onCheckedChange={(checked) =>
-                                          handleCampaignSelect(
-                                            campaignIdString,
-                                            checked === true,
-                                          )
-                                        }
-                                        disabled={isCurrentCampaign}
-                                      />
-                                      <label
-                                        htmlFor={`campaign-${campaign._id}`}
-                                        className="flex-1 cursor-pointer"
-                                      >
-                                        <div className="text-sm font-medium text-primary">
-                                          {campaign.name || "Unnamed Campaign"}
-                                        </div>
-                                        <div className="text-xs text-primary/60">
-                                          {campaign.type || "Unknown type"}
-                                        </div>
-                                      </label>
-                                      {isCurrentCampaign && (
-                                        <Tooltip>
-                                          <TooltipTrigger asChild>
-                                            <Info className="h-4 w-4 text-primary/40" />
-                                          </TooltipTrigger>
-                                          <TooltipContent>
-                                            <p>
-                                              Budget numbers will come from this
-                                              campaign
-                                            </p>
-                                          </TooltipContent>
-                                        </Tooltip>
-                                      )}
-                                    </div>
-                                  );
-                                })
-                              )}
-                            </div>
-                          </TooltipProvider>
-                        </div>
-                        <DialogFooter>
                           <Button
-                            variant="outline"
-                            onClick={() => setIsShareDialogOpen(false)}
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleDeselectAllCampaigns}
+                            disabled={
+                              !allCampaigns || allCampaigns.length === 0
+                            }
                           >
-                            Cancel
+                            Deselect All
                           </Button>
-                          <Button onClick={handleShareStaticDashboard}>
-                            Share Dashboard
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  )}
+                        </div>
+                        <TooltipProvider>
+                          <div className="border rounded-lg divide-y max-h-96 overflow-y-auto">
+                            {!allCampaigns ? (
+                              <div className="p-4 text-center text-sm text-primary/60">
+                                Loading campaigns...
+                              </div>
+                            ) : allCampaigns.length === 0 ? (
+                              <div className="p-4 text-center text-sm text-primary/60">
+                                No campaigns available
+                              </div>
+                            ) : (
+                              allCampaigns.map((campaign) => {
+                                const campaignIdString =
+                                  campaign._id as unknown as string;
+                                const isCurrentCampaign =
+                                  campaignIdString === currentCampaignId;
+
+                                return (
+                                  <div
+                                    key={campaign._id}
+                                    className="flex items-center space-x-3 p-3 hover:bg-secondary/50"
+                                  >
+                                    <Checkbox
+                                      id={`campaign-${campaign._id}`}
+                                      checked={
+                                        isCurrentCampaign ||
+                                        selectedCampaignIds.has(
+                                          campaignIdString,
+                                        )
+                                      }
+                                      onCheckedChange={(checked) =>
+                                        handleCampaignSelect(
+                                          campaignIdString,
+                                          checked === true,
+                                        )
+                                      }
+                                      disabled={isCurrentCampaign}
+                                    />
+                                    <label
+                                      htmlFor={`campaign-${campaign._id}`}
+                                      className="flex-1 cursor-pointer"
+                                    >
+                                      <div className="text-sm font-medium text-primary">
+                                        {campaign.name || "Unnamed Campaign"}
+                                      </div>
+                                      <div className="text-xs text-primary/60">
+                                        {campaign.type || "Unknown type"}
+                                      </div>
+                                    </label>
+                                    {isCurrentCampaign && (
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Info className="h-4 w-4 text-primary/40" />
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                          <p>
+                                            Budget numbers will come from this
+                                            campaign
+                                          </p>
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    )}
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </TooltipProvider>
+                      </div>
+                      <DialogFooter>
+                        <Button
+                          variant="outline"
+                          onClick={() => setIsShareDialogOpen(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button onClick={handleShareStaticDashboard}>
+                          Share Dashboard
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
                 {/* Contract Status Filter */}
                 {allStatuses.length > 0 && (
                   <DropdownMenu>

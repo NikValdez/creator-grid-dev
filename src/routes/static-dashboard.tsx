@@ -1,4 +1,10 @@
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
   CartesianGrid,
   Cell,
   Legend,
@@ -371,6 +377,7 @@ function StaticDashboard() {
   const videos = data.videos as Video[];
   const creators = data.creators;
   const campaigns = data.campaigns;
+  const contracts = data.contracts as Doc<"creatorContracts">[];
   const videoToContractMap = data.videoToContractMap as Record<string, string>;
   const contractToCreatorMap = data.contractToCreatorMap as Record<
     string,
@@ -394,13 +401,162 @@ function StaticDashboard() {
   }
   const uniqueCreatorsCount = uniqueCreatorIds.size;
 
-  // Calculate cost: (predefinedCpm * total views) / 1000
-  // Get predefinedCpm from campaigns (use first campaign's predefinedCpm or average)
-  const predefinedCpm =
-    campaigns.length > 0 && campaigns[0].predefinedCpm
-      ? campaigns[0].predefinedCpm
-      : 0;
-  const cost = (predefinedCpm * totalViews) / 1000;
+  // Create a map of contract ID to contract for easy access
+  const contractMap = new Map<string, Doc<"creatorContracts">>();
+  for (const contract of contracts) {
+    contractMap.set(contract._id as unknown as string, contract);
+  }
+
+  // Calculate cost based on campaign type
+  // If parent campaign (first campaign) is a challenge campaign, use predefinedCPM for all videos
+  // If parent campaign is CiR or influencer, use each creator's contract terms (flat fee + CPM)
+  const parentCampaign = campaigns.length > 0 ? campaigns[0] : null;
+  const isChallengeCampaign = parentCampaign?.type === "challenge";
+
+  // Calculate parent campaign timeline for time period costs
+  const campaignStartDate = parentCampaign?._creationTime ?? Date.now();
+  const campaignEndDate = parentCampaign?.endDate ?? Date.now();
+  const now = Date.now();
+
+  // Use campaign end date if it exists and hasn't passed, otherwise use current date
+  const effectiveEndDate = campaignEndDate > now ? now : campaignEndDate;
+
+  // Breakdown tracking
+  interface CostBreakdown {
+    flatFeePerVideo: number;
+    cpmCost: number;
+    timePeriodCost: number;
+    total: number;
+  }
+
+  let cost = 0;
+  let predefinedCpm = 0;
+  const costBreakdown: CostBreakdown = {
+    flatFeePerVideo: 0,
+    cpmCost: 0,
+    timePeriodCost: 0,
+    total: 0,
+  };
+
+  if (isChallengeCampaign && parentCampaign?.predefinedCpm) {
+    // Challenge campaign: use predefinedCPM for all videos
+    predefinedCpm = parentCampaign.predefinedCpm;
+    cost = (predefinedCpm * totalViews) / 1000;
+    costBreakdown.cpmCost = cost;
+    costBreakdown.total = cost;
+  } else {
+    // CiR or influencer campaign: use each creator's contract terms
+    // Group videos by contract to handle "totalViews" type CPM
+    const videosByContract = new Map<string, Video[]>();
+    for (const video of videos) {
+      const contractId = videoToContractMap[video._id];
+      if (contractId) {
+        const contractIdString = contractId as unknown as string;
+        if (!videosByContract.has(contractIdString)) {
+          videosByContract.set(contractIdString, []);
+        }
+        const contractVideosList = videosByContract.get(contractIdString);
+        if (contractVideosList) {
+          contractVideosList.push(video);
+        }
+      }
+    }
+
+    // Calculate cost for each contract
+    for (const [
+      contractIdString,
+      contractVideos,
+    ] of videosByContract.entries()) {
+      const contract = contractMap.get(contractIdString);
+      if (!contract) continue;
+
+      // Get flat fee per video
+      const flatFeePerVideo = contract.flatFee?.perVideo ?? 0;
+
+      // Calculate flat fee costs for all videos in this contract
+      const flatFeeCost = flatFeePerVideo * contractVideos.length;
+      costBreakdown.flatFeePerVideo += flatFeeCost;
+
+      // Calculate CPM costs based on type
+      let cpmCost = 0;
+
+      if (contract.cpmRate?.type === "perVideo") {
+        // Per video CPM: calculate cost for each video individually
+        for (const video of contractVideos) {
+          const views = video.views ?? 0;
+          const threshold = contract.cpmRate.threshold ?? 0;
+          const cpmRate = contract.cpmRate.rate ?? 0;
+          const maxPayout = contract.cpmRate.maxPayout;
+
+          if (views >= threshold) {
+            let videoCpmCost = (cpmRate * views) / 1000;
+
+            // Apply max payout cap if exists
+            if (maxPayout) {
+              videoCpmCost = Math.min(videoCpmCost, maxPayout);
+            }
+
+            cpmCost += videoCpmCost;
+          }
+        }
+      } else if (contract.cpmRate?.type === "totalViews") {
+        // Total views CPM: calculate based on total views across all videos
+        const totalContractViews = contractVideos.reduce(
+          (sum, video) => sum + (video.views ?? 0),
+          0,
+        );
+        const threshold = contract.cpmRate.threshold ?? 0;
+        const cpmRate = contract.cpmRate.rate ?? 0;
+        const maxPayout = contract.cpmRate.maxPayout;
+
+        if (totalContractViews >= threshold) {
+          cpmCost = (cpmRate * totalContractViews) / 1000;
+
+          // Apply max payout cap if exists
+          if (maxPayout) {
+            cpmCost = Math.min(cpmCost, maxPayout);
+          }
+        }
+      }
+
+      costBreakdown.cpmCost += cpmCost;
+
+      // Calculate flat fee time period (retainer) based on parent campaign timeline
+      // NOTE: This is calculated once per contract, not per video.
+      // If a creator has multiple videos, they're all under the same contract,
+      // so the retainer is only calculated once for that contract.
+      // Use contract start date if it's later than campaign start, otherwise use campaign start
+      let timePeriodCost = 0;
+      if (contract.flatFee?.timePeriod) {
+        const timePeriodDays = contract.flatFee.timePeriod.days;
+        const timePeriodAmount = contract.flatFee.timePeriod.amount;
+
+        // Use contract start date if it's later than campaign start, otherwise use campaign start
+        const contractStartDate = contract.startDate;
+        const effectiveStartDate =
+          contractStartDate > campaignStartDate
+            ? contractStartDate
+            : campaignStartDate;
+
+        // Calculate days elapsed from effective start to campaign end (or now)
+        const contractDaysElapsed = Math.floor(
+          (effectiveEndDate - effectiveStartDate) / (1000 * 60 * 60 * 24),
+        );
+
+        // Calculate how many time periods have elapsed
+        if (contractDaysElapsed >= timePeriodDays && contractDaysElapsed > 0) {
+          timePeriodCost =
+            Math.floor(contractDaysElapsed / timePeriodDays) * timePeriodAmount;
+        }
+      }
+
+      costBreakdown.timePeriodCost += timePeriodCost;
+
+      cost += flatFeeCost + cpmCost + timePeriodCost;
+    }
+
+    costBreakdown.total = cost;
+  }
 
   // Create a map of creator info for display
   const creatorMap = new Map(creators.map((c) => [c._id as string, c]));
@@ -462,10 +618,75 @@ function StaticDashboard() {
               <p className="text-3xl font-semibold text-primary">
                 {formatCurrency(cost)}
               </p>
-              {predefinedCpm > 0 && (
+              {isChallengeCampaign && predefinedCpm > 0 && (
                 <p className="text-xs text-primary/60 mt-2">
                   CPM: {formatCurrency(predefinedCpm)}
                 </p>
+              )}
+              {!isChallengeCampaign && (
+                <>
+                  <p className="text-xs text-primary/60 mt-2">
+                    Based on contract terms
+                  </p>
+                  {(costBreakdown.flatFeePerVideo > 0 ||
+                    costBreakdown.cpmCost > 0 ||
+                    costBreakdown.timePeriodCost > 0) && (
+                    <Accordion type="single" collapsible className="mt-3">
+                      <AccordionItem
+                        value="cost-breakdown"
+                        className="border-0"
+                      >
+                        <AccordionTrigger className="text-xs text-primary/60 py-2 hover:no-underline">
+                          View cost breakdown
+                        </AccordionTrigger>
+                        <AccordionContent className="pt-2">
+                          <div className="space-y-2 text-xs">
+                            {costBreakdown.flatFeePerVideo > 0 && (
+                              <div className="flex justify-between items-center">
+                                <span className="text-primary/60">
+                                  Flat fee per video:
+                                </span>
+                                <span className="font-medium text-primary">
+                                  {formatCurrency(
+                                    costBreakdown.flatFeePerVideo,
+                                  )}
+                                </span>
+                              </div>
+                            )}
+                            {costBreakdown.cpmCost > 0 && (
+                              <div className="flex justify-between items-center">
+                                <span className="text-primary/60">
+                                  CPM costs:
+                                </span>
+                                <span className="font-medium text-primary">
+                                  {formatCurrency(costBreakdown.cpmCost)}
+                                </span>
+                              </div>
+                            )}
+                            {costBreakdown.timePeriodCost > 0 && (
+                              <div className="flex justify-between items-center">
+                                <span className="text-primary/60">
+                                  Retainer payments:
+                                </span>
+                                <span className="font-medium text-primary">
+                                  {formatCurrency(costBreakdown.timePeriodCost)}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex justify-between items-center pt-2 border-t border-border">
+                              <span className="font-semibold text-primary">
+                                Total:
+                              </span>
+                              <span className="font-semibold text-primary">
+                                {formatCurrency(costBreakdown.total)}
+                              </span>
+                            </div>
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    </Accordion>
+                  )}
+                </>
               )}
             </div>
           </div>
