@@ -43,6 +43,7 @@ import { MARKETING_EVENTS } from "@/constants/analyticsEvents";
 import { Route as OpportunitiesRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Route as PayoutsRoute } from "@/routes/_app/_auth/dashboard/_layout.payouts";
 import { Route as SettingsRoute } from "@/routes/_app/_auth/dashboard/_layout.settings.index";
+import { Route as SuperAdminDashboardRoute } from "@/routes/superadmin-dashboard";
 import { SupportWidget } from "@/components/Generic/SupportWidget";
 import { TEAM_USER_IDS } from "@/constants/userIds";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
@@ -442,6 +443,24 @@ export function Navigation({ user }: { user: User }) {
                       </div>
                     </DropdownMenuItem>
                   ) : null}
+
+                  {TEAM_USER_IDS.includes(user._id) && (
+                    <>
+                      <DropdownMenuSeparator className="mx-0 my-2" />
+                      <DropdownMenuItem
+                        className="h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                        onClick={() => {
+                          navigate({ to: SuperAdminDashboardRoute.fullPath });
+                        }}
+                      >
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-primary/80">
+                            SuperAdmin Dashboard
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </>

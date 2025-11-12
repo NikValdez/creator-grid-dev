@@ -536,33 +536,9 @@ function SuperAdminDashboard() {
       ? isCreatorVideoProjectStatsLoading
       : isTagsVideoProjectStatsLoading;
 
-  const primaryAppId = data?.campaigns?.[0]?.appId as Id<"apps"> | undefined;
-
-  const { data: appInfo } = useQuery({
-    ...convexQuery(api.apps.getApp, {
-      appId: primaryAppId as Id<"apps">,
-    }),
-    enabled: Boolean(primaryAppId) && isTeamMember,
-  });
-
   const dashboardTitle = useMemo(() => {
-    if (appInfo?.name) {
-      return `${appInfo.name} Dashboard`;
-    }
-
-    const campaignNames =
-      data?.campaigns?.map((campaign) => campaign.name) ?? [];
-
-    if (campaignNames.length === 1) {
-      return `${campaignNames[0]} Dashboard`;
-    }
-
-    if (campaignNames.length > 1) {
-      return "Campaigns Dashboard";
-    }
-
     return "Super Admin Dashboard";
-  }, [appInfo?.name, data?.campaigns]);
+  }, []);
 
   useEffect(() => {
     if (typeof document !== "undefined" && dashboardTitle) {
