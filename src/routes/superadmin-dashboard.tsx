@@ -5,6 +5,16 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import {
+  ArrowLeft,
+  Eye,
+  Info,
+  Plus,
+  Search,
+  Users,
+  Video,
+  X,
+} from "lucide-react";
+import {
   CartesianGrid,
   Cell,
   Legend,
@@ -18,7 +28,7 @@ import {
   YAxis,
 } from "recharts";
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import { Eye, Info, Plus, Search, Users, Video, X } from "lucide-react";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   Popover,
   PopoverContent,
@@ -40,7 +50,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { TEAM_USER_IDS } from "@/constants/userIds";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
-import { createFileRoute } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 
@@ -916,9 +925,18 @@ function SuperAdminDashboard() {
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col gap-8">
           <div className="flex flex-col gap-4">
-            <h1 className="text-3xl font-bold text-primary">
-              {dashboardTitle}
-            </h1>
+            <div className="flex items-center gap-4">
+              <Link
+                to="/dashboard"
+                className="flex items-center justify-center w-10 h-10 rounded-lg border border-border bg-card hover:bg-secondary transition-colors"
+                aria-label="Back to dashboard"
+              >
+                <ArrowLeft className="h-5 w-5 text-primary" />
+              </Link>
+              <h1 className="text-3xl font-bold text-primary">
+                {dashboardTitle}
+              </h1>
+            </div>
 
             {/* Filter Mode Selector */}
             <Tabs
