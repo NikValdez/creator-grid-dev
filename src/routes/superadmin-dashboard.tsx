@@ -45,6 +45,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import PlatformIcon from "@/components/Generic/PlatformIcon";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TEAM_USER_IDS } from "@/constants/userIds";
@@ -212,6 +213,16 @@ function SuperAdminDashboard() {
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [creatorSearchQuery, setCreatorSearchQuery] = useState("");
+  const [dateRange, setDateRange] = useState<{
+    startDate: string;
+    endDate: string;
+  }>({
+    startDate: "",
+    endDate: "",
+  });
+  const [showAllCampaigns, setShowAllCampaigns] = useState(false);
+  const [showAllCreators, setShowAllCreators] = useState(false);
+  const [showAllTags, setShowAllTags] = useState(false);
 
   // Check if user is authenticated and is a team member
   const { data: user, isLoading: isUserLoading } = useQuery({
@@ -274,9 +285,25 @@ function SuperAdminDashboard() {
   }, [filterMode, availableTags, selectedTags.size]);
 
   // Convert Sets to arrays for queries
-  const campaignIdsArray = Array.from(selectedCampaignIds);
-  const creatorIdsArray = Array.from(selectedCreatorIds);
-  const tagsArray = Array.from(selectedTags);
+  // If "All" is selected, pass empty array (backend will handle it)
+  const campaignIdsArray = showAllCampaigns
+    ? []
+    : Array.from(selectedCampaignIds);
+  const creatorIdsArray = showAllCreators ? [] : Array.from(selectedCreatorIds);
+  const tagsArray = showAllTags ? [] : Array.from(selectedTags);
+
+  // Prepare dateRange for queries (convert to timestamps if provided)
+  const dateRangeForQuery = useMemo(() => {
+    if (dateRange.startDate && dateRange.endDate) {
+      const startTimestamp = new Date(dateRange.startDate).getTime();
+      const endTimestamp = new Date(dateRange.endDate + "T23:59:59").getTime(); // End of day
+      return {
+        startDate: startTimestamp,
+        endDate: endTimestamp,
+      };
+    }
+    return undefined;
+  }, [dateRange]);
 
   // Handler to add a campaign
   const handleAddCampaign = (campaignId: Id<"campaigns">) => {
@@ -348,24 +375,34 @@ function SuperAdminDashboard() {
   const { data: campaignData, isLoading: isCampaignDataLoading } = useQuery({
     ...convexQuery(api.dashboard.getApprovedVideosForCampaigns, {
       campaignIds: campaignIdsArray,
+      dateRange: dateRangeForQuery,
     }),
     enabled:
-      filterMode === "campaigns" && campaignIdsArray.length > 0 && isTeamMember,
+      filterMode === "campaigns" &&
+      (showAllCampaigns || campaignIdsArray.length > 0) &&
+      isTeamMember,
   });
 
   const { data: creatorData, isLoading: isCreatorDataLoading } = useQuery({
     ...convexQuery(api.dashboard.getApprovedVideosForCreators, {
       creatorIds: creatorIdsArray,
+      dateRange: dateRangeForQuery,
     }),
     enabled:
-      filterMode === "creators" && creatorIdsArray.length > 0 && isTeamMember,
+      filterMode === "creators" &&
+      (showAllCreators || creatorIdsArray.length > 0) &&
+      isTeamMember,
   });
 
   const { data: tagData, isLoading: isTagDataLoading } = useQuery({
     ...convexQuery(api.dashboard.getApprovedVideosForTags, {
       tags: tagsArray,
+      dateRange: dateRangeForQuery,
     }),
-    enabled: filterMode === "tags" && tagsArray.length > 0 && isTeamMember,
+    enabled:
+      filterMode === "tags" &&
+      (showAllTags || tagsArray.length > 0) &&
+      isTeamMember,
   });
 
   // Use the appropriate data based on filter mode
@@ -387,10 +424,11 @@ function SuperAdminDashboard() {
     useQuery({
       ...convexQuery(api.analytics.getMultipleCampaignsVideoAnalytics, {
         campaignIds: campaignIdsArray,
+        dateRange: dateRangeForQuery,
       }),
       enabled:
         filterMode === "campaigns" &&
-        campaignIdsArray.length > 0 &&
+        (showAllCampaigns || campaignIdsArray.length > 0) &&
         isTeamMember,
     });
 
@@ -398,16 +436,23 @@ function SuperAdminDashboard() {
     useQuery({
       ...convexQuery(api.analytics.getCreatorsVideoAnalytics, {
         creatorIds: creatorIdsArray,
+        dateRange: dateRangeForQuery,
       }),
       enabled:
-        filterMode === "creators" && creatorIdsArray.length > 0 && isTeamMember,
+        filterMode === "creators" &&
+        (showAllCreators || creatorIdsArray.length > 0) &&
+        isTeamMember,
     });
 
   const { data: tagAnalytics, isLoading: isTagAnalyticsLoading } = useQuery({
     ...convexQuery(api.analytics.getTagsVideoAnalytics, {
       tags: tagsArray,
+      dateRange: dateRangeForQuery,
     }),
-    enabled: filterMode === "tags" && tagsArray.length > 0 && isTeamMember,
+    enabled:
+      filterMode === "tags" &&
+      (showAllTags || tagsArray.length > 0) &&
+      isTeamMember,
   });
 
   // Use the appropriate analytics data
@@ -430,10 +475,11 @@ function SuperAdminDashboard() {
       ...convexQuery(api.analytics.getMultipleCampaignsLeaderboard, {
         campaignIds: campaignIdsArray,
         limit: 20,
+        dateRange: dateRangeForQuery,
       }),
       enabled:
         filterMode === "campaigns" &&
-        campaignIdsArray.length > 0 &&
+        (showAllCampaigns || campaignIdsArray.length > 0) &&
         isTeamMember,
     });
 
@@ -442,9 +488,12 @@ function SuperAdminDashboard() {
       ...convexQuery(api.analytics.getCreatorsLeaderboard, {
         creatorIds: creatorIdsArray,
         limit: 20,
+        dateRange: dateRangeForQuery,
       }),
       enabled:
-        filterMode === "creators" && creatorIdsArray.length > 0 && isTeamMember,
+        filterMode === "creators" &&
+        (showAllCreators || creatorIdsArray.length > 0) &&
+        isTeamMember,
     });
 
   const { data: tagLeaderboard, isLoading: isTagLeaderboardLoading } = useQuery(
@@ -452,8 +501,12 @@ function SuperAdminDashboard() {
       ...convexQuery(api.analytics.getTagsLeaderboard, {
         tags: tagsArray,
         limit: 20,
+        dateRange: dateRangeForQuery,
       }),
-      enabled: filterMode === "tags" && tagsArray.length > 0 && isTeamMember,
+      enabled:
+        filterMode === "tags" &&
+        (showAllTags || tagsArray.length > 0) &&
+        isTeamMember,
     },
   );
 
@@ -476,10 +529,11 @@ function SuperAdminDashboard() {
       ...convexQuery(api.analytics.getMultipleCampaignsTopVideos, {
         campaignIds: campaignIdsArray,
         limit: 5,
+        dateRange: dateRangeForQuery,
       }),
       enabled:
         filterMode === "campaigns" &&
-        campaignIdsArray.length > 0 &&
+        (showAllCampaigns || campaignIdsArray.length > 0) &&
         isTeamMember,
     });
 
@@ -488,17 +542,24 @@ function SuperAdminDashboard() {
       ...convexQuery(api.analytics.getCreatorsTopVideos, {
         creatorIds: creatorIdsArray,
         limit: 5,
+        dateRange: dateRangeForQuery,
       }),
       enabled:
-        filterMode === "creators" && creatorIdsArray.length > 0 && isTeamMember,
+        filterMode === "creators" &&
+        (showAllCreators || creatorIdsArray.length > 0) &&
+        isTeamMember,
     });
 
   const { data: tagTopVideos, isLoading: isTagTopVideosLoading } = useQuery({
     ...convexQuery(api.analytics.getTagsTopVideos, {
       tags: tagsArray,
       limit: 5,
+      dateRange: dateRangeForQuery,
     }),
-    enabled: filterMode === "tags" && tagsArray.length > 0 && isTeamMember,
+    enabled:
+      filterMode === "tags" &&
+      (showAllTags || tagsArray.length > 0) &&
+      isTeamMember,
   });
 
   const topVideosData =
@@ -683,10 +744,10 @@ function SuperAdminDashboard() {
   // Check if we have any selections based on filter mode
   const hasSelections =
     filterMode === "campaigns"
-      ? campaignIdsArray.length > 0
+      ? showAllCampaigns || campaignIdsArray.length > 0
       : filterMode === "creators"
-        ? creatorIdsArray.length > 0
-        : tagsArray.length > 0;
+        ? showAllCreators || creatorIdsArray.length > 0
+        : showAllTags || tagsArray.length > 0;
 
   if (!data || !hasSelections) {
     return (
@@ -938,6 +999,54 @@ function SuperAdminDashboard() {
               </h1>
             </div>
 
+            {/* Time Filter */}
+            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center p-4 border border-border rounded-lg bg-card">
+              <div className="flex flex-col sm:flex-row gap-4 flex-1">
+                <div className="flex flex-col gap-2 min-w-[140px]">
+                  <Label htmlFor="start-date" className="text-sm font-medium">
+                    Start Date
+                  </Label>
+                  <Input
+                    id="start-date"
+                    type="date"
+                    value={dateRange.startDate}
+                    onChange={(e) =>
+                      setDateRange((prev) => ({
+                        ...prev,
+                        startDate: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="flex flex-col gap-2 min-w-[140px]">
+                  <Label htmlFor="end-date" className="text-sm font-medium">
+                    End Date
+                  </Label>
+                  <Input
+                    id="end-date"
+                    type="date"
+                    value={dateRange.endDate}
+                    onChange={(e) =>
+                      setDateRange((prev) => ({
+                        ...prev,
+                        endDate: e.target.value,
+                      }))
+                    }
+                    min={dateRange.startDate}
+                  />
+                </div>
+              </div>
+              {(dateRange.startDate || dateRange.endDate) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDateRange({ startDate: "", endDate: "" })}
+                >
+                  Clear Dates
+                </Button>
+              )}
+            </div>
+
             {/* Filter Mode Selector */}
             <Tabs
               value={filterMode}
@@ -953,226 +1062,286 @@ function SuperAdminDashboard() {
               {/* Campaigns Filter */}
               <TabsContent value="campaigns" className="mt-4">
                 <div className="w-full">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-primary/60">
-                      Selected Campaigns:
-                    </span>
-                    {selectedCampaigns.map((campaign) => (
-                      <Badge
-                        key={campaign._id}
-                        variant="secondary"
-                        className="flex items-center gap-1.5 px-3 py-1"
-                      >
-                        <span>
-                          {campaign.name ||
-                            `Campaign ${campaign._id.slice(-6)}`}
-                          {campaign.app && (
-                            <span className="text-xs text-primary/60 ml-1.5">
-                              ({campaign.app.name})
-                            </span>
-                          )}
-                        </span>
-                        <button
-                          onClick={() => handleRemoveCampaign(campaign._id)}
-                          className="ml-1 rounded-full hover:bg-primary/20 p-0.5 transition-colors"
-                          aria-label={`Remove ${campaign.name || "campaign"}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    ))}
-                    <Popover
-                      open={isPopoverOpen}
-                      onOpenChange={setIsPopoverOpen}
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    <Checkbox
+                      id="all-campaigns"
+                      checked={showAllCampaigns}
+                      onCheckedChange={(checked) => {
+                        setShowAllCampaigns(checked === true);
+                        if (checked) {
+                          setSelectedCampaignIds(new Set());
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="all-campaigns"
+                      className="text-sm font-medium cursor-pointer"
                     >
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8 gap-1.5"
-                        >
-                          <Plus className="h-4 w-4" />
-                          Add Campaign
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-80 p-0" align="start">
-                        <div className="p-2">
-                          <div className="text-sm font-medium mb-2 px-2">
-                            Select Campaigns
-                          </div>
-                          {availableCampaigns.length === 0 ? (
-                            <div className="px-2 py-4 text-sm text-primary/60 text-center">
-                              All campaigns are already selected
-                            </div>
-                          ) : (
-                            <ScrollArea className="h-[300px]">
-                              <div className="space-y-1">
-                                {availableCampaigns.map((campaign) => (
-                                  <button
-                                    key={campaign._id}
-                                    onClick={() =>
-                                      handleAddCampaign(campaign._id)
-                                    }
-                                    className="w-full text-left px-3 py-2 rounded-md hover:bg-secondary transition-colors"
-                                  >
-                                    <div className="flex flex-col items-start">
-                                      <span className="font-medium text-sm">
-                                        {campaign.name ||
-                                          `Campaign ${campaign._id.slice(-6)}`}
-                                      </span>
-                                      {campaign.app && (
-                                        <span className="text-xs text-primary/60">
-                                          {campaign.app.name}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </button>
-                                ))}
-                              </div>
-                            </ScrollArea>
-                          )}
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                      All Campaigns
+                    </label>
                   </div>
+                  {!showAllCampaigns && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-primary/60">
+                        Selected Campaigns:
+                      </span>
+                      {selectedCampaigns.map((campaign) => (
+                        <Badge
+                          key={campaign._id}
+                          variant="secondary"
+                          className="flex items-center gap-1.5 px-3 py-1"
+                        >
+                          <span>
+                            {campaign.name ||
+                              `Campaign ${campaign._id.slice(-6)}`}
+                            {campaign.app && (
+                              <span className="text-xs text-primary/60 ml-1.5">
+                                ({campaign.app.name})
+                              </span>
+                            )}
+                          </span>
+                          <button
+                            onClick={() => handleRemoveCampaign(campaign._id)}
+                            className="ml-1 rounded-full hover:bg-primary/20 p-0.5 transition-colors"
+                            aria-label={`Remove ${campaign.name || "campaign"}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                      <Popover
+                        open={isPopoverOpen}
+                        onOpenChange={setIsPopoverOpen}
+                      >
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 gap-1.5"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Add Campaign
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-80 p-0" align="start">
+                          <div className="p-2">
+                            <div className="text-sm font-medium mb-2 px-2">
+                              Select Campaigns
+                            </div>
+                            {availableCampaigns.length === 0 ? (
+                              <div className="px-2 py-4 text-sm text-primary/60 text-center">
+                                All campaigns are already selected
+                              </div>
+                            ) : (
+                              <ScrollArea className="h-[300px]">
+                                <div className="space-y-1">
+                                  {availableCampaigns.map((campaign) => (
+                                    <button
+                                      key={campaign._id}
+                                      onClick={() =>
+                                        handleAddCampaign(campaign._id)
+                                      }
+                                      className="w-full text-left px-3 py-2 rounded-md hover:bg-secondary transition-colors"
+                                    >
+                                      <div className="flex flex-col items-start">
+                                        <span className="font-medium text-sm">
+                                          {campaign.name ||
+                                            `Campaign ${campaign._id.slice(-6)}`}
+                                        </span>
+                                        {campaign.app && (
+                                          <span className="text-xs text-primary/60">
+                                            {campaign.app.name}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </button>
+                                  ))}
+                                </div>
+                              </ScrollArea>
+                            )}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  )}
                 </div>
               </TabsContent>
 
               {/* Creators Filter */}
               <TabsContent value="creators" className="mt-4">
                 <div className="w-full">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-primary/60">
-                      Selected Creators:
-                    </span>
-                    {selectedCreators.map((creator) => (
-                      <Badge
-                        key={creator._id}
-                        variant="secondary"
-                        className="flex items-center gap-1.5 px-3 py-1"
-                      >
-                        <span>{creator.name || "Unknown Creator"}</span>
-                        <button
-                          onClick={() => handleRemoveCreator(creator._id)}
-                          className="ml-1 rounded-full hover:bg-primary/20 p-0.5 transition-colors"
-                          aria-label={`Remove ${creator.name || "creator"}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    ))}
-                    <Popover
-                      open={isPopoverOpen}
-                      onOpenChange={setIsPopoverOpen}
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    <Checkbox
+                      id="all-creators"
+                      checked={showAllCreators}
+                      onCheckedChange={(checked) => {
+                        setShowAllCreators(checked === true);
+                        if (checked) {
+                          setSelectedCreatorIds(new Set());
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="all-creators"
+                      className="text-sm font-medium cursor-pointer"
                     >
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8 gap-1.5"
-                        >
-                          <Plus className="h-4 w-4" />
-                          Add Creator
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-80 p-0" align="start">
-                        <div className="p-2">
-                          <div className="text-sm font-medium mb-2 px-2">
-                            Search and Select Creators
-                          </div>
-                          <div className="px-2 mb-2">
-                            <div className="relative">
-                              <Search className="absolute left-2 top-2.5 h-4 w-4 text-primary/40" />
-                              <Input
-                                placeholder="Search creators..."
-                                value={creatorSearchQuery}
-                                onChange={(e) =>
-                                  setCreatorSearchQuery(e.target.value)
-                                }
-                                className="pl-8"
-                              />
-                            </div>
-                          </div>
-                          {isCreatorsLoading ? (
-                            <div className="px-2 py-4 text-sm text-primary/60 text-center">
-                              Loading creators...
-                            </div>
-                          ) : availableCreators.length === 0 ? (
-                            <div className="px-2 py-4 text-sm text-primary/60 text-center">
-                              {creatorSearchQuery
-                                ? "No creators found"
-                                : "All creators are already selected"}
-                            </div>
-                          ) : (
-                            <ScrollArea className="h-[300px]">
-                              <div className="space-y-1">
-                                {availableCreators.map((creator) => (
-                                  <button
-                                    key={creator._id}
-                                    onClick={() =>
-                                      handleAddCreator(creator._id)
-                                    }
-                                    className="w-full text-left px-3 py-2 rounded-md hover:bg-secondary transition-colors"
-                                  >
-                                    <span className="font-medium text-sm">
-                                      {creator.name || "Unknown Creator"}
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                            </ScrollArea>
-                          )}
-                        </div>
-                      </PopoverContent>
-                    </Popover>
+                      All Creators
+                    </label>
                   </div>
+                  {!showAllCreators && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-primary/60">
+                        Selected Creators:
+                      </span>
+                      {selectedCreators.map((creator) => (
+                        <Badge
+                          key={creator._id}
+                          variant="secondary"
+                          className="flex items-center gap-1.5 px-3 py-1"
+                        >
+                          <span>{creator.name || "Unknown Creator"}</span>
+                          <button
+                            onClick={() => handleRemoveCreator(creator._id)}
+                            className="ml-1 rounded-full hover:bg-primary/20 p-0.5 transition-colors"
+                            aria-label={`Remove ${creator.name || "creator"}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                      <Popover
+                        open={isPopoverOpen}
+                        onOpenChange={setIsPopoverOpen}
+                      >
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 gap-1.5"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Add Creator
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-80 p-0" align="start">
+                          <div className="p-2">
+                            <div className="text-sm font-medium mb-2 px-2">
+                              Search and Select Creators
+                            </div>
+                            <div className="px-2 mb-2">
+                              <div className="relative">
+                                <Search className="absolute left-2 top-2.5 h-4 w-4 text-primary/40" />
+                                <Input
+                                  placeholder="Search creators..."
+                                  value={creatorSearchQuery}
+                                  onChange={(e) =>
+                                    setCreatorSearchQuery(e.target.value)
+                                  }
+                                  className="pl-8"
+                                />
+                              </div>
+                            </div>
+                            {isCreatorsLoading ? (
+                              <div className="px-2 py-4 text-sm text-primary/60 text-center">
+                                Loading creators...
+                              </div>
+                            ) : availableCreators.length === 0 ? (
+                              <div className="px-2 py-4 text-sm text-primary/60 text-center">
+                                {creatorSearchQuery
+                                  ? "No creators found"
+                                  : "All creators are already selected"}
+                              </div>
+                            ) : (
+                              <ScrollArea className="h-[300px]">
+                                <div className="space-y-1">
+                                  {availableCreators.map((creator) => (
+                                    <button
+                                      key={creator._id}
+                                      onClick={() =>
+                                        handleAddCreator(creator._id)
+                                      }
+                                      className="w-full text-left px-3 py-2 rounded-md hover:bg-secondary transition-colors"
+                                    >
+                                      <span className="font-medium text-sm">
+                                        {creator.name || "Unknown Creator"}
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </ScrollArea>
+                            )}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  )}
                 </div>
               </TabsContent>
 
               {/* Tags Filter */}
               <TabsContent value="tags" className="mt-4">
                 <div className="w-full">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-primary/60">
-                      Selected Tags:
-                    </span>
-                    {Array.from(selectedTags).map((tag) => (
-                      <Badge
-                        key={tag}
-                        variant="secondary"
-                        className="flex items-center gap-1.5 px-3 py-1"
-                      >
-                        <span>{tag}</span>
-                        <button
-                          onClick={() => handleToggleTag(tag)}
-                          className="ml-1 rounded-full hover:bg-primary/20 p-0.5 transition-colors"
-                          aria-label={`Remove ${tag}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    ))}
-                    <div className="flex items-center gap-2 ml-2">
-                      {availableTags.map((tag) => (
-                        <div
-                          key={tag}
-                          className="flex items-center gap-2 px-3 py-1.5 border rounded-md hover:bg-secondary transition-colors"
-                        >
-                          <Checkbox
-                            id={`tag-${tag}`}
-                            checked={selectedTags.has(tag)}
-                            onCheckedChange={() => handleToggleTag(tag)}
-                          />
-                          <label
-                            htmlFor={`tag-${tag}`}
-                            className="text-sm font-medium cursor-pointer"
-                          >
-                            {tag}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    <Checkbox
+                      id="all-tags"
+                      checked={showAllTags}
+                      onCheckedChange={(checked) => {
+                        setShowAllTags(checked === true);
+                        if (checked) {
+                          setSelectedTags(new Set());
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="all-tags"
+                      className="text-sm font-medium cursor-pointer"
+                    >
+                      All Tags
+                    </label>
                   </div>
+                  {!showAllTags && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-primary/60">
+                        Selected Tags:
+                      </span>
+                      {Array.from(selectedTags).map((tag) => (
+                        <Badge
+                          key={tag}
+                          variant="secondary"
+                          className="flex items-center gap-1.5 px-3 py-1"
+                        >
+                          <span>{tag}</span>
+                          <button
+                            onClick={() => handleToggleTag(tag)}
+                            className="ml-1 rounded-full hover:bg-primary/20 p-0.5 transition-colors"
+                            aria-label={`Remove ${tag}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                      <div className="flex items-center gap-2 ml-2">
+                        {availableTags.map((tag) => (
+                          <div
+                            key={tag}
+                            className="flex items-center gap-2 px-3 py-1.5 border rounded-md hover:bg-secondary transition-colors"
+                          >
+                            <Checkbox
+                              id={`tag-${tag}`}
+                              checked={selectedTags.has(tag)}
+                              onCheckedChange={() => handleToggleTag(tag)}
+                            />
+                            <label
+                              htmlFor={`tag-${tag}`}
+                              className="text-sm font-medium cursor-pointer"
+                            >
+                              {tag}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </TabsContent>
             </Tabs>
@@ -1736,7 +1905,13 @@ function SuperAdminDashboard() {
                               alt={creator.name}
                               className="h-8 w-8 rounded-full object-cover"
                             />
-                            <span className="font-medium">{creator.name}</span>
+                            <Link
+                              to="/_app/_auth/creators/$creatorId"
+                              params={{ creatorId: creator.creatorId }}
+                              className="font-medium hover:underline text-primary"
+                            >
+                              {creator.name}
+                            </Link>
                           </div>
                         </td>
                         <td className="py-3 px-4 text-right text-primary">
@@ -1840,9 +2015,13 @@ function SuperAdminDashboard() {
                                   <Users className="h-4 w-4 text-primary/60" />
                                 </div>
                               )}
-                              <span className="font-medium">
+                              <Link
+                                to="/_app/_auth/creators/$creatorId"
+                                params={{ creatorId: stat.creatorId }}
+                                className="font-medium hover:underline text-primary"
+                              >
                                 {stat.creatorName}
-                              </span>
+                              </Link>
                             </div>
                           </td>
                           <td className="py-3 px-4 text-right text-primary">
@@ -1947,9 +2126,19 @@ function SuperAdminDashboard() {
                             </a>
                           </td>
                           <td className="px-6 py-4">
-                            <span className="text-sm text-primary">
-                              {creator?.name ?? "Unknown Creator"}
-                            </span>
+                            {creator ? (
+                              <Link
+                                to="/_app/_auth/creators/$creatorId"
+                                params={{ creatorId: creator._id }}
+                                className="text-sm text-primary hover:underline"
+                              >
+                                {creator.name}
+                              </Link>
+                            ) : (
+                              <span className="text-sm text-primary">
+                                Unknown Creator
+                              </span>
+                            )}
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex justify-center">

@@ -172,6 +172,7 @@ export const getCampaignVideoAnalytics = query({
         .collect();
 
       // Filter analytics by date range if provided (for video analytics charts)
+      // Note: This filters analytics entries by their date, not video postDate
       if (args.dateRange) {
         const { startDate, endDate } = args.dateRange;
         analytics = analytics.filter(
@@ -722,16 +723,30 @@ export const getCampaignTopVideos = query({
 export const getMultipleCampaignsVideoAnalytics = query({
   args: {
     campaignIds: v.array(v.id("campaigns")),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
-    // Get all contracts for all selected campaigns
+    // Get all contracts for all selected campaigns (or all if empty)
     const allContracts: Doc<"creatorContracts">[] = [];
-    for (const campaignId of args.campaignIds) {
-      const contracts = await ctx.db
+    if (args.campaignIds.length === 0) {
+      // "All" option - get all contracts
+      const allContractsQuery = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
         .collect();
-      allContracts.push(...contracts);
+      allContracts.push(...allContractsQuery);
+    } else {
+      for (const campaignId of args.campaignIds) {
+        const contracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+          .collect();
+        allContracts.push(...contracts);
+      }
     }
 
     // Get all approved videos for these contracts
@@ -743,7 +758,18 @@ export const getMultipleCampaignsVideoAnalytics = query({
           q.eq("contractId", contract._id).eq("status", "approved"),
         )
         .collect();
-      allVideos.push(...videos);
+      // Filter by dateRange if provided
+      for (const video of videos) {
+        if (args.dateRange && video.postDate) {
+          if (
+            video.postDate < args.dateRange.startDate ||
+            video.postDate > args.dateRange.endDate
+          ) {
+            continue;
+          }
+        }
+        allVideos.push(video);
+      }
     }
 
     // Get analytics data for all videos
@@ -889,16 +915,30 @@ export const getMultipleCampaignsLeaderboard = query({
   args: {
     campaignIds: v.array(v.id("campaigns")),
     limit: v.optional(v.number()),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
-    // Get all contracts for all selected campaigns
+    // Get all contracts for all selected campaigns (or all if empty)
     const allContracts: Doc<"creatorContracts">[] = [];
-    for (const campaignId of args.campaignIds) {
-      const contracts = await ctx.db
+    if (args.campaignIds.length === 0) {
+      // "All" option - get all contracts
+      const allContractsQuery = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
         .collect();
-      allContracts.push(...contracts);
+      allContracts.push(...allContractsQuery);
+    } else {
+      for (const campaignId of args.campaignIds) {
+        const contracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+          .collect();
+        allContracts.push(...contracts);
+      }
     }
 
     // Get creator stats
@@ -913,7 +953,18 @@ export const getMultipleCampaignsLeaderboard = query({
         )
         .collect();
 
-      if (videos.length === 0) continue; // Skip creators with no videos
+      // Filter by dateRange if provided
+      const filteredVideos = args.dateRange
+        ? videos.filter((video) => {
+            if (!video.postDate || !args.dateRange) return false;
+            return (
+              video.postDate >= args.dateRange.startDate &&
+              video.postDate <= args.dateRange.endDate
+            );
+          })
+        : videos;
+
+      if (filteredVideos.length === 0) continue; // Skip creators with no videos
 
       // Get creator info
       const creator = await ctx.db.get(contract.creatorId);
@@ -923,15 +974,21 @@ export const getMultipleCampaignsLeaderboard = query({
       if (!user) continue;
 
       // Calculate totals
-      const totalViews = videos.reduce((sum, v) => sum + (v.views || 0), 0);
-      const totalLikes = videos.reduce((sum, v) => sum + (v.likes || 0), 0);
+      const totalViews = filteredVideos.reduce(
+        (sum, v) => sum + (v.views || 0),
+        0,
+      );
+      const totalLikes = filteredVideos.reduce(
+        (sum, v) => sum + (v.likes || 0),
+        0,
+      );
 
       // Aggregate stats per creator (in case they have multiple contracts)
       if (creatorStats.has(contract.creatorId)) {
         const existing = creatorStats.get(contract.creatorId);
         existing.totalViews += totalViews;
         existing.totalLikes += totalLikes;
-        existing.totalVideos += videos.length;
+        existing.totalVideos += filteredVideos.length;
       } else {
         creatorStats.set(contract.creatorId, {
           creatorId: contract.creatorId,
@@ -939,7 +996,7 @@ export const getMultipleCampaignsLeaderboard = query({
           avatarUrl: user.image || "/default-avatar.png",
           totalViews,
           totalLikes,
-          totalVideos: videos.length,
+          totalVideos: filteredVideos.length,
         });
       }
     }
@@ -957,16 +1014,30 @@ export const getMultipleCampaignsTopVideos = query({
   args: {
     campaignIds: v.array(v.id("campaigns")),
     limit: v.optional(v.number()),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
-    // Get all contracts for all selected campaigns
+    // Get all contracts for all selected campaigns (or all if empty)
     const allContracts: Doc<"creatorContracts">[] = [];
-    for (const campaignId of args.campaignIds) {
-      const contracts = await ctx.db
+    if (args.campaignIds.length === 0) {
+      // "All" option - get all contracts
+      const allContractsQuery = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
         .collect();
-      allContracts.push(...contracts);
+      allContracts.push(...allContractsQuery);
+    } else {
+      for (const campaignId of args.campaignIds) {
+        const contracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+          .collect();
+        allContracts.push(...contracts);
+      }
     }
 
     // Get all approved videos
@@ -980,7 +1051,18 @@ export const getMultipleCampaignsTopVideos = query({
           q.eq("contractId", contract._id).eq("status", "approved"),
         )
         .collect();
-      allVideos.push(...videos);
+      // Filter by dateRange if provided
+      for (const video of videos) {
+        if (args.dateRange && video.postDate) {
+          if (
+            video.postDate < args.dateRange.startDate ||
+            video.postDate > args.dateRange.endDate
+          ) {
+            continue;
+          }
+        }
+        allVideos.push(video);
+      }
 
       // Cache creator info
       if (!creatorMap.has(contract.creatorId)) {
@@ -1088,16 +1170,31 @@ export const getMultipleCampaignsTopVideos = query({
 export const getCreatorsVideoAnalytics = query({
   args: {
     creatorIds: v.array(v.id("creators")),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
     // Get all contracts for the selected creators (across all campaigns)
+    // If empty array, get all contracts
     const allContracts: Doc<"creatorContracts">[] = [];
-    for (const creatorId of args.creatorIds) {
-      const contracts = await ctx.db
+    if (args.creatorIds.length === 0) {
+      // "All" option - get all contracts
+      const allContractsQuery = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
         .collect();
-      allContracts.push(...contracts);
+      allContracts.push(...allContractsQuery);
+    } else {
+      for (const creatorId of args.creatorIds) {
+        const contracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
+          .collect();
+        allContracts.push(...contracts);
+      }
     }
 
     // Get all approved videos for these contracts
@@ -1109,7 +1206,18 @@ export const getCreatorsVideoAnalytics = query({
           q.eq("contractId", contract._id).eq("status", "approved"),
         )
         .collect();
-      allVideos.push(...videos);
+      // Filter by dateRange if provided
+      for (const video of videos) {
+        if (args.dateRange && video.postDate) {
+          if (
+            video.postDate < args.dateRange.startDate ||
+            video.postDate > args.dateRange.endDate
+          ) {
+            continue;
+          }
+        }
+        allVideos.push(video);
+      }
     }
 
     // Use the same logic as getMultipleCampaignsVideoAnalytics
@@ -1248,6 +1356,12 @@ export const getCreatorsVideoAnalytics = query({
 export const getTagsVideoAnalytics = query({
   args: {
     tags: v.array(v.string()),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (
     ctx,
@@ -1274,21 +1388,30 @@ export const getTagsVideoAnalytics = query({
     // Map tag names to creator filters
     const creatorIds = new Set<Id<"creators">>();
 
-    if (args.tags.includes("UGC Accelerator")) {
-      const ugcAcceleratorCreators = await ctx.db
-        .query("creators")
-        .withIndex("by_isUGCAcceleratorMember", (q) =>
-          q.eq("isUGCAcceleratorMember", true),
-        )
-        .collect();
-      for (const creator of ugcAcceleratorCreators) {
+    // If empty tags array, get all creators (for "All" option)
+    if (args.tags.length === 0) {
+      const allCreators = await ctx.db.query("creators").collect();
+      for (const creator of allCreators) {
         creatorIds.add(creator._id);
+      }
+    } else {
+      if (args.tags.includes("UGC Accelerator")) {
+        const ugcAcceleratorCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isUGCAcceleratorMember", (q) =>
+            q.eq("isUGCAcceleratorMember", true),
+          )
+          .collect();
+        for (const creator of ugcAcceleratorCreators) {
+          creatorIds.add(creator._id);
+        }
       }
     }
 
     // Reuse the creators analytics query
     return await ctx.runQuery(api.analytics.getCreatorsVideoAnalytics, {
       creatorIds: Array.from(creatorIds),
+      dateRange: args.dateRange,
     });
   },
 });
@@ -1298,16 +1421,30 @@ export const getCreatorsLeaderboard = query({
   args: {
     creatorIds: v.array(v.id("creators")),
     limit: v.optional(v.number()),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
-    // Get all contracts for the selected creators
+    // Get all contracts for the selected creators (or all if empty)
     const allContracts: Doc<"creatorContracts">[] = [];
-    for (const creatorId of args.creatorIds) {
-      const contracts = await ctx.db
+    if (args.creatorIds.length === 0) {
+      // "All" option - get all contracts
+      const allContractsQuery = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
         .collect();
-      allContracts.push(...contracts);
+      allContracts.push(...allContractsQuery);
+    } else {
+      for (const creatorId of args.creatorIds) {
+        const contracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
+          .collect();
+        allContracts.push(...contracts);
+      }
     }
 
     // Get creator stats (same logic as getMultipleCampaignsLeaderboard)
@@ -1321,7 +1458,18 @@ export const getCreatorsLeaderboard = query({
         )
         .collect();
 
-      if (videos.length === 0) continue;
+      // Filter by dateRange if provided
+      const filteredVideos = args.dateRange
+        ? videos.filter((video) => {
+            if (!video.postDate || !args.dateRange) return false;
+            return (
+              video.postDate >= args.dateRange.startDate &&
+              video.postDate <= args.dateRange.endDate
+            );
+          })
+        : videos;
+
+      if (filteredVideos.length === 0) continue;
 
       const creator = await ctx.db.get(contract.creatorId);
       if (!creator) continue;
@@ -1342,7 +1490,7 @@ export const getCreatorsLeaderboard = query({
         totalVideos: 0,
       };
 
-      for (const video of videos) {
+      for (const video of filteredVideos) {
         stats.totalViews += video.views || 0;
         stats.totalLikes += video.likes || 0;
         stats.totalVideos += 1;
@@ -1364,16 +1512,30 @@ export const getCreatorsTopVideos = query({
   args: {
     creatorIds: v.array(v.id("creators")),
     limit: v.optional(v.number()),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
-    // Get all contracts for the selected creators
+    // Get all contracts for the selected creators (or all if empty)
     const allContracts: Doc<"creatorContracts">[] = [];
-    for (const creatorId of args.creatorIds) {
-      const contracts = await ctx.db
+    if (args.creatorIds.length === 0) {
+      // "All" option - get all contracts
+      const allContractsQuery = await ctx.db
         .query("creatorContracts")
-        .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
         .collect();
-      allContracts.push(...contracts);
+      allContracts.push(...allContractsQuery);
+    } else {
+      for (const creatorId of args.creatorIds) {
+        const contracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
+          .collect();
+        allContracts.push(...contracts);
+      }
     }
 
     // Get all approved videos
@@ -1387,7 +1549,18 @@ export const getCreatorsTopVideos = query({
           q.eq("contractId", contract._id).eq("status", "approved"),
         )
         .collect();
-      allVideos.push(...videos);
+      // Filter by dateRange if provided
+      for (const video of videos) {
+        if (args.dateRange && video.postDate) {
+          if (
+            video.postDate < args.dateRange.startDate ||
+            video.postDate > args.dateRange.endDate
+          ) {
+            continue;
+          }
+        }
+        allVideos.push(video);
+      }
 
       if (!creatorMap.has(contract.creatorId)) {
         const creator = await ctx.db.get(contract.creatorId);
@@ -1454,6 +1627,12 @@ export const getTagsLeaderboard = query({
   args: {
     tags: v.array(v.string()),
     limit: v.optional(v.number()),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (
     ctx,
@@ -1470,21 +1649,30 @@ export const getTagsLeaderboard = query({
   > => {
     const creatorIds = new Set<Id<"creators">>();
 
-    if (args.tags.includes("UGC Accelerator")) {
-      const ugcAcceleratorCreators = await ctx.db
-        .query("creators")
-        .withIndex("by_isUGCAcceleratorMember", (q) =>
-          q.eq("isUGCAcceleratorMember", true),
-        )
-        .collect();
-      for (const creator of ugcAcceleratorCreators) {
+    // If empty tags array, get all creators (for "All" option)
+    if (args.tags.length === 0) {
+      const allCreators = await ctx.db.query("creators").collect();
+      for (const creator of allCreators) {
         creatorIds.add(creator._id);
+      }
+    } else {
+      if (args.tags.includes("UGC Accelerator")) {
+        const ugcAcceleratorCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isUGCAcceleratorMember", (q) =>
+            q.eq("isUGCAcceleratorMember", true),
+          )
+          .collect();
+        for (const creator of ugcAcceleratorCreators) {
+          creatorIds.add(creator._id);
+        }
       }
     }
 
     return await ctx.runQuery(api.analytics.getCreatorsLeaderboard, {
       creatorIds: Array.from(creatorIds),
       limit: args.limit,
+      dateRange: args.dateRange,
     });
   },
 });
@@ -1493,6 +1681,12 @@ export const getTagsTopVideos = query({
   args: {
     tags: v.array(v.string()),
     limit: v.optional(v.number()),
+    dateRange: v.optional(
+      v.object({
+        startDate: v.number(),
+        endDate: v.number(),
+      }),
+    ),
   },
   handler: async (
     ctx,
@@ -1518,21 +1712,30 @@ export const getTagsTopVideos = query({
   }> => {
     const creatorIds = new Set<Id<"creators">>();
 
-    if (args.tags.includes("UGC Accelerator")) {
-      const ugcAcceleratorCreators = await ctx.db
-        .query("creators")
-        .withIndex("by_isUGCAcceleratorMember", (q) =>
-          q.eq("isUGCAcceleratorMember", true),
-        )
-        .collect();
-      for (const creator of ugcAcceleratorCreators) {
+    // If empty tags array, get all creators (for "All" option)
+    if (args.tags.length === 0) {
+      const allCreators = await ctx.db.query("creators").collect();
+      for (const creator of allCreators) {
         creatorIds.add(creator._id);
+      }
+    } else {
+      if (args.tags.includes("UGC Accelerator")) {
+        const ugcAcceleratorCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isUGCAcceleratorMember", (q) =>
+            q.eq("isUGCAcceleratorMember", true),
+          )
+          .collect();
+        for (const creator of ugcAcceleratorCreators) {
+          creatorIds.add(creator._id);
+        }
       }
     }
 
     return await ctx.runQuery(api.analytics.getCreatorsTopVideos, {
       creatorIds: Array.from(creatorIds),
       limit: args.limit,
+      dateRange: args.dateRange,
     });
   },
 });
