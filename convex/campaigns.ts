@@ -1017,3 +1017,36 @@ export const checkCreatorEligibilityForCampaign = action({
     }
   },
 });
+
+export const getAllCampaignsForTeam = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Get all campaigns across all apps
+    // This is for team members who should have access to all campaigns
+    const allCampaigns = await ctx.db.query("campaigns").collect();
+
+    // Get app info for each campaign
+    const campaignsWithApp = await Promise.all(
+      allCampaigns.map(async (campaign) => {
+        const app = await ctx.db.get(campaign.appId);
+        return {
+          ...campaign,
+          app: app
+            ? {
+                _id: app._id,
+                name: app.name,
+              }
+            : null,
+        };
+      }),
+    );
+
+    // Sort by creation time, most recent first
+    return campaignsWithApp.sort((a, b) => b._creationTime - a._creationTime);
+  },
+});

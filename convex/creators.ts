@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { Doc, Id } from "./_generated/dataModel";
 import { api, internal } from "./_generated/api";
 import {
   internalMutation,
@@ -7,7 +8,6 @@ import {
   query,
 } from "./_generated/server";
 
-import { Id } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 
@@ -477,6 +477,64 @@ export const getCreatorAuthTokens = internalQuery({
       .query("creatorAuthTokens")
       .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
       .first();
+  },
+});
+
+export const getAllCreatorsForTeam = query({
+  args: {
+    searchQuery: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    let creators: Doc<"creators">[] = [];
+
+    if (args.searchQuery) {
+      // Search by user name
+      const users = await ctx.db
+        .query("users")
+        .withSearchIndex("search_name", (q) =>
+          q.search("name", args.searchQuery as string),
+        )
+        .filter((q) => q.neq(q.field("_id"), userId))
+        .take(50); // Limit search results
+
+      const creatorPromises = users.map(async (user) => {
+        const creator = await ctx.db
+          .query("creators")
+          .withIndex("by_user", (q) => q.eq("userId", user._id))
+          .first();
+        return creator;
+      });
+
+      const foundCreators = await Promise.all(creatorPromises);
+      creators = foundCreators.filter(
+        (creator): creator is NonNullable<typeof creator> => creator !== null,
+      );
+    } else {
+      // Get all creators (limited for performance)
+      creators = await ctx.db.query("creators").take(1000);
+    }
+
+    // Get user info for each creator
+    const creatorsWithUserInfo = await Promise.all(
+      creators.map(async (creator) => {
+        const user = await ctx.db.get(creator.userId);
+        if (!user) return null;
+        return {
+          _id: creator._id,
+          name: user.name || "Unknown Creator",
+          userId: creator.userId,
+        };
+      }),
+    );
+
+    return creatorsWithUserInfo.filter(
+      (creator): creator is NonNullable<typeof creator> => creator !== null,
+    );
   },
 });
 

@@ -14,6 +14,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { Route as rootRoute } from './routes/__root'
 import { Route as TermsImport } from './routes/terms'
+import { Route as SuperadminDashboardImport } from './routes/superadmin-dashboard'
 import { Route as StaticDashboardImport } from './routes/static-dashboard'
 import { Route as PrivacyImport } from './routes/privacy'
 import { Route as AffiliatesImport } from './routes/affiliates'
@@ -76,6 +77,11 @@ const AppAuthCreatorsCreatorIdImport = createFileRoute(
 
 const TermsRoute = TermsImport.update({
   path: '/terms',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const SuperadminDashboardRoute = SuperadminDashboardImport.update({
+  path: '/superadmin-dashboard',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -396,6 +402,13 @@ declare module '@tanstack/react-router' {
       path: '/static-dashboard'
       fullPath: '/static-dashboard'
       preLoaderRoute: typeof StaticDashboardImport
+      parentRoute: typeof rootRoute
+    }
+    '/superadmin-dashboard': {
+      id: '/superadmin-dashboard'
+      path: '/superadmin-dashboard'
+      fullPath: '/superadmin-dashboard'
+      preLoaderRoute: typeof SuperadminDashboardImport
       parentRoute: typeof rootRoute
     }
     '/terms': {
@@ -788,6 +801,7 @@ export const routeTree = rootRoute.addChildren({
   AffiliatesRoute,
   PrivacyRoute,
   StaticDashboardRoute,
+  SuperadminDashboardRoute,
   TermsRoute,
 })
 
@@ -804,6 +818,7 @@ export const routeTree = rootRoute.addChildren({
         "/affiliates",
         "/privacy",
         "/static-dashboard",
+        "/superadmin-dashboard",
         "/terms"
       ]
     },
@@ -829,6 +844,9 @@ export const routeTree = rootRoute.addChildren({
     },
     "/static-dashboard": {
       "filePath": "static-dashboard.tsx"
+    },
+    "/superadmin-dashboard": {
+      "filePath": "superadmin-dashboard.tsx"
     },
     "/terms": {
       "filePath": "terms.tsx"
