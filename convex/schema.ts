@@ -181,6 +181,7 @@ const schema = defineSchema({
     bio: v.optional(v.string()),
     isPublic: v.optional(v.boolean()),
     isUGCAcceleratorMember: v.optional(v.boolean()),
+    showLeaderboardOnHomeScreen: v.optional(v.boolean()),
   })
     .index("by_user", ["userId"])
     .index("by_isUGCAcceleratorMember", ["isUGCAcceleratorMember"])
@@ -878,6 +879,18 @@ const schema = defineSchema({
     .index("byUserId", ["userId"])
     .index("byAppId", ["appId"])
     .index("byUserAndApp", ["userId", "appId"]), // Composite index for user + app queries
+
+  customLeaderboards: defineTable({
+    name: v.string(),
+  }),
+
+  customLeaderboardCreators: defineTable({
+    leaderboardId: v.id("customLeaderboards"),
+    creatorId: v.id("creators"),
+  })
+    .index("by_leaderboard", ["leaderboardId"])
+    .index("by_creator", ["creatorId"])
+    .index("by_leaderboard_and_creator", ["leaderboardId", "creatorId"]),
   // Campaign-level coupon configurations for automatic creator coupon generation
   campaignCouponConfigs: defineTable({
     campaignId: v.id("campaigns"),

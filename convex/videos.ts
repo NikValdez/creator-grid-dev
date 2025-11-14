@@ -1641,3 +1641,87 @@ export const getUGCAcceleratorLeaderboardData = query({
       .filter((stats) => stats.totalVideos > 0);
   },
 });
+
+export const getCustomLeaderboardData = query({
+  args: {
+    leaderboardId: v.id("customLeaderboards"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+
+    if (!userId) {
+      throw new ConvexError("User not found");
+    }
+
+    // Get all creators in this custom leaderboard
+    const customLeaderboardCreators = await ctx.db
+      .query("customLeaderboardCreators")
+      .withIndex("by_leaderboard", (q) =>
+        q.eq("leaderboardId", args.leaderboardId),
+      )
+      .collect();
+
+    const creatorIds = new Set(
+      customLeaderboardCreators.map((c) => c.creatorId),
+    );
+
+    if (creatorIds.size === 0) {
+      return [];
+    }
+
+    // Get all approved videos from these creators (all-time, across all campaigns)
+    const allVideos = await ctx.db
+      .query("contractVideos")
+      .withIndex("by_status", (q) => q.eq("status", "approved"))
+      .collect();
+
+    // Filter to only videos from creators in this custom leaderboard
+    const customLeaderboardVideos = allVideos.filter((video) =>
+      creatorIds.has(video.creatorId),
+    );
+
+    // Group videos by creator and calculate total views
+    const creatorStats = new Map();
+
+    for (const video of customLeaderboardVideos) {
+      const creator = await ctx.db.get(video.creatorId);
+      if (!creator) continue;
+
+      const creatorUser = await ctx.db.get(creator.userId);
+      if (!creatorUser) continue;
+
+      const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
+        ...creatorUser,
+      });
+
+      const stats = creatorStats.get(creator._id) || {
+        creatorId: creator._id,
+        name: creatorUser.name,
+        avatarUrl: avatarUrl || undefined,
+        totalViews: 0,
+        totalLikes: 0,
+        totalVideos: 0,
+        videos: [],
+      };
+
+      stats.totalViews += video.views || 0;
+      stats.totalLikes += video.likes || 0;
+      stats.totalVideos += 1;
+      stats.videos.push({
+        title: video.title,
+        url: video.url,
+        views: video.views,
+        likes: video.likes,
+        platform: video.platform,
+        postDate: video.postDate,
+      });
+
+      creatorStats.set(creator._id, stats);
+    }
+
+    // Convert to array and sort by total views
+    return Array.from(creatorStats.values())
+      .sort((a, b) => b.totalViews - a.totalViews)
+      .filter((stats) => stats.totalVideos > 0);
+  },
+});

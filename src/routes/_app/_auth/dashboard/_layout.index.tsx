@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-
 import CampaignsList from "@/components/Apps/Campaigns/CampaignsList";
+import CreatorCampaignsList from "@/components/Creators/Dashboard/CreatorCampaignsList";
 import CreatorDashboard from "@/components/Creators/Dashboard/CreatorDashboard";
 import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { useAccount } from "@/state/useAccount";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -24,12 +24,25 @@ export default function Dashboard() {
 
   const { campaignId: companyDashboardCampaignId, create } = Route.useSearch();
 
-  return creatorId && contractId ? (
-    <CreatorDashboard user={user} showCreate={create} />
-  ) : appId ? (
-    <CampaignsList
-      appId={appId}
-      selectedCampaignId={companyDashboardCampaignId}
-    />
-  ) : null;
+  // If user is a creator with a selected contract, show the specific campaign dashboard
+  if (creatorId && contractId) {
+    return <CreatorDashboard user={user} showCreate={create} />;
+  }
+
+  // If user is a creator without a selected contract, show aggregated campaigns list
+  if (creatorId && !appId) {
+    return <CreatorCampaignsList />;
+  }
+
+  // If user is an app founder, show campaigns list
+  if (appId) {
+    return (
+      <CampaignsList
+        appId={appId}
+        selectedCampaignId={companyDashboardCampaignId}
+      />
+    );
+  }
+
+  return null;
 }

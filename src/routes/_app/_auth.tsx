@@ -308,7 +308,10 @@ function AuthLayout() {
       setCreatorId(undefined);
       if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creator?._id);
-        setContractId(user.creatorPartnerships[0]._id);
+        // Only auto-select contractId if user has exactly 1 campaign
+        if (user.creatorPartnerships.length === 1) {
+          setContractId(user.creatorPartnerships[0]._id);
+        }
         navigate({ to: DashboardRoute.fullPath });
         return;
       } else if (user.appsList.length > 0) {
@@ -332,7 +335,10 @@ function AuthLayout() {
       setContractId(undefined);
       if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creatorPartnerships[0].creatorId);
-        setContractId(user.creatorPartnerships[0]._id);
+        // Only auto-select contractId if user has exactly 1 campaign
+        if (user.creatorPartnerships.length === 1) {
+          setContractId(user.creatorPartnerships[0]._id);
+        }
         navigate({ to: DashboardRoute.fullPath });
         return;
       } else if (user.appsList.length > 0) {
@@ -354,7 +360,10 @@ function AuthLayout() {
         return;
       } else if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creatorPartnerships[0].creatorId);
-        setContractId(user.creatorPartnerships[0]._id);
+        // Only auto-select contractId if user has exactly 1 campaign
+        if (user.creatorPartnerships.length === 1) {
+          setContractId(user.creatorPartnerships[0]._id);
+        }
         navigate({ to: DashboardRoute.fullPath });
         return;
       } else {

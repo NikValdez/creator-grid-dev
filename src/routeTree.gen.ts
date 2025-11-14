@@ -49,7 +49,9 @@ import { Route as AppAuthDashboardLayoutPayoutsImport } from './routes/_app/_aut
 import { Route as AppAuthDashboardLayoutMetaImport } from './routes/_app/_auth/dashboard/_layout.meta'
 import { Route as AppAuthDashboardLayoutLeaderboardImport } from './routes/_app/_auth/dashboard/_layout.leaderboard'
 import { Route as AppAuthDashboardLayoutGetInspiredImport } from './routes/_app/_auth/dashboard/_layout.getInspired'
+import { Route as AppAuthDashboardLayoutCustomLeaderboardImport } from './routes/_app/_auth/dashboard/_layout.customLeaderboard'
 import { Route as AppAuthDashboardLayoutCompetitorsImport } from './routes/_app/_auth/dashboard/_layout.competitors'
+import { Route as AppAuthDashboardLayoutCommunityImport } from './routes/_app/_auth/dashboard/_layout.community'
 import { Route as AppAuthCreatorsCreatorIdLayoutImport } from './routes/_app/_auth/creators/$creatorId/_layout'
 import { Route as AppAuthDashboardLayoutSettingsIndexImport } from './routes/_app/_auth/dashboard/_layout.settings.index'
 import { Route as AppAuthDashboardLayoutPartnershipsIndexImport } from './routes/_app/_auth/dashboard/_layout.partnerships.index'
@@ -305,9 +307,21 @@ const AppAuthDashboardLayoutGetInspiredRoute =
     getParentRoute: () => AppAuthDashboardLayoutRoute,
   } as any)
 
+const AppAuthDashboardLayoutCustomLeaderboardRoute =
+  AppAuthDashboardLayoutCustomLeaderboardImport.update({
+    path: '/customLeaderboard',
+    getParentRoute: () => AppAuthDashboardLayoutRoute,
+  } as any)
+
 const AppAuthDashboardLayoutCompetitorsRoute =
   AppAuthDashboardLayoutCompetitorsImport.update({
     path: '/competitors',
+    getParentRoute: () => AppAuthDashboardLayoutRoute,
+  } as any)
+
+const AppAuthDashboardLayoutCommunityRoute =
+  AppAuthDashboardLayoutCommunityImport.update({
+    path: '/community',
     getParentRoute: () => AppAuthDashboardLayoutRoute,
   } as any)
 
@@ -558,11 +572,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthCreatorsCreatorIdLayoutImport
       parentRoute: typeof AppAuthCreatorsCreatorIdRoute
     }
+    '/_app/_auth/dashboard/_layout/community': {
+      id: '/_app/_auth/dashboard/_layout/community'
+      path: '/community'
+      fullPath: '/dashboard/community'
+      preLoaderRoute: typeof AppAuthDashboardLayoutCommunityImport
+      parentRoute: typeof AppAuthDashboardLayoutImport
+    }
     '/_app/_auth/dashboard/_layout/competitors': {
       id: '/_app/_auth/dashboard/_layout/competitors'
       path: '/competitors'
       fullPath: '/dashboard/competitors'
       preLoaderRoute: typeof AppAuthDashboardLayoutCompetitorsImport
+      parentRoute: typeof AppAuthDashboardLayoutImport
+    }
+    '/_app/_auth/dashboard/_layout/customLeaderboard': {
+      id: '/_app/_auth/dashboard/_layout/customLeaderboard'
+      path: '/customLeaderboard'
+      fullPath: '/dashboard/customLeaderboard'
+      preLoaderRoute: typeof AppAuthDashboardLayoutCustomLeaderboardImport
       parentRoute: typeof AppAuthDashboardLayoutImport
     }
     '/_app/_auth/dashboard/_layout/getInspired': {
@@ -749,7 +777,9 @@ export const routeTree = rootRoute.addChildren({
       }),
       AppAuthDashboardRoute: AppAuthDashboardRoute.addChildren({
         AppAuthDashboardLayoutRoute: AppAuthDashboardLayoutRoute.addChildren({
+          AppAuthDashboardLayoutCommunityRoute,
           AppAuthDashboardLayoutCompetitorsRoute,
+          AppAuthDashboardLayoutCustomLeaderboardRoute,
           AppAuthDashboardLayoutGetInspiredRoute,
           AppAuthDashboardLayoutLeaderboardRoute,
           AppAuthDashboardLayoutMetaRoute,
@@ -916,7 +946,9 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "_app/_auth/dashboard/_layout.tsx",
       "parent": "/_app/_auth/dashboard",
       "children": [
+        "/_app/_auth/dashboard/_layout/community",
         "/_app/_auth/dashboard/_layout/competitors",
+        "/_app/_auth/dashboard/_layout/customLeaderboard",
         "/_app/_auth/dashboard/_layout/getInspired",
         "/_app/_auth/dashboard/_layout/leaderboard",
         "/_app/_auth/dashboard/_layout/meta",
@@ -982,8 +1014,16 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "_app/_auth/creators/$creatorId/_layout.tsx",
       "parent": "/_app/_auth/creators/$creatorId"
     },
+    "/_app/_auth/dashboard/_layout/community": {
+      "filePath": "_app/_auth/dashboard/_layout.community.tsx",
+      "parent": "/_app/_auth/dashboard/_layout"
+    },
     "/_app/_auth/dashboard/_layout/competitors": {
       "filePath": "_app/_auth/dashboard/_layout.competitors.tsx",
+      "parent": "/_app/_auth/dashboard/_layout"
+    },
+    "/_app/_auth/dashboard/_layout/customLeaderboard": {
+      "filePath": "_app/_auth/dashboard/_layout.customLeaderboard.tsx",
       "parent": "/_app/_auth/dashboard/_layout"
     },
     "/_app/_auth/dashboard/_layout/getInspired": {

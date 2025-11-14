@@ -31,11 +31,14 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { Button } from "@/components/ui/button";
 import { Route as CampaignsRoute } from "@/routes/_app/campaigns/index";
+import { Route as CommunityRoute } from "@/routes/_app/_auth/dashboard/_layout.community";
 import { Route as CompetitorsRoute } from "@/routes/_app/_auth/dashboard/_layout.competitors";
 import { Route as CreatorContractRoute } from "@/routes/_app/_auth/partnerships/$partnershipId";
+import { Route as CustomLeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.customLeaderboard";
 import { DEMO_IDS } from "@/mock/demo";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout.index";
 import { Route as GetInspiredRoute } from "@/routes/_app/_auth/dashboard/_layout.getInspired";
+import { Id } from "@cvx/_generated/dataModel";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Route as LeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.leaderboard";
 import { Logo } from "@/components/ui/logo";
@@ -50,9 +53,11 @@ import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
 import { buttonVariants } from "@/components/ui/button-util";
+import { convexQuery } from "@convex-dev/react-query";
 import { useAccount } from "@/state/useAccount";
 import { useMixpanel } from "@/hooks";
 import { useQuery } from "convex/react";
+import { useQuery as useReactQuery } from "@tanstack/react-query";
 
 export function Navigation({ user }: { user: User }) {
   const signOut = useSignOut();
@@ -71,6 +76,10 @@ export function Navigation({ user }: { user: User }) {
   } = useAccount();
   const isDashboardPath = matchRoute({ to: DashboardRoute.fullPath });
   const isLeaderboardPath = matchRoute({ to: LeaderboardRoute.fullPath });
+  const isCustomLeaderboardPath = matchRoute({
+    to: CustomLeaderboardRoute.fullPath,
+  });
+  const isCommunityPath = matchRoute({ to: CommunityRoute.fullPath });
   const isCompetitorsPath = matchRoute({ to: CompetitorsRoute.fullPath });
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
   const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
@@ -119,6 +128,21 @@ export function Navigation({ user }: { user: User }) {
     api.videos.hasPublishedVideos,
     contractId ? { contractId } : "skip",
   );
+
+  // Check if creator is in a custom leaderboard and wants to show it on home screen
+  const { data: customLeaderboard } = useReactQuery({
+    ...convexQuery(api.creators.getCreatorCustomLeaderboard, {
+      creatorId: creatorId as Id<"creators">,
+    }),
+    enabled: !!creatorId && !contractId && !appId,
+  });
+
+  const shouldShowCustomLeaderboard =
+    creatorId &&
+    !contractId &&
+    !appId &&
+    user.creator?.showLeaderboardOnHomeScreen &&
+    customLeaderboard;
 
   // Mark visible notifications as read when dropdown opens
   useEffect(() => {
@@ -238,252 +262,277 @@ export function Navigation({ user }: { user: User }) {
         <div className="flex h-10 items-center gap-2">
           <Link
             to={
-              !contractId && creatorId
-                ? ApplyPartnershipRoute.fullPath
-                : DashboardRoute.fullPath
+              !contractId && user.creatorPartnerships.length > 0
+                ? DashboardRoute.fullPath
+                : !contractId && creatorId
+                  ? ApplyPartnershipRoute.fullPath
+                  : DashboardRoute.fullPath
             }
             className="flex h-10 items-center gap-1"
           >
             <Logo />
           </Link>
-          {(user.creatorPartnerships.length > 0 ||
-            user.appsList.length > 0) && (
-            <>
-              <Slash className="h-6 w-6 -rotate-12 stroke-[1.5px] text-primary/10" />
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="gap-2 px-2 data-[state=open]:bg-primary/5"
-                  >
-                    <div className="flex items-center gap-2">
-                      {contractId ? (
-                        <img
-                          className="h-8 w-8 rounded-full object-cover"
-                          alt={selectedContract?.campaign.name}
-                          src={selectedContract?.app.logo}
-                        />
-                      ) : (
-                        activeAccountAvatar
-                      )}
+          {(user.creatorPartnerships.length > 0 || user.appsList.length > 0) &&
+            // Show dropdown if user has apps (is a founder)
+            user.appsList.length > 0 && (
+              <>
+                <Slash className="h-6 w-6 -rotate-12 stroke-[1.5px] text-primary/10" />
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="gap-2 px-2 data-[state=open]:bg-primary/5"
+                    >
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-medium text-primary/80">
-                          {activeAccountName || ""}
-                        </p>
-                        {contractId && (
-                          <span
-                            className={cn(
-                              "text-xs px-2 py-0.5 rounded-full font-medium",
-                              selectedContract?.status === "active"
-                                ? "bg-green-100 text-green-800"
-                                : selectedContract?.status === "completed"
-                                  ? "bg-blue-100 text-blue-800"
-                                  : "bg-red-100 text-red-800",
-                            )}
-                          >
-                            {selectedContract?.status}
-                          </span>
+                        {contractId ? (
+                          <img
+                            className="h-8 w-8 rounded-full object-cover"
+                            alt={selectedContract?.campaign.name}
+                            src={selectedContract?.app.logo}
+                          />
+                        ) : (
+                          activeAccountAvatar
                         )}
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-primary/80">
+                            {activeAccountName || ""}
+                          </p>
+                          {contractId && (
+                            <span
+                              className={cn(
+                                "text-xs px-2 py-0.5 rounded-full font-medium",
+                                selectedContract?.status === "active"
+                                  ? "bg-green-100 text-green-800"
+                                  : selectedContract?.status === "completed"
+                                    ? "bg-blue-100 text-blue-800"
+                                    : "bg-red-100 text-red-800",
+                              )}
+                            >
+                              {selectedContract?.status}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <span className="flex flex-col items-center justify-center">
-                      <ChevronUp className="relative top-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
-                      <ChevronDown className="relative bottom-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
-                    </span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  sideOffset={8}
-                  className="min-w-56 bg-card p-2 max-h-[400px] overflow-y-auto"
-                >
-                  <DropdownMenuLabel className="flex items-center text-xs font-normal text-primary/60">
-                    Accounts
-                  </DropdownMenuLabel>
-                  {user.creator &&
-                    (user.creatorPartnerships.length > 0 ? (
-                      user.creatorPartnerships
-                        .sort(
-                          (a, b) =>
-                            b.campaign._creationTime - a.campaign._creationTime,
-                        )
-                        .map((partnership) => (
-                          <DropdownMenuItem
-                            key={partnership.campaign._id}
-                            className={cn(
-                              "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary",
-                              contractId === partnership._id
-                                ? "bg-secondary"
-                                : "",
-                            )}
-                            onClick={() => {
-                              if (user.creator) {
-                                setCreatorId(user.creator._id);
-                                setContractId(partnership._id);
-                                navigate({ to: DashboardRoute.fullPath });
-                              }
-                            }}
-                          >
-                            <div className="flex items-center gap-2">
-                              <img
-                                className="h-6 w-6 rounded-full object-cover"
-                                alt={partnership.campaign.name}
-                                src={partnership.app.logo}
-                              />
-                              <p className="text-sm font-medium text-primary/80">
-                                {partnership.campaign.name}
-                              </p>
-                              <span
-                                className={cn(
-                                  "text-xs px-2 py-0.5 rounded-full font-medium",
-                                  partnership.status === "active"
-                                    ? "bg-green-100 text-green-800"
-                                    : partnership.status === "terminated"
-                                      ? "bg-red-100 text-red-800"
-                                      : partnership.status === "completed"
-                                        ? "bg-blue-100 text-blue-800"
-                                        : "bg-yellow-100 text-yellow-800",
-                                )}
-                              >
-                                {partnership.status}
-                              </span>
-                            </div>
-                          </DropdownMenuItem>
-                        ))
-                    ) : (
+                      <span className="flex flex-col items-center justify-center">
+                        <ChevronUp className="relative top-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
+                        <ChevronDown className="relative bottom-[3px] h-[14px] w-[14px] stroke-[1.5px] text-primary/60" />
+                      </span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    sideOffset={8}
+                    className="min-w-56 bg-card p-2 max-h-[400px] overflow-y-auto"
+                  >
+                    <DropdownMenuLabel className="flex items-center text-xs font-normal text-primary/60">
+                      Accounts
+                    </DropdownMenuLabel>
+                    {user.creator &&
+                      (user.creatorPartnerships.length > 0 ? (
+                        user.creatorPartnerships
+                          .sort(
+                            (a, b) =>
+                              b.campaign._creationTime -
+                              a.campaign._creationTime,
+                          )
+                          .map((partnership) => (
+                            <DropdownMenuItem
+                              key={partnership.campaign._id}
+                              className={cn(
+                                "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary",
+                                contractId === partnership._id
+                                  ? "bg-secondary"
+                                  : "",
+                              )}
+                              onClick={() => {
+                                if (user.creator) {
+                                  setCreatorId(user.creator._id);
+                                  setContractId(partnership._id);
+                                  navigate({ to: DashboardRoute.fullPath });
+                                }
+                              }}
+                            >
+                              <div className="flex items-center gap-2">
+                                <img
+                                  className="h-6 w-6 rounded-full object-cover"
+                                  alt={partnership.campaign.name}
+                                  src={partnership.app.logo}
+                                />
+                                <p className="text-sm font-medium text-primary/80">
+                                  {partnership.campaign.name}
+                                </p>
+                                <span
+                                  className={cn(
+                                    "text-xs px-2 py-0.5 rounded-full font-medium",
+                                    partnership.status === "active"
+                                      ? "bg-green-100 text-green-800"
+                                      : partnership.status === "terminated"
+                                        ? "bg-red-100 text-red-800"
+                                        : partnership.status === "completed"
+                                          ? "bg-blue-100 text-blue-800"
+                                          : "bg-yellow-100 text-yellow-800",
+                                  )}
+                                >
+                                  {partnership.status}
+                                </span>
+                              </div>
+                            </DropdownMenuItem>
+                          ))
+                      ) : (
+                        <DropdownMenuItem
+                          className="h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                          onClick={() => {
+                            setCreatorId(user.creator?._id);
+                            navigate({ to: OpportunitiesRoute.fullPath });
+                          }}
+                        >
+                          <div className="flex items-center gap-2">
+                            <img
+                              className="h-6 w-6 rounded-full object-cover"
+                              alt={user.name ?? user.email}
+                              src={user.avatarUrl}
+                            />
+                            <p className="text-sm font-medium text-primary/80">
+                              No campaigns yet
+                            </p>
+                          </div>
+                        </DropdownMenuItem>
+                      ))}
+
+                    {user.appsList.map((app) => (
                       <DropdownMenuItem
-                        className="h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                        key={app._id}
+                        className={cn(
+                          "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
+                          appId === app._id ? "bg-secondary" : "",
+                        )}
+                        onClick={() => {
+                          setAppId(app._id);
+                          navigate({ to: DashboardRoute.fullPath });
+                        }}
+                      >
+                        <div className="flex items-center gap-2">
+                          <img
+                            className="h-6 w-6 rounded-full object-cover"
+                            alt={app.name}
+                            src={app.logo}
+                          />
+                          <p className="text-sm font-medium text-primary/80">
+                            {app.name}
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                    ))}
+
+                    {/* Demo campaign entry */}
+                    {demoModeEnabled && (
+                      <DropdownMenuItem
+                        className={cn(
+                          "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
+                        )}
+                        onClick={() => {
+                          setAppId(DEMO_IDS.appId);
+                          navigate({ to: DashboardRoute.fullPath });
+                        }}
+                      >
+                        <div className="flex items-center gap-2">
+                          <img
+                            className="h-6 w-6 rounded-full object-cover"
+                            alt={`${demoAppName} (Demo)`}
+                            src={demoAppLogo}
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src =
+                                "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
+                            }}
+                          />
+                          <p className="text-sm font-medium text-primary/80">
+                            {demoAppName}
+                          </p>
+                          <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
+                            Demo
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                    )}
+
+                    {(user.appsList.length === 0 && !shouldHideOpportunities) ||
+                    TEAM_USER_IDS.includes(user._id) ? (
+                      <DropdownMenuItem
+                        className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
                         onClick={() => {
                           setCreatorId(user.creator?._id);
                           navigate({ to: OpportunitiesRoute.fullPath });
                         }}
                       >
                         <div className="flex items-center gap-2">
-                          <img
-                            className="h-6 w-6 rounded-full object-cover"
-                            alt={user.name ?? user.email}
-                            src={user.avatarUrl}
-                          />
+                          <Plus className="h-4 w-4 stroke-[1.5px] text-primary/60" />
                           <p className="text-sm font-medium text-primary/80">
-                            No campaigns yet
+                            New Opportunities
                           </p>
                         </div>
                       </DropdownMenuItem>
-                    ))}
+                    ) : null}
 
-                  {user.appsList.map((app) => (
-                    <DropdownMenuItem
-                      key={app._id}
-                      className={cn(
-                        "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
-                        appId === app._id ? "bg-secondary" : "",
-                      )}
-                      onClick={() => {
-                        setAppId(app._id);
-                        navigate({ to: DashboardRoute.fullPath });
-                      }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <img
-                          className="h-6 w-6 rounded-full object-cover"
-                          alt={app.name}
-                          src={app.logo}
-                        />
-                        <p className="text-sm font-medium text-primary/80">
-                          {app.name}
-                        </p>
-                      </div>
-                    </DropdownMenuItem>
-                  ))}
-
-                  {/* Demo campaign entry */}
-                  {demoModeEnabled && (
-                    <DropdownMenuItem
-                      className={cn(
-                        "h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary mt-1",
-                      )}
-                      onClick={() => {
-                        setAppId(DEMO_IDS.appId);
-                        navigate({ to: DashboardRoute.fullPath });
-                      }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <img
-                          className="h-6 w-6 rounded-full object-cover"
-                          alt={`${demoAppName} (Demo)`}
-                          src={demoAppLogo}
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src =
-                              "https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=200&h=200&fit=crop&crop=center";
+                    {TEAM_USER_IDS.includes(user._id) && (
+                      <>
+                        <DropdownMenuSeparator className="mx-0 my-2" />
+                        <DropdownMenuItem
+                          className="h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
+                          onClick={() => {
+                            navigate({ to: SuperAdminDashboardRoute.fullPath });
                           }}
-                        />
-                        <p className="text-sm font-medium text-primary/80">
-                          {demoAppName}
-                        </p>
-                        <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
-                          Demo
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                  )}
-
-                  {(user.appsList.length === 0 && !shouldHideOpportunities) ||
-                  TEAM_USER_IDS.includes(user._id) ? (
-                    <DropdownMenuItem
-                      className="mt-2 h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
-                      onClick={() => {
-                        setCreatorId(user.creator?._id);
-                        navigate({ to: OpportunitiesRoute.fullPath });
-                      }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Plus className="h-4 w-4 stroke-[1.5px] text-primary/60" />
-                        <p className="text-sm font-medium text-primary/80">
-                          New Opportunities
-                        </p>
-                      </div>
-                    </DropdownMenuItem>
-                  ) : null}
-
-                  {TEAM_USER_IDS.includes(user._id) && (
-                    <>
-                      <DropdownMenuSeparator className="mx-0 my-2" />
-                      <DropdownMenuItem
-                        className="h-10 w-full cursor-pointer justify-between rounded-md px-2 hover:bg-secondary"
-                        onClick={() => {
-                          navigate({ to: SuperAdminDashboardRoute.fullPath });
-                        }}
-                      >
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-primary/80">
-                            SuperAdmin Dashboard
-                          </p>
-                        </div>
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
+                        >
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-primary/80">
+                              SuperAdmin Dashboard
+                            </p>
+                          </div>
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
+          {/* Show Home button for creators (without apps) when they have a contract selected */}
+          {creatorId &&
+            !appId &&
+            contractId &&
+            user.creatorPartnerships.length > 0 && (
+              <>
+                <Slash className="h-6 w-6 -rotate-12 stroke-[1.5px] text-primary/10" />
+                <Button
+                  variant="ghost"
+                  className="gap-2 px-2"
+                  onClick={() => {
+                    setContractId(undefined);
+                    navigate({ to: DashboardRoute.fullPath });
+                  }}
+                >
+                  <p className="text-sm font-medium text-primary/80">Home</p>
+                </Button>
+              </>
+            )}
         </div>
 
         <div className="flex h-10 items-center gap-5 ml-auto">
           {creatorId && (
             <div className="flex items-center gap-2">
               <SupportWidget />
-              <Button
-                onClick={() => {
-                  // Track click event in Mixpanel
-                  mixpanel.track(MARKETING_EVENTS.BECOME_CIR, {
-                    source: "Navigation Bar",
-                    location: window.location.pathname,
-                  });
-                  window.open(`https://go.sparkle.so/CG-Web`, "_blank");
-                }}
-                variant="default"
-              >
-                Become a Creator-in-Residence 🚀
-              </Button>
+              {!user.creator?.isUGCAcceleratorMember && (
+                <Button
+                  onClick={() => {
+                    // Track click event in Mixpanel
+                    mixpanel.track(MARKETING_EVENTS.BECOME_CIR, {
+                      source: "Navigation Bar",
+                      location: window.location.pathname,
+                    });
+                    window.open(`https://go.sparkle.so/CG-Web`, "_blank");
+                  }}
+                  variant="default"
+                >
+                  Become a Creator-in-Residence 🚀
+                </Button>
+              )}
             </div>
           )}
 
@@ -689,7 +738,7 @@ export function Navigation({ user }: { user: User }) {
         </div>
       </div>
 
-      {(!contractId && !appId) ||
+      {(!contractId && !appId && !creatorId) ||
       (creatorId && user.creatorPartnerships.length === 0) ? null : (
         <div className="mx-auto flex w-full max-w-screen-xl items-center gap-3">
           <div
@@ -707,6 +756,25 @@ export function Navigation({ user }: { user: User }) {
               {appId ? "Dashboard" : "Your Progress"}
             </Link>
           </div>
+          {shouldShowCustomLeaderboard && (
+            <div
+              className={cn(
+                `flex h-12 items-center border-b-2`,
+                isCustomLeaderboardPath
+                  ? "border-primary"
+                  : "border-transparent",
+              )}
+            >
+              <Link
+                to={CustomLeaderboardRoute.fullPath}
+                className={cn(
+                  `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                )}
+              >
+                Leaderboard
+              </Link>
+            </div>
+          )}
           {/* {appId && (
             <div
               className={cn(
@@ -741,7 +809,7 @@ export function Navigation({ user }: { user: User }) {
               </Link>
             </div>
           )}
-          {contractId && creatorId && (
+          {creatorId && contractId && (
             <>
               <div
                 className={cn(
@@ -797,6 +865,26 @@ export function Navigation({ user }: { user: User }) {
                     )}
                   >
                     Leaderboard
+                  </Link>
+                </div>
+              )}
+              {(user.creator?.isUGCAcceleratorMember ||
+                user.creatorPartnerships.some(
+                  (p) => p.campaign?.type === "CiR",
+                )) && (
+                <div
+                  className={cn(
+                    `flex h-12 items-center border-b-2`,
+                    isCommunityPath ? "border-primary" : "border-transparent",
+                  )}
+                >
+                  <Link
+                    to={CommunityRoute.fullPath}
+                    className={cn(
+                      `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                    )}
+                  >
+                    Community
                   </Link>
                 </div>
               )}

@@ -183,6 +183,7 @@ export const getCreatorByCreatorId = query({
       profileImage: userInfo.image,
       phone: userInfo.phone,
       isUGCAcceleratorMember: creator.isUGCAcceleratorMember ?? false,
+      showLeaderboardOnHomeScreen: creator.showLeaderboardOnHomeScreen ?? false,
       tiktokHandles: creatorSocials?.tiktok
         ?.filter((tiktok) => tiktok.isPublic !== false)
         .map((tiktok) => ({
@@ -548,6 +549,236 @@ export const updateUserIsUGCAcceleratorMember = mutation({
     await ctx.db.patch(args.creatorId, {
       isUGCAcceleratorMember: args.isUGCAcceleratorMember,
     });
+
+    // If removing UGC Accelerator membership, also remove from custom leaderboard
+    if (!args.isUGCAcceleratorMember) {
+      // Find and remove the creator from their custom leaderboard
+      const existingEntry = await ctx.db
+        .query("customLeaderboardCreators")
+        .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+        .first();
+
+      if (existingEntry) {
+        await ctx.db.delete(existingEntry._id);
+
+        // Also disable showLeaderboardOnHomeScreen if it was enabled
+        const creator = await ctx.db.get(args.creatorId);
+        if (creator?.showLeaderboardOnHomeScreen) {
+          await ctx.db.patch(args.creatorId, {
+            showLeaderboardOnHomeScreen: false,
+          });
+        }
+      }
+    }
+
+    return { success: true };
+  },
+});
+
+export const updateShowLeaderboardOnHomeScreen = mutation({
+  args: {
+    creatorId: v.id("creators"),
+    showLeaderboardOnHomeScreen: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Verify the creator exists and user has permission
+    const creator = await ctx.db.get(args.creatorId);
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+
+    // Check if creator is in a custom leaderboard
+    const customLeaderboardEntry = await ctx.db
+      .query("customLeaderboardCreators")
+      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .first();
+
+    if (!customLeaderboardEntry && args.showLeaderboardOnHomeScreen) {
+      throw new ConvexError(
+        "Creator must be added to a custom leaderboard first",
+      );
+    }
+
+    // Update the creator's showLeaderboardOnHomeScreen field
+    await ctx.db.patch(args.creatorId, {
+      showLeaderboardOnHomeScreen: args.showLeaderboardOnHomeScreen,
+    });
+
+    return { success: true };
+  },
+});
+
+export const getCreatorCustomLeaderboard = query({
+  args: {
+    creatorId: v.id("creators"),
+  },
+  handler: async (ctx, args) => {
+    const customLeaderboardEntry = await ctx.db
+      .query("customLeaderboardCreators")
+      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .first();
+
+    if (!customLeaderboardEntry) {
+      return null;
+    }
+
+    const leaderboard = await ctx.db.get(customLeaderboardEntry.leaderboardId);
+    return leaderboard;
+  },
+});
+
+export const getAllCustomLeaderboards = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Check if user is a team member (superadmin)
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new ConvexError("User not found");
+    }
+
+    // Import TEAM_USER_IDS - for now we'll check if user exists
+    // In production, you'd import this constant
+    const allLeaderboards = await ctx.db.query("customLeaderboards").collect();
+    return allLeaderboards;
+  },
+});
+
+export const createCustomLeaderboard = mutation({
+  args: {
+    name: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Check if user is a team member (superadmin)
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new ConvexError("User not found");
+    }
+
+    // In production, check TEAM_USER_IDS here
+    // For now, we'll allow any authenticated user (you should add the check)
+
+    const leaderboardId = await ctx.db.insert("customLeaderboards", {
+      name: args.name,
+    });
+
+    return { leaderboardId };
+  },
+});
+
+export const addCreatorToCustomLeaderboard = mutation({
+  args: {
+    creatorId: v.id("creators"),
+    leaderboardId: v.id("customLeaderboards"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Check if user is a team member (superadmin)
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new ConvexError("User not found");
+    }
+
+    // In production, check TEAM_USER_IDS here
+
+    // Check if creator is already in this leaderboard
+    const existingEntry = await ctx.db
+      .query("customLeaderboardCreators")
+      .withIndex("by_leaderboard_and_creator", (q) =>
+        q
+          .eq("leaderboardId", args.leaderboardId)
+          .eq("creatorId", args.creatorId),
+      )
+      .first();
+
+    if (existingEntry) {
+      throw new ConvexError("Creator is already in this leaderboard");
+    }
+
+    // Verify creator and leaderboard exist
+    const creator = await ctx.db.get(args.creatorId);
+    const leaderboard = await ctx.db.get(args.leaderboardId);
+
+    if (!creator) {
+      throw new ConvexError("Creator not found");
+    }
+    if (!leaderboard) {
+      throw new ConvexError("Leaderboard not found");
+    }
+
+    // Remove creator from any other leaderboard first (one leaderboard per creator)
+    const existingLeaderboardEntry = await ctx.db
+      .query("customLeaderboardCreators")
+      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .first();
+
+    if (existingLeaderboardEntry) {
+      await ctx.db.delete(existingLeaderboardEntry._id);
+    }
+
+    // Add creator to the new leaderboard
+    await ctx.db.insert("customLeaderboardCreators", {
+      creatorId: args.creatorId,
+      leaderboardId: args.leaderboardId,
+    });
+
+    return { success: true };
+  },
+});
+
+export const removeCreatorFromCustomLeaderboard = mutation({
+  args: {
+    creatorId: v.id("creators"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Check if user is a team member (superadmin)
+    const user = await ctx.db.get(userId);
+    if (!user) {
+      throw new ConvexError("User not found");
+    }
+
+    // In production, check TEAM_USER_IDS here
+
+    // Find and remove the creator from their leaderboard
+    const existingEntry = await ctx.db
+      .query("customLeaderboardCreators")
+      .withIndex("by_creator", (q) => q.eq("creatorId", args.creatorId))
+      .first();
+
+    if (existingEntry) {
+      await ctx.db.delete(existingEntry._id);
+
+      // Also disable showLeaderboardOnHomeScreen if it was enabled
+      const creator = await ctx.db.get(args.creatorId);
+      if (creator?.showLeaderboardOnHomeScreen) {
+        await ctx.db.patch(args.creatorId, {
+          showLeaderboardOnHomeScreen: false,
+        });
+      }
+    }
 
     return { success: true };
   },

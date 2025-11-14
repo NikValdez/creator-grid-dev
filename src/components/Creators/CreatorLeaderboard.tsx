@@ -66,11 +66,13 @@ export function CreatorLeaderboard() {
   // Current campaign leaderboard
   const { data: leaderboardData } = useQuery({
     ...convexQuery(api.videos.getLeaderboardData, { contractId: contractId }),
+    enabled: !!contractId,
   });
 
   // UGC Accelerator leaderboard (all-time)
   const { data: ugcAcceleratorLeaderboardData } = useQuery({
     ...convexQuery(api.videos.getUGCAcceleratorLeaderboardData, {}),
+    enabled: isUGCAcceleratorMember && !!contractId,
   });
 
   // Use demo data when in demo mode
@@ -80,7 +82,7 @@ export function CreatorLeaderboard() {
 
   // Determine which leaderboard to show based on active tab
   const displayedLeaderboardData =
-    activeTab === "ugc" && isUGCAcceleratorMember
+    activeTab === "ugc" && isUGCAcceleratorMember && contractId
       ? ugcAcceleratorLeaderboardData
       : effectiveLeaderboardData;
 
@@ -110,7 +112,8 @@ export function CreatorLeaderboard() {
   // Show loading if we need contractId but don't have it, or if data is not loaded
   const isLoading =
     activeTab === "current" &&
-    (!displayedLeaderboardData || !contractId) &&
+    !displayedLeaderboardData &&
+    !!contractId &&
     !isDemo;
 
   if (isLoading) {

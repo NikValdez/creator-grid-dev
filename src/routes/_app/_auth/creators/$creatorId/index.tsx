@@ -1,4 +1,4 @@
-import { ChevronLeft, Mail, Phone } from "lucide-react";
+import { ChevronLeft, Mail, Phone, Plus, X } from "lucide-react";
 import {
   ContractDetails,
   PartnershipTermsDialog,
@@ -12,6 +12,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import {
   formatDate,
@@ -26,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { ConvexError } from "convex/values";
 import CreatorSocialCard from "@/components/Creators/CreatorSocialCard";
 import { Id } from "@cvx/_generated/dataModel";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { TEAM_USER_IDS } from "@/constants/userIds";
 import { Textarea } from "@/components/ui/textarea";
@@ -85,6 +93,42 @@ function CreatorProfile() {
         api.creators.updateUserIsUGCAcceleratorMember,
       ),
     });
+  const {
+    mutateAsync: updateShowLeaderboardOnHomeScreen,
+    isPending: isUpdatingLeaderboard,
+  } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creators.updateShowLeaderboardOnHomeScreen,
+    ),
+  });
+  const { mutateAsync: createCustomLeaderboard } = useMutation({
+    mutationFn: useConvexMutation(api.creators.createCustomLeaderboard),
+  });
+  const { mutateAsync: addCreatorToCustomLeaderboard } = useMutation({
+    mutationFn: useConvexMutation(api.creators.addCreatorToCustomLeaderboard),
+  });
+  const { mutateAsync: removeCreatorFromCustomLeaderboard } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creators.removeCreatorFromCustomLeaderboard,
+    ),
+  });
+
+  // Check if creator is in a custom leaderboard
+  const { data: customLeaderboard } = useQuery({
+    ...convexQuery(api.creators.getCreatorCustomLeaderboard, {
+      creatorId: creatorId as Id<"creators">,
+    }),
+  });
+
+  // Get all custom leaderboards (for superadmin dropdown)
+  const { data: allCustomLeaderboards } = useQuery({
+    ...convexQuery(api.creators.getAllCustomLeaderboards, {}),
+    enabled: isCreatorGridTeamMember,
+  });
+
+  const [showCreateLeaderboardDialog, setShowCreateLeaderboardDialog] =
+    useState(false);
+  const [newLeaderboardName, setNewLeaderboardName] = useState("");
   const [showContractForm, setShowContractForm] = useState(false);
   const [contractDetails, setContractDetails] = useState<ContractDetails>({
     startDate: Date.now(),
@@ -325,44 +369,273 @@ function CreatorProfile() {
                     <span className="break-all">{creator.email}</span>
                   </div>
                   {isCreatorGridTeamMember && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-primary/40">
-                        UGC Accelerator Member
-                      </span>
-                      <Switch
-                        checked={creator.isUGCAcceleratorMember ?? false}
-                        onCheckedChange={async (checked) => {
-                          try {
-                            await updateUGCAcceleratorMember({
-                              creatorId: creatorId as Id<"creators">,
-                              isUGCAcceleratorMember: checked,
-                            });
-                            // Invalidate creator query to refetch updated data
-                            await queryClient.invalidateQueries({
-                              queryKey: [
-                                "query",
-                                api.creators.getCreatorByCreatorId,
-                                { creatorId: creatorId as Id<"creators"> },
-                              ],
-                            });
-                            toast({
-                              title: "Success",
-                              description: `UGC Accelerator Member status ${checked ? "enabled" : "disabled"}`,
-                            });
-                          } catch (error) {
-                            toast({
-                              title: "Error",
-                              description:
-                                error instanceof ConvexError
-                                  ? error.data
-                                  : "Failed to update status",
-                              variant: "destructive",
-                            });
-                          }
-                        }}
-                        disabled={isUpdatingUGC}
-                      />
-                    </div>
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-primary/40">
+                          UGC Accelerator Member
+                        </span>
+                        <Switch
+                          checked={creator.isUGCAcceleratorMember ?? false}
+                          onCheckedChange={async (checked) => {
+                            try {
+                              await updateUGCAcceleratorMember({
+                                creatorId: creatorId as Id<"creators">,
+                                isUGCAcceleratorMember: checked,
+                              });
+                              // Invalidate creator query to refetch updated data
+                              await queryClient.invalidateQueries({
+                                queryKey: [
+                                  "query",
+                                  api.creators.getCreatorByCreatorId,
+                                  { creatorId: creatorId as Id<"creators"> },
+                                ],
+                              });
+                              toast({
+                                title: "Success",
+                                description: `UGC Accelerator Member status ${checked ? "enabled" : "disabled"}`,
+                              });
+                            } catch (error) {
+                              toast({
+                                title: "Error",
+                                description:
+                                  error instanceof ConvexError
+                                    ? error.data
+                                    : "Failed to update status",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                          disabled={isUpdatingUGC}
+                        />
+                      </div>
+                      {customLeaderboard && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-primary/40">
+                            Show Leaderboard on Home Screen
+                          </span>
+                          <Switch
+                            checked={
+                              (
+                                creator as {
+                                  showLeaderboardOnHomeScreen?: boolean;
+                                }
+                              ).showLeaderboardOnHomeScreen ?? false
+                            }
+                            onCheckedChange={async (checked) => {
+                              try {
+                                await updateShowLeaderboardOnHomeScreen({
+                                  creatorId: creatorId as Id<"creators">,
+                                  showLeaderboardOnHomeScreen: checked,
+                                });
+                                // Invalidate creator query to refetch updated data
+                                await queryClient.invalidateQueries({
+                                  queryKey: [
+                                    "query",
+                                    api.creators.getCreatorByCreatorId,
+                                    { creatorId: creatorId as Id<"creators"> },
+                                  ],
+                                });
+                                toast({
+                                  title: "Success",
+                                  description: `Leaderboard on home screen ${checked ? "enabled" : "disabled"}`,
+                                });
+                              } catch (error) {
+                                toast({
+                                  title: "Error",
+                                  description:
+                                    error instanceof ConvexError
+                                      ? error.data
+                                      : "Failed to update status",
+                                  variant: "destructive",
+                                });
+                              }
+                            }}
+                            disabled={isUpdatingLeaderboard}
+                          />
+                        </div>
+                      )}
+                      {isCreatorGridTeamMember && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-primary/40">
+                            Custom Leaderboard
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Select
+                              value={customLeaderboard?._id || "none"}
+                              onValueChange={async (value) => {
+                                if (value === "none") {
+                                  // Remove from leaderboard
+                                  try {
+                                    await removeCreatorFromCustomLeaderboard({
+                                      creatorId: creatorId as Id<"creators">,
+                                    });
+                                    await queryClient.invalidateQueries({
+                                      queryKey: [
+                                        "query",
+                                        api.creators
+                                          .getCreatorCustomLeaderboard,
+                                        {
+                                          creatorId:
+                                            creatorId as Id<"creators">,
+                                        },
+                                      ],
+                                    });
+                                    await queryClient.invalidateQueries({
+                                      queryKey: [
+                                        "query",
+                                        api.creators.getCreatorByCreatorId,
+                                        {
+                                          creatorId:
+                                            creatorId as Id<"creators">,
+                                        },
+                                      ],
+                                    });
+                                    toast({
+                                      title: "Success",
+                                      description:
+                                        "Creator removed from leaderboard",
+                                    });
+                                  } catch (error) {
+                                    toast({
+                                      title: "Error",
+                                      description:
+                                        error instanceof ConvexError
+                                          ? error.data
+                                          : "Failed to remove creator",
+                                      variant: "destructive",
+                                    });
+                                  }
+                                } else if (value === "create") {
+                                  setShowCreateLeaderboardDialog(true);
+                                } else {
+                                  // Add to selected leaderboard
+                                  try {
+                                    await addCreatorToCustomLeaderboard({
+                                      creatorId: creatorId as Id<"creators">,
+                                      leaderboardId:
+                                        value as Id<"customLeaderboards">,
+                                    });
+                                    await queryClient.invalidateQueries({
+                                      queryKey: [
+                                        "query",
+                                        api.creators
+                                          .getCreatorCustomLeaderboard,
+                                        {
+                                          creatorId:
+                                            creatorId as Id<"creators">,
+                                        },
+                                      ],
+                                    });
+                                    await queryClient.invalidateQueries({
+                                      queryKey: [
+                                        "query",
+                                        api.creators.getCreatorByCreatorId,
+                                        {
+                                          creatorId:
+                                            creatorId as Id<"creators">,
+                                        },
+                                      ],
+                                    });
+                                    toast({
+                                      title: "Success",
+                                      description:
+                                        "Creator added to leaderboard",
+                                    });
+                                  } catch (error) {
+                                    toast({
+                                      title: "Error",
+                                      description:
+                                        error instanceof ConvexError
+                                          ? error.data
+                                          : "Failed to add creator",
+                                      variant: "destructive",
+                                    });
+                                  }
+                                }
+                              }}
+                            >
+                              <SelectTrigger className="h-8 w-[200px]">
+                                <SelectValue
+                                  placeholder={
+                                    customLeaderboard
+                                      ? customLeaderboard.name
+                                      : "None"
+                                  }
+                                />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">None</SelectItem>
+                                {allCustomLeaderboards?.map((leaderboard) => (
+                                  <SelectItem
+                                    key={leaderboard._id}
+                                    value={leaderboard._id}
+                                  >
+                                    {leaderboard.name}
+                                  </SelectItem>
+                                ))}
+                                <SelectItem value="create">
+                                  <div className="flex items-center gap-2">
+                                    <Plus className="h-4 w-4" />
+                                    Create New
+                                  </div>
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {customLeaderboard && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={async () => {
+                                  try {
+                                    await removeCreatorFromCustomLeaderboard({
+                                      creatorId: creatorId as Id<"creators">,
+                                    });
+                                    await queryClient.invalidateQueries({
+                                      queryKey: [
+                                        "query",
+                                        api.creators
+                                          .getCreatorCustomLeaderboard,
+                                        {
+                                          creatorId:
+                                            creatorId as Id<"creators">,
+                                        },
+                                      ],
+                                    });
+                                    await queryClient.invalidateQueries({
+                                      queryKey: [
+                                        "query",
+                                        api.creators.getCreatorByCreatorId,
+                                        {
+                                          creatorId:
+                                            creatorId as Id<"creators">,
+                                        },
+                                      ],
+                                    });
+                                    toast({
+                                      title: "Success",
+                                      description:
+                                        "Creator removed from leaderboard",
+                                    });
+                                  } catch (error) {
+                                    toast({
+                                      title: "Error",
+                                      description:
+                                        error instanceof ConvexError
+                                          ? error.data
+                                          : "Failed to remove creator",
+                                      variant: "destructive",
+                                    });
+                                  }
+                                }}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                   {creator.phone && (
                     <div className="flex items-center gap-1.5">
@@ -907,7 +1180,98 @@ function CreatorProfile() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Create Custom Leaderboard Dialog */}
+        <Dialog
+          open={showCreateLeaderboardDialog}
+          onOpenChange={setShowCreateLeaderboardDialog}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create Custom Leaderboard</DialogTitle>
+              <DialogDescription>
+                Enter a name for the new custom leaderboard.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+              <Input
+                placeholder="Leaderboard name"
+                value={newLeaderboardName}
+                onChange={(e) => setNewLeaderboardName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newLeaderboardName.trim()) {
+                    handleCreateLeaderboard();
+                  }
+                }}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCreateLeaderboardDialog(false);
+                  setNewLeaderboardName("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleCreateLeaderboard}
+                disabled={!newLeaderboardName.trim()}
+              >
+                Create
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
+
+  async function handleCreateLeaderboard() {
+    if (!newLeaderboardName.trim()) return;
+
+    try {
+      const { leaderboardId } = await createCustomLeaderboard({
+        name: newLeaderboardName.trim(),
+      });
+      // Add creator to the newly created leaderboard
+      await addCreatorToCustomLeaderboard({
+        creatorId: creatorId as Id<"creators">,
+        leaderboardId: leaderboardId,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["query", api.creators.getAllCustomLeaderboards, {}],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: [
+          "query",
+          api.creators.getCreatorCustomLeaderboard,
+          { creatorId: creatorId as Id<"creators"> },
+        ],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: [
+          "query",
+          api.creators.getCreatorByCreatorId,
+          { creatorId: creatorId as Id<"creators"> },
+        ],
+      });
+      setShowCreateLeaderboardDialog(false);
+      setNewLeaderboardName("");
+      toast({
+        title: "Success",
+        description: "Custom leaderboard created and creator added",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof ConvexError
+            ? error.data
+            : "Failed to create leaderboard",
+        variant: "destructive",
+      });
+    }
+  }
 }
