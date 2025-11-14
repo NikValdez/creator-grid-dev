@@ -20,7 +20,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Route as ApplyPartnershipRoute } from "@/routes/_app/_auth/dashboard/_layout.partnerships.apply";
 import { ConvexError } from "convex/values";
 import { Route as DashboardRoute } from "@/routes/_app/_auth/dashboard/_layout";
+import { Route as LeaderboardRoute } from "@/routes/_app/_auth/dashboard/_layout.customLeaderboard";
 import { Route as OnboardingNameRoute } from "@/routes/_app/_auth/onboarding/_layout.name";
+import { User } from "~/types";
 import { api } from "@cvx/_generated/api";
 import { useAccount } from "@/state/useAccount";
 import { useMixpanel } from "@/hooks/useMixpanel";
@@ -31,6 +33,15 @@ export const Route = createFileRoute("/_app/_auth")({
 });
 
 // No need for complex OAuth parameter handling anymore since we use a public route
+
+// Helper function to determine if creator should be redirected to leaderboard
+function shouldRedirectToLeaderboard(user: User | undefined) {
+  return (
+    user?.creator &&
+    user.creatorPartnerships.length > 0 &&
+    user.creator.showLeaderboardOnHomeScreen === true
+  );
+}
 
 function AuthLayout() {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -293,7 +304,11 @@ function AuthLayout() {
       } else if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creatorPartnerships[0].creatorId);
         setContractId(user.creatorPartnerships[0]._id);
-        navigate({ to: DashboardRoute.fullPath });
+        navigate({
+          to: shouldRedirectToLeaderboard(user)
+            ? LeaderboardRoute.fullPath
+            : DashboardRoute.fullPath,
+        });
         return;
       } else {
         setCreatorId(user.creator?._id);
@@ -308,11 +323,11 @@ function AuthLayout() {
       setCreatorId(undefined);
       if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creator?._id);
-        // Only auto-select contractId if user has exactly 1 campaign
-        if (user.creatorPartnerships.length === 1) {
-          setContractId(user.creatorPartnerships[0]._id);
-        }
-        navigate({ to: DashboardRoute.fullPath });
+        navigate({
+          to: shouldRedirectToLeaderboard(user)
+            ? LeaderboardRoute.fullPath
+            : DashboardRoute.fullPath,
+        });
         return;
       } else if (user.appsList.length > 0) {
         setAppId(user.appsList[0]._id);
@@ -335,11 +350,11 @@ function AuthLayout() {
       setContractId(undefined);
       if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creatorPartnerships[0].creatorId);
-        // Only auto-select contractId if user has exactly 1 campaign
-        if (user.creatorPartnerships.length === 1) {
-          setContractId(user.creatorPartnerships[0]._id);
-        }
-        navigate({ to: DashboardRoute.fullPath });
+        navigate({
+          to: shouldRedirectToLeaderboard(user)
+            ? LeaderboardRoute.fullPath
+            : DashboardRoute.fullPath,
+        });
         return;
       } else if (user.appsList.length > 0) {
         setAppId(user.appsList[0]._id);
@@ -360,11 +375,11 @@ function AuthLayout() {
         return;
       } else if (user.creatorPartnerships.length > 0) {
         setCreatorId(user.creatorPartnerships[0].creatorId);
-        // Only auto-select contractId if user has exactly 1 campaign
-        if (user.creatorPartnerships.length === 1) {
-          setContractId(user.creatorPartnerships[0]._id);
-        }
-        navigate({ to: DashboardRoute.fullPath });
+        navigate({
+          to: shouldRedirectToLeaderboard(user)
+            ? LeaderboardRoute.fullPath
+            : DashboardRoute.fullPath,
+        });
         return;
       } else {
         setCreatorId(user.creator?._id);
