@@ -22,7 +22,7 @@ interface CreatorCampaign {
     type: "CiR" | "influencer" | "challenge";
     status: string;
     isPublic: boolean;
-    applicationNotRequired: boolean;
+    applicationNotRequired?: boolean;
     endDate?: number;
     prizePool?: number;
     _creationTime: number;
