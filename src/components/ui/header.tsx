@@ -53,7 +53,7 @@ export function Header({ user }: { user: User }) {
       ? currentPartnership?.campaign.name
       : appId
         ? "Campaigns"
-        : "Your Campaigns"
+        : "Your Progress"
     : isPartnershipRoute
       ? appId
         ? "Creator Partnerships"

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/_app/_auth/dashboard/_layout/community")(
     beforeLoad: () => ({
       title: `${siteConfig.siteTitle} - Community`,
       headerTitle: "Community",
-      headerDescription: "Connect with other UGC Accelerator creators.",
+      headerDescription: "Connect with other creators.",
     }),
   },
 );

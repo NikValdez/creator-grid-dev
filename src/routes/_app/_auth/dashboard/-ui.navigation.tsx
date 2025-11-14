@@ -83,6 +83,7 @@ export function Navigation({ user }: { user: User }) {
   const isCompetitorsPath = matchRoute({ to: CompetitorsRoute.fullPath });
   const isPayoutsPath = matchRoute({ to: PayoutsRoute.fullPath });
   const isGetInspiredPath = matchRoute({ to: GetInspiredRoute.fullPath });
+  const isOpportunitiesPath = matchRoute({ to: OpportunitiesRoute.fullPath });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsContentRef = useRef<HTMLDivElement>(null);
   const mixpanel = useMixpanel();
@@ -741,21 +742,6 @@ export function Navigation({ user }: { user: User }) {
       {(!contractId && !appId && !creatorId) ||
       (creatorId && user.creatorPartnerships.length === 0) ? null : (
         <div className="mx-auto flex w-full max-w-screen-xl items-center gap-3">
-          <div
-            className={cn(
-              `flex h-12 items-center border-b-2`,
-              isDashboardPath ? "border-primary" : "border-transparent",
-            )}
-          >
-            <Link
-              to={DashboardRoute.fullPath}
-              className={cn(
-                `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-              )}
-            >
-              {appId ? "Dashboard" : "Your Progress"}
-            </Link>
-          </div>
           {shouldShowCustomLeaderboard && (
             <div
               className={cn(
@@ -775,6 +761,58 @@ export function Navigation({ user }: { user: User }) {
               </Link>
             </div>
           )}
+          <div
+            className={cn(
+              `flex h-12 items-center border-b-2`,
+              isDashboardPath ? "border-primary" : "border-transparent",
+            )}
+          >
+            <Link
+              to={DashboardRoute.fullPath}
+              className={cn(
+                `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+              )}
+            >
+              Dashboard
+            </Link>
+          </div>
+          {creatorId && user.creatorPartnerships.length > 0 && !contractId && (
+            <div
+              className={cn(
+                `flex h-12 items-center border-b-2`,
+                isOpportunitiesPath ? "border-primary" : "border-transparent",
+              )}
+            >
+              <Link
+                to={OpportunitiesRoute.fullPath}
+                className={cn(
+                  `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                )}
+              >
+                Your Campaigns
+              </Link>
+            </div>
+          )}
+          {(user.creator?.isUGCAcceleratorMember ||
+            user.creatorPartnerships.some((p) => p.campaign?.type === "CiR")) &&
+            !contractId && (
+              <div
+                className={cn(
+                  `flex h-12 items-center border-b-2`,
+                  isCommunityPath ? "border-primary" : "border-transparent",
+                )}
+              >
+                <Link
+                  to={CommunityRoute.fullPath}
+                  className={cn(
+                    `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
+                  )}
+                >
+                  Community
+                </Link>
+              </div>
+            )}
+
           {/* {appId && (
             <div
               className={cn(
@@ -865,26 +903,6 @@ export function Navigation({ user }: { user: User }) {
                     )}
                   >
                     Leaderboard
-                  </Link>
-                </div>
-              )}
-              {(user.creator?.isUGCAcceleratorMember ||
-                user.creatorPartnerships.some(
-                  (p) => p.campaign?.type === "CiR",
-                )) && (
-                <div
-                  className={cn(
-                    `flex h-12 items-center border-b-2`,
-                    isCommunityPath ? "border-primary" : "border-transparent",
-                  )}
-                >
-                  <Link
-                    to={CommunityRoute.fullPath}
-                    className={cn(
-                      `${buttonVariants({ variant: "ghost", size: "sm" })} text-primary/80`,
-                    )}
-                  >
-                    Community
                   </Link>
                 </div>
               )}
