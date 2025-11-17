@@ -37,12 +37,6 @@ This document lists all third-party services and APIs integrated into the projec
 - **Environment Variables**: `AUTH_RESEND_KEY`
 - **Files**: `convex/resend.ts`, `convex/email/`
 
-### 4. React Email
-
-- **Purpose**: Email template components
-- **Usage**: Building email templates for transactional emails
-- **Files**: `convex/email/templates/`
-
 ## Analytics & Monitoring
 
 ### 5. Mixpanel
@@ -172,12 +166,6 @@ This document lists all third-party services and APIs integrated into the projec
 - **External Service**: Uses custom Remotion backend on Render.com
 - **Files**: `src/components/Remotion/Composition.tsx`, `convex/creatoruploads.ts`
 
-### 16. FFmpeg
-
-- **Purpose**: Video processing utilities
-- **Usage**: Client-side video processing
-- **Files**: Used via `@ffmpeg/ffmpeg` package
-
 ## Video Discovery
 
 ### 17. TopYappers
@@ -222,17 +210,6 @@ This document lists all third-party services and APIs integrated into the projec
   - `AUTH_INSTAGRAM_ID`
   - `AUTH_INSTAGRAM_SECRET`
 - **Files**: `convex/auth.ts`
-
-## UI & Design
-
-### 22. Dicebear API
-
-- **Purpose**: Avatar generation service
-- **Usage**: Generating user avatars and app logos
-- **API Endpoints**:
-  - `https://api.dicebear.com/9.x/shapes/svg`
-  - `https://api.dicebear.com/9.x/lorelei/svg`
-- **Files**: `convex/helpers.ts`
 
 ## Additional Services
 
@@ -297,28 +274,3 @@ ENCRYPTION_KEY
 # Sentry (configured in code)
 # DSN: https://356648c869b2831c8ba8fe47198fdde9@o4509678469185536.ingest.de.sentry.io/4509684858224720
 ```
-
-## Summary
-
-**Total: 23 third-party services** integrated into the project, covering:
-
-- Backend infrastructure (1)
-- Payment processing (1)
-- Email services (2)
-- Analytics & monitoring (2)
-- AI & ML services (2)
-- Transcription (1)
-- Web scraping (2)
-- Social media APIs (3)
-- Video processing (2)
-- Video discovery (1)
-- Authentication (4)
-- UI/Design (1)
-- Additional services (1)
-
-## Notes
-
-- **AssemblyAI** is listed in `package.json` but is not currently used in the codebase
-- **OpenAI** package is installed but the project uses **Groq** (OpenAI-compatible API) instead
-- Some services have multiple API endpoints or use cases (e.g., YouTube API for OAuth, analytics, and comments)
-- Sentry DSN is hardcoded in `src/main.tsx` rather than using an environment variable
