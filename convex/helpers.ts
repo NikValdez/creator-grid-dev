@@ -350,7 +350,7 @@ export function calculateEarningsForContract(
         }, 0)
       : contract.cpmRate?.type === "totalViews"
         ? viewsSoFarAcrossAllVideos > contract.cpmRate.threshold
-          ? contract.cpmRate.rate * viewsSoFarAcrossAllVideos
+          ? (contract.cpmRate.rate * viewsSoFarAcrossAllVideos) / 1000
           : 0
         : 0;
 
