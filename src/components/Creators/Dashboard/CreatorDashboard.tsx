@@ -405,11 +405,9 @@ export default function CreatorDashboard({
                     <th className="w-16 px-6 py-3 text-center text-sm font-medium text-primary/60">
                       Platform
                     </th>
-                    {dashboardData?.campaign?.type === "challenge" && (
-                      <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
-                        Status
-                      </th>
-                    )}
+                    <th className="px-6 py-3 text-center text-sm font-medium text-primary/60">
+                      Status
+                    </th>
                     <th className="px-6 py-3 text-right text-sm font-medium text-primary/60">
                       Views
                     </th>
@@ -465,26 +463,24 @@ export default function CreatorDashboard({
                             <PlatformIcon platform={post.platform ?? ""} />
                           </div>
                         </td>
-                        {dashboardData?.campaign?.type === "challenge" && (
-                          <td className="px-6 py-4">
-                            <div className="flex items-center justify-center gap-2">
-                              <StatusBadge
-                                status={post.status || "pending"}
-                                clickable={false}
+                        <td className="px-6 py-4">
+                          <div className="flex items-center justify-center gap-2">
+                            <StatusBadge
+                              status={post.status || "pending"}
+                              clickable={false}
+                              video={post}
+                              campaignType={dashboardData?.campaign?.type}
+                            />
+                            {(post.status === "rejected" ||
+                              post.status === "ai_rejected" ||
+                              post.status === "team_rejected") && (
+                              <ContestDialog
                                 video={post}
-                                campaignType={dashboardData?.campaign?.type}
+                                onContestSubmitted={refetchDashboardData}
                               />
-                              {(post.status === "rejected" ||
-                                post.status === "ai_rejected" ||
-                                post.status === "team_rejected") && (
-                                <ContestDialog
-                                  video={post}
-                                  onContestSubmitted={refetchDashboardData}
-                                />
-                              )}
-                            </div>
-                          </td>
-                        )}
+                            )}
+                          </div>
+                        </td>
                         <td className="px-6 py-4 text-right text-sm text-primary">
                           {formatNumber(post.views)}
                         </td>

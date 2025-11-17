@@ -315,18 +315,6 @@ export const addPartnershipVideo = action({
         url: normalizedUrl,
         creatorId: creator.id,
       });
-
-      // For challenge campaigns, schedule a second review after 5 days
-      if (campaign.type === "challenge") {
-        await ctx.scheduler.runAfter(
-          5 * 24 * 60 * 60 * 1000,
-          internal.node.ai_reviewVideo,
-          {
-            url: normalizedUrl,
-            creatorId: creator.id,
-          },
-        );
-      }
     }
 
     return contractVideoId;
@@ -463,6 +451,18 @@ export const addPartnershipVideoInternal = internalAction({
     // since this is per video, we handle the total views cpm + base monthly fee in another function
     const earnings = calculateVideoEarnings(partnership, stats);
 
+    // Determine the initial status based on campaign review requirements
+    const firstStage = getFirstReviewStage(campaign);
+    let initialStatus: Doc<"contractVideos">["status"];
+
+    if (firstStage === "none") {
+      // No review required, approve immediately
+      initialStatus = "approved";
+    } else {
+      // Move to first review stage
+      initialStatus = getContractVideoStatus(firstStage, "reviewing");
+    }
+
     const contractVideoId: Id<"contractVideos"> = await ctx.runMutation(
       internal.videos.createUpdateVideoStats,
       {
@@ -472,6 +472,16 @@ export const addPartnershipVideoInternal = internalAction({
         creatorId: creator.id,
         title: stats.title,
         postDate: stats.postDate,
+        status: initialStatus as
+          | "ai_reviewing"
+          | "ai_approved"
+          | "ai_rejected"
+          | "team_reviewing"
+          | "team_rejected"
+          | "brand_reviewing"
+          | "approved"
+          | "rejected"
+          | undefined,
         platform: stats.platform,
         views: stats.views,
         likes: stats.likes,
@@ -481,6 +491,14 @@ export const addPartnershipVideoInternal = internalAction({
         earnings: earnings,
       },
     );
+
+    // If AI review is the first stage, trigger AI review
+    if (firstStage === "ai") {
+      await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideo, {
+        url: normalizedUrl,
+        creatorId: creator.id,
+      });
+    }
 
     return contractVideoId;
   },
