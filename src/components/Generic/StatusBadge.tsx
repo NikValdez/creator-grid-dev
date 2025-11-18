@@ -34,7 +34,7 @@ export const StatusDialog = ({
           title: "Video Rejected",
           description: "This video was rejected during review",
           details: [
-            { label: "Status", value: "Rejected" },
+            { label: "Status", value: "Needs Creator Review" },
             {
               label: "AI Rejection Reason",
               value: video.rejectionReason || "No reason provided",
@@ -215,7 +215,7 @@ export default function StatusBadge({
       case "approved":
         return "✅ Approved";
       case "rejected":
-        return "❌ Rejected";
+        return "Needs Creator Review";
 
       // Deprecated (keep for backwards compatibility)
       case "needs_manual_review":
