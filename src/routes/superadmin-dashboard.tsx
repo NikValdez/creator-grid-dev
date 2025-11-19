@@ -31,12 +31,7 @@ import {
   YAxis,
 } from "recharts";
 import { Doc, Id } from "@cvx/_generated/dataModel";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   Popover,
@@ -47,7 +42,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TooltipProvider, Tooltip as UITooltip } from "@/components/ui/tooltip";
 import { formatCurrency, formatNumber, truncateText } from "@/utils/format";
-import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -237,12 +231,16 @@ function SuperAdminDashboard() {
     | "totalProjects"
     | "teamReviewing"
     | "brandReviewing"
+    | "needsCreatorReview"
     | "published"
     | null
   >(null);
   const [videoProjectSortDirection, setVideoProjectSortDirection] = useState<
     "asc" | "desc"
   >("asc");
+  const [expandedCreatorIds, setExpandedCreatorIds] = useState<
+    Set<Id<"creators">>
+  >(new Set());
 
   // Check if user is authenticated and is a team member
   const { data: user, isLoading: isUserLoading } = useQuery({
@@ -2040,12 +2038,15 @@ function SuperAdminDashboard() {
                       totalProjects: acc.totalProjects + stat.totalProjects,
                       teamReviewing: acc.teamReviewing + stat.teamReviewing,
                       brandReviewing: acc.brandReviewing + stat.brandReviewing,
+                      needsCreatorReview:
+                        acc.needsCreatorReview + stat.needsCreatorReview,
                       published: acc.published + stat.published,
                     }),
                     {
                       totalProjects: 0,
                       teamReviewing: 0,
                       brandReviewing: 0,
+                      needsCreatorReview: 0,
                       published: 0,
                     },
                   );
@@ -2056,6 +2057,7 @@ function SuperAdminDashboard() {
                       | "totalProjects"
                       | "teamReviewing"
                       | "brandReviewing"
+                      | "needsCreatorReview"
                       | "published",
                   ) => {
                     if (videoProjectSortColumn === column) {
@@ -2076,6 +2078,7 @@ function SuperAdminDashboard() {
                       | "totalProjects"
                       | "teamReviewing"
                       | "brandReviewing"
+                      | "needsCreatorReview"
                       | "published";
                   }) => {
                     if (videoProjectSortColumn !== column) {
@@ -2094,119 +2097,353 @@ function SuperAdminDashboard() {
                         <thead>
                           <tr className="border-b border-gray-200 dark:border-gray-700">
                             <th className="text-left py-3 px-4 font-semibold text-primary">
-                              <button
-                                onClick={() => handleSort("creatorName")}
-                                className="flex items-center hover:opacity-80"
-                              >
-                                Creator
-                                <SortIcon column="creatorName" />
-                              </button>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => handleSort("creatorName")}
+                                  className="flex items-center hover:opacity-80"
+                                >
+                                  Creator
+                                  <SortIcon column="creatorName" />
+                                </button>
+                              </div>
                             </th>
                             <th className="text-right py-3 px-4 font-semibold text-primary">
-                              <button
-                                onClick={() => handleSort("totalProjects")}
-                                className="flex items-center justify-end w-full hover:opacity-80"
-                              >
-                                Total Projects
-                                <SortIcon column="totalProjects" />
-                              </button>
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => handleSort("totalProjects")}
+                                  className="flex items-center hover:opacity-80"
+                                >
+                                  Total Projects
+                                  <SortIcon column="totalProjects" />
+                                </button>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Total number of video projects submitted
+                                      by this creator across all campaigns.
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
                             </th>
                             <th className="text-right py-3 px-4 font-semibold text-primary">
-                              <button
-                                onClick={() => handleSort("teamReviewing")}
-                                className="flex items-center justify-end w-full hover:opacity-80"
-                              >
-                                Team Reviewing
-                                <SortIcon column="teamReviewing" />
-                              </button>
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => handleSort("teamReviewing")}
+                                  className="flex items-center hover:opacity-80"
+                                >
+                                  Team Reviewed
+                                  <SortIcon column="teamReviewing" />
+                                </button>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Number of video projects that have been
+                                      reviewed by the team and received feedback
+                                      (approved or rejected status).
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
                             </th>
                             <th className="text-right py-3 px-4 font-semibold text-primary">
-                              <button
-                                onClick={() => handleSort("brandReviewing")}
-                                className="flex items-center justify-end w-full hover:opacity-80"
-                              >
-                                Brand Reviewing
-                                <SortIcon column="brandReviewing" />
-                              </button>
+                              <div className="flex items-center justify-end gap-2">
+                                <span className="text-sm text-primary/70">
+                                  % to Team
+                                </span>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Percentage of total projects that reached
+                                      team review stage (Team Reviewed / Total
+                                      Projects).
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
                             </th>
                             <th className="text-right py-3 px-4 font-semibold text-primary">
-                              <button
-                                onClick={() => handleSort("published")}
-                                className="flex items-center justify-end w-full hover:opacity-80"
-                              >
-                                Published
-                                <SortIcon column="published" />
-                              </button>
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() =>
+                                    handleSort("needsCreatorReview")
+                                  }
+                                  className="flex items-center hover:opacity-80"
+                                >
+                                  Needs Creator Review
+                                  <SortIcon column="needsCreatorReview" />
+                                </button>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Number of video projects that have been
+                                      rejected and need the creator to revise
+                                      (team_rejected or rejected status).
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => handleSort("brandReviewing")}
+                                  className="flex items-center hover:opacity-80"
+                                >
+                                  Brand Reviewed
+                                  <SortIcon column="brandReviewing" />
+                                </button>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Number of video projects that have been
+                                      reviewed by the brand and received
+                                      feedback (approved or rejected status).
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <div className="flex items-center justify-end gap-2">
+                                <span className="text-sm text-primary/70">
+                                  % to Brand
+                                </span>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Percentage of team reviewed projects that
+                                      reached brand review stage (Brand Reviewed
+                                      / Team Reviewed).
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => handleSort("published")}
+                                  className="flex items-center hover:opacity-80"
+                                >
+                                  Published
+                                  <SortIcon column="published" />
+                                </button>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Number of video projects that have been
+                                      published to social media platforms
+                                      (linked to an approved contract video).
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <div className="flex items-center justify-end gap-2">
+                                <span className="text-sm text-primary/70">
+                                  % Published
+                                </span>
+                                <UITooltip>
+                                  <TooltipTrigger>
+                                    <Info className="h-4 w-4 text-primary/60 hover:text-primary/80" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p className="max-w-xs">
+                                      Percentage of brand reviewed projects that
+                                      were published (Published / Brand
+                                      Reviewed).
+                                    </p>
+                                  </TooltipContent>
+                                </UITooltip>
+                              </div>
                             </th>
                           </tr>
                         </thead>
                         <tbody>
                           {sortedData.map((stat) => (
-                            <tr
-                              key={stat.creatorId}
-                              className="border-b border-gray-100 dark:border-gray-700"
-                            >
-                              <td className="py-3 px-4 text-left text-primary">
-                                <div className="flex flex-col gap-1">
-                                  <div className="flex items-center gap-3">
-                                    {stat.avatarUrl ? (
-                                      <img
-                                        src={stat.avatarUrl}
-                                        alt={stat.creatorName}
-                                        className="h-8 w-8 rounded-full object-cover"
-                                      />
-                                    ) : (
-                                      <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                                        <Users className="h-4 w-4 text-primary/60" />
-                                      </div>
-                                    )}
-                                    <Link
-                                      to="/creators/$creatorId"
-                                      params={{ creatorId: stat.creatorId }}
-                                      className="font-medium hover:underline text-primary"
-                                    >
-                                      {stat.creatorName}
-                                    </Link>
+                            <Fragment key={stat.creatorId}>
+                              <tr className="border-b border-gray-100 dark:border-gray-700">
+                                <td className="py-3 px-4 text-left text-primary">
+                                  <div className="flex flex-col gap-1">
+                                    <div className="flex items-center gap-3">
+                                      {stat.avatarUrl ? (
+                                        <img
+                                          src={stat.avatarUrl}
+                                          alt={stat.creatorName}
+                                          className="h-8 w-8 rounded-full object-cover"
+                                        />
+                                      ) : (
+                                        <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                                          <Users className="h-4 w-4 text-primary/60" />
+                                        </div>
+                                      )}
+                                      <Link
+                                        to="/creators/$creatorId"
+                                        params={{ creatorId: stat.creatorId }}
+                                        className="font-medium hover:underline text-primary"
+                                      >
+                                        {stat.creatorName}
+                                      </Link>
+                                    </div>
+                                    {stat.brandCounts &&
+                                      stat.brandCounts.length > 0 && (
+                                        <button
+                                          onClick={() => {
+                                            setExpandedCreatorIds((prev) => {
+                                              const newSet = new Set(prev);
+                                              if (newSet.has(stat.creatorId)) {
+                                                newSet.delete(stat.creatorId);
+                                              } else {
+                                                newSet.add(stat.creatorId);
+                                              }
+                                              return newSet;
+                                            });
+                                          }}
+                                          className="text-xs text-primary/60 hover:text-primary/80 flex items-center gap-1 ml-11 transition-colors"
+                                        >
+                                          {expandedCreatorIds.has(
+                                            stat.creatorId,
+                                          )
+                                            ? "Hide"
+                                            : "View"}{" "}
+                                          by brand
+                                          <ChevronDown
+                                            className={`h-3 w-3 transition-transform ${
+                                              expandedCreatorIds.has(
+                                                stat.creatorId,
+                                              )
+                                                ? "rotate-180"
+                                                : ""
+                                            }`}
+                                          />
+                                        </button>
+                                      )}
                                   </div>
-                                  {stat.brandCounts &&
-                                    stat.brandCounts.length > 0 && (
-                                      <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                          <button className="text-xs text-primary/60 hover:text-primary/80 flex items-center gap-1 ml-11">
-                                            View by brand
-                                            <ChevronDown className="h-3 w-3" />
-                                          </button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="start">
-                                          {stat.brandCounts.map((brand) => (
-                                            <DropdownMenuItem
-                                              key={brand.appId}
-                                              className="flex items-center justify-between gap-4 min-w-[200px]"
-                                            >
-                                              <span>{brand.appName}</span>
-                                              <span className="font-medium">
-                                                {formatNumber(brand.count)}
-                                              </span>
-                                            </DropdownMenuItem>
-                                          ))}
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                    )}
-                                </div>
-                              </td>
-                              <td className="py-3 px-4 text-right text-primary">
-                                {formatNumber(stat.totalProjects)}
-                              </td>
-                              <td className="py-3 px-4 text-right text-primary">
-                                {formatNumber(stat.teamReviewing)}
-                              </td>
-                              <td className="py-3 px-4 text-right text-primary">
-                                {formatNumber(stat.brandReviewing)}
-                              </td>
-                              <td className="py-3 px-4 text-right text-primary">
-                                {formatNumber(stat.published)}
-                              </td>
-                            </tr>
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary">
+                                  {formatNumber(stat.totalProjects)}
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary">
+                                  {formatNumber(stat.teamReviewing)}
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary text-sm">
+                                  {stat.totalProjects > 0
+                                    ? `${Math.round(
+                                        (stat.teamReviewing /
+                                          stat.totalProjects) *
+                                          100,
+                                      )}%`
+                                    : "-"}
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary">
+                                  {formatNumber(stat.needsCreatorReview)}
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary">
+                                  {formatNumber(stat.brandReviewing)}
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary text-sm">
+                                  {stat.teamReviewing > 0
+                                    ? `${Math.round(
+                                        (stat.brandReviewing /
+                                          stat.teamReviewing) *
+                                          100,
+                                      )}%`
+                                    : "-"}
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary">
+                                  {formatNumber(stat.published)}
+                                </td>
+                                <td className="py-3 px-4 text-right text-primary text-sm">
+                                  {stat.brandReviewing > 0
+                                    ? `${Math.round(
+                                        (stat.published / stat.brandReviewing) *
+                                          100,
+                                      )}%`
+                                    : "-"}
+                                </td>
+                              </tr>
+                              {/* Brand breakdown rows */}
+                              {expandedCreatorIds.has(stat.creatorId) &&
+                                stat.brandCounts &&
+                                stat.brandCounts.length > 0 &&
+                                stat.brandCounts.map((brand) => (
+                                  <tr
+                                    key={`${stat.creatorId}-${brand.appId}`}
+                                    className="border-b border-gray-100 dark:border-gray-700 bg-secondary/30"
+                                  >
+                                    <td className="py-2 px-4 text-left text-primary pl-12">
+                                      <span className="text-sm text-primary/70">
+                                        └ {brand.appName}
+                                      </span>
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {formatNumber(brand.totalProjects)}
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {formatNumber(brand.teamReviewing)}
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {brand.totalProjects > 0
+                                        ? `${Math.round(
+                                            (brand.teamReviewing /
+                                              brand.totalProjects) *
+                                              100,
+                                          )}%`
+                                        : "-"}
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {formatNumber(brand.needsCreatorReview)}
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {formatNumber(brand.brandReviewing)}
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {brand.teamReviewing > 0
+                                        ? `${Math.round(
+                                            (brand.brandReviewing /
+                                              brand.teamReviewing) *
+                                              100,
+                                          )}%`
+                                        : "-"}
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {formatNumber(brand.published)}
+                                    </td>
+                                    <td className="py-2 px-4 text-right text-primary text-sm">
+                                      {brand.brandReviewing > 0
+                                        ? `${Math.round(
+                                            (brand.published /
+                                              brand.brandReviewing) *
+                                              100,
+                                          )}%`
+                                        : "-"}
+                                    </td>
+                                  </tr>
+                                ))}
+                            </Fragment>
                           ))}
                           {/* Totals row */}
                           <tr className="border-t-2 border-gray-300 dark:border-gray-600 bg-secondary/50 font-semibold">
@@ -2219,11 +2456,40 @@ function SuperAdminDashboard() {
                             <td className="py-3 px-4 text-right text-primary">
                               {formatNumber(totals.teamReviewing)}
                             </td>
+                            <td className="py-3 px-4 text-right text-primary text-sm">
+                              {totals.totalProjects > 0
+                                ? `${Math.round(
+                                    (totals.teamReviewing /
+                                      totals.totalProjects) *
+                                      100,
+                                  )}%`
+                                : "-"}
+                            </td>
+                            <td className="py-3 px-4 text-right text-primary">
+                              {formatNumber(totals.needsCreatorReview)}
+                            </td>
                             <td className="py-3 px-4 text-right text-primary">
                               {formatNumber(totals.brandReviewing)}
                             </td>
+                            <td className="py-3 px-4 text-right text-primary text-sm">
+                              {totals.teamReviewing > 0
+                                ? `${Math.round(
+                                    (totals.brandReviewing /
+                                      totals.teamReviewing) *
+                                      100,
+                                  )}%`
+                                : "-"}
+                            </td>
                             <td className="py-3 px-4 text-right text-primary">
                               {formatNumber(totals.published)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-primary text-sm">
+                              {totals.brandReviewing > 0
+                                ? `${Math.round(
+                                    (totals.published / totals.brandReviewing) *
+                                      100,
+                                  )}%`
+                                : "-"}
                             </td>
                           </tr>
                         </tbody>
