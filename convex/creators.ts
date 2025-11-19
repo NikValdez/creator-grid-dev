@@ -183,6 +183,7 @@ export const getCreatorByCreatorId = query({
       profileImage: userInfo.image,
       phone: userInfo.phone,
       isUGCAcceleratorMember: creator.isUGCAcceleratorMember ?? false,
+      isCreatorPartner: creator.isCreatorPartner ?? false,
       showLeaderboardOnHomeScreen: creator.showLeaderboardOnHomeScreen ?? false,
       tiktokHandles: creatorSocials?.tiktok
         ?.filter((tiktok) => tiktok.isPublic !== false)
@@ -570,6 +571,21 @@ export const updateUserIsUGCAcceleratorMember = mutation({
         }
       }
     }
+
+    return { success: true };
+  },
+});
+
+export const updateIsCreatorPartner = mutation({
+  args: {
+    creatorId: v.id("creators"),
+    isCreatorPartner: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    // Update the creator's isCreatorPartner field
+    await ctx.db.patch(args.creatorId, {
+      isCreatorPartner: args.isCreatorPartner,
+    });
 
     return { success: true };
   },

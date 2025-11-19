@@ -5,7 +5,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  ChevronDown,
   Eye,
   Info,
   Plus,
@@ -28,6 +31,12 @@ import {
   YAxis,
 } from "recharts";
 import { Doc, Id } from "@cvx/_generated/dataModel";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   Popover,
@@ -223,6 +232,17 @@ function SuperAdminDashboard() {
   const [showAllCampaigns, setShowAllCampaigns] = useState(false);
   const [showAllCreators, setShowAllCreators] = useState(false);
   const [showAllTags, setShowAllTags] = useState(false);
+  const [videoProjectSortColumn, setVideoProjectSortColumn] = useState<
+    | "creatorName"
+    | "totalProjects"
+    | "teamReviewing"
+    | "brandReviewing"
+    | "published"
+    | null
+  >(null);
+  const [videoProjectSortDirection, setVideoProjectSortDirection] = useState<
+    "asc" | "desc"
+  >("asc");
 
   // Check if user is authenticated and is a team member
   const { data: user, isLoading: isUserLoading } = useQuery({
@@ -245,8 +265,8 @@ function SuperAdminDashboard() {
     enabled: isTeamMember && filterMode === "creators",
   });
 
-  // Available tags (currently only UGC Accelerator)
-  const availableTags = ["UGC Accelerator"];
+  // Available tags
+  const availableTags = ["UGC Accelerator", "Creator Partner"];
 
   // Set first campaign as default when campaigns load
   useEffect(() => {
@@ -575,7 +595,20 @@ function SuperAdminDashboard() {
         ? isCreatorTopVideosLoading
         : isTagTopVideosLoading;
 
-  // Video project stats queries (only for creators and tags modes)
+  // Video project stats queries
+  const {
+    data: campaignVideoProjectStats,
+    isLoading: isCampaignVideoProjectStatsLoading,
+  } = useQuery({
+    ...convexQuery(api.dashboard.getCampaignsVideoProjectStats, {
+      campaignIds: campaignIdsArray,
+    }),
+    enabled:
+      filterMode === "campaigns" &&
+      (showAllCampaigns || campaignIdsArray.length > 0) &&
+      isTeamMember,
+  });
+
   const {
     data: creatorVideoProjectStats,
     isLoading: isCreatorVideoProjectStatsLoading,
@@ -598,13 +631,17 @@ function SuperAdminDashboard() {
   });
 
   const videoProjectStatsData =
-    filterMode === "creators"
-      ? creatorVideoProjectStats
-      : tagsVideoProjectStats;
+    filterMode === "campaigns"
+      ? campaignVideoProjectStats
+      : filterMode === "creators"
+        ? creatorVideoProjectStats
+        : tagsVideoProjectStats;
   const isVideoProjectStatsLoading =
-    filterMode === "creators"
-      ? isCreatorVideoProjectStatsLoading
-      : isTagsVideoProjectStatsLoading;
+    filterMode === "campaigns"
+      ? isCampaignVideoProjectStatsLoading
+      : filterMode === "creators"
+        ? isCreatorVideoProjectStatsLoading
+        : isTagsVideoProjectStatsLoading;
 
   const dashboardTitle = useMemo(() => {
     return "Super Admin Dashboard";
@@ -1906,7 +1943,7 @@ function SuperAdminDashboard() {
                               className="h-8 w-8 rounded-full object-cover"
                             />
                             <Link
-                              to="/_app/_auth/creators/$creatorId"
+                              to="/creators/$creatorId"
                               params={{ creatorId: creator.creatorId }}
                               className="font-medium hover:underline text-primary"
                             >
@@ -1942,8 +1979,10 @@ function SuperAdminDashboard() {
             )}
           </Card>
 
-          {/* Video Project Stats Table - Only for Creators and Tags modes */}
-          {(filterMode === "creators" || filterMode === "tags") && (
+          {/* Video Project Stats Table */}
+          {(filterMode === "campaigns" ||
+            filterMode === "creators" ||
+            filterMode === "tags") && (
             <Card className="p-6 min-h-[400px]">
               <div className="mb-6">
                 <div className="flex items-center gap-2 mb-2">
@@ -1975,72 +2014,223 @@ function SuperAdminDashboard() {
                   </div>
                 </div>
               ) : videoProjectStatsData && videoProjectStatsData.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr className="border-b border-gray-200 dark:border-gray-700">
-                        <th className="text-left py-3 px-4 font-semibold text-primary">
-                          Creator
-                        </th>
-                        <th className="text-right py-3 px-4 font-semibold text-primary">
-                          Total Projects
-                        </th>
-                        <th className="text-right py-3 px-4 font-semibold text-primary">
-                          Team Reviewing
-                        </th>
-                        <th className="text-right py-3 px-4 font-semibold text-primary">
-                          Brand Reviewing
-                        </th>
-                        <th className="text-right py-3 px-4 font-semibold text-primary">
-                          Published
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {videoProjectStatsData.map((stat) => (
-                        <tr
-                          key={stat.creatorId}
-                          className="border-b border-gray-100 dark:border-gray-700"
-                        >
-                          <td className="py-3 px-4 text-left text-primary">
-                            <div className="flex items-center gap-3">
-                              {stat.avatarUrl ? (
-                                <img
-                                  src={stat.avatarUrl}
-                                  alt={stat.creatorName}
-                                  className="h-8 w-8 rounded-full object-cover"
-                                />
-                              ) : (
-                                <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                                  <Users className="h-4 w-4 text-primary/60" />
-                                </div>
-                              )}
-                              <Link
-                                to="/_app/_auth/creators/$creatorId"
-                                params={{ creatorId: stat.creatorId }}
-                                className="font-medium hover:underline text-primary"
+                (() => {
+                  // Sort data
+                  const sortedData = [...videoProjectStatsData].sort((a, b) => {
+                    if (!videoProjectSortColumn) return 0;
+                    let aVal: string | number;
+                    let bVal: string | number;
+                    if (videoProjectSortColumn === "creatorName") {
+                      aVal = a.creatorName.toLowerCase();
+                      bVal = b.creatorName.toLowerCase();
+                    } else {
+                      aVal = a[videoProjectSortColumn];
+                      bVal = b[videoProjectSortColumn];
+                    }
+                    if (videoProjectSortDirection === "asc") {
+                      return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
+                    } else {
+                      return aVal < bVal ? 1 : aVal > bVal ? -1 : 0;
+                    }
+                  });
+
+                  // Calculate totals
+                  const totals = sortedData.reduce(
+                    (acc, stat) => ({
+                      totalProjects: acc.totalProjects + stat.totalProjects,
+                      teamReviewing: acc.teamReviewing + stat.teamReviewing,
+                      brandReviewing: acc.brandReviewing + stat.brandReviewing,
+                      published: acc.published + stat.published,
+                    }),
+                    {
+                      totalProjects: 0,
+                      teamReviewing: 0,
+                      brandReviewing: 0,
+                      published: 0,
+                    },
+                  );
+
+                  const handleSort = (
+                    column:
+                      | "creatorName"
+                      | "totalProjects"
+                      | "teamReviewing"
+                      | "brandReviewing"
+                      | "published",
+                  ) => {
+                    if (videoProjectSortColumn === column) {
+                      setVideoProjectSortDirection(
+                        videoProjectSortDirection === "asc" ? "desc" : "asc",
+                      );
+                    } else {
+                      setVideoProjectSortColumn(column);
+                      setVideoProjectSortDirection("asc");
+                    }
+                  };
+
+                  const SortIcon = ({
+                    column,
+                  }: {
+                    column:
+                      | "creatorName"
+                      | "totalProjects"
+                      | "teamReviewing"
+                      | "brandReviewing"
+                      | "published";
+                  }) => {
+                    if (videoProjectSortColumn !== column) {
+                      return <ArrowUp className="h-3 w-3 ml-1 opacity-30" />;
+                    }
+                    return videoProjectSortDirection === "asc" ? (
+                      <ArrowUp className="h-3 w-3 ml-1" />
+                    ) : (
+                      <ArrowDown className="h-3 w-3 ml-1" />
+                    );
+                  };
+
+                  return (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr className="border-b border-gray-200 dark:border-gray-700">
+                            <th className="text-left py-3 px-4 font-semibold text-primary">
+                              <button
+                                onClick={() => handleSort("creatorName")}
+                                className="flex items-center hover:opacity-80"
                               >
-                                {stat.creatorName}
-                              </Link>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-right text-primary">
-                            {formatNumber(stat.totalProjects)}
-                          </td>
-                          <td className="py-3 px-4 text-right text-primary">
-                            {formatNumber(stat.teamReviewing)}
-                          </td>
-                          <td className="py-3 px-4 text-right text-primary">
-                            {formatNumber(stat.brandReviewing)}
-                          </td>
-                          <td className="py-3 px-4 text-right text-primary">
-                            {formatNumber(stat.published)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                                Creator
+                                <SortIcon column="creatorName" />
+                              </button>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <button
+                                onClick={() => handleSort("totalProjects")}
+                                className="flex items-center justify-end w-full hover:opacity-80"
+                              >
+                                Total Projects
+                                <SortIcon column="totalProjects" />
+                              </button>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <button
+                                onClick={() => handleSort("teamReviewing")}
+                                className="flex items-center justify-end w-full hover:opacity-80"
+                              >
+                                Team Reviewing
+                                <SortIcon column="teamReviewing" />
+                              </button>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <button
+                                onClick={() => handleSort("brandReviewing")}
+                                className="flex items-center justify-end w-full hover:opacity-80"
+                              >
+                                Brand Reviewing
+                                <SortIcon column="brandReviewing" />
+                              </button>
+                            </th>
+                            <th className="text-right py-3 px-4 font-semibold text-primary">
+                              <button
+                                onClick={() => handleSort("published")}
+                                className="flex items-center justify-end w-full hover:opacity-80"
+                              >
+                                Published
+                                <SortIcon column="published" />
+                              </button>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sortedData.map((stat) => (
+                            <tr
+                              key={stat.creatorId}
+                              className="border-b border-gray-100 dark:border-gray-700"
+                            >
+                              <td className="py-3 px-4 text-left text-primary">
+                                <div className="flex flex-col gap-1">
+                                  <div className="flex items-center gap-3">
+                                    {stat.avatarUrl ? (
+                                      <img
+                                        src={stat.avatarUrl}
+                                        alt={stat.creatorName}
+                                        className="h-8 w-8 rounded-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                                        <Users className="h-4 w-4 text-primary/60" />
+                                      </div>
+                                    )}
+                                    <Link
+                                      to="/creators/$creatorId"
+                                      params={{ creatorId: stat.creatorId }}
+                                      className="font-medium hover:underline text-primary"
+                                    >
+                                      {stat.creatorName}
+                                    </Link>
+                                  </div>
+                                  {stat.brandCounts &&
+                                    stat.brandCounts.length > 0 && (
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <button className="text-xs text-primary/60 hover:text-primary/80 flex items-center gap-1 ml-11">
+                                            View by brand
+                                            <ChevronDown className="h-3 w-3" />
+                                          </button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start">
+                                          {stat.brandCounts.map((brand) => (
+                                            <DropdownMenuItem
+                                              key={brand.appId}
+                                              className="flex items-center justify-between gap-4 min-w-[200px]"
+                                            >
+                                              <span>{brand.appName}</span>
+                                              <span className="font-medium">
+                                                {formatNumber(brand.count)}
+                                              </span>
+                                            </DropdownMenuItem>
+                                          ))}
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-right text-primary">
+                                {formatNumber(stat.totalProjects)}
+                              </td>
+                              <td className="py-3 px-4 text-right text-primary">
+                                {formatNumber(stat.teamReviewing)}
+                              </td>
+                              <td className="py-3 px-4 text-right text-primary">
+                                {formatNumber(stat.brandReviewing)}
+                              </td>
+                              <td className="py-3 px-4 text-right text-primary">
+                                {formatNumber(stat.published)}
+                              </td>
+                            </tr>
+                          ))}
+                          {/* Totals row */}
+                          <tr className="border-t-2 border-gray-300 dark:border-gray-600 bg-secondary/50 font-semibold">
+                            <td className="py-3 px-4 text-left text-primary">
+                              Total
+                            </td>
+                            <td className="py-3 px-4 text-right text-primary">
+                              {formatNumber(totals.totalProjects)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-primary">
+                              {formatNumber(totals.teamReviewing)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-primary">
+                              {formatNumber(totals.brandReviewing)}
+                            </td>
+                            <td className="py-3 px-4 text-right text-primary">
+                              {formatNumber(totals.published)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()
               ) : (
                 <div className="text-center py-12">
                   <Video className="h-12 w-12 text-primary/40 mx-auto mb-4" />
@@ -2128,7 +2318,7 @@ function SuperAdminDashboard() {
                           <td className="px-6 py-4">
                             {creator ? (
                               <Link
-                                to="/_app/_auth/creators/$creatorId"
+                                to="/creators/$creatorId"
                                 params={{ creatorId: creator._id }}
                                 className="text-sm text-primary hover:underline"
                               >

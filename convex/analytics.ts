@@ -1406,6 +1406,18 @@ export const getTagsVideoAnalytics = query({
           creatorIds.add(creator._id);
         }
       }
+      // Handle Creator Partner tag
+      if (args.tags.includes("Creator Partner")) {
+        const creatorPartnerCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCreatorPartner", (q) =>
+            q.eq("isCreatorPartner", true),
+          )
+          .collect();
+        for (const creator of creatorPartnerCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
     }
 
     // Reuse the creators analytics query
@@ -1667,6 +1679,18 @@ export const getTagsLeaderboard = query({
           creatorIds.add(creator._id);
         }
       }
+      // Handle Creator Partner tag
+      if (args.tags.includes("Creator Partner")) {
+        const creatorPartnerCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCreatorPartner", (q) =>
+            q.eq("isCreatorPartner", true),
+          )
+          .collect();
+        for (const creator of creatorPartnerCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
     }
 
     return await ctx.runQuery(api.analytics.getCreatorsLeaderboard, {
@@ -1727,6 +1751,18 @@ export const getTagsTopVideos = query({
           )
           .collect();
         for (const creator of ugcAcceleratorCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
+      // Handle Creator Partner tag
+      if (args.tags.includes("Creator Partner")) {
+        const creatorPartnerCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCreatorPartner", (q) =>
+            q.eq("isCreatorPartner", true),
+          )
+          .collect();
+        for (const creator of creatorPartnerCreators) {
           creatorIds.add(creator._id);
         }
       }

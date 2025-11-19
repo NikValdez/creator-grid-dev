@@ -93,6 +93,10 @@ function CreatorProfile() {
         api.creators.updateUserIsUGCAcceleratorMember,
       ),
     });
+  const { mutateAsync: updateIsCreatorPartner, isPending: isUpdatingPartner } =
+    useMutation({
+      mutationFn: useConvexMutation(api.creators.updateIsCreatorPartner),
+    });
   const {
     mutateAsync: updateShowLeaderboardOnHomeScreen,
     isPending: isUpdatingLeaderboard,
@@ -406,6 +410,50 @@ function CreatorProfile() {
                             }
                           }}
                           disabled={isUpdatingUGC}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-primary/40">
+                          Creator Partner
+                        </span>
+                        <Switch
+                          checked={
+                            (
+                              creator as {
+                                isCreatorPartner?: boolean;
+                              }
+                            ).isCreatorPartner ?? false
+                          }
+                          onCheckedChange={async (checked) => {
+                            try {
+                              await updateIsCreatorPartner({
+                                creatorId: creatorId as Id<"creators">,
+                                isCreatorPartner: checked,
+                              });
+                              // Invalidate creator query to refetch updated data
+                              await queryClient.invalidateQueries({
+                                queryKey: [
+                                  "query",
+                                  api.creators.getCreatorByCreatorId,
+                                  { creatorId: creatorId as Id<"creators"> },
+                                ],
+                              });
+                              toast({
+                                title: "Success",
+                                description: `Creator Partner status ${checked ? "enabled" : "disabled"}`,
+                              });
+                            } catch (error) {
+                              toast({
+                                title: "Error",
+                                description:
+                                  error instanceof ConvexError
+                                    ? error.data
+                                    : "Failed to update status",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
+                          disabled={isUpdatingPartner}
                         />
                       </div>
                       {customLeaderboard && (

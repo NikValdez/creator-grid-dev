@@ -1185,6 +1185,18 @@ export const getApprovedVideosForTags = query({
           creatorIds.add(creator._id);
         }
       }
+      // Handle Creator Partner tag
+      if (args.tags.includes("Creator Partner")) {
+        const creatorPartnerCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCreatorPartner", (q) =>
+            q.eq("isCreatorPartner", true),
+          )
+          .collect();
+        for (const creator of creatorPartnerCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
     }
 
     // Get all contracts for the selected creators (across all campaigns)
@@ -1329,6 +1341,7 @@ export const getCreatorVideoProjectStats = query({
       teamReviewing: number;
       brandReviewing: number;
       published: number;
+      brandCounts: Array<{ appId: Id<"apps">; appName: string; count: number }>;
     }> = [];
 
     for (const [creatorId, creatorContracts] of contractsByCreator.entries()) {
@@ -1343,12 +1356,30 @@ export const getCreatorVideoProjectStats = query({
       let brandReviewing = 0;
       let published = 0;
 
+      // Track projects by app/brand
+      const brandProjectCounts = new Map<
+        Id<"apps">,
+        { appName: string; count: number }
+      >();
+
       // Get all video projects for all contracts of this creator
       for (const contract of creatorContracts) {
+        const app = await ctx.db.get(contract.appId);
+        const appName = app?.name || "Unknown App";
+
         const videoProjects = await ctx.db
           .query("creatorVideoProjects")
           .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
           .collect();
+
+        const projectCount = videoProjects.length;
+        if (projectCount > 0) {
+          const existing = brandProjectCounts.get(contract.appId);
+          brandProjectCounts.set(contract.appId, {
+            appName,
+            count: (existing?.count || 0) + projectCount,
+          });
+        }
 
         for (const project of videoProjects) {
           totalProjects++;
@@ -1393,6 +1424,154 @@ export const getCreatorVideoProjectStats = query({
         teamReviewing,
         brandReviewing,
         published,
+        brandCounts: Array.from(brandProjectCounts.entries()).map(
+          ([appId, data]) => ({
+            appId,
+            appName: data.appName,
+            count: data.count,
+          }),
+        ),
+      });
+    }
+
+    return stats;
+  },
+});
+
+export const getCampaignsVideoProjectStats = query({
+  args: {
+    campaignIds: v.array(v.id("campaigns")), // Array of campaign IDs, empty array means all campaigns
+  },
+  handler: async (ctx, args) => {
+    // Get all contracts for the selected campaigns (or all campaigns if empty array)
+    const contracts: Doc<"creatorContracts">[] = [];
+    if (args.campaignIds.length === 0) {
+      // "All" option - get all contracts
+      const allContracts = await ctx.db.query("creatorContracts").collect();
+      contracts.push(...allContracts);
+    } else {
+      for (const campaignId of args.campaignIds) {
+        const campaignContracts = await ctx.db
+          .query("creatorContracts")
+          .withIndex("by_campaign", (q) => q.eq("campaignId", campaignId))
+          .collect();
+        contracts.push(...campaignContracts);
+      }
+    }
+
+    // Group contracts by creator
+    const contractsByCreator = new Map<
+      Id<"creators">,
+      Doc<"creatorContracts">[]
+    >();
+    for (const contract of contracts) {
+      const existingContracts = contractsByCreator.get(contract.creatorId);
+      if (existingContracts) {
+        existingContracts.push(contract);
+      } else {
+        contractsByCreator.set(contract.creatorId, [contract]);
+      }
+    }
+
+    // Get video project stats per creator
+    const stats: Array<{
+      creatorId: Id<"creators">;
+      creatorName: string;
+      avatarUrl: string | null;
+      totalProjects: number;
+      teamReviewing: number;
+      brandReviewing: number;
+      published: number;
+      brandCounts: Array<{ appId: Id<"apps">; appName: string; count: number }>;
+    }> = [];
+
+    for (const [creatorId, creatorContracts] of contractsByCreator.entries()) {
+      // Get creator info
+      const creator = await ctx.db.get(creatorId);
+      if (!creator) continue;
+      const user = await ctx.db.get(creator.userId);
+      if (!user) continue;
+
+      let totalProjects = 0;
+      let teamReviewing = 0;
+      let brandReviewing = 0;
+      let published = 0;
+
+      // Track projects by app/brand
+      const brandProjectCounts = new Map<
+        Id<"apps">,
+        { appName: string; count: number }
+      >();
+
+      // Get all video projects for all contracts of this creator
+      for (const contract of creatorContracts) {
+        const app = await ctx.db.get(contract.appId);
+        const appName = app?.name || "Unknown App";
+
+        const videoProjects = await ctx.db
+          .query("creatorVideoProjects")
+          .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
+          .collect();
+
+        const projectCount = videoProjects.length;
+        if (projectCount > 0) {
+          const existing = brandProjectCounts.get(contract.appId);
+          brandProjectCounts.set(contract.appId, {
+            appName,
+            count: (existing?.count || 0) + projectCount,
+          });
+        }
+
+        for (const project of videoProjects) {
+          totalProjects++;
+
+          // Check if published first (has contractVideoId and linked contract video with approved status)
+          let isPublished = false;
+          if (project.contractVideoId) {
+            const contractVideo = await ctx.db.get(project.contractVideoId);
+            if (contractVideo && contractVideo.status === "approved") {
+              isPublished = true;
+              published++;
+            }
+          }
+
+          // Only count review statuses if not published
+          // Prioritize published status - if published, don't count in review statuses
+          if (!isPublished) {
+            // Get latest version status
+            const latestVersion = await ctx.db
+              .query("creatorVideoVersion")
+              .withIndex("by_project", (q) => q.eq("projectId", project._id))
+              .order("desc")
+              .first();
+
+            const status = latestVersion?.status || "draft";
+
+            // Count by status
+            if (status === "team_reviewing") {
+              teamReviewing++;
+            } else if (status === "brand_reviewing") {
+              brandReviewing++;
+            }
+          }
+        }
+      }
+
+      stats.push({
+        creatorId,
+        creatorName: user.name || "Unknown Creator",
+        avatarUrl: user.image || null,
+        totalProjects,
+        teamReviewing,
+        brandReviewing,
+        published,
+        brandCounts: Array.from(brandProjectCounts.entries()).map(
+          ([appId, data]) => ({
+            appId,
+            appName: data.appName,
+            count: data.count,
+          }),
+        ),
       });
     }
 
@@ -1417,6 +1596,16 @@ export const getTagsVideoProjectStats = query({
         )
         .collect();
       for (const creator of ugcAcceleratorCreators) {
+        creatorIds.add(creator._id);
+      }
+    }
+    // Handle Creator Partner tag
+    if (args.tags.includes("Creator Partner")) {
+      const creatorPartnerCreators = await ctx.db
+        .query("creators")
+        .withIndex("by_isCreatorPartner", (q) => q.eq("isCreatorPartner", true))
+        .collect();
+      for (const creator of creatorPartnerCreators) {
         creatorIds.add(creator._id);
       }
     }
@@ -1454,6 +1643,7 @@ export const getTagsVideoProjectStats = query({
       teamReviewing: number;
       brandReviewing: number;
       published: number;
+      brandCounts: Array<{ appId: Id<"apps">; appName: string; count: number }>;
     }> = [];
 
     for (const [creatorId, creatorContracts] of contractsByCreator.entries()) {
@@ -1468,12 +1658,30 @@ export const getTagsVideoProjectStats = query({
       let brandReviewing = 0;
       let published = 0;
 
+      // Track projects by app/brand
+      const brandProjectCounts = new Map<
+        Id<"apps">,
+        { appName: string; count: number }
+      >();
+
       // Get all video projects for all contracts of this creator
       for (const contract of creatorContracts) {
+        const app = await ctx.db.get(contract.appId);
+        const appName = app?.name || "Unknown App";
+
         const videoProjects = await ctx.db
           .query("creatorVideoProjects")
           .withIndex("by_contract", (q) => q.eq("contractId", contract._id))
           .collect();
+
+        const projectCount = videoProjects.length;
+        if (projectCount > 0) {
+          const existing = brandProjectCounts.get(contract.appId);
+          brandProjectCounts.set(contract.appId, {
+            appName,
+            count: (existing?.count || 0) + projectCount,
+          });
+        }
 
         for (const project of videoProjects) {
           totalProjects++;
@@ -1518,6 +1726,13 @@ export const getTagsVideoProjectStats = query({
         teamReviewing,
         brandReviewing,
         published,
+        brandCounts: Array.from(brandProjectCounts.entries()).map(
+          ([appId, data]) => ({
+            appId,
+            appName: data.appName,
+            count: data.count,
+          }),
+        ),
       });
     }
 

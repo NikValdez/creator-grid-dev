@@ -1029,9 +1029,7 @@ export const VideoFeedbackDetail = ({
             )}
           </Button>
           {isCreator &&
-            project.versions.some((v) => v.status !== "approved") &&
-            commentsResults?.comments &&
-            commentsResults.comments.length > 0 && (
+            project.versions.some((v) => v.status !== "approved") && (
               <Button onClick={() => setShowUploadForm(true)}>
                 <Upload className="h-4 w-4 mr-2" />
                 Upload New Version
