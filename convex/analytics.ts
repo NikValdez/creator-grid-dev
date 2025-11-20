@@ -1418,6 +1418,16 @@ export const getTagsVideoAnalytics = query({
           creatorIds.add(creator._id);
         }
       }
+      // Handle CiR tag
+      if (args.tags.includes("CiR")) {
+        const ciRCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCiR", (q) => q.eq("isCiR", true))
+          .collect();
+        for (const creator of ciRCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
     }
 
     // Reuse the creators analytics query
@@ -1691,6 +1701,16 @@ export const getTagsLeaderboard = query({
           creatorIds.add(creator._id);
         }
       }
+      // Handle CiR tag
+      if (args.tags.includes("CiR")) {
+        const ciRCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCiR", (q) => q.eq("isCiR", true))
+          .collect();
+        for (const creator of ciRCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
     }
 
     return await ctx.runQuery(api.analytics.getCreatorsLeaderboard, {
@@ -1763,6 +1783,16 @@ export const getTagsTopVideos = query({
           )
           .collect();
         for (const creator of creatorPartnerCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
+      // Handle CiR tag
+      if (args.tags.includes("CiR")) {
+        const ciRCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCiR", (q) => q.eq("isCiR", true))
+          .collect();
+        for (const creator of ciRCreators) {
           creatorIds.add(creator._id);
         }
       }

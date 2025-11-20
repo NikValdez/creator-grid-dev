@@ -182,11 +182,13 @@ const schema = defineSchema({
     isPublic: v.optional(v.boolean()),
     isUGCAcceleratorMember: v.optional(v.boolean()), // Tag
     isCreatorPartner: v.optional(v.boolean()), // Tag
+    isCiR: v.optional(v.boolean()), // Tag - Creator In Residence
     showLeaderboardOnHomeScreen: v.optional(v.boolean()),
   })
     .index("by_user", ["userId"])
     .index("by_isUGCAcceleratorMember", ["isUGCAcceleratorMember"])
     .index("by_isCreatorPartner", ["isCreatorPartner"])
+    .index("by_isCiR", ["isCiR"])
     .index("by_isPublic", ["isPublic"]),
 
   creatorHooks: defineTable({

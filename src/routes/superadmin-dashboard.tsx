@@ -264,7 +264,7 @@ function SuperAdminDashboard() {
   });
 
   // Available tags
-  const availableTags = ["UGC Accelerator", "Creator Partner"];
+  const availableTags = ["UGC Accelerator", "Creator Partner", "CiR"];
 
   // Set first campaign as default when campaigns load
   useEffect(() => {

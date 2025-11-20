@@ -1197,6 +1197,16 @@ export const getApprovedVideosForTags = query({
           creatorIds.add(creator._id);
         }
       }
+      // Handle CiR tag
+      if (args.tags.includes("CiR")) {
+        const ciRCreators = await ctx.db
+          .query("creators")
+          .withIndex("by_isCiR", (q) => q.eq("isCiR", true))
+          .collect();
+        for (const creator of ciRCreators) {
+          creatorIds.add(creator._id);
+        }
+      }
     }
 
     // Get all contracts for the selected creators (across all campaigns)
@@ -1684,6 +1694,16 @@ export const getTagsVideoProjectStats = query({
         .withIndex("by_isCreatorPartner", (q) => q.eq("isCreatorPartner", true))
         .collect();
       for (const creator of creatorPartnerCreators) {
+        creatorIds.add(creator._id);
+      }
+    }
+    // Handle CiR tag
+    if (args.tags.includes("CiR")) {
+      const ciRCreators = await ctx.db
+        .query("creators")
+        .withIndex("by_isCiR", (q) => q.eq("isCiR", true))
+        .collect();
+      for (const creator of ciRCreators) {
         creatorIds.add(creator._id);
       }
     }

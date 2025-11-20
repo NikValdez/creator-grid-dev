@@ -591,6 +591,21 @@ export const updateIsCreatorPartner = mutation({
   },
 });
 
+export const updateIsCiR = mutation({
+  args: {
+    creatorId: v.id("creators"),
+    isCiR: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    // Update the creator's isCiR field
+    await ctx.db.patch(args.creatorId, {
+      isCiR: args.isCiR,
+    });
+
+    return { success: true };
+  },
+});
+
 export const updateShowLeaderboardOnHomeScreen = mutation({
   args: {
     creatorId: v.id("creators"),
