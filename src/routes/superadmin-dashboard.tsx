@@ -249,11 +249,39 @@ function SuperAdminDashboard() {
 
   const isTeamMember = user ? TEAM_USER_IDS.includes(user._id) : false;
 
+  // Debug logs
+  useEffect(() => {
+    console.log("[SuperAdminDashboard] User state:", {
+      isUserLoading,
+      userId: user?._id,
+      isTeamMember,
+    });
+  }, [isUserLoading, user?._id, isTeamMember]);
+
   // Get all campaigns for team members
-  const { data: allCampaigns, isLoading: isCampaignsLoading } = useQuery({
+  const {
+    data: allCampaigns,
+    isLoading: isCampaignsLoading,
+    isError: isCampaignsError,
+  } = useQuery({
     ...convexQuery(api.campaigns.getAllCampaignsForTeam, {}),
     enabled: isTeamMember,
   });
+
+  // Debug logs for campaigns
+  useEffect(() => {
+    console.log("[SuperAdminDashboard] Campaigns state:", {
+      isCampaignsLoading,
+      isCampaignsError,
+      campaignsCount: allCampaigns?.length ?? 0,
+      enabled: isTeamMember,
+    });
+  }, [
+    isCampaignsLoading,
+    isCampaignsError,
+    allCampaigns?.length,
+    isTeamMember,
+  ]);
 
   // Get creators for search (only when in creators mode)
   const { data: allCreators, isLoading: isCreatorsLoading } = useQuery({
@@ -268,15 +296,35 @@ function SuperAdminDashboard() {
 
   // Set first campaign as default when campaigns load
   useEffect(() => {
+    console.log("[SuperAdminDashboard] Campaign selection useEffect:", {
+      filterMode,
+      campaignsCount: allCampaigns?.length ?? 0,
+      selectedCampaignIdsSize: selectedCampaignIds.size,
+      isCampaignsLoading,
+      showAllCampaigns,
+    });
+
     if (
+      filterMode === "campaigns" &&
       allCampaigns &&
       allCampaigns.length > 0 &&
       selectedCampaignIds.size === 0 &&
-      !isCampaignsLoading
+      !isCampaignsLoading &&
+      !showAllCampaigns
     ) {
+      console.log(
+        "[SuperAdminDashboard] Setting default campaign:",
+        allCampaigns[0]._id,
+      );
       setSelectedCampaignIds(new Set([allCampaigns[0]._id]));
     }
-  }, [allCampaigns, selectedCampaignIds.size, isCampaignsLoading]);
+  }, [
+    filterMode,
+    allCampaigns,
+    selectedCampaignIds.size,
+    isCampaignsLoading,
+    showAllCampaigns,
+  ]);
 
   // Set first creator as default when creators load and filter mode is creators
   useEffect(() => {
@@ -390,38 +438,101 @@ function SuperAdminDashboard() {
     allCreators?.filter((creator) => selectedCreatorIds.has(creator._id)) ?? [];
 
   // Conditional data queries based on filter mode
-  const { data: campaignData, isLoading: isCampaignDataLoading } = useQuery({
+  const campaignQueryEnabled =
+    filterMode === "campaigns" &&
+    (showAllCampaigns || campaignIdsArray.length > 0) &&
+    isTeamMember;
+
+  const {
+    data: campaignData,
+    isLoading: isCampaignDataLoading,
+    isError: isCampaignDataError,
+  } = useQuery({
     ...convexQuery(api.dashboard.getApprovedVideosForCampaigns, {
       campaignIds: campaignIdsArray,
       dateRange: dateRangeForQuery,
     }),
-    enabled:
-      filterMode === "campaigns" &&
-      (showAllCampaigns || campaignIdsArray.length > 0) &&
-      isTeamMember,
+    enabled: campaignQueryEnabled,
   });
 
-  const { data: creatorData, isLoading: isCreatorDataLoading } = useQuery({
+  const creatorQueryEnabled =
+    filterMode === "creators" &&
+    (showAllCreators || creatorIdsArray.length > 0) &&
+    isTeamMember;
+
+  const {
+    data: creatorData,
+    isLoading: isCreatorDataLoading,
+    isError: isCreatorDataError,
+  } = useQuery({
     ...convexQuery(api.dashboard.getApprovedVideosForCreators, {
       creatorIds: creatorIdsArray,
       dateRange: dateRangeForQuery,
     }),
-    enabled:
-      filterMode === "creators" &&
-      (showAllCreators || creatorIdsArray.length > 0) &&
-      isTeamMember,
+    enabled: creatorQueryEnabled,
   });
 
-  const { data: tagData, isLoading: isTagDataLoading } = useQuery({
+  const tagQueryEnabled =
+    filterMode === "tags" &&
+    (showAllTags || tagsArray.length > 0) &&
+    isTeamMember;
+
+  const {
+    data: tagData,
+    isLoading: isTagDataLoading,
+    isError: isTagDataError,
+  } = useQuery({
     ...convexQuery(api.dashboard.getApprovedVideosForTags, {
       tags: tagsArray,
       dateRange: dateRangeForQuery,
     }),
-    enabled:
-      filterMode === "tags" &&
-      (showAllTags || tagsArray.length > 0) &&
-      isTeamMember,
+    enabled: tagQueryEnabled,
   });
+
+  // Debug logs for data queries
+  useEffect(() => {
+    console.log("[SuperAdminDashboard] Data queries state:", {
+      filterMode,
+      campaignQueryEnabled,
+      isCampaignDataLoading,
+      isCampaignDataError,
+      campaignDataVideosCount: campaignData?.videos?.length ?? 0,
+      creatorQueryEnabled,
+      isCreatorDataLoading,
+      isCreatorDataError,
+      creatorDataVideosCount: creatorData?.videos?.length ?? 0,
+      tagQueryEnabled,
+      isTagDataLoading,
+      isTagDataError,
+      tagDataVideosCount: tagData?.videos?.length ?? 0,
+      campaignIdsArrayLength: campaignIdsArray.length,
+      creatorIdsArrayLength: creatorIdsArray.length,
+      tagsArrayLength: tagsArray.length,
+      showAllCampaigns,
+      showAllCreators,
+      showAllTags,
+    });
+  }, [
+    filterMode,
+    campaignQueryEnabled,
+    isCampaignDataLoading,
+    isCampaignDataError,
+    campaignData?.videos?.length,
+    creatorQueryEnabled,
+    isCreatorDataLoading,
+    isCreatorDataError,
+    creatorData?.videos?.length,
+    tagQueryEnabled,
+    isTagDataLoading,
+    isTagDataError,
+    tagData?.videos?.length,
+    campaignIdsArray.length,
+    creatorIdsArray.length,
+    tagsArray.length,
+    showAllCampaigns,
+    showAllCreators,
+    showAllTags,
+  ]);
 
   // Use the appropriate data based on filter mode
   const data =
@@ -436,6 +547,24 @@ function SuperAdminDashboard() {
       : filterMode === "creators"
         ? isCreatorDataLoading
         : isTagDataLoading;
+  const isDataError =
+    filterMode === "campaigns"
+      ? isCampaignDataError
+      : filterMode === "creators"
+        ? isCreatorDataError
+        : isTagDataError;
+
+  // Debug log for computed data state
+  useEffect(() => {
+    console.log("[SuperAdminDashboard] Computed data state:", {
+      filterMode,
+      hasData: !!data,
+      dataVideosCount: data?.videos?.length ?? 0,
+      isLoading,
+      isDataError,
+      isCampaignsLoading,
+    });
+  }, [filterMode, data, isLoading, isDataError, isCampaignsLoading]);
 
   // Conditional analytics queries based on filter mode
   const { data: campaignAnalytics, isLoading: isCampaignAnalyticsLoading } =
@@ -740,8 +869,38 @@ function SuperAdminDashboard() {
 
   const hasVideoAnalytics = (analyticsData?.platforms?.length ?? 0) > 0;
 
+  // Check if we have any selections based on filter mode
+  const hasSelections =
+    filterMode === "campaigns"
+      ? showAllCampaigns || campaignIdsArray.length > 0
+      : filterMode === "creators"
+        ? showAllCreators || creatorIdsArray.length > 0
+        : showAllTags || tagsArray.length > 0;
+
+  // Debug log for render decisions
+  console.log("[SuperAdminDashboard] Render decision:", {
+    isUserLoading,
+    hasUser: !!user,
+    isTeamMember,
+    isCampaignsError,
+    isDataError,
+    isLoading,
+    isCampaignsLoading,
+    hasSelections,
+    hasData: !!data,
+    filterMode,
+    campaignIdsArrayLength: campaignIdsArray.length,
+    creatorIdsArrayLength: creatorIdsArray.length,
+    tagsArrayLength: tagsArray.length,
+    showAllCampaigns,
+    showAllCreators,
+    showAllTags,
+    allCampaignsLength: allCampaigns?.length ?? 0,
+  });
+
   // Early returns after all hooks
   if (isUserLoading) {
+    console.log("[SuperAdminDashboard] Rendering: User loading");
     return (
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
@@ -753,6 +912,10 @@ function SuperAdminDashboard() {
   }
 
   if (!user || !isTeamMember) {
+    console.log("[SuperAdminDashboard] Rendering: Access denied", {
+      hasUser: !!user,
+      isTeamMember,
+    });
     return (
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
@@ -765,7 +928,34 @@ function SuperAdminDashboard() {
     );
   }
 
-  if (isLoading || isCampaignsLoading) {
+  // Show error state if queries fail
+  if (isCampaignsError || isDataError) {
+    console.log("[SuperAdminDashboard] Rendering: Error state", {
+      isCampaignsError,
+      isDataError,
+    });
+    return (
+      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+        <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
+          <p className="text-lg text-primary/60">Error loading dashboard</p>
+          <p className="text-sm text-primary/60">
+            {isCampaignsError
+              ? "Failed to load campaigns. Please refresh the page."
+              : "Failed to load dashboard data. Please refresh the page."}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show loading state only if we're actually loading and have selections
+  // If we don't have selections yet, show the selection message instead
+  if ((isLoading || isCampaignsLoading) && hasSelections) {
+    console.log("[SuperAdminDashboard] Rendering: Loading state", {
+      isLoading,
+      isCampaignsLoading,
+      hasSelections,
+    });
     return (
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
@@ -776,15 +966,32 @@ function SuperAdminDashboard() {
     );
   }
 
-  // Check if we have any selections based on filter mode
-  const hasSelections =
-    filterMode === "campaigns"
-      ? showAllCampaigns || campaignIdsArray.length > 0
-      : filterMode === "creators"
-        ? showAllCreators || creatorIdsArray.length > 0
-        : showAllTags || tagsArray.length > 0;
+  // Show message if no campaigns/creators/tags available
+  if (
+    filterMode === "campaigns" &&
+    !isCampaignsLoading &&
+    allCampaigns &&
+    allCampaigns.length === 0
+  ) {
+    console.log("[SuperAdminDashboard] Rendering: No campaigns found");
+    return (
+      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
+        <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
+          <p className="text-lg text-primary/60">No campaigns found</p>
+          <p className="text-sm text-primary/60">
+            There are no campaigns available to view.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!data || !hasSelections) {
+    console.log("[SuperAdminDashboard] Rendering: No selections", {
+      hasData: !!data,
+      hasSelections,
+      filterMode,
+    });
     return (
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
@@ -806,6 +1013,12 @@ function SuperAdminDashboard() {
       </div>
     );
   }
+
+  console.log("[SuperAdminDashboard] Rendering: Dashboard content", {
+    videosCount: data.videos?.length ?? 0,
+    creatorsCount: data.creators?.length ?? 0,
+    campaignsCount: data.campaigns?.length ?? 0,
+  });
 
   // Now we can safely use data since we've checked it above
   const videos = data.videos as Video[];
