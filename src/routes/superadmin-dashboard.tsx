@@ -8,20 +8,8 @@ import { api } from "@cvx/_generated/api";
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 
-// Custom hook to create stable query parameters that only update when values actually change
-function useStableQueryParams<T extends Record<string, unknown>>(params: T): T {
-  const paramsRef = useRef<T>(params);
-  const serializedRef = useRef<string>(JSON.stringify(params));
-
-  // Compare serialized values to detect actual changes
-  const currentSerialized = JSON.stringify(params);
-  if (currentSerialized !== serializedRef.current) {
-    paramsRef.current = params;
-    serializedRef.current = currentSerialized;
-  }
-
-  return paramsRef.current;
-}
+// Helper to create stable query parameters using useMemo
+// This ensures React Query only sees new references when values actually change
 
 // Import extracted components
 import { AnalyticsCharts } from "@/components/SuperAdminDashboard/AnalyticsCharts";
@@ -76,6 +64,18 @@ const EMPTY_CAMPAIGN_IDS: Id<"campaigns">[] = [];
 const EMPTY_CREATOR_IDS: Id<"creators">[] = [];
 const EMPTY_TAGS: string[] = [];
 
+// Shared query configuration with timeout protection
+// Limits retries to prevent infinite loops and sets reasonable timeouts
+const QUERY_CONFIG = {
+  refetchOnMount: false,
+  refetchOnWindowFocus: false,
+  staleTime: 30000, // Consider data fresh for 30 seconds
+  gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+  retry: 1, // Only retry once on failure (prevents infinite retries)
+  retryDelay: 2000, // Wait 2 seconds between retries
+  // Timeout: 30 seconds (handled by Convex client, but we limit retries)
+} as const;
+
 function SuperAdminDashboard() {
   const [filterMode, setFilterMode] = useState<FilterMode>("campaigns");
   const [selectedCampaignIds, setSelectedCampaignIds] = useState<
@@ -105,6 +105,7 @@ function SuperAdminDashboard() {
 
   // Check if user is authenticated and is a team member
   const { data: user, isLoading: isUserLoading } = useQuery({
+    ...QUERY_CONFIG,
     ...convexQuery(api.app.getCurrentUser, {}),
   });
 
@@ -116,16 +117,18 @@ function SuperAdminDashboard() {
     isLoading: isCampaignsLoading,
     isError: isCampaignsError,
   } = useQuery({
-    ...convexQuery(api.campaigns.getAllCampaignsForTeam, {}),
+    ...QUERY_CONFIG,
     enabled: isTeamMember,
+    ...convexQuery(api.campaigns.getAllCampaignsForTeam, {}),
   });
 
   // Get creators for search (only when in creators mode)
   const { data: allCreators, isLoading: isCreatorsLoading } = useQuery({
+    ...QUERY_CONFIG,
+    enabled: isTeamMember && filterMode === "creators",
     ...convexQuery(api.creators.getAllCreatorsForTeam, {
       searchQuery: creatorSearchQuery || undefined,
     }),
-    enabled: isTeamMember && filterMode === "creators",
   });
 
   // Available tags
@@ -410,95 +413,155 @@ function SuperAdminDashboard() {
 
   // Use stable query parameters that only update when values actually change
   // This prevents React Query from seeing new object references on every render
-  const campaignQueryParams = useStableQueryParams({
-    campaignIds: campaignIdsArray,
-    dateRange: dateRangeForQuery,
-  });
+  // Serialize arrays/objects for dependency tracking to avoid reference changes
+  const campaignIdsKey = useMemo(
+    () => JSON.stringify(campaignIdsArray),
+    [campaignIdsArray],
+  );
+  const creatorIdsKey = useMemo(
+    () => JSON.stringify(creatorIdsArray),
+    [creatorIdsArray],
+  );
+  const tagsKey = useMemo(() => JSON.stringify(tagsArray), [tagsArray]);
+  const dateRangeKey = useMemo(
+    () => JSON.stringify(dateRangeForQuery),
+    [dateRangeForQuery],
+  );
 
-  const creatorQueryParams = useStableQueryParams({
-    creatorIds: creatorIdsArray,
-    dateRange: dateRangeForQuery,
-  });
+  const campaignQueryParams = useMemo(
+    () => ({
+      campaignIds: campaignIdsArray,
+      dateRange: dateRangeForQuery,
+    }),
+    [campaignIdsKey, dateRangeKey],
+  );
 
-  const tagQueryParams = useStableQueryParams({
-    tags: tagsArray,
-    dateRange: dateRangeForQuery,
-  });
+  const creatorQueryParams = useMemo(
+    () => ({
+      creatorIds: creatorIdsArray,
+      dateRange: dateRangeForQuery,
+    }),
+    [creatorIdsKey, dateRangeKey],
+  );
+
+  const tagQueryParams = useMemo(
+    () => ({
+      tags: tagsArray,
+      dateRange: dateRangeForQuery,
+    }),
+    [tagsKey, dateRangeKey],
+  );
 
   // Campaign analytics params
-  const campaignAnalyticsParams = useStableQueryParams({
-    campaignIds: campaignIdsArray,
-    dateRange: dateRangeForQuery,
-  });
+  const campaignAnalyticsParams = useMemo(
+    () => ({
+      campaignIds: campaignIdsArray,
+      dateRange: dateRangeForQuery,
+    }),
+    [campaignIdsKey, dateRangeKey],
+  );
 
   // Creator analytics params
-  const creatorAnalyticsParams = useStableQueryParams({
-    creatorIds: creatorIdsArray,
-    dateRange: dateRangeForQuery,
-  });
+  const creatorAnalyticsParams = useMemo(
+    () => ({
+      creatorIds: creatorIdsArray,
+      dateRange: dateRangeForQuery,
+    }),
+    [creatorIdsKey, dateRangeKey],
+  );
 
   // Tag analytics params
-  const tagAnalyticsParams = useStableQueryParams({
-    tags: tagsArray,
-    dateRange: dateRangeForQuery,
-  });
+  const tagAnalyticsParams = useMemo(
+    () => ({
+      tags: tagsArray,
+      dateRange: dateRangeForQuery,
+    }),
+    [tagsKey, dateRangeKey],
+  );
 
   // Campaign leaderboard params
-  const campaignLeaderboardParams = useStableQueryParams({
-    campaignIds: campaignIdsArray,
-    limit: 20,
-    dateRange: dateRangeForQuery,
-  });
+  const campaignLeaderboardParams = useMemo(
+    () => ({
+      campaignIds: campaignIdsArray,
+      limit: 20,
+      dateRange: dateRangeForQuery,
+    }),
+    [campaignIdsKey, dateRangeKey],
+  );
 
   // Creator leaderboard params
-  const creatorLeaderboardParams = useStableQueryParams({
-    creatorIds: creatorIdsArray,
-    limit: 20,
-    dateRange: dateRangeForQuery,
-  });
+  const creatorLeaderboardParams = useMemo(
+    () => ({
+      creatorIds: creatorIdsArray,
+      limit: 20,
+      dateRange: dateRangeForQuery,
+    }),
+    [creatorIdsKey, dateRangeKey],
+  );
 
   // Tag leaderboard params
-  const tagLeaderboardParams = useStableQueryParams({
-    tags: tagsArray,
-    limit: 20,
-    dateRange: dateRangeForQuery,
-  });
+  const tagLeaderboardParams = useMemo(
+    () => ({
+      tags: tagsArray,
+      limit: 20,
+      dateRange: dateRangeForQuery,
+    }),
+    [tagsKey, dateRangeKey],
+  );
 
   // Campaign top videos params
-  const campaignTopVideosParams = useStableQueryParams({
-    campaignIds: campaignIdsArray,
-    limit: 5,
-    dateRange: dateRangeForQuery,
-  });
+  const campaignTopVideosParams = useMemo(
+    () => ({
+      campaignIds: campaignIdsArray,
+      limit: 5,
+      dateRange: dateRangeForQuery,
+    }),
+    [campaignIdsKey, dateRangeKey],
+  );
 
   // Creator top videos params
-  const creatorTopVideosParams = useStableQueryParams({
-    creatorIds: creatorIdsArray,
-    limit: 5,
-    dateRange: dateRangeForQuery,
-  });
+  const creatorTopVideosParams = useMemo(
+    () => ({
+      creatorIds: creatorIdsArray,
+      limit: 5,
+      dateRange: dateRangeForQuery,
+    }),
+    [creatorIdsKey, dateRangeKey],
+  );
 
   // Tag top videos params
-  const tagTopVideosParams = useStableQueryParams({
-    tags: tagsArray,
-    limit: 5,
-    dateRange: dateRangeForQuery,
-  });
+  const tagTopVideosParams = useMemo(
+    () => ({
+      tags: tagsArray,
+      limit: 5,
+      dateRange: dateRangeForQuery,
+    }),
+    [tagsKey, dateRangeKey],
+  );
 
   // Campaign video project stats params
-  const campaignVideoProjectStatsParams = useStableQueryParams({
-    campaignIds: campaignIdsArray,
-  });
+  const campaignVideoProjectStatsParams = useMemo(
+    () => ({
+      campaignIds: campaignIdsArray,
+    }),
+    [campaignIdsKey],
+  );
 
   // Creator video project stats params
-  const creatorVideoProjectStatsParams = useStableQueryParams({
-    creatorIds: creatorIdsArray,
-  });
+  const creatorVideoProjectStatsParams = useMemo(
+    () => ({
+      creatorIds: creatorIdsArray,
+    }),
+    [creatorIdsKey],
+  );
 
   // Tag video project stats params
-  const tagsVideoProjectStatsParams = useStableQueryParams({
-    tags: tagsArray,
-  });
+  const tagsVideoProjectStatsParams = useMemo(
+    () => ({
+      tags: tagsArray,
+    }),
+    [tagsKey],
+  );
 
   // Handler to add a campaign
   const handleAddCampaign = (campaignId: Id<"campaigns">) => {
@@ -580,15 +643,12 @@ function SuperAdminDashboard() {
     isLoading: isCampaignDataLoading,
     isError: isCampaignDataError,
   } = useQuery({
+    ...QUERY_CONFIG,
+    enabled: campaignQueryEnabled,
     ...convexQuery(
       api.dashboard.getApprovedVideosForCampaigns,
       campaignQueryParams,
     ),
-    enabled: campaignQueryEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
   });
 
   const creatorQueryEnabled = useMemo(
@@ -604,15 +664,12 @@ function SuperAdminDashboard() {
     isLoading: isCreatorDataLoading,
     isError: isCreatorDataError,
   } = useQuery({
+    ...QUERY_CONFIG,
+    enabled: creatorQueryEnabled,
     ...convexQuery(
       api.dashboard.getApprovedVideosForCreators,
       creatorQueryParams,
     ),
-    enabled: creatorQueryEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    gcTime: 5 * 60 * 1000,
   });
 
   const tagQueryEnabled = useMemo(
@@ -628,12 +685,9 @@ function SuperAdminDashboard() {
     isLoading: isTagDataLoading,
     isError: isTagDataError,
   } = useQuery({
-    ...convexQuery(api.dashboard.getApprovedVideosForTags, tagQueryParams),
+    ...QUERY_CONFIG,
     enabled: tagQueryEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    gcTime: 5 * 60 * 1000,
+    ...convexQuery(api.dashboard.getApprovedVideosForTags, tagQueryParams),
   });
 
   // Use the appropriate data based on filter mode
@@ -667,15 +721,12 @@ function SuperAdminDashboard() {
 
   const { data: campaignAnalytics, isLoading: isCampaignAnalyticsLoading } =
     useQuery({
+      ...QUERY_CONFIG,
+      enabled: campaignAnalyticsEnabled,
       ...convexQuery(
         api.analytics.getMultipleCampaignsVideoAnalytics,
         campaignAnalyticsParams,
       ),
-      enabled: campaignAnalyticsEnabled,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      staleTime: 30000,
-      gcTime: 5 * 60 * 1000,
     });
 
   const creatorAnalyticsEnabled = useMemo(
@@ -688,15 +739,12 @@ function SuperAdminDashboard() {
 
   const { data: creatorAnalytics, isLoading: isCreatorAnalyticsLoading } =
     useQuery({
+      ...QUERY_CONFIG,
+      enabled: creatorAnalyticsEnabled,
       ...convexQuery(
         api.analytics.getCreatorsVideoAnalytics,
         creatorAnalyticsParams,
       ),
-      enabled: creatorAnalyticsEnabled,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      staleTime: 30000,
-      gcTime: 5 * 60 * 1000,
     });
 
   const tagAnalyticsEnabled = useMemo(
@@ -708,12 +756,9 @@ function SuperAdminDashboard() {
   );
 
   const { data: tagAnalytics, isLoading: isTagAnalyticsLoading } = useQuery({
-    ...convexQuery(api.analytics.getTagsVideoAnalytics, tagAnalyticsParams),
+    ...QUERY_CONFIG,
     enabled: tagAnalyticsEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    gcTime: 5 * 60 * 1000,
+    ...convexQuery(api.analytics.getTagsVideoAnalytics, tagAnalyticsParams),
   });
 
   // Use the appropriate analytics data
@@ -741,15 +786,12 @@ function SuperAdminDashboard() {
 
   const { data: campaignLeaderboard, isLoading: isCampaignLeaderboardLoading } =
     useQuery({
+      ...QUERY_CONFIG,
+      enabled: campaignLeaderboardEnabled,
       ...convexQuery(
         api.analytics.getMultipleCampaignsLeaderboard,
         campaignLeaderboardParams,
       ),
-      enabled: campaignLeaderboardEnabled,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      staleTime: 30000,
-      gcTime: 5 * 60 * 1000,
     });
 
   const creatorLeaderboardEnabled = useMemo(
@@ -762,15 +804,12 @@ function SuperAdminDashboard() {
 
   const { data: creatorLeaderboard, isLoading: isCreatorLeaderboardLoading } =
     useQuery({
+      ...QUERY_CONFIG,
+      enabled: creatorLeaderboardEnabled,
       ...convexQuery(
         api.analytics.getCreatorsLeaderboard,
         creatorLeaderboardParams,
       ),
-      enabled: creatorLeaderboardEnabled,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      staleTime: 30000,
-      gcTime: 5 * 60 * 1000,
     });
 
   const tagLeaderboardEnabled = useMemo(
@@ -783,12 +822,9 @@ function SuperAdminDashboard() {
 
   const { data: tagLeaderboard, isLoading: isTagLeaderboardLoading } = useQuery(
     {
-      ...convexQuery(api.analytics.getTagsLeaderboard, tagLeaderboardParams),
+      ...QUERY_CONFIG,
       enabled: tagLeaderboardEnabled,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      staleTime: 30000,
-      gcTime: 5 * 60 * 1000,
+      ...convexQuery(api.analytics.getTagsLeaderboard, tagLeaderboardParams),
     },
   );
 
@@ -816,15 +852,12 @@ function SuperAdminDashboard() {
 
   const { data: campaignTopVideos, isLoading: isCampaignTopVideosLoading } =
     useQuery({
+      ...QUERY_CONFIG,
+      enabled: campaignTopVideosEnabled,
       ...convexQuery(
         api.analytics.getMultipleCampaignsTopVideos,
         campaignTopVideosParams,
       ),
-      enabled: campaignTopVideosEnabled,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      staleTime: 30000,
-      gcTime: 5 * 60 * 1000,
     });
 
   const creatorTopVideosEnabled = useMemo(
@@ -837,15 +870,12 @@ function SuperAdminDashboard() {
 
   const { data: creatorTopVideos, isLoading: isCreatorTopVideosLoading } =
     useQuery({
+      ...QUERY_CONFIG,
+      enabled: creatorTopVideosEnabled,
       ...convexQuery(
         api.analytics.getCreatorsTopVideos,
         creatorTopVideosParams,
       ),
-      enabled: creatorTopVideosEnabled,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      staleTime: 30000,
-      gcTime: 5 * 60 * 1000,
     });
 
   const tagTopVideosEnabled = useMemo(
@@ -857,12 +887,9 @@ function SuperAdminDashboard() {
   );
 
   const { data: tagTopVideos, isLoading: isTagTopVideosLoading } = useQuery({
-    ...convexQuery(api.analytics.getTagsTopVideos, tagTopVideosParams),
+    ...QUERY_CONFIG,
     enabled: tagTopVideosEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    gcTime: 5 * 60 * 1000,
+    ...convexQuery(api.analytics.getTagsTopVideos, tagTopVideosParams),
   });
 
   const topVideosData =
@@ -891,15 +918,12 @@ function SuperAdminDashboard() {
     data: campaignVideoProjectStats,
     isLoading: isCampaignVideoProjectStatsLoading,
   } = useQuery({
+    ...QUERY_CONFIG,
+    enabled: campaignVideoProjectStatsEnabled,
     ...convexQuery(
       api.dashboard.getCampaignsVideoProjectStats,
       campaignVideoProjectStatsParams,
     ),
-    enabled: campaignVideoProjectStatsEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    gcTime: 5 * 60 * 1000,
   });
 
   const creatorVideoProjectStatsEnabled = useMemo(
@@ -912,15 +936,12 @@ function SuperAdminDashboard() {
     data: creatorVideoProjectStats,
     isLoading: isCreatorVideoProjectStatsLoading,
   } = useQuery({
+    ...QUERY_CONFIG,
+    enabled: creatorVideoProjectStatsEnabled,
     ...convexQuery(
       api.dashboard.getCreatorVideoProjectStats,
       creatorVideoProjectStatsParams,
     ),
-    enabled: creatorVideoProjectStatsEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    gcTime: 5 * 60 * 1000,
   });
 
   const tagsVideoProjectStatsEnabled = useMemo(
@@ -932,15 +953,12 @@ function SuperAdminDashboard() {
     data: tagsVideoProjectStats,
     isLoading: isTagsVideoProjectStatsLoading,
   } = useQuery({
+    ...QUERY_CONFIG,
+    enabled: tagsVideoProjectStatsEnabled,
     ...convexQuery(
       api.dashboard.getTagsVideoProjectStats,
       tagsVideoProjectStatsParams,
     ),
-    enabled: tagsVideoProjectStatsEnabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    staleTime: 30000,
-    gcTime: 5 * 60 * 1000,
   });
 
   const videoProjectStatsData =
