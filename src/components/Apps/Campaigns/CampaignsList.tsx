@@ -22,7 +22,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatCurrency, formatDate, formatNumber } from "@/utils/format";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { usePaginatedQuery, useQuery } from "convex/react";
 
 import AppDashboard from "../AppDashboard";
@@ -421,7 +421,7 @@ export default function CampaignsList({
               </div>
               <div className="mt-2 mb-4">
                 {aggregateStats?.topContent &&
-                aggregateStats.topContent.length > 0 ? (
+                  aggregateStats.topContent.length > 0 ? (
                   <div className="space-y-2">
                     {aggregateStats.topContent.map((content) => (
                       <div
@@ -557,9 +557,8 @@ export default function CampaignsList({
                     const isExpanded = expandedCampaigns.has(campaign._id);
 
                     return (
-                      <>
+                      <Fragment key={campaign._id}>
                         <tr
-                          key={campaign._id}
                           className="cursor-pointer hover:bg-secondary/50"
                           onClick={() => handleCampaignClick(campaign._id)}
                         >
@@ -588,13 +587,12 @@ export default function CampaignsList({
                           </td>
                           <td className="px-6 py-4 text-sm text-primary">
                             <span
-                              className={`px-2 py-1 text-xs font-medium rounded-full ${
-                                campaign.type === "CiR"
-                                  ? "bg-blue-500/10 text-blue-500"
-                                  : campaign.type === "influencer"
-                                    ? "bg-purple-500/10 text-purple-500"
-                                    : "bg-green-500/10 text-green-500"
-                              }`}
+                              className={`px-2 py-1 text-xs font-medium rounded-full ${campaign.type === "CiR"
+                                ? "bg-blue-500/10 text-blue-500"
+                                : campaign.type === "influencer"
+                                  ? "bg-purple-500/10 text-purple-500"
+                                  : "bg-green-500/10 text-green-500"
+                                }`}
                             >
                               {campaign.type === "CiR"
                                 ? "Creator in Residence"
@@ -608,11 +606,10 @@ export default function CampaignsList({
                           </td>
                           <td className="px-6 py-4 text-sm text-primary">
                             <span
-                              className={`px-2 py-1 text-xs font-medium rounded-full ${
-                                campaign.isPublic
-                                  ? "bg-green-500/10 text-green-500"
-                                  : "bg-gray-500/10 text-gray-500"
-                              }`}
+                              className={`px-2 py-1 text-xs font-medium rounded-full ${campaign.isPublic
+                                ? "bg-green-500/10 text-green-500"
+                                : "bg-gray-500/10 text-gray-500"
+                                }`}
                             >
                               {(() => {
                                 if (!campaign.isPublic) {
@@ -701,7 +698,7 @@ export default function CampaignsList({
                           {hasAnyCampaignWithPrizePool && (
                             <td className="px-6 py-4 text-right text-sm text-primary">
                               {campaign.prizePool !== undefined &&
-                              campaign.prizePool !== null ? (
+                                campaign.prizePool !== null ? (
                                 formatCurrency(campaign.prizePool)
                               ) : (
                                 <span className="text-primary/60">-</span>
@@ -850,7 +847,7 @@ export default function CampaignsList({
                             </td>
                           </tr>
                         )}
-                      </>
+                      </Fragment>
                     );
                   })}
                 </tbody>
