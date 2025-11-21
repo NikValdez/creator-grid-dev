@@ -69,10 +69,10 @@ const EMPTY_TAGS: string[] = [];
 const QUERY_CONFIG = {
   refetchOnMount: false,
   refetchOnWindowFocus: false,
-  staleTime: 30000, // Consider data fresh for 30 seconds
-  gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
-  retry: 1, // Only retry once on failure (prevents infinite retries)
-  retryDelay: 2000, // Wait 2 seconds between retries
+  staleTime: 0, // Always consider data stale to get fresh data immediately
+  gcTime: 30 * 1000, // Keep in cache for 30 seconds (reduced from 5 minutes)
+  retry: false, // Disable retries to prevent infinite loops
+  retryDelay: 500, // Reduced delay (not used when retry is false)
   // Timeout: 30 seconds (handled by Convex client, but we limit retries)
 } as const;
 

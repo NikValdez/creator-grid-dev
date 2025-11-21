@@ -12,7 +12,6 @@ import {
 import { Info, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ConvexError } from "convex/values";
 import { Id } from "@cvx/_generated/dataModel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -279,10 +278,9 @@ export const InviteCreatorDialog = ({
     } catch (error) {
       toast({
         title: "Error",
-        description:
-          error instanceof ConvexError
-            ? error.data
-            : "Failed to send invitation. Please try again.",
+        description: (error as { data?: string }).data
+          ? (error as { data?: string }).data
+          : "Failed to send invitation. Please try again.",
         variant: "destructive",
       });
     }
