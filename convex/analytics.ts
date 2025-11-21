@@ -756,32 +756,35 @@ export const getMultipleCampaignsVideoAnalytics = query({
       `[PERF] Contracts query took ${Date.now() - contractStartTime}ms, found ${allContracts.length} contracts`,
     );
 
-    // Get all approved videos for these contracts
-    // Note: We still need to query per contract due to Convex index limitations
+    // Get all approved videos for these contracts - OPTIMIZED: single query instead of N queries
     const videoStartTime = Date.now();
-    const allVideos: Doc<"contractVideos">[] = [];
+    const contractIdsSet = new Set(allContracts.map((c) => c._id));
 
-    // Query videos per contract (still N queries but necessary due to index structure)
-    for (const contract of allContracts) {
-      const videos = await ctx.db
-        .query("contractVideos")
-        .withIndex("by_contract_and_status", (q) =>
-          q.eq("contractId", contract._id).eq("status", "approved"),
-        )
-        .collect();
+    // Single query: get all approved videos, then filter by contractId in memory
+    // Note: Can't query by status alone with this index, so we query all videos and filter
+    const allVideosQuery = await ctx.db.query("contractVideos").collect();
+    const allApprovedVideos = allVideosQuery.filter(
+      (v) => v.status === "approved",
+    );
+
+    // Filter by contractId and dateRange in memory (much faster than N queries)
+    const allVideos: Doc<"contractVideos">[] = [];
+    for (const video of allApprovedVideos) {
+      // Filter by contractId
+      if (!contractIdsSet.has(video.contractId)) {
+        continue;
+      }
 
       // Filter by dateRange if provided
-      for (const video of videos) {
-        if (args.dateRange && video.postDate) {
-          if (
-            video.postDate < args.dateRange.startDate ||
-            video.postDate > args.dateRange.endDate
-          ) {
-            continue;
-          }
+      if (args.dateRange && video.postDate) {
+        if (
+          video.postDate < args.dateRange.startDate ||
+          video.postDate > args.dateRange.endDate
+        ) {
+          continue;
         }
-        allVideos.push(video);
       }
+      allVideos.push(video);
     }
     console.log(
       `[PERF] Videos query took ${Date.now() - videoStartTime}ms, found ${allVideos.length} videos`,
@@ -965,37 +968,67 @@ export const getMultipleCampaignsLeaderboard = query({
       }
     }
 
+    // OPTIMIZED: Single query for all videos instead of N queries
+    const contractIdsSet = new Set(allContracts.map((c) => c._id));
+    // Note: Can't query by status alone with this index, so we query all videos and filter
+    const allVideosQuery = await ctx.db.query("contractVideos").collect();
+    const allApprovedVideos = allVideosQuery.filter(
+      (v) => v.status === "approved",
+    );
+
+    // Filter by contractId and dateRange in memory
+    const videosByContract = new Map<
+      Id<"creatorContracts">,
+      Doc<"contractVideos">[]
+    >();
+    for (const video of allApprovedVideos) {
+      if (!contractIdsSet.has(video.contractId)) {
+        continue;
+      }
+
+      // Filter by dateRange if provided
+      if (args.dateRange && video.postDate) {
+        if (
+          video.postDate < args.dateRange.startDate ||
+          video.postDate > args.dateRange.endDate
+        ) {
+          continue;
+        }
+      }
+
+      const existing = videosByContract.get(video.contractId) || [];
+      existing.push(video);
+      videosByContract.set(video.contractId, existing);
+    }
+
+    // OPTIMIZED: Batch fetch creators and users
+    const uniqueCreatorIds = new Set(allContracts.map((c) => c.creatorId));
+    const creators = await Promise.all(
+      Array.from(uniqueCreatorIds).map((id) => ctx.db.get(id)),
+    );
+    const userIds = creators
+      .filter((c): c is Doc<"creators"> => c !== null)
+      .map((c) => c.userId);
+    const users = await Promise.all(userIds.map((id) => ctx.db.get(id)));
+    const creatorMap = new Map(
+      creators
+        .filter((c): c is Doc<"creators"> => c !== null)
+        .map((c, i) => [c._id, { creator: c, user: users[i] }]),
+    );
+
     // Get creator stats
     const creatorStats = new Map();
 
     for (const contract of allContracts) {
-      // Get approved videos for this contract
-      const videos = await ctx.db
-        .query("contractVideos")
-        .withIndex("by_contract_and_status", (q) =>
-          q.eq("contractId", contract._id).eq("status", "approved"),
-        )
-        .collect();
-
-      // Filter by dateRange if provided
-      const filteredVideos = args.dateRange
-        ? videos.filter((video) => {
-            if (!video.postDate || !args.dateRange) return false;
-            return (
-              video.postDate >= args.dateRange.startDate &&
-              video.postDate <= args.dateRange.endDate
-            );
-          })
-        : videos;
+      const filteredVideos = videosByContract.get(contract._id) || [];
 
       if (filteredVideos.length === 0) continue; // Skip creators with no videos
 
-      // Get creator info
-      const creator = await ctx.db.get(contract.creatorId);
-      if (!creator) continue;
-
-      const user = await ctx.db.get(creator.userId);
-      if (!user) continue;
+      // Get creator info from cache
+      const cached = creatorMap.get(contract.creatorId);
+      if (!cached) continue;
+      const { creator, user } = cached;
+      if (!creator || !user) continue;
 
       // Calculate totals
       const totalViews = filteredVideos.reduce(
@@ -1064,59 +1097,68 @@ export const getMultipleCampaignsTopVideos = query({
       }
     }
 
-    // Get all approved videos
+    // OPTIMIZED: Single query for all videos instead of N queries
+    const contractIdsSet = new Set(allContracts.map((c) => c._id));
+    // Note: Can't query by status alone with this index, so we query all videos and filter
+    const allVideosQuery = await ctx.db.query("contractVideos").collect();
+    const allApprovedVideos = allVideosQuery.filter(
+      (v) => v.status === "approved",
+    );
+
+    // Filter by contractId and dateRange in memory
     const allVideos: Doc<"contractVideos">[] = [];
-    const creatorMap = new Map();
+    for (const video of allApprovedVideos) {
+      if (!contractIdsSet.has(video.contractId)) {
+        continue;
+      }
 
-    for (const contract of allContracts) {
-      const videos = await ctx.db
-        .query("contractVideos")
-        .withIndex("by_contract_and_status", (q) =>
-          q.eq("contractId", contract._id).eq("status", "approved"),
-        )
-        .collect();
       // Filter by dateRange if provided
-      for (const video of videos) {
-        if (args.dateRange && video.postDate) {
-          if (
-            video.postDate < args.dateRange.startDate ||
-            video.postDate > args.dateRange.endDate
-          ) {
-            continue;
-          }
-        }
-        allVideos.push(video);
-      }
-
-      // Cache creator info
-      if (!creatorMap.has(contract.creatorId)) {
-        const creator = await ctx.db.get(contract.creatorId);
-        if (creator) {
-          const user = await ctx.db.get(creator.userId);
-          if (user) {
-            // Get creator's auth tokens to calculate follower counts by platform
-            const authTokens = await ctx.db
-              .query("creatorAuthTokens")
-              .withIndex("by_creator", (q) =>
-                q.eq("creatorId", contract.creatorId),
-              )
-              .first();
-
-            // Pre-calculate follower counts for each platform (don't expose auth tokens)
-            const followerCounts = {
-              tiktok: authTokens?.tiktok?.[0]?.followerCount || 0,
-              instagram: authTokens?.instagram?.[0]?.followerCount || 0,
-              youtube: authTokens?.youtube?.[0]?.followerCount || 0,
-            };
-
-            creatorMap.set(contract.creatorId, {
-              name: user.name || "Unknown Creator",
-              avatarUrl: user.image || "/default-avatar.png",
-              followerCounts,
-            });
-          }
+      if (args.dateRange && video.postDate) {
+        if (
+          video.postDate < args.dateRange.startDate ||
+          video.postDate > args.dateRange.endDate
+        ) {
+          continue;
         }
       }
+      allVideos.push(video);
+    }
+
+    // OPTIMIZED: Batch fetch creators, users, and auth tokens
+    const uniqueCreatorIds = new Set(allContracts.map((c) => c.creatorId));
+    const creators = await Promise.all(
+      Array.from(uniqueCreatorIds).map((id) => ctx.db.get(id)),
+    );
+    const userIds = creators
+      .filter((c): c is Doc<"creators"> => c !== null)
+      .map((c) => c.userId);
+    const users = await Promise.all(userIds.map((id) => ctx.db.get(id)));
+
+    const creatorMap = new Map();
+    for (let i = 0; i < creators.length; i++) {
+      const creator = creators[i];
+      if (!creator) continue;
+      const user = users[i];
+      if (!user) continue;
+
+      // Get creator's auth tokens to calculate follower counts by platform
+      const authTokens = await ctx.db
+        .query("creatorAuthTokens")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creator._id))
+        .first();
+
+      // Pre-calculate follower counts for each platform (don't expose auth tokens)
+      const followerCounts = {
+        tiktok: authTokens?.tiktok?.[0]?.followerCount || 0,
+        instagram: authTokens?.instagram?.[0]?.followerCount || 0,
+        youtube: authTokens?.youtube?.[0]?.followerCount || 0,
+      };
+
+      creatorMap.set(creator._id, {
+        name: user.name || "Unknown Creator",
+        avatarUrl: user.image || "/default-avatar.png",
+        followerCounts,
+      });
     }
 
     // Calculate median views
@@ -1221,27 +1263,33 @@ export const getCreatorsVideoAnalytics = query({
       }
     }
 
-    // Get all approved videos for these contracts
+    // Get all approved videos for these contracts - OPTIMIZED: single query instead of N queries
+    const contractIdsSet = new Set(allContracts.map((c) => c._id));
+
+    // Note: Can't query by status alone with this index, so we query all videos and filter
+    const allVideosQuery = await ctx.db.query("contractVideos").collect();
+    const allApprovedVideos = allVideosQuery.filter(
+      (v) => v.status === "approved",
+    );
+
+    // Filter by contractId and dateRange in memory (much faster than N queries)
     const allVideos: Doc<"contractVideos">[] = [];
-    for (const contract of allContracts) {
-      const videos = await ctx.db
-        .query("contractVideos")
-        .withIndex("by_contract_and_status", (q) =>
-          q.eq("contractId", contract._id).eq("status", "approved"),
-        )
-        .collect();
-      // Filter by dateRange if provided
-      for (const video of videos) {
-        if (args.dateRange && video.postDate) {
-          if (
-            video.postDate < args.dateRange.startDate ||
-            video.postDate > args.dateRange.endDate
-          ) {
-            continue;
-          }
-        }
-        allVideos.push(video);
+    for (const video of allApprovedVideos) {
+      // Filter by contractId
+      if (!contractIdsSet.has(video.contractId)) {
+        continue;
       }
+
+      // Filter by dateRange if provided
+      if (args.dateRange && video.postDate) {
+        if (
+          video.postDate < args.dateRange.startDate ||
+          video.postDate > args.dateRange.endDate
+        ) {
+          continue;
+        }
+      }
+      allVideos.push(video);
     }
 
     // Use the same logic as getMultipleCampaignsVideoAnalytics
@@ -1493,35 +1541,67 @@ export const getCreatorsLeaderboard = query({
       }
     }
 
-    // Get creator stats (same logic as getMultipleCampaignsLeaderboard)
+    // OPTIMIZED: Single query for all videos instead of N queries
+    const contractIdsSet = new Set(allContracts.map((c) => c._id));
+    // Note: Can't query by status alone with this index, so we query all videos and filter
+    const allVideosQuery = await ctx.db.query("contractVideos").collect();
+    const allApprovedVideos = allVideosQuery.filter(
+      (v) => v.status === "approved",
+    );
+
+    // Filter by contractId and dateRange in memory
+    const videosByContract = new Map<
+      Id<"creatorContracts">,
+      Doc<"contractVideos">[]
+    >();
+    for (const video of allApprovedVideos) {
+      if (!contractIdsSet.has(video.contractId)) {
+        continue;
+      }
+
+      // Filter by dateRange if provided
+      if (args.dateRange && video.postDate) {
+        if (
+          video.postDate < args.dateRange.startDate ||
+          video.postDate > args.dateRange.endDate
+        ) {
+          continue;
+        }
+      }
+
+      const existing = videosByContract.get(video.contractId) || [];
+      existing.push(video);
+      videosByContract.set(video.contractId, existing);
+    }
+
+    // OPTIMIZED: Batch fetch creators and users
+    const uniqueCreatorIds = new Set(allContracts.map((c) => c.creatorId));
+    const creators = await Promise.all(
+      Array.from(uniqueCreatorIds).map((id) => ctx.db.get(id)),
+    );
+    const userIds = creators
+      .filter((c): c is Doc<"creators"> => c !== null)
+      .map((c) => c.userId);
+    const users = await Promise.all(userIds.map((id) => ctx.db.get(id)));
+    const creatorUserMap = new Map(
+      creators
+        .filter((c): c is Doc<"creators"> => c !== null)
+        .map((c, i) => [c._id, { creator: c, user: users[i] }]),
+    );
+
+    // Get creator stats
     const creatorStats = new Map();
 
     for (const contract of allContracts) {
-      const videos = await ctx.db
-        .query("contractVideos")
-        .withIndex("by_contract_and_status", (q) =>
-          q.eq("contractId", contract._id).eq("status", "approved"),
-        )
-        .collect();
-
-      // Filter by dateRange if provided
-      const filteredVideos = args.dateRange
-        ? videos.filter((video) => {
-            if (!video.postDate || !args.dateRange) return false;
-            return (
-              video.postDate >= args.dateRange.startDate &&
-              video.postDate <= args.dateRange.endDate
-            );
-          })
-        : videos;
+      const filteredVideos = videosByContract.get(contract._id) || [];
 
       if (filteredVideos.length === 0) continue;
 
-      const creator = await ctx.db.get(contract.creatorId);
-      if (!creator) continue;
-
-      const user = await ctx.db.get(creator.userId);
-      if (!user) continue;
+      // Get creator info from cache
+      const cached = creatorUserMap.get(contract.creatorId);
+      if (!cached) continue;
+      const { creator, user } = cached;
+      if (!creator || !user) continue;
 
       const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
         ...user,
@@ -1584,47 +1664,60 @@ export const getCreatorsTopVideos = query({
       }
     }
 
-    // Get all approved videos
+    // OPTIMIZED: Single query for all videos instead of N queries
+    const contractIdsSet = new Set(allContracts.map((c) => c._id));
+    // Note: Can't query by status alone with this index, so we query all videos and filter
+    const allVideosQuery = await ctx.db.query("contractVideos").collect();
+    const allApprovedVideos = allVideosQuery.filter(
+      (v) => v.status === "approved",
+    );
+
+    // Filter by contractId and dateRange in memory
     const allVideos: Doc<"contractVideos">[] = [];
-    const creatorMap = new Map();
+    for (const video of allApprovedVideos) {
+      if (!contractIdsSet.has(video.contractId)) {
+        continue;
+      }
 
-    for (const contract of allContracts) {
-      const videos = await ctx.db
-        .query("contractVideos")
-        .withIndex("by_contract_and_status", (q) =>
-          q.eq("contractId", contract._id).eq("status", "approved"),
-        )
-        .collect();
       // Filter by dateRange if provided
-      for (const video of videos) {
-        if (args.dateRange && video.postDate) {
-          if (
-            video.postDate < args.dateRange.startDate ||
-            video.postDate > args.dateRange.endDate
-          ) {
-            continue;
-          }
+      if (args.dateRange && video.postDate) {
+        if (
+          video.postDate < args.dateRange.startDate ||
+          video.postDate > args.dateRange.endDate
+        ) {
+          continue;
         }
-        allVideos.push(video);
       }
+      allVideos.push(video);
+    }
 
-      if (!creatorMap.has(contract.creatorId)) {
-        const creator = await ctx.db.get(contract.creatorId);
-        if (!creator) continue;
-        const user = await ctx.db.get(creator.userId);
-        if (!user) continue;
+    // OPTIMIZED: Batch fetch creators and users
+    const uniqueCreatorIds = new Set(allContracts.map((c) => c.creatorId));
+    const creators = await Promise.all(
+      Array.from(uniqueCreatorIds).map((id) => ctx.db.get(id)),
+    );
+    const userIds = creators
+      .filter((c): c is Doc<"creators"> => c !== null)
+      .map((c) => c.userId);
+    const users = await Promise.all(userIds.map((id) => ctx.db.get(id)));
 
-        const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
-          ...user,
-        });
+    const creatorMap = new Map();
+    for (let i = 0; i < creators.length; i++) {
+      const creator = creators[i];
+      if (!creator) continue;
+      const user = users[i];
+      if (!user) continue;
 
-        creatorMap.set(contract.creatorId, {
-          creatorId: creator._id,
-          name: user.name || "Unknown Creator",
-          avatarUrl: avatarUrl || undefined,
-          followers: 0,
-        });
-      }
+      const avatarUrl = await ctx.runQuery(internal.helpers.getUserAvatar, {
+        ...user,
+      });
+
+      creatorMap.set(creator._id, {
+        creatorId: creator._id,
+        name: user.name || "Unknown Creator",
+        avatarUrl: avatarUrl || undefined,
+        followers: 0,
+      });
     }
 
     // Calculate median views
