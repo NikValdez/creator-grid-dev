@@ -731,7 +731,11 @@ export const getMultipleCampaignsVideoAnalytics = query({
     ),
   },
   handler: async (ctx, args) => {
+    const startTime = Date.now();
+    console.log(`[PERF] getMultipleCampaignsVideoAnalytics started`);
+
     // Get all contracts for all selected campaigns (or all if empty)
+    const contractStartTime = Date.now();
     const allContracts: Doc<"creatorContracts">[] = [];
     if (args.campaignIds.length === 0) {
       // "All" option - get all contracts
@@ -748,9 +752,16 @@ export const getMultipleCampaignsVideoAnalytics = query({
         allContracts.push(...contracts);
       }
     }
+    console.log(
+      `[PERF] Contracts query took ${Date.now() - contractStartTime}ms, found ${allContracts.length} contracts`,
+    );
 
     // Get all approved videos for these contracts
+    // Note: We still need to query per contract due to Convex index limitations
+    const videoStartTime = Date.now();
     const allVideos: Doc<"contractVideos">[] = [];
+
+    // Query videos per contract (still N queries but necessary due to index structure)
     for (const contract of allContracts) {
       const videos = await ctx.db
         .query("contractVideos")
@@ -758,6 +769,7 @@ export const getMultipleCampaignsVideoAnalytics = query({
           q.eq("contractId", contract._id).eq("status", "approved"),
         )
         .collect();
+
       // Filter by dateRange if provided
       for (const video of videos) {
         if (args.dateRange && video.postDate) {
@@ -771,8 +783,12 @@ export const getMultipleCampaignsVideoAnalytics = query({
         allVideos.push(video);
       }
     }
+    console.log(
+      `[PERF] Videos query took ${Date.now() - videoStartTime}ms, found ${allVideos.length} videos`,
+    );
 
     // Get analytics data for all videos
+    const analyticsStartTime = Date.now();
     const videoAnalytics = new Map();
     for (const video of allVideos) {
       const analytics = await ctx.db
@@ -790,6 +806,9 @@ export const getMultipleCampaignsVideoAnalytics = query({
         analytics,
       });
     }
+    console.log(
+      `[PERF] Analytics query took ${Date.now() - analyticsStartTime}ms for ${allVideos.length} videos`,
+    );
 
     // Group by platform and calculate aggregated metrics
     const platformData = new Map();
@@ -902,6 +921,11 @@ export const getMultipleCampaignsVideoAnalytics = query({
         historicalData: platformInfo.historicalData,
       });
     }
+
+    const totalTime = Date.now() - startTime;
+    console.log(
+      `[PERF] getMultipleCampaignsVideoAnalytics completed in ${totalTime}ms`,
+    );
 
     return {
       platforms: platformResults.sort(

@@ -919,7 +919,11 @@ export const getApprovedVideosForCampaigns = query({
     ),
   },
   handler: async (ctx, args) => {
+    const startTime = Date.now();
+    console.log(`[PERF] getApprovedVideosForCampaigns started`);
+
     // Get all contracts for the selected campaigns (or all campaigns if empty array)
+    const contractStartTime = Date.now();
     const contracts: Doc<"creatorContracts">[] = [];
     if (args.campaignIds.length === 0) {
       // "All" option - get all contracts
@@ -934,16 +938,16 @@ export const getApprovedVideosForCampaigns = query({
         contracts.push(...campaignContracts);
       }
     }
+    console.log(
+      `[PERF] Contracts query took ${Date.now() - contractStartTime}ms, found ${contracts.length} contracts`,
+    );
 
     // Get all approved videos from these contracts with contract mapping
+    const videoStartTime = Date.now();
     const approvedVideos: Doc<"contractVideos">[] = [];
     const videoToContractMap = new Map<
       Id<"contractVideos">,
       Id<"creatorContracts">
-    >();
-    const creatorMap = new Map<
-      Id<"creators">,
-      Doc<"creators"> & { name: string }
     >();
 
     for (const contract of contracts) {
@@ -967,20 +971,45 @@ export const getApprovedVideosForCampaigns = query({
         approvedVideos.push(video);
         videoToContractMap.set(video._id, contract._id);
       }
+    }
+    console.log(
+      `[PERF] Videos query took ${Date.now() - videoStartTime}ms, found ${approvedVideos.length} videos`,
+    );
 
-      // Cache creator info
-      if (!creatorMap.has(contract.creatorId)) {
-        const creator = await ctx.db.get(contract.creatorId);
-        if (!creator) continue;
-        const user = await ctx.db.get(creator?.userId);
-        if (user) {
-          creatorMap.set(contract.creatorId, {
-            ...creator,
-            name: user.name || "Unknown Creator",
-          });
-        }
+    // Cache creator info - OPTIMIZED: batch query creators and users
+    const creatorStartTime = Date.now();
+    const creatorMap = new Map<
+      Id<"creators">,
+      Doc<"creators"> & { name: string }
+    >();
+    const uniqueCreatorIds = new Set(
+      contracts.map((c) => c.creatorId).filter(Boolean),
+    );
+
+    // Batch fetch creators
+    const creators = await Promise.all(
+      Array.from(uniqueCreatorIds).map((id) => ctx.db.get(id)),
+    );
+
+    // Batch fetch users for creators
+    const userIds = creators
+      .filter((c): c is Doc<"creators"> => c !== null)
+      .map((c) => c.userId);
+    const users = await Promise.all(userIds.map((id) => ctx.db.get(id)));
+
+    // Build creator map
+    for (let i = 0; i < creators.length; i++) {
+      const creator = creators[i];
+      if (creator && users[i]) {
+        creatorMap.set(creator._id, {
+          ...creator,
+          name: users[i]?.name || "Unknown Creator",
+        });
       }
     }
+    console.log(
+      `[PERF] Creator/User queries took ${Date.now() - creatorStartTime}ms, cached ${creatorMap.size} creators`,
+    );
 
     // Get campaign info
     const campaigns: Doc<"campaigns">[] = [];
@@ -1014,6 +1043,11 @@ export const getApprovedVideosForCampaigns = query({
     for (const contract of contracts) {
       contractMap.set(contract._id, contract);
     }
+
+    const totalTime = Date.now() - startTime;
+    console.log(
+      `[PERF] getApprovedVideosForCampaigns completed in ${totalTime}ms`,
+    );
 
     return {
       videos: approvedVideos,
@@ -1492,7 +1526,11 @@ export const getCampaignsVideoProjectStats = query({
     campaignIds: v.array(v.id("campaigns")), // Array of campaign IDs, empty array means all campaigns
   },
   handler: async (ctx, args) => {
+    const startTime = Date.now();
+    console.log(`[PERF] getCampaignsVideoProjectStats started`);
+
     // Get all contracts for the selected campaigns (or all campaigns if empty array)
+    const contractStartTime = Date.now();
     const contracts: Doc<"creatorContracts">[] = [];
     if (args.campaignIds.length === 0) {
       // "All" option - get all contracts
@@ -1507,6 +1545,9 @@ export const getCampaignsVideoProjectStats = query({
         contracts.push(...campaignContracts);
       }
     }
+    console.log(
+      `[PERF] Contracts query took ${Date.now() - contractStartTime}ms, found ${contracts.length} contracts`,
+    );
 
     // Group contracts by creator
     const contractsByCreator = new Map<
@@ -1662,6 +1703,11 @@ export const getCampaignsVideoProjectStats = query({
         ),
       });
     }
+
+    const totalTime = Date.now() - startTime;
+    console.log(
+      `[PERF] getCampaignsVideoProjectStats completed in ${totalTime}ms`,
+    );
 
     return stats;
   },
