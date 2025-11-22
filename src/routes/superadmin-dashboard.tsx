@@ -710,13 +710,23 @@ function SuperAdminDashboard() {
         ? isCreatorDataError
         : isTagDataError;
 
+  // Progressive loading: only load analytics after main data has loaded
+  const shouldLoadAnalytics = !isLoading && !!data;
+
   // Conditional analytics queries based on filter mode - memoize enabled flags
   const campaignAnalyticsEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllCampaigns, campaignIdsArray.length, isTeamMember],
+    [
+      shouldLoadAnalytics,
+      filterMode,
+      showAllCampaigns,
+      campaignIdsArray.length,
+      isTeamMember,
+    ],
   );
 
   const { data: campaignAnalytics, isLoading: isCampaignAnalyticsLoading } =
@@ -731,10 +741,17 @@ function SuperAdminDashboard() {
 
   const creatorAnalyticsEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "creators" &&
       (showAllCreators || creatorIdsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllCreators, creatorIdsArray.length, isTeamMember],
+    [
+      shouldLoadAnalytics,
+      filterMode,
+      showAllCreators,
+      creatorIdsArray.length,
+      isTeamMember,
+    ],
   );
 
   const { data: creatorAnalytics, isLoading: isCreatorAnalyticsLoading } =
@@ -749,10 +766,11 @@ function SuperAdminDashboard() {
 
   const tagAnalyticsEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "tags" &&
       (showAllTags || tagsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllTags, tagsArray.length, isTeamMember],
+    [shouldLoadAnalytics, filterMode, showAllTags, tagsArray.length, isTeamMember],
   );
 
   const { data: tagAnalytics, isLoading: isTagAnalyticsLoading } = useQuery({
@@ -778,10 +796,17 @@ function SuperAdminDashboard() {
   // Conditional leaderboard queries - memoize enabled flags
   const campaignLeaderboardEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllCampaigns, campaignIdsArray.length, isTeamMember],
+    [
+      shouldLoadAnalytics,
+      filterMode,
+      showAllCampaigns,
+      campaignIdsArray.length,
+      isTeamMember,
+    ],
   );
 
   const { data: campaignLeaderboard, isLoading: isCampaignLeaderboardLoading } =
@@ -796,10 +821,17 @@ function SuperAdminDashboard() {
 
   const creatorLeaderboardEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "creators" &&
       (showAllCreators || creatorIdsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllCreators, creatorIdsArray.length, isTeamMember],
+    [
+      shouldLoadAnalytics,
+      filterMode,
+      showAllCreators,
+      creatorIdsArray.length,
+      isTeamMember,
+    ],
   );
 
   const { data: creatorLeaderboard, isLoading: isCreatorLeaderboardLoading } =
@@ -814,10 +846,11 @@ function SuperAdminDashboard() {
 
   const tagLeaderboardEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "tags" &&
       (showAllTags || tagsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllTags, tagsArray.length, isTeamMember],
+    [shouldLoadAnalytics, filterMode, showAllTags, tagsArray.length, isTeamMember],
   );
 
   const { data: tagLeaderboard, isLoading: isTagLeaderboardLoading } = useQuery(
@@ -844,10 +877,17 @@ function SuperAdminDashboard() {
   // Conditional top videos queries - memoize enabled flags
   const campaignTopVideosEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllCampaigns, campaignIdsArray.length, isTeamMember],
+    [
+      shouldLoadAnalytics,
+      filterMode,
+      showAllCampaigns,
+      campaignIdsArray.length,
+      isTeamMember,
+    ],
   );
 
   const { data: campaignTopVideos, isLoading: isCampaignTopVideosLoading } =
@@ -862,10 +902,17 @@ function SuperAdminDashboard() {
 
   const creatorTopVideosEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "creators" &&
       (showAllCreators || creatorIdsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllCreators, creatorIdsArray.length, isTeamMember],
+    [
+      shouldLoadAnalytics,
+      filterMode,
+      showAllCreators,
+      creatorIdsArray.length,
+      isTeamMember,
+    ],
   );
 
   const { data: creatorTopVideos, isLoading: isCreatorTopVideosLoading } =
@@ -880,10 +927,11 @@ function SuperAdminDashboard() {
 
   const tagTopVideosEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "tags" &&
       (showAllTags || tagsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllTags, tagsArray.length, isTeamMember],
+    [shouldLoadAnalytics, filterMode, showAllTags, tagsArray.length, isTeamMember],
   );
 
   const { data: tagTopVideos, isLoading: isTagTopVideosLoading } = useQuery({
@@ -908,10 +956,17 @@ function SuperAdminDashboard() {
   // Video project stats queries - memoize enabled flags
   const campaignVideoProjectStatsEnabled = useMemo(
     () =>
+      shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
       isTeamMember,
-    [filterMode, showAllCampaigns, campaignIdsArray.length, isTeamMember],
+    [
+      shouldLoadAnalytics,
+      filterMode,
+      showAllCampaigns,
+      campaignIdsArray.length,
+      isTeamMember,
+    ],
   );
 
   const {
@@ -928,8 +983,11 @@ function SuperAdminDashboard() {
 
   const creatorVideoProjectStatsEnabled = useMemo(
     () =>
-      filterMode === "creators" && creatorIdsArray.length > 0 && isTeamMember,
-    [filterMode, creatorIdsArray.length, isTeamMember],
+      shouldLoadAnalytics &&
+      filterMode === "creators" &&
+      creatorIdsArray.length > 0 &&
+      isTeamMember,
+    [shouldLoadAnalytics, filterMode, creatorIdsArray.length, isTeamMember],
   );
 
   const {
@@ -945,8 +1003,12 @@ function SuperAdminDashboard() {
   });
 
   const tagsVideoProjectStatsEnabled = useMemo(
-    () => filterMode === "tags" && tagsArray.length > 0 && isTeamMember,
-    [filterMode, tagsArray.length, isTeamMember],
+    () =>
+      shouldLoadAnalytics &&
+      filterMode === "tags" &&
+      tagsArray.length > 0 &&
+      isTeamMember,
+    [shouldLoadAnalytics, filterMode, tagsArray.length, isTeamMember],
   );
 
   const {
@@ -1241,8 +1303,8 @@ function SuperAdminDashboard() {
             chartData={chartData}
             platforms={
               (analyticsData as { platforms?: PlatformData[] })?.platforms as
-                | PlatformData[]
-                | undefined
+              | PlatformData[]
+              | undefined
             }
           />
 
@@ -1264,17 +1326,17 @@ function SuperAdminDashboard() {
                   }>;
                 }
               )?.videos as
-                | Array<{
-                    videoId: string;
-                    rank: number;
-                    views: number;
-                    medianMultiplier: number;
-                    title?: string;
-                    url: string;
-                    platform: string;
-                    creator: { name: string; followers: number };
-                  }>
-                | undefined
+              | Array<{
+                videoId: string;
+                rank: number;
+                views: number;
+                medianMultiplier: number;
+                title?: string;
+                url: string;
+                platform: string;
+                creator: { name: string; followers: number };
+              }>
+              | undefined
             }
           />
 
@@ -1290,15 +1352,15 @@ function SuperAdminDashboard() {
           {(filterMode === "campaigns" ||
             filterMode === "creators" ||
             filterMode === "tags") && (
-            <VideoProjectStatsTable
-              isLoading={isVideoProjectStatsLoading}
-              stats={
-                videoProjectStatsData as Parameters<
-                  typeof VideoProjectStatsTable
-                >[0]["stats"]
-              }
-            />
-          )}
+              <VideoProjectStatsTable
+                isLoading={isVideoProjectStatsLoading}
+                stats={
+                  videoProjectStatsData as Parameters<
+                    typeof VideoProjectStatsTable
+                  >[0]["stats"]
+                }
+              />
+            )}
 
           {/* Videos Table */}
           <VideosTable

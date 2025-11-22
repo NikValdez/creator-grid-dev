@@ -942,42 +942,45 @@ export const getApprovedVideosForCampaigns = query({
       `[PERF] Contracts query took ${Date.now() - contractStartTime}ms, found ${contracts.length} contracts`,
     );
 
-    // Get all approved videos from these contracts - OPTIMIZED: single query instead of N queries
+    // Get all approved videos from these contracts - OPTIMIZED: query per contract using index
     const videoStartTime = Date.now();
-    const contractIdsSet = new Set(contracts.map((c) => c._id));
-
-    // Single query: get all approved videos, then filter by contractId in memory
-    // Note: Can't query by status alone with this index, so we query all videos and filter
-    const allVideosQuery = await ctx.db.query("contractVideos").collect();
-    const allApprovedVideos = allVideosQuery.filter(
-      (v) => v.status === "approved",
-    );
-
     const approvedVideos: Doc<"contractVideos">[] = [];
     const videoToContractMap = new Map<
       Id<"contractVideos">,
       Id<"creatorContracts">
     >();
 
-    // Filter by contractId and dateRange in memory (much faster than N queries)
-    for (const video of allApprovedVideos) {
-      // Filter by contractId
-      if (!contractIdsSet.has(video.contractId)) {
-        continue;
-      }
+    // Query videos per contract using by_contract_and_status index (much faster than fetching all)
+    // Batch queries in parallel for better performance
+    const videoQueries = contracts.map(async (contract) => {
+      const videos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract_and_status", (q) =>
+          q.eq("contractId", contract._id).eq("status", "approved"),
+        )
+        .collect();
 
       // Filter by dateRange if provided (based on postDate)
-      if (args.dateRange && video.postDate) {
-        if (
-          video.postDate < args.dateRange.startDate ||
-          video.postDate > args.dateRange.endDate
-        ) {
-          continue;
-        }
+      if (args.dateRange) {
+        return videos.filter((video) => {
+          if (!video.postDate) return false;
+          return (
+            video.postDate >= args.dateRange!.startDate &&
+            video.postDate <= args.dateRange!.endDate
+          );
+        });
       }
+      return videos;
+    });
 
-      approvedVideos.push(video);
-      videoToContractMap.set(video._id, video.contractId);
+    const videoArrays = await Promise.all(videoQueries);
+    for (let i = 0; i < videoArrays.length; i++) {
+      const videos = videoArrays[i];
+      const contract = contracts[i];
+      for (const video of videos) {
+        approvedVideos.push(video);
+        videoToContractMap.set(video._id, contract._id);
+      }
     }
     console.log(
       `[PERF] Videos query took ${Date.now() - videoStartTime}ms, found ${approvedVideos.length} videos`,
@@ -1099,40 +1102,44 @@ export const getApprovedVideosForCreators = query({
       }
     }
 
-    // Get all approved videos from these contracts - OPTIMIZED: single query instead of N queries
-    const contractIdsSet = new Set(contracts.map((c) => c._id));
-
-    // Note: Can't query by status alone with this index, so we query all videos and filter
-    const allVideosQuery = await ctx.db.query("contractVideos").collect();
-    const allApprovedVideos = allVideosQuery.filter(
-      (v) => v.status === "approved",
-    );
-
+    // Get all approved videos from these contracts - OPTIMIZED: query per contract using index
     const approvedVideos: Doc<"contractVideos">[] = [];
     const videoToContractMap = new Map<
       Id<"contractVideos">,
       Id<"creatorContracts">
     >();
 
-    // Filter by contractId and dateRange in memory (much faster than N queries)
-    for (const video of allApprovedVideos) {
-      // Filter by contractId
-      if (!contractIdsSet.has(video.contractId)) {
-        continue;
-      }
+    // Query videos per contract using by_contract_and_status index (much faster than fetching all)
+    // Batch queries in parallel for better performance
+    const videoQueries = contracts.map(async (contract) => {
+      const videos = await ctx.db
+        .query("contractVideos")
+        .withIndex("by_contract_and_status", (q) =>
+          q.eq("contractId", contract._id).eq("status", "approved"),
+        )
+        .collect();
 
       // Filter by dateRange if provided (based on postDate)
-      if (args.dateRange && video.postDate) {
-        if (
-          video.postDate < args.dateRange.startDate ||
-          video.postDate > args.dateRange.endDate
-        ) {
-          continue;
-        }
+      if (args.dateRange) {
+        return videos.filter((video) => {
+          if (!video.postDate) return false;
+          return (
+            video.postDate >= args.dateRange!.startDate &&
+            video.postDate <= args.dateRange!.endDate
+          );
+        });
       }
+      return videos;
+    });
 
-      approvedVideos.push(video);
-      videoToContractMap.set(video._id, video.contractId);
+    const videoArrays = await Promise.all(videoQueries);
+    for (let i = 0; i < videoArrays.length; i++) {
+      const videos = videoArrays[i];
+      const contract = contracts[i];
+      for (const video of videos) {
+        approvedVideos.push(video);
+        videoToContractMap.set(video._id, contract._id);
+      }
     }
 
     // Cache creator info - OPTIMIZED: batch query creators and users
