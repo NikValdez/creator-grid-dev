@@ -377,7 +377,10 @@ export const getAppFoundersDashboard = query({
       contractVideoId: string | null;
     }> = [];
 
-    if (campaign?.manualVideoReviewRequired) {
+    if (
+      campaign?.manualVideoReviewRequired ||
+      campaign?.teamVideoReviewRequired
+    ) {
       for (const contract of appCreatorContracts) {
         // Get creator information
         const creator = await ctx.db.get(contract.creatorId);
