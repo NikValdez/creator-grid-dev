@@ -321,36 +321,13 @@ export default function AppDashboard({
     ),
   );
 
-  // Get all unique video project statuses from projects that the current user can actually see
+  // Get all unique video project statuses from all projects in the campaign
+  // Note: This should NOT filter by contract status or visibility - those filters
+  // are applied in filteredVideoProjects. This list is used to populate the filter dropdown.
   const allVideoProjectStatuses: VideoProjectStatus[] = Array.from(
     new Set(
       effectiveDashboardData?.videoProjectsDetails
-        ?.filter((project) => {
-          // Apply the same visibility logic as in filteredVideoProjects
-          // Filter by contract status
-          if (!selectedStatuses.includes(project.contractStatus)) {
-            return false;
-          }
-
-          // If user is a CreatorGrid team member, show all video projects
-          if (isCreatorGridTeamMember) {
-            return true;
-          }
-
-          // If teamVideoReviewRequired is true and user is not a team member,
-          // only show projects with brand-related statuses or approved/rejected
-          const campaign = effectiveDashboardData?.campaign;
-          if (campaign && campaign.teamVideoReviewRequired && !isDemo) {
-            return (
-              project.status.includes("brand") ||
-              project.status === "approved" ||
-              project.status === "rejected"
-            );
-          }
-
-          return true;
-        })
-        .map((project) => project.status)
+        ?.map((project) => project.status)
         .filter(
           (status): status is VideoProjectStatus => status !== undefined,
         ) || [],
@@ -1315,71 +1292,70 @@ export default function AppDashboard({
                   </DropdownMenu>
                 )}
 
-                {/* Video Status Filter (for challenge campaigns) */}
-                {effectiveDashboardData?.campaign?.type === "challenge" &&
-                  allVideoStatuses.length > 0 && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm">
-                          <Filter className="h-4 w-4 mr-2" />
-                          Video ({selectedVideoStatuses.length}/
-                          {allVideoStatuses.length})
+                {/* Video Status Filter */}
+                {allVideoStatuses.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <Filter className="h-4 w-4 mr-2" />
+                        Video ({selectedVideoStatuses.length}/
+                        {allVideoStatuses.length})
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-64">
+                      <DropdownMenuLabel>
+                        Filter by Video Status
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+
+                      <div className="flex items-center justify-between px-2 py-1">
+                        <Button
+                          onClick={handleSelectAllVideoStatuses}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          All
                         </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-64">
-                        <DropdownMenuLabel>
-                          Filter by Video Status
-                        </DropdownMenuLabel>
-                        <DropdownMenuSeparator />
+                        <Button
+                          onClick={handleSelectNoneVideoStatuses}
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs h-6 px-2"
+                        >
+                          None
+                        </Button>
+                      </div>
 
-                        <div className="flex items-center justify-between px-2 py-1">
-                          <Button
-                            onClick={handleSelectAllVideoStatuses}
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs h-6 px-2"
-                          >
-                            All
-                          </Button>
-                          <Button
-                            onClick={handleSelectNoneVideoStatuses}
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs h-6 px-2"
-                          >
-                            None
-                          </Button>
-                        </div>
+                      <DropdownMenuSeparator />
 
-                        <DropdownMenuSeparator />
+                      {allVideoStatuses.map((status) => (
+                        <DropdownMenuCheckboxItem
+                          key={status}
+                          checked={selectedVideoStatuses.includes(status)}
+                          onCheckedChange={(checked) =>
+                            handleVideoStatusToggle(status, checked)
+                          }
+                        >
+                          <div className="flex items-center space-x-2">
+                            <StatusBadge status={status} />
+                            <span className="sr-only">
+                              {status.replace("_", " ")}
+                            </span>
+                          </div>
+                        </DropdownMenuCheckboxItem>
+                      ))}
 
-                        {allVideoStatuses.map((status) => (
-                          <DropdownMenuCheckboxItem
-                            key={status}
-                            checked={selectedVideoStatuses.includes(status)}
-                            onCheckedChange={(checked) =>
-                              handleVideoStatusToggle(status, checked)
-                            }
-                          >
-                            <div className="flex items-center space-x-2">
-                              <StatusBadge status={status} />
-                              <span className="sr-only">
-                                {status.replace("_", " ")}
-                              </span>
-                            </div>
-                          </DropdownMenuCheckboxItem>
-                        ))}
+                      <DropdownMenuSeparator />
 
-                        <DropdownMenuSeparator />
-
-                        <div className="px-2 py-1 text-xs text-muted-foreground">
-                          Showing {filteredVideos.length} of{" "}
-                          {effectiveDashboardData?.publishedVideos.length || 0}{" "}
-                          videos
-                        </div>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
+                      <div className="px-2 py-1 text-xs text-muted-foreground">
+                        Showing {filteredVideos.length} of{" "}
+                        {effectiveDashboardData?.publishedVideos.length || 0}{" "}
+                        videos
+                      </div>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
 
                 {/* Video Project Status Filter (for video drafts tab) */}
                 {currentTab === "video-drafts" &&
