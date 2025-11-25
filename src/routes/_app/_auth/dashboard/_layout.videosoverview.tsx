@@ -476,10 +476,10 @@ function VideosOverview() {
                         <StatusBadge
                           status={
                             video.contractStatus as
-                              | "pendingApproval"
-                              | "active"
-                              | "completed"
-                              | "terminated"
+                            | "pendingApproval"
+                            | "active"
+                            | "completed"
+                            | "terminated"
                           }
                         />
                       </td>

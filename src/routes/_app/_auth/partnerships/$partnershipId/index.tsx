@@ -82,7 +82,7 @@ export const Route = createFileRoute(
 });
 
 // Update ContractDetails interface to match new structure
-export interface NewContractDetails extends ContractTermsData {}
+export interface NewContractDetails extends ContractTermsData { }
 
 function PartnershipDetails() {
   const navigate = useNavigate();
@@ -669,18 +669,18 @@ function PartnershipDetails() {
                 {/* Flat Fee Per Video */}
                 {(contractDetails.flatFee?.perVideo ||
                   contract.contractTerms.flatFeePerVideo > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      Flat Fee Per Video
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {formatCurrency(
-                        contractDetails.flatFee?.perVideo ||
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        Flat Fee Per Video
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {formatCurrency(
+                          contractDetails.flatFee?.perVideo ||
                           contract.contractTerms.flatFeePerVideo,
-                      )}
-                    </p>
-                  </div>
-                )}
+                        )}
+                      </p>
+                    </div>
+                  )}
 
                 {/* Time Period Fee (Monthly/Recurring) */}
                 {contractDetails.flatFee?.timePeriod && (
@@ -688,8 +688,8 @@ function PartnershipDetails() {
                     <p className="text-sm text-primary/60">
                       {Math.abs(
                         (contractDetails.endDate - contractDetails.startDate) /
-                          (1000 * 60 * 60 * 24) -
-                          contractDetails.flatFee.timePeriod.days,
+                        (1000 * 60 * 60 * 24) -
+                        contractDetails.flatFee.timePeriod.days,
                       ) <= 1
                         ? "One Time Payment"
                         : `Flat Fee per ${contractDetails.flatFee.timePeriod.days} days`}
@@ -705,64 +705,64 @@ function PartnershipDetails() {
                 {/* CPM Rate */}
                 {(contractDetails.cpmRate ||
                   contract.contractTerms.cpm > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      CPM (Cost Per Thousand Views)
-                      {contractDetails.cpmRate?.type === "totalViews" &&
-                        " - Total Views"}
-                      {contractDetails.cpmRate?.type === "perVideo" &&
-                        " - Per Video"}
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {formatCurrency(
-                        contractDetails.cpmRate?.rate ||
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        CPM (Cost Per Thousand Views)
+                        {contractDetails.cpmRate?.type === "totalViews" &&
+                          " - Total Views"}
+                        {contractDetails.cpmRate?.type === "perVideo" &&
+                          " - Per Video"}
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {formatCurrency(
+                          contractDetails.cpmRate?.rate ||
                           contract.contractTerms.cpm,
-                        3,
-                      )}
-                    </p>
-                  </div>
-                )}
+                          3,
+                        )}
+                      </p>
+                    </div>
+                  )}
 
                 {/* Minimum Views Threshold */}
                 {(contractDetails.cpmRate?.threshold ||
                   contract.contractTerms.minimumViewsRequiredPerVideo > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      Minimum Views Required
-                      {contractDetails.cpmRate?.type === "totalViews" &&
-                        " (Total)"}
-                      {contractDetails.cpmRate?.type === "perVideo" &&
-                        " (Per Video)"}
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {(
-                        contractDetails.cpmRate?.threshold ||
-                        contract.contractTerms.minimumViewsRequiredPerVideo
-                      ).toLocaleString()}{" "}
-                      views
-                    </p>
-                  </div>
-                )}
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        Minimum Views Required
+                        {contractDetails.cpmRate?.type === "totalViews" &&
+                          " (Total)"}
+                        {contractDetails.cpmRate?.type === "perVideo" &&
+                          " (Per Video)"}
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {(
+                          contractDetails.cpmRate?.threshold ||
+                          contract.contractTerms.minimumViewsRequiredPerVideo
+                        ).toLocaleString()}{" "}
+                        views
+                      </p>
+                    </div>
+                  )}
 
                 {/* Maximum Payment Cap */}
                 {(contractDetails.cpmRate?.maxPayout ||
                   contract.contractTerms.maximumPaymentCapPerVideo > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      Maximum Payment Cap
-                      {contractDetails.cpmRate?.type === "totalViews" &&
-                        " (Total)"}
-                      {contractDetails.cpmRate?.type === "perVideo" &&
-                        " (Per Video)"}
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {formatCurrency(
-                        contractDetails.cpmRate?.maxPayout ||
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        Maximum Payment Cap
+                        {contractDetails.cpmRate?.type === "totalViews" &&
+                          " (Total)"}
+                        {contractDetails.cpmRate?.type === "perVideo" &&
+                          " (Per Video)"}
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {formatCurrency(
+                          contractDetails.cpmRate?.maxPayout ||
                           contract.contractTerms.maximumPaymentCapPerVideo,
-                      )}
-                    </p>
-                  </div>
-                )}
+                        )}
+                      </p>
+                    </div>
+                  )}
 
                 {/* CPM Cutoff Period */}
                 {contractDetails.cpmRate?.cutoffPeriod && (
@@ -785,11 +785,11 @@ function PartnershipDetails() {
                       {contractDetails.requiredVideos.count} video
                       {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
                       {contractDetails.requiredVideos.duration &&
-                      Math.abs(
-                        (contractDetails.endDate - contractDetails.startDate) /
+                        Math.abs(
+                          (contractDetails.endDate - contractDetails.startDate) /
                           (1000 * 60 * 60 * 24) -
                           contractDetails.requiredVideos.duration,
-                      ) <= 1
+                        ) <= 1
                         ? " for the duration of the contract"
                         : ` every ${contractDetails.requiredVideos.duration} days`}
                     </p>
@@ -833,7 +833,7 @@ function PartnershipDetails() {
                   contractDurationDays={Math.ceil(
                     Math.abs(
                       (contractDetails.endDate - contractDetails.startDate) /
-                        (1000 * 60 * 60 * 24),
+                      (1000 * 60 * 60 * 24),
                     ),
                   )}
                   requiredVideos={contractDetails.requiredVideos}
@@ -905,18 +905,18 @@ function PartnershipDetails() {
                 {/* Flat Fee Per Video */}
                 {(contractDetails.flatFee?.perVideo ||
                   contract.contractTerms.flatFeePerVideo > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      Flat Fee Per Video
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {formatCurrency(
-                        contractDetails.flatFee?.perVideo ||
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        Flat Fee Per Video
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {formatCurrency(
+                          contractDetails.flatFee?.perVideo ||
                           contract.contractTerms.flatFeePerVideo,
-                      )}
-                    </p>
-                  </div>
-                )}
+                        )}
+                      </p>
+                    </div>
+                  )}
 
                 {/* Time Period Fee (Monthly/Recurring) */}
                 {contractDetails.flatFee?.timePeriod && (
@@ -924,8 +924,8 @@ function PartnershipDetails() {
                     <p className="text-sm text-primary/60">
                       {Math.abs(
                         (contractDetails.endDate - contractDetails.startDate) /
-                          (1000 * 60 * 60 * 24) -
-                          contractDetails.flatFee.timePeriod.days,
+                        (1000 * 60 * 60 * 24) -
+                        contractDetails.flatFee.timePeriod.days,
                       ) <= 1
                         ? "One Time Payment"
                         : `Flat Fee per ${contractDetails.flatFee.timePeriod.days} days`}
@@ -941,64 +941,64 @@ function PartnershipDetails() {
                 {/* CPM Rate */}
                 {(contractDetails.cpmRate ||
                   contract.contractTerms.cpm > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      CPM (Cost Per Thousand Views)
-                      {contractDetails.cpmRate?.type === "totalViews" &&
-                        " - Total Views"}
-                      {contractDetails.cpmRate?.type === "perVideo" &&
-                        " - Per Video"}
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {formatCurrency(
-                        contractDetails.cpmRate?.rate ||
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        CPM (Cost Per Thousand Views)
+                        {contractDetails.cpmRate?.type === "totalViews" &&
+                          " - Total Views"}
+                        {contractDetails.cpmRate?.type === "perVideo" &&
+                          " - Per Video"}
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {formatCurrency(
+                          contractDetails.cpmRate?.rate ||
                           contract.contractTerms.cpm,
-                        3,
-                      )}
-                    </p>
-                  </div>
-                )}
+                          3,
+                        )}
+                      </p>
+                    </div>
+                  )}
 
                 {/* Minimum Views Threshold */}
                 {(contractDetails.cpmRate?.threshold ||
                   contract.contractTerms.minimumViewsRequiredPerVideo > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      Minimum Views Required
-                      {contractDetails.cpmRate?.type === "totalViews" &&
-                        " (Total)"}
-                      {contractDetails.cpmRate?.type === "perVideo" &&
-                        " (Per Video)"}
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {(
-                        contractDetails.cpmRate?.threshold ||
-                        contract.contractTerms.minimumViewsRequiredPerVideo
-                      ).toLocaleString()}{" "}
-                      views
-                    </p>
-                  </div>
-                )}
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        Minimum Views Required
+                        {contractDetails.cpmRate?.type === "totalViews" &&
+                          " (Total)"}
+                        {contractDetails.cpmRate?.type === "perVideo" &&
+                          " (Per Video)"}
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {(
+                          contractDetails.cpmRate?.threshold ||
+                          contract.contractTerms.minimumViewsRequiredPerVideo
+                        ).toLocaleString()}{" "}
+                        views
+                      </p>
+                    </div>
+                  )}
 
                 {/* Maximum Payment Cap */}
                 {(contractDetails.cpmRate?.maxPayout ||
                   contract.contractTerms.maximumPaymentCapPerVideo > 0) && (
-                  <div>
-                    <p className="text-sm text-primary/60">
-                      Maximum Payment Cap
-                      {contractDetails.cpmRate?.type === "totalViews" &&
-                        " (Total)"}
-                      {contractDetails.cpmRate?.type === "perVideo" &&
-                        " (Per Video)"}
-                    </p>
-                    <p className="text-sm font-medium text-primary">
-                      {formatCurrency(
-                        contractDetails.cpmRate?.maxPayout ||
+                    <div>
+                      <p className="text-sm text-primary/60">
+                        Maximum Payment Cap
+                        {contractDetails.cpmRate?.type === "totalViews" &&
+                          " (Total)"}
+                        {contractDetails.cpmRate?.type === "perVideo" &&
+                          " (Per Video)"}
+                      </p>
+                      <p className="text-sm font-medium text-primary">
+                        {formatCurrency(
+                          contractDetails.cpmRate?.maxPayout ||
                           contract.contractTerms.maximumPaymentCapPerVideo,
-                      )}
-                    </p>
-                  </div>
-                )}
+                        )}
+                      </p>
+                    </div>
+                  )}
 
                 {/* CPM Cutoff Period */}
                 {contractDetails.cpmRate?.cutoffPeriod && (
@@ -1020,11 +1020,11 @@ function PartnershipDetails() {
                     {contractDetails.requiredVideos.count} video
                     {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
                     {contractDetails.requiredVideos.duration &&
-                    Math.abs(
-                      (contractDetails.endDate - contractDetails.startDate) /
+                      Math.abs(
+                        (contractDetails.endDate - contractDetails.startDate) /
                         (1000 * 60 * 60 * 24) -
                         contractDetails.requiredVideos.duration,
-                    ) <= 1
+                      ) <= 1
                       ? " for the duration of the contract"
                       : ` every ${contractDetails.requiredVideos.duration} days`}
                   </p>
@@ -1061,12 +1061,12 @@ function PartnershipDetails() {
                         {contractDetails.requiredVideos.count} video
                         {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
                         {contractDetails.requiredVideos.duration &&
-                        Math.abs(
-                          (contractDetails.endDate -
-                            contractDetails.startDate) /
+                          Math.abs(
+                            (contractDetails.endDate -
+                              contractDetails.startDate) /
                             (1000 * 60 * 60 * 24) -
                             contractDetails.requiredVideos.duration,
-                        ) <= 1
+                          ) <= 1
                           ? " for the duration of the contract"
                           : ` every ${contractDetails.requiredVideos.duration} days`}
                       </p>
@@ -1088,16 +1088,16 @@ function PartnershipDetails() {
             {/* Flat Fee Per Video */}
             {(contractDetails.flatFee?.perVideo ||
               contract.contractTerms.flatFeePerVideo > 0) && (
-              <div>
-                <p className="text-sm text-primary/60">Flat Fee Per Video</p>
-                <p className="text-sm font-medium text-primary">
-                  {formatCurrency(
-                    contractDetails.flatFee?.perVideo ||
+                <div>
+                  <p className="text-sm text-primary/60">Flat Fee Per Video</p>
+                  <p className="text-sm font-medium text-primary">
+                    {formatCurrency(
+                      contractDetails.flatFee?.perVideo ||
                       contract.contractTerms.flatFeePerVideo,
-                  )}
-                </p>
-              </div>
-            )}
+                    )}
+                  </p>
+                </div>
+              )}
 
             {/* Time Period Fee (Monthly/Recurring) */}
             {contractDetails.flatFee?.timePeriod && (
@@ -1105,8 +1105,8 @@ function PartnershipDetails() {
                 <p className="text-sm text-primary/60">
                   {Math.abs(
                     (contractDetails.endDate - contractDetails.startDate) /
-                      (1000 * 60 * 60 * 24) -
-                      contractDetails.flatFee.timePeriod.days,
+                    (1000 * 60 * 60 * 24) -
+                    contractDetails.flatFee.timePeriod.days,
                   ) <= 1
                     ? "One Time Payment"
                     : `Flat Fee per ${contractDetails.flatFee.timePeriod.days} days`}
@@ -1139,41 +1139,41 @@ function PartnershipDetails() {
             {/* Minimum Views Threshold */}
             {(contractDetails.cpmRate?.threshold ||
               contract.contractTerms.minimumViewsRequiredPerVideo > 0) && (
-              <div>
-                <p className="text-sm text-primary/60">
-                  Minimum Views Required
-                  {contractDetails.cpmRate?.type === "totalViews" && " (Total)"}
-                  {contractDetails.cpmRate?.type === "perVideo" &&
-                    " (Per Video)"}
-                </p>
-                <p className="text-sm font-medium text-primary">
-                  {(
-                    contractDetails.cpmRate?.threshold ||
-                    contract.contractTerms.minimumViewsRequiredPerVideo
-                  ).toLocaleString()}{" "}
-                  views
-                </p>
-              </div>
-            )}
+                <div>
+                  <p className="text-sm text-primary/60">
+                    Minimum Views Required
+                    {contractDetails.cpmRate?.type === "totalViews" && " (Total)"}
+                    {contractDetails.cpmRate?.type === "perVideo" &&
+                      " (Per Video)"}
+                  </p>
+                  <p className="text-sm font-medium text-primary">
+                    {(
+                      contractDetails.cpmRate?.threshold ||
+                      contract.contractTerms.minimumViewsRequiredPerVideo
+                    ).toLocaleString()}{" "}
+                    views
+                  </p>
+                </div>
+              )}
 
             {/* Maximum Payment Cap */}
             {(contractDetails.cpmRate?.maxPayout ||
               contract.contractTerms.maximumPaymentCapPerVideo > 0) && (
-              <div>
-                <p className="text-sm text-primary/60">
-                  Maximum Payment Cap
-                  {contractDetails.cpmRate?.type === "totalViews" && " (Total)"}
-                  {contractDetails.cpmRate?.type === "perVideo" &&
-                    " (Per Video)"}
-                </p>
-                <p className="text-sm font-medium text-primary">
-                  {formatCurrency(
-                    contractDetails.cpmRate?.maxPayout ||
+                <div>
+                  <p className="text-sm text-primary/60">
+                    Maximum Payment Cap
+                    {contractDetails.cpmRate?.type === "totalViews" && " (Total)"}
+                    {contractDetails.cpmRate?.type === "perVideo" &&
+                      " (Per Video)"}
+                  </p>
+                  <p className="text-sm font-medium text-primary">
+                    {formatCurrency(
+                      contractDetails.cpmRate?.maxPayout ||
                       contract.contractTerms.maximumPaymentCapPerVideo,
-                  )}
-                </p>
-              </div>
-            )}
+                    )}
+                  </p>
+                </div>
+              )}
 
             {/* CPM Cutoff Period */}
             {contractDetails.cpmRate?.cutoffPeriod && (
@@ -1195,11 +1195,11 @@ function PartnershipDetails() {
                 {contractDetails.requiredVideos.count} video
                 {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
                 {contractDetails.requiredVideos.duration &&
-                Math.abs(
-                  (contractDetails.endDate - contractDetails.startDate) /
+                  Math.abs(
+                    (contractDetails.endDate - contractDetails.startDate) /
                     (1000 * 60 * 60 * 24) -
                     contractDetails.requiredVideos.duration,
-                ) <= 1
+                  ) <= 1
                   ? " for the duration of the contract"
                   : ` every ${contractDetails.requiredVideos.duration} days`}
               </p>
@@ -1235,7 +1235,7 @@ function PartnershipDetails() {
               contractDurationDays={Math.ceil(
                 Math.abs(
                   (contractDetails.endDate - contractDetails.startDate) /
-                    (1000 * 60 * 60 * 24),
+                  (1000 * 60 * 60 * 24),
                 ),
               )}
               requiredVideos={contractDetails.requiredVideos}
@@ -1252,11 +1252,11 @@ function PartnershipDetails() {
                   {contractDetails.requiredVideos.count} video
                   {contractDetails.requiredVideos.count !== 1 ? "s" : ""}
                   {contractDetails.requiredVideos.duration &&
-                  Math.abs(
-                    (contractDetails.endDate - contractDetails.startDate) /
+                    Math.abs(
+                      (contractDetails.endDate - contractDetails.startDate) /
                       (1000 * 60 * 60 * 24) -
                       contractDetails.requiredVideos.duration,
-                  ) <= 1
+                    ) <= 1
                     ? " for the duration of the contract"
                     : ` every ${contractDetails.requiredVideos.duration} days`}
                 </p>
@@ -1466,9 +1466,9 @@ function PartnershipDetails() {
               flatFee: contractDetails.flatFee,
               cpmRate: contractDetails.cpmRate
                 ? {
-                    ...contractDetails.cpmRate,
-                    cutoffPeriod: contractDetails.cpmRate.cutoffPeriod,
-                  }
+                  ...contractDetails.cpmRate,
+                  cutoffPeriod: contractDetails.cpmRate.cutoffPeriod,
+                }
                 : undefined,
             });
             setShowContractForm(false);
@@ -1613,11 +1613,10 @@ function PartnershipDetails() {
               <div className="flex rounded-lg border border-input p-1">
                 <button
                   type="button"
-                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                    invoiceMode === "file"
+                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${invoiceMode === "file"
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
-                  }`}
+                    }`}
                   onClick={() => {
                     setInvoiceMode("file");
                     setUrlError("");
@@ -1628,11 +1627,10 @@ function PartnershipDetails() {
                 </button>
                 <button
                   type="button"
-                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                    invoiceMode === "url"
+                  className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${invoiceMode === "url"
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
-                  }`}
+                    }`}
                   onClick={() => {
                     setInvoiceMode("url");
                     setUrlError("");
@@ -1669,9 +1667,8 @@ function PartnershipDetails() {
             ) : (
               <div className="space-y-2">
                 <div
-                  className={`flex items-center gap-2 rounded-md border bg-background px-3 py-2 ${
-                    urlError ? "border-red-500" : "border-input"
-                  }`}
+                  className={`flex items-center gap-2 rounded-md border bg-background px-3 py-2 ${urlError ? "border-red-500" : "border-input"
+                    }`}
                 >
                   <LinkIcon className="h-4 w-4 text-muted-foreground" />
                   <input

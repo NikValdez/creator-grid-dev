@@ -1187,6 +1187,154 @@ export const getAttachmentUrl = query({
   },
 });
 
+export const mergeVideoProjects = mutation({
+  args: {
+    sourceProjectId: v.id("creatorVideoProjects"),
+    targetProjectId: v.id("creatorVideoProjects"),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Get both projects
+    const sourceProject = await ctx.db.get(args.sourceProjectId);
+    if (!sourceProject) {
+      throw new ConvexError("Source project not found");
+    }
+
+    const targetProject = await ctx.db.get(args.targetProjectId);
+    if (!targetProject) {
+      throw new ConvexError("Target project not found");
+    }
+
+    // Verify both projects belong to the same contract
+    if (sourceProject.contractId !== targetProject.contractId) {
+      throw new ConvexError("Projects must belong to the same contract");
+    }
+
+    // Get contract to check permissions
+    const contract = await ctx.db.get(sourceProject.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    // Check if user is admin (team member or app founder)
+    const campaign = await ctx.db.get(contract.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    const app = await ctx.db.get(campaign.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Check if user is app founder/admin
+    const isAppFounder = await ctx.db
+      .query("appFounders")
+      .withIndex("by_user_and_app", (q) =>
+        q.eq("userId", user).eq("appId", app._id),
+      )
+      .first();
+
+    // Check if user is team member (using accountType "team")
+    // and verify they have access via isCampaignFounderOrCampaignCreator
+    const isAppFounderOrCreator = await ctx.runQuery(
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
+    );
+
+    // Only allow admins (founders/brand) to merge, not creators
+    if (!isAppFounder && !isAppFounderOrCreator) {
+      throw new ConvexError("Unauthorized: Only admins can merge projects");
+    }
+
+    // Verify user is actually a founder (not a creator)
+    // Only check if isAppFounderOrCreator is truthy (not false) and not an app founder
+    if (
+      !isAppFounder &&
+      isAppFounderOrCreator &&
+      typeof isAppFounderOrCreator === "string"
+    ) {
+      let isActuallyCreator = false;
+      try {
+        const creatorRecord = await ctx.db.get(isAppFounderOrCreator);
+        if (creatorRecord && "userId" in creatorRecord) {
+          isActuallyCreator = true;
+        }
+      } catch (error) {
+        isActuallyCreator = false;
+      }
+
+      if (isActuallyCreator) {
+        throw new ConvexError("Unauthorized: Only admins can merge projects");
+      }
+    }
+
+    // Get all versions from source project
+    const sourceVersions = await ctx.db
+      .query("creatorVideoVersion")
+      .withIndex("by_project", (q) => q.eq("projectId", args.sourceProjectId))
+      .collect();
+
+    // Move all versions to target project
+    for (const version of sourceVersions) {
+      await ctx.db.patch(version._id, {
+        projectId: args.targetProjectId,
+      });
+    }
+
+    // Handle contractVideoId: if source has one and target doesn't, transfer it
+    if (sourceProject.contractVideoId && !targetProject.contractVideoId) {
+      await ctx.db.patch(args.targetProjectId, {
+        contractVideoId: sourceProject.contractVideoId,
+      });
+    }
+
+    // Handle plannedPlatforms: merge if both have them
+    if (sourceProject.plannedPlatforms && targetProject.plannedPlatforms) {
+      // Combine unique platforms
+      const combinedPlatforms = [
+        ...targetProject.plannedPlatforms,
+        ...sourceProject.plannedPlatforms.filter(
+          (sp) =>
+            !targetProject.plannedPlatforms!.some(
+              (tp) => tp.platform === sp.platform && tp.handle === sp.handle,
+            ),
+        ),
+      ];
+      await ctx.db.patch(args.targetProjectId, {
+        plannedPlatforms: combinedPlatforms,
+      });
+    } else if (
+      sourceProject.plannedPlatforms &&
+      !targetProject.plannedPlatforms
+    ) {
+      await ctx.db.patch(args.targetProjectId, {
+        plannedPlatforms: sourceProject.plannedPlatforms,
+      });
+    }
+
+    // Delete the source project (versions and comments are already moved/linked)
+    await ctx.db.delete(args.sourceProjectId);
+
+    return {
+      success: true,
+      mergedVersionsCount: sourceVersions.length,
+    };
+  },
+});
+
 export const getVideoProjectInternal = internalQuery({
   args: {
     projectId: v.id("creatorVideoProjects"),

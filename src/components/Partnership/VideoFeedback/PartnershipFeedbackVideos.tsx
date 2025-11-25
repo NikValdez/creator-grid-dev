@@ -1,8 +1,11 @@
 import {
+  ChevronDown,
   Download,
   FileVideo,
   Filter,
   Loader2,
+  Merge,
+  MoreVertical,
   Play,
   Plus,
   Upload,
@@ -11,10 +14,19 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -39,17 +51,147 @@ interface PartnershipFeedbackVideosProps {
   onNavigate?: (projectId?: string, versionId?: string) => void;
 }
 
+const MergeProjectDialog = ({
+  open,
+  onOpenChange,
+  sourceProject,
+  allProjects,
+  onMerge,
+  isMerging,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  sourceProject: VideoProject;
+  allProjects: VideoProject[];
+  onMerge: (targetProjectId: string) => void;
+  isMerging: boolean;
+}) => {
+  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
+
+  // Reset selected target when dialog closes
+  useEffect(() => {
+    if (!open) {
+      setSelectedTargetId(null);
+    }
+  }, [open]);
+
+  // Filter out the source project from available targets
+  const availableTargets = allProjects.filter(
+    (p) => p.projectId !== sourceProject.projectId,
+  );
+
+  // Find selected project for display
+  const selectedProject = selectedTargetId
+    ? availableTargets.find((p) => p.projectId === selectedTargetId)
+    : null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Merge Project</DialogTitle>
+          <DialogDescription>
+            Select a project to merge "{sourceProject.title}" into. All versions
+            from the source project will become versions of the target project.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm font-medium text-primary">
+              Target Project
+            </label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full mt-1 justify-between"
+                  disabled={isMerging}
+                >
+                  <span className="truncate text-left">
+                    {selectedProject
+                      ? `${selectedProject.title} (${selectedProject.versions.length} version${selectedProject.versions.length !== 1 ? "s" : ""})`
+                      : "Select a project..."}
+                  </span>
+                  <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-[var(--radix-dropdown-menu-trigger-width)]" align="start">
+                {availableTargets.length === 0 ? (
+                  <DropdownMenuItem disabled>
+                    No projects available
+                  </DropdownMenuItem>
+                ) : (
+                  availableTargets.map((project) => (
+                    <DropdownMenuItem
+                      key={project.projectId}
+                      onSelect={() => setSelectedTargetId(project.projectId)}
+                      className="cursor-pointer hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                    >
+                      <div className="flex flex-col">
+                        <span className="font-medium">{project.title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {project.versions.length} version
+                          {project.versions.length !== 1 ? "s" : ""}
+                        </span>
+                      </div>
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={isMerging}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={() => {
+              if (selectedTargetId) {
+                onMerge(selectedTargetId);
+              }
+            }}
+            disabled={!selectedTargetId || isMerging}
+          >
+            {isMerging ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Merging...
+              </>
+            ) : (
+              <>
+                <Merge className="mr-2 h-4 w-4" />
+                Merge Projects
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const ProjectBrowser = ({
   projects,
   selectedProjectId,
   onSelectProject,
   onCreateProject,
+  isAdmin,
+  onMergeProject,
 }: {
   projects: VideoProject[];
   selectedProjectId: string | null;
   onSelectProject: (project: VideoProject) => void;
   onCreateProject: () => void;
+  isAdmin: boolean;
+  onMergeProject: (sourceProject: VideoProject) => void;
 }) => {
+  // Track which dropdown is open to ensure only one is open at a time
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   const { creatorId } = useAccount();
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [hasInitialized, setHasInitialized] = useState(false);
@@ -206,18 +348,18 @@ const ProjectBrowser = ({
           return (
             <div
               key={project.projectId}
-              onClick={() => {
-                console.log(
-                  "Clicking project:",
-                  project.projectId,
-                  project.title,
-                  latestVersion.status,
-                );
+              onClick={(e) => {
+                // Don't select project if clicking on dropdown menu or if dropdown is open
+                if (
+                  (e.target as HTMLElement).closest('[role="menu"]') ||
+                  openDropdownId === project.projectId
+                ) {
+                  return;
+                }
                 onSelectProject(project);
               }}
-              className={`block border border-border rounded-lg cursor-pointer transition-all duration-200 hover:shadow-lg hover:bg-accent/10 hover:border-primary/20 overflow-hidden ${
-                isSelected ? "ring-2 ring-primary border-primary" : ""
-              }`}
+              className={`block border border-border rounded-lg cursor-pointer transition-all duration-200 hover:shadow-lg hover:bg-accent/10 hover:border-primary/20 overflow-hidden ${isSelected ? "ring-2 ring-primary border-primary" : ""
+                }`}
             >
               {/* Video Thumbnail - 90% of card */}
               <div className="relative aspect-[9/16] w-full">
@@ -236,7 +378,7 @@ const ProjectBrowser = ({
                 <div className="absolute top-2 right-2">
                   <StatusBadge status={latestVersion.status} />
                 </div>
-                <div className="absolute top-2 left-2">
+                <div className="absolute top-2 left-2 flex gap-2">
                   <Button
                     size="sm"
                     variant="ghost"
@@ -255,6 +397,43 @@ const ProjectBrowser = ({
                       <Download className="h-4 w-4" />
                     )}
                   </Button>
+                  {/* Add merge button for admins */}
+                  {isAdmin && (
+                    <DropdownMenu
+                      open={openDropdownId === project.projectId}
+                      onOpenChange={(open) =>
+                        setOpenDropdownId(open ? project.projectId : null)
+                      }
+                    >
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={(e) => e.stopPropagation()}
+                          className="bg-black/60 text-white hover:bg-black/80 p-2 h-8 w-8"
+                          title="More options"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <DropdownMenuItem
+                          onSelect={(e) => {
+                            e.preventDefault();
+                            setOpenDropdownId(null);
+                            onMergeProject(project);
+                          }}
+                        >
+                          <Merge className="mr-2 h-4 w-4" />
+                          Merge into another project
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
               </div>
 
@@ -362,6 +541,12 @@ export const PartnershipFeedbackVideos = ({
     ),
   });
 
+  const { mutateAsync: mergeProjects } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creator_internal_videos.mergeVideoProjects,
+    ),
+  });
+
   // Initialize selectedProjectId from URL params
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     initialProjectId || null,
@@ -369,6 +554,10 @@ export const PartnershipFeedbackVideos = ({
   const [showNewProjectForm, setShowNewProjectForm] = useState(false);
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
+  const [sourceProjectForMerge, setSourceProjectForMerge] =
+    useState<VideoProject | null>(null);
+  const [isMerging, setIsMerging] = useState(false);
 
   // Update selectedProjectId when initialProjectId changes
   useEffect(() => {
@@ -381,6 +570,9 @@ export const PartnershipFeedbackVideos = ({
   const isCreatorGridTeamMember = currentUser
     ? TEAM_USER_IDS.includes(currentUser._id)
     : false;
+
+  // Check if user is admin (team member or app founder)
+  const isAdmin = isCreatorGridTeamMember || (!creatorId && !!currentUser);
 
   // Filter projects based on teamVideoReviewRequired
   const filteredProjects =
@@ -462,6 +654,43 @@ export const PartnershipFeedbackVideos = ({
     onNavigate?.(undefined, undefined);
   };
 
+  const handleMergeProject = (sourceProject: VideoProject) => {
+    setSourceProjectForMerge(sourceProject);
+    setMergeDialogOpen(true);
+  };
+
+  const handleConfirmMerge = async (targetProjectId: string) => {
+    if (!sourceProjectForMerge) return;
+
+    setIsMerging(true);
+    try {
+      await mergeProjects({
+        sourceProjectId: sourceProjectForMerge.projectId,
+        targetProjectId: targetProjectId as Id<"creatorVideoProjects">,
+        accountType: creatorId ? "creator" : "brand",
+      });
+
+      toast({
+        title: "Projects merged",
+        description: `"${sourceProjectForMerge.title}" has been merged successfully`,
+      });
+
+      setMergeDialogOpen(false);
+      setSourceProjectForMerge(null);
+      refetch();
+    } catch (error) {
+      console.error("Error merging projects:", error);
+      toast({
+        title: "Error merging projects",
+        description:
+          error instanceof Error ? error.message : "Failed to merge projects",
+        variant: "destructive",
+      });
+    } finally {
+      setIsMerging(false);
+    }
+  };
+
   const handleCreateProject = (files: File[]) => {
     if (!newProjectTitle.trim()) {
       toast({
@@ -493,8 +722,8 @@ export const PartnershipFeedbackVideos = ({
         allLinkedVideos={
           filteredProjects
             ? filteredProjects
-                .map((p) => p.contractVideoId)
-                .filter((id): id is Id<"contractVideos"> => id !== undefined)
+              .map((p) => p.contractVideoId)
+              .filter((id): id is Id<"contractVideos"> => id !== undefined)
             : []
         }
         onBack={handleBackToProjects}
@@ -591,7 +820,26 @@ export const PartnershipFeedbackVideos = ({
         selectedProjectId={selectedProjectId}
         onSelectProject={handleSelectProject}
         onCreateProject={() => setShowNewProjectForm(true)}
+        isAdmin={isAdmin}
+        onMergeProject={handleMergeProject}
       />
+
+      {/* Merge Dialog */}
+      {sourceProjectForMerge && (
+        <MergeProjectDialog
+          open={mergeDialogOpen}
+          onOpenChange={(open) => {
+            setMergeDialogOpen(open);
+            if (!open) {
+              setSourceProjectForMerge(null);
+            }
+          }}
+          sourceProject={sourceProjectForMerge}
+          allProjects={filteredProjects}
+          onMerge={handleConfirmMerge}
+          isMerging={isMerging}
+        />
+      )}
     </div>
   );
 };
