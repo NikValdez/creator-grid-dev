@@ -1479,17 +1479,12 @@ export const VideoFeedbackDetail = ({
                     activeVersion.status === "ai_approved") && (
                       <div className="flex gap-2">
                         {/* Show approve button for founders - only for brand_reviewing status */}
-                        {accountType === "brand" &&
+                        {isFounder &&
                           activeVersion.status === "brand_reviewing" && (
                             <Button
                               size="sm"
                               variant="default"
                               onClick={() => handleStatusChange("approved")}
-                              disabled={project.versions.some(
-                                (v) =>
-                                  v.status === "approved" &&
-                                  v.id !== activeVersion.id,
-                              )}
                             >
                               Approve
                             </Button>
