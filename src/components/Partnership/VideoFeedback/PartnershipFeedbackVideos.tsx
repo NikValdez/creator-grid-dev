@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   Download,
   FileVideo,
   Filter,
@@ -19,6 +18,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -80,11 +86,6 @@ const MergeProjectDialog = ({
     (p) => p.projectId !== sourceProject.projectId,
   );
 
-  // Find selected project for display
-  const selectedProject = selectedTargetId
-    ? availableTargets.find((p) => p.projectId === selectedTargetId)
-    : null;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent onInteractOutside={(e) => e.preventDefault()}>
@@ -100,45 +101,32 @@ const MergeProjectDialog = ({
             <label className="text-sm font-medium text-primary">
               Target Project
             </label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="w-full mt-1 justify-between"
-                  disabled={isMerging}
-                >
-                  <span className="truncate text-left">
-                    {selectedProject
-                      ? `${selectedProject.title} (${selectedProject.versions.length} version${selectedProject.versions.length !== 1 ? "s" : ""})`
-                      : "Select a project..."}
-                  </span>
-                  <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-[var(--radix-dropdown-menu-trigger-width)]" align="start">
+            <Select
+              value={selectedTargetId || undefined}
+              onValueChange={setSelectedTargetId}
+              disabled={isMerging}
+            >
+              <SelectTrigger className="w-full mt-1">
+                <SelectValue placeholder="Select a project..." />
+              </SelectTrigger>
+              <SelectContent>
                 {availableTargets.length === 0 ? (
-                  <DropdownMenuItem disabled>
+                  <SelectItem value="no-projects" disabled>
                     No projects available
-                  </DropdownMenuItem>
+                  </SelectItem>
                 ) : (
                   availableTargets.map((project) => (
-                    <DropdownMenuItem
+                    <SelectItem
                       key={project.projectId}
-                      onSelect={() => setSelectedTargetId(project.projectId)}
-                      className="cursor-pointer hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                      value={project.projectId}
                     >
-                      <div className="flex flex-col">
-                        <span className="font-medium">{project.title}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {project.versions.length} version
-                          {project.versions.length !== 1 ? "s" : ""}
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
+                      {project.title} ({project.versions.length} version
+                      {project.versions.length !== 1 ? "s" : ""})
+                    </SelectItem>
                   ))
                 )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <DialogFooter>
