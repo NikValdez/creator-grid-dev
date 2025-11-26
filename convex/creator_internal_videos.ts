@@ -601,6 +601,107 @@ export const editVersionComment = mutation({
   },
 });
 
+export const deleteCreatorVideoVersion = mutation({
+  args: {
+    versionId: v.id("creatorVideoVersion"),
+    accountType: v.union(
+      v.literal("creator"),
+      v.literal("brand"),
+      v.literal("team"),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthUserId(ctx);
+    if (!user) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    const version = await ctx.db.get(args.versionId);
+    if (!version) {
+      throw new ConvexError("Version not found");
+    }
+
+    const project = await ctx.db.get(version.projectId);
+    if (!project) {
+      throw new ConvexError("Project not found");
+    }
+
+    const contract = await ctx.db.get(project.contractId);
+    if (!contract) {
+      throw new ConvexError("Contract not found");
+    }
+
+    const isAppFounderOrCreator = await ctx.runQuery(
+      api.helpers.isCampaignFounderOrCampaignCreator,
+      {
+        accountType: args.accountType as "creator" | "brand",
+        campaignId: contract.campaignId,
+      },
+    );
+
+    if (!isAppFounderOrCreator) {
+      throw new ConvexError("Unauthorized");
+    }
+
+    // Verify that the user is actually a creator (don't trust client accountType)
+    // isAppFounderOrCreator returns creatorId if creator, userId if founder
+    let isActuallyCreator = false;
+    try {
+      const creatorRecord = await ctx.db.get(isAppFounderOrCreator);
+      // If we can successfully get a record and it has the expected creator fields,
+      // then this is a creator ID
+      if (creatorRecord && "userId" in creatorRecord) {
+        isActuallyCreator = true;
+      }
+    } catch (error) {
+      // If we can't get it as a creator record, then it's a founder/user ID
+      isActuallyCreator = false;
+    }
+
+    // Only allow founders to delete versions
+    if (isActuallyCreator) {
+      throw new ConvexError("Unauthorized, only founders can delete versions");
+    }
+
+    // Check that this is not the last version
+    const allVersions = await ctx.db
+      .query("creatorVideoVersion")
+      .withIndex("by_project", (q) => q.eq("projectId", project._id))
+      .collect();
+
+    if (allVersions.length <= 1) {
+      throw new ConvexError(
+        "Cannot delete the last version. A project must have at least one version.",
+      );
+    }
+
+    // Delete all comments for this version
+    const comments = await ctx.db
+      .query("creatorVideoComments")
+      .withIndex("by_version", (q) => q.eq("versionId", args.versionId))
+      .collect();
+
+    for (const comment of comments) {
+      if (comment.attachments) {
+        for (const attachment of comment.attachments) {
+          await ctx.storage.delete(attachment.storageId);
+        }
+      }
+      await ctx.db.delete(comment._id);
+    }
+
+    // Delete the version's video from storage
+    await ctx.storage.delete(version.videoStorageId);
+
+    // Delete the version
+    await ctx.db.delete(args.versionId);
+
+    return {
+      success: true,
+    };
+  },
+});
+
 export const submitVersionForReview = mutation({
   args: {
     projectId: v.id("creatorVideoProjects"),

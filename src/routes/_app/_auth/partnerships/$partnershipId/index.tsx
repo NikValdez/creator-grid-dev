@@ -1614,8 +1614,8 @@ function PartnershipDetails() {
                 <button
                   type="button"
                   className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${invoiceMode === "file"
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                     }`}
                   onClick={() => {
                     setInvoiceMode("file");
@@ -1628,8 +1628,8 @@ function PartnershipDetails() {
                 <button
                   type="button"
                   className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${invoiceMode === "url"
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                     }`}
                   onClick={() => {
                     setInvoiceMode("url");

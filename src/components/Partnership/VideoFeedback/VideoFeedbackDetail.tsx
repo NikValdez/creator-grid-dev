@@ -2,6 +2,7 @@ import {
   ChevronDown,
   Download,
   Loader2,
+  MoreVertical,
   Plus,
   Trash,
   Upload,
@@ -15,6 +16,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   VideoProject,
   VideoVersion,
@@ -145,6 +152,12 @@ export const VideoFeedbackDetail = ({
   const { mutateAsync: deleteProject } = useMutation({
     mutationFn: useConvexMutation(
       api.creator_internal_videos.deleteCreatorVideoProject,
+    ),
+  });
+
+  const { mutateAsync: deleteVersion } = useMutation({
+    mutationFn: useConvexMutation(
+      api.creator_internal_videos.deleteCreatorVideoVersion,
     ),
   });
 
@@ -924,6 +937,49 @@ export const VideoFeedbackDetail = ({
     }
   };
 
+  const handleDeleteVersion = async (versionId: string, versionNumber: number) => {
+    if (
+      window.confirm(
+        `Are you sure you want to delete version ${versionNumber}? This action cannot be undone and will delete all comments for this version.`,
+      )
+    ) {
+      try {
+        await deleteVersion({
+          versionId: versionId as Id<"creatorVideoVersion">,
+          accountType,
+        });
+
+        toast({
+          title: "Version deleted",
+          description: `Version ${versionNumber} has been deleted successfully`,
+        });
+
+        // If we deleted the active version, switch to another version
+        if (activeVersion.id === versionId) {
+          const remainingVersions = project.versions.filter(
+            (v) => v.id !== versionId,
+          );
+          if (remainingVersions.length > 0) {
+            handleVersionSelect(remainingVersions[remainingVersions.length - 1]);
+          }
+        }
+
+        // Refetch to get updated project data
+        refetch();
+      } catch (error) {
+        console.error("Error deleting version:", error);
+        toast({
+          title: "Error deleting version",
+          description:
+            error instanceof ConvexError
+              ? error.data
+              : "There was an error deleting the version",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
   const handleDownloadActiveVersion = async () => {
     if (!activeVersion?.videoUrl || isDownloadingVersion) return;
 
@@ -1319,21 +1375,52 @@ export const VideoFeedbackDetail = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             {/* Version selector */}
-            <div className="flex gap-2">
-              {project.versions.map((version, index) => (
-                <Button
-                  key={version.id}
-                  size="sm"
-                  variant={
-                    version.id === activeVersion.id ? "default" : "outline"
-                  }
-                  onClick={() => {
-                    handleVersionSelect(version);
-                  }}
-                >
-                  v{index + 1}
-                </Button>
-              ))}
+            <div className="flex items-center gap-2">
+              <div className="flex gap-2">
+                {project.versions.map((version, index) => (
+                  <Button
+                    key={version.id}
+                    size="sm"
+                    variant={
+                      version.id === activeVersion.id ? "default" : "outline"
+                    }
+                    onClick={() => {
+                      handleVersionSelect(version);
+                    }}
+                  >
+                    v{index + 1}
+                  </Button>
+                ))}
+              </div>
+              {isFounder && project.versions.length > 1 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 w-8 p-0"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const versionIndex =
+                          project.versions.findIndex(
+                            (v) => v.id === activeVersion.id,
+                          ) + 1;
+                        handleDeleteVersion(activeVersion.id, versionIndex);
+                      }}
+                    >
+                      <Trash className="h-4 w-4 mr-2" />
+                      Delete Version
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
 
             {/* Compare Versions Button */}
@@ -1390,51 +1477,51 @@ export const VideoFeedbackDetail = ({
                   {/* Only show action buttons for reviewing statuses */}
                   {(activeVersion.status?.includes("reviewing") ||
                     activeVersion.status === "ai_approved") && (
-                    <div className="flex gap-2">
-                      {/* Show approve button for founders - only for brand_reviewing status */}
-                      {accountType === "brand" &&
-                        activeVersion.status === "brand_reviewing" && (
-                          <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() => handleStatusChange("approved")}
-                            disabled={project.versions.some(
-                              (v) =>
-                                v.status === "approved" &&
-                                v.id !== activeVersion.id,
-                            )}
-                          >
-                            Approve
-                          </Button>
-                        )}
-                      {/* Show team approve button for team members - sends to brand_reviewing */}
-                      {accountType === "team" &&
-                        activeVersion.status === "team_reviewing" && (
-                          <Button
-                            size="sm"
-                            variant="default"
-                            onClick={() =>
-                              handleStatusChange("brand_reviewing")
-                            }
-                          >
-                            Approve
-                          </Button>
-                        )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          handleStatusChange(
-                            accountType === "team"
-                              ? "team_rejected"
-                              : "rejected",
-                          )
-                        }
-                      >
-                        Reject
-                      </Button>
-                    </div>
-                  )}
+                      <div className="flex gap-2">
+                        {/* Show approve button for founders - only for brand_reviewing status */}
+                        {accountType === "brand" &&
+                          activeVersion.status === "brand_reviewing" && (
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() => handleStatusChange("approved")}
+                              disabled={project.versions.some(
+                                (v) =>
+                                  v.status === "approved" &&
+                                  v.id !== activeVersion.id,
+                              )}
+                            >
+                              Approve
+                            </Button>
+                          )}
+                        {/* Show team approve button for team members - sends to brand_reviewing */}
+                        {accountType === "team" &&
+                          activeVersion.status === "team_reviewing" && (
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() =>
+                                handleStatusChange("brand_reviewing")
+                              }
+                            >
+                              Approve
+                            </Button>
+                          )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            handleStatusChange(
+                              accountType === "team"
+                                ? "team_rejected"
+                                : "rejected",
+                            )
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
                   {activeVersion.status === "approved" && (
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-primary/60">
@@ -1517,17 +1604,15 @@ export const VideoFeedbackDetail = ({
       {/* Main video interface - 2-column layout with equal heights */}
       {activeVersion && (
         <div
-          className={`grid gap-6 min-w-fit pb-48 ${
-            isCompareMode
-              ? "grid-cols-1 lg:grid-cols-3 h-[500px]"
-              : "grid-cols-1 lg:grid-cols-2 h-[500px]"
-          }`}
+          className={`grid gap-6 min-w-fit pb-48 ${isCompareMode
+            ? "grid-cols-1 lg:grid-cols-3 h-[500px]"
+            : "grid-cols-1 lg:grid-cols-2 h-[500px]"
+            }`}
         >
           {/* Video Section(s) - Fixed height container */}
           <div
-            className={`flex ${isCompareMode ? "lg:col-span-2" : "flex-col"} h-full ${
-              isCompareMode ? "gap-4" : "space-y-4"
-            }`}
+            className={`flex ${isCompareMode ? "lg:col-span-2" : "flex-col"} h-full ${isCompareMode ? "gap-4" : "space-y-4"
+              }`}
           >
             {/* Primary Video */}
             <div
@@ -1595,7 +1680,7 @@ export const VideoFeedbackDetail = ({
                     onTimeUpdate={setCompareCurrentTime}
                     currentTime={compareCurrentTime}
                     selectedRange={null}
-                    onRangeSelect={() => {}} // Disable range selection on compare video
+                    onRangeSelect={() => { }} // Disable range selection on compare video
                     onShowCommentForm={(time, position) => {
                       // Handle comment form for compare video
                       setCommentFormData({ time, position });
@@ -1608,7 +1693,7 @@ export const VideoFeedbackDetail = ({
                       compareVideoPlayerSeekRef.current = seekFn;
                     }}
                     activeDrawing={null} // Don't show drawings on compare video
-                    onDrawingDisplay={() => {}} // Disable drawing display on compare video
+                    onDrawingDisplay={() => { }} // Disable drawing display on compare video
                   />
                 </div>
               </div>
@@ -1624,31 +1709,31 @@ export const VideoFeedbackDetail = ({
               comments={
                 isCompareMode && compareCommentsResults
                   ? [
-                      ...(filteredComments ?? []).map((comment) => ({
-                        ...comment,
-                        _versionInfo: {
-                          versionNumber:
-                            project.versions.findIndex(
-                              (v) => v.id === activeVersion.id,
-                            ) + 1,
-                          versionId: activeVersion.id,
-                        },
-                      })),
-                      ...(filteredCompareComments ?? []).map((comment) => ({
-                        ...comment,
-                        _versionInfo: {
-                          versionNumber:
-                            project.versions.findIndex(
-                              (v) => v.id === (compareVersion?.id || ""),
-                            ) + 1,
-                          versionId: compareVersion?.id || "",
-                        },
-                      })),
-                    ].sort(
-                      (a, b) =>
-                        (a.timestampRange?.start || 0) -
-                        (b.timestampRange?.start || 0),
-                    )
+                    ...(filteredComments ?? []).map((comment) => ({
+                      ...comment,
+                      _versionInfo: {
+                        versionNumber:
+                          project.versions.findIndex(
+                            (v) => v.id === activeVersion.id,
+                          ) + 1,
+                        versionId: activeVersion.id,
+                      },
+                    })),
+                    ...(filteredCompareComments ?? []).map((comment) => ({
+                      ...comment,
+                      _versionInfo: {
+                        versionNumber:
+                          project.versions.findIndex(
+                            (v) => v.id === (compareVersion?.id || ""),
+                          ) + 1,
+                        versionId: compareVersion?.id || "",
+                      },
+                    })),
+                  ].sort(
+                    (a, b) =>
+                      (a.timestampRange?.start || 0) -
+                      (b.timestampRange?.start || 0),
+                  )
                   : (filteredComments ?? [])
               }
               appFounders={appFounders ?? []}

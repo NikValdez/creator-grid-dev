@@ -30,15 +30,15 @@ interface VideoProject {
   creatorName: string;
   projectTitle: string;
   status:
-    | "draft"
-    | "ai_reviewing"
-    | "ai_approved"
-    | "ai_rejected"
-    | "team_reviewing"
-    | "team_rejected"
-    | "brand_reviewing"
-    | "approved"
-    | "rejected";
+  | "draft"
+  | "ai_reviewing"
+  | "ai_approved"
+  | "ai_rejected"
+  | "team_reviewing"
+  | "team_rejected"
+  | "brand_reviewing"
+  | "approved"
+  | "rejected";
   contractStatus: string;
   projectId: Id<"creatorVideoProjects">;
   creatorId: Id<"creators">;
@@ -137,7 +137,7 @@ export function VideoProjectSidebar({
         // Set to latest version if no active version
         const latest =
           currentProjectDetails.versions[
-            currentProjectDetails.versions.length - 1
+          currentProjectDetails.versions.length - 1
           ];
         setActiveVersion(latest);
       } else {
@@ -592,11 +592,10 @@ export function VideoProjectSidebar({
                       title={
                         isDownloadingVersion
                           ? "Downloading..."
-                          : `Download version ${
-                              (currentProjectDetails?.versions.findIndex(
-                                (v) => v.id === activeVersion?.id,
-                              ) ?? -1) + 1
-                            }`
+                          : `Download version ${(currentProjectDetails?.versions.findIndex(
+                            (v) => v.id === activeVersion?.id,
+                          ) ?? -1) + 1
+                          }`
                       }
                     >
                       {isDownloadingVersion ? (
@@ -764,10 +763,10 @@ export function VideoProjectSidebar({
                                 v.status === "approved" &&
                                 v.id !== activeVersion?.id,
                             ) && (
-                              <SelectItem value="approved">
-                                Approve Video
-                              </SelectItem>
-                            )}
+                                <SelectItem value="approved">
+                                  Approve Video
+                                </SelectItem>
+                              )}
                           </>
                         )}
                       </SelectContent>
@@ -777,69 +776,69 @@ export function VideoProjectSidebar({
                   {/* Confirmation UI based on pendingStatus */}
                   {(pendingStatus === "approved" ||
                     pendingStatus === "brand_reviewing") && (
-                    <div className="space-y-3 p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
-                      <p className="text-sm font-medium text-primary">
-                        {pendingStatus === "approved"
-                          ? "Are you sure you want to approve this video?"
-                          : "Are you sure you want to send this video to the Brand Team for review?"}
-                      </p>
-                      <div className="flex gap-2">
-                        <Button
-                          onClick={() => handleStatusChange(pendingStatus)}
-                          className="flex-1"
-                        >
+                      <div className="space-y-3 p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
+                        <p className="text-sm font-medium text-primary">
                           {pendingStatus === "approved"
-                            ? "Confirm Approval"
-                            : "Send to Brand Team"}
-                        </Button>
-                        <Button
-                          onClick={() => setPendingStatus(null)}
-                          variant="outline"
-                          className="flex-1"
-                        >
-                          Cancel
-                        </Button>
+                            ? "Are you sure you want to approve this video?"
+                            : "Are you sure you want to send this video to the Brand Team for review?"}
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            onClick={() => handleStatusChange(pendingStatus)}
+                            className="flex-1"
+                          >
+                            {pendingStatus === "approved"
+                              ? "Confirm Approval"
+                              : "Send to Brand Team"}
+                          </Button>
+                          <Button
+                            onClick={() => setPendingStatus(null)}
+                            variant="outline"
+                            className="flex-1"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
                   {(pendingStatus === "rejected" ||
                     pendingStatus === "team_rejected") && (
-                    <div className="space-y-3 p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900">
-                      <p className="text-sm font-medium text-primary">
-                        Please explain why this video is being rejected:
-                      </p>
-                      <Textarea
-                        placeholder="Explain what issues were found..."
-                        value={rejectionReason}
-                        onChange={(e) => setRejectionReason(e.target.value)}
-                        className="resize-none min-h-[100px]"
-                        autoFocus
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          onClick={() =>
-                            handleStatusChange(pendingStatus, rejectionReason)
-                          }
-                          disabled={!rejectionReason.trim()}
-                          className="flex-1"
-                          variant="destructive"
-                        >
-                          Confirm Rejection
-                        </Button>
-                        <Button
-                          onClick={() => {
-                            setPendingStatus(null);
-                            setRejectionReason("");
-                          }}
-                          variant="outline"
-                          className="flex-1"
-                        >
-                          Cancel
-                        </Button>
+                      <div className="space-y-3 p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900">
+                        <p className="text-sm font-medium text-primary">
+                          Please explain why this video is being rejected:
+                        </p>
+                        <Textarea
+                          placeholder="Explain what issues were found..."
+                          value={rejectionReason}
+                          onChange={(e) => setRejectionReason(e.target.value)}
+                          className="resize-none min-h-[100px]"
+                          autoFocus
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            onClick={() =>
+                              handleStatusChange(pendingStatus, rejectionReason)
+                            }
+                            disabled={!rejectionReason.trim()}
+                            className="flex-1"
+                            variant="destructive"
+                          >
+                            Confirm Rejection
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              setPendingStatus(null);
+                              setRejectionReason("");
+                            }}
+                            variant="outline"
+                            className="flex-1"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
                 </div>
 
                 {/* Comments Section */}
@@ -909,7 +908,7 @@ export function VideoProjectSidebar({
                           comments={filteredComments}
                           appFounders={appFounders ?? []}
                           onReply={handleReply}
-                          onSeekToComment={() => {}} // Video seeking not needed in sidebar
+                          onSeekToComment={() => { }} // Video seeking not needed in sidebar
                           onDeleteComment={handleDeleteComment}
                           onEditComment={handleEditComment}
                           currentUser={user ?? undefined}
