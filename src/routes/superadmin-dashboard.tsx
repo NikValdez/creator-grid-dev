@@ -5,11 +5,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TEAM_USER_IDS } from "@/constants/userIds";
 import { api } from "@cvx/_generated/api";
-import { convexQuery } from "@convex-dev/react-query";
-import { useQuery } from "@tanstack/react-query";
-
-// Helper to create stable query parameters using useMemo
-// This ensures React Query only sees new references when values actually change
+import { useQuery } from "convex/react";
 
 // Import extracted components
 import { AnalyticsCharts } from "@/components/SuperAdminDashboard/AnalyticsCharts";
@@ -59,22 +55,6 @@ export const Route = createFileRoute("/superadmin-dashboard")({
   component: SuperAdminDashboard,
 });
 
-// Stable empty array references to prevent unnecessary re-renders
-const EMPTY_CAMPAIGN_IDS: Id<"campaigns">[] = [];
-const EMPTY_CREATOR_IDS: Id<"creators">[] = [];
-const EMPTY_TAGS: string[] = [];
-
-// Shared query configuration with timeout protection
-// Limits retries to prevent infinite loops and sets reasonable timeouts
-const QUERY_CONFIG = {
-  refetchOnMount: false,
-  refetchOnWindowFocus: false,
-  staleTime: 0, // Always consider data stale to get fresh data immediately
-  gcTime: 30 * 1000, // Keep in cache for 30 seconds (reduced from 5 minutes)
-  retry: false, // Disable retries to prevent infinite loops
-  retryDelay: 500, // Reduced delay (not used when retry is false)
-  // Timeout: 30 seconds (handled by Convex client, but we limit retries)
-} as const;
 
 function SuperAdminDashboard() {
   const [filterMode, setFilterMode] = useState<FilterMode>("campaigns");
@@ -104,32 +84,23 @@ function SuperAdminDashboard() {
   const hasInitializedTagRef = useRef(false);
 
   // Check if user is authenticated and is a team member
-  const { data: user, isLoading: isUserLoading } = useQuery({
-    ...QUERY_CONFIG,
-    ...convexQuery(api.app.getCurrentUser, {}),
-  });
+  const user = useQuery(api.app.getCurrentUser, {});
 
   const isTeamMember = user ? TEAM_USER_IDS.includes(user._id) : false;
 
   // Get all campaigns for team members
-  const {
-    data: allCampaigns,
-    isLoading: isCampaignsLoading,
-    isError: isCampaignsError,
-  } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: isTeamMember,
-    ...convexQuery(api.campaigns.getAllCampaignsForTeam, {}),
-  });
+  const allCampaigns = useQuery(
+    api.campaigns.getAllCampaignsForTeam,
+    isTeamMember ? {} : "skip",
+  );
 
   // Get creators for search (only when in creators mode)
-  const { data: allCreators, isLoading: isCreatorsLoading } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: isTeamMember && filterMode === "creators",
-    ...convexQuery(api.creators.getAllCreatorsForTeam, {
-      searchQuery: creatorSearchQuery || undefined,
-    }),
-  });
+  const allCreators = useQuery(
+    api.creators.getAllCreatorsForTeam,
+    isTeamMember && filterMode === "creators"
+      ? { searchQuery: creatorSearchQuery || undefined }
+      : "skip",
+  );
 
   // Available tags
   const availableTags = ["UGC Accelerator", "Creator Partner", "CiR"];
@@ -141,7 +112,6 @@ function SuperAdminDashboard() {
       allCampaigns &&
       allCampaigns.length > 0 &&
       selectedCampaignIds.size === 0 &&
-      !isCampaignsLoading &&
       !showAllCampaigns &&
       !hasInitializedCampaignRef.current
     ) {
@@ -152,13 +122,7 @@ function SuperAdminDashboard() {
     if (filterMode !== "campaigns") {
       hasInitializedCampaignRef.current = false;
     }
-  }, [
-    filterMode,
-    allCampaigns,
-    selectedCampaignIds.size,
-    isCampaignsLoading,
-    showAllCampaigns,
-  ]);
+  }, [filterMode, allCampaigns, selectedCampaignIds.size, showAllCampaigns]);
 
   // Set first creator as default when creators load and filter mode is creators (only once)
   useEffect(() => {
@@ -167,7 +131,6 @@ function SuperAdminDashboard() {
       allCreators &&
       allCreators.length > 0 &&
       selectedCreatorIds.size === 0 &&
-      !isCreatorsLoading &&
       !hasInitializedCreatorRef.current
     ) {
       hasInitializedCreatorRef.current = true;
@@ -177,7 +140,7 @@ function SuperAdminDashboard() {
     if (filterMode !== "creators") {
       hasInitializedCreatorRef.current = false;
     }
-  }, [filterMode, allCreators, selectedCreatorIds.size, isCreatorsLoading]);
+  }, [filterMode, allCreators, selectedCreatorIds.size]);
 
   // Set first tag as default when filter mode is tags (only once)
   useEffect(() => {
@@ -196,372 +159,32 @@ function SuperAdminDashboard() {
     }
   }, [filterMode, availableTags, selectedTags.size]);
 
-  // Convert Sets to arrays for queries - MEMOIZED to prevent unnecessary refetches
-  // If "All" is selected, pass empty array (backend will handle it)
-  // Use refs to track serialized versions and only update arrays when contents change
-  const campaignIdsSerializedRef = useRef<string>("");
-  const creatorIdsSerializedRef = useRef<string>("");
-  const tagsSerializedRef = useRef<string>("");
-
-  // Track serialized Set contents using useState - updated only when contents change
-  const [campaignIdsSerialized, setCampaignIdsSerialized] =
-    useState<string>("");
-  const [creatorIdsSerialized, setCreatorIdsSerialized] = useState<string>("");
-  const [tagsSerialized, setTagsSerialized] = useState<string>("");
-
-  // Track previous sizes to detect changes
-  const prevCampaignIdsSizeRef = useRef<number>(0);
-  const prevCreatorIdsSizeRef = useRef<number>(0);
-  const prevTagsSizeRef = useRef<number>(0);
-
-  // Update serialized campaign IDs only when Set contents actually change
-  useEffect(() => {
-    if (showAllCampaigns) {
-      if (campaignIdsSerializedRef.current !== "") {
-        setCampaignIdsSerialized("");
-        campaignIdsSerializedRef.current = "";
-        prevCampaignIdsSizeRef.current = 0;
-      }
-      return;
-    }
-
-    const currentSize = selectedCampaignIds.size;
-    // Only recompute if size changed (quick check)
-    if (currentSize !== prevCampaignIdsSizeRef.current) {
-      const sorted = Array.from(selectedCampaignIds).sort((a, b) =>
-        a.localeCompare(b),
-      );
-      const serialized = JSON.stringify(sorted);
-      if (serialized !== campaignIdsSerializedRef.current) {
-        campaignIdsSerializedRef.current = serialized;
-        setCampaignIdsSerialized(serialized);
-        prevCampaignIdsSizeRef.current = currentSize;
-      }
-    } else {
-      // Size is same, but contents might have changed - check serialization
-      const sorted = Array.from(selectedCampaignIds).sort((a, b) =>
-        a.localeCompare(b),
-      );
-      const serialized = JSON.stringify(sorted);
-      if (serialized !== campaignIdsSerializedRef.current) {
-        campaignIdsSerializedRef.current = serialized;
-        setCampaignIdsSerialized(serialized);
-      }
-    }
+  // Convert Sets to arrays for queries
+  const campaignIdsArray = useMemo(() => {
+    if (showAllCampaigns) return [];
+    return Array.from(selectedCampaignIds).sort((a, b) => a.localeCompare(b));
   }, [showAllCampaigns, selectedCampaignIds]);
 
-  // Update serialized creator IDs only when Set contents actually change
-  useEffect(() => {
-    if (showAllCreators) {
-      if (creatorIdsSerializedRef.current !== "") {
-        setCreatorIdsSerialized("");
-        creatorIdsSerializedRef.current = "";
-        prevCreatorIdsSizeRef.current = 0;
-      }
-      return;
-    }
-
-    const currentSize = selectedCreatorIds.size;
-    if (currentSize !== prevCreatorIdsSizeRef.current) {
-      const sorted = Array.from(selectedCreatorIds).sort((a, b) =>
-        a.localeCompare(b),
-      );
-      const serialized = JSON.stringify(sorted);
-      if (serialized !== creatorIdsSerializedRef.current) {
-        creatorIdsSerializedRef.current = serialized;
-        setCreatorIdsSerialized(serialized);
-        prevCreatorIdsSizeRef.current = currentSize;
-      }
-    } else {
-      const sorted = Array.from(selectedCreatorIds).sort((a, b) =>
-        a.localeCompare(b),
-      );
-      const serialized = JSON.stringify(sorted);
-      if (serialized !== creatorIdsSerializedRef.current) {
-        creatorIdsSerializedRef.current = serialized;
-        setCreatorIdsSerialized(serialized);
-      }
-    }
+  const creatorIdsArray = useMemo(() => {
+    if (showAllCreators) return [];
+    return Array.from(selectedCreatorIds).sort((a, b) => a.localeCompare(b));
   }, [showAllCreators, selectedCreatorIds]);
 
-  // Update serialized tags only when Set contents actually change
-  useEffect(() => {
-    if (showAllTags) {
-      if (tagsSerializedRef.current !== "") {
-        setTagsSerialized("");
-        tagsSerializedRef.current = "";
-        prevTagsSizeRef.current = 0;
-      }
-      return;
-    }
-
-    const currentSize = selectedTags.size;
-    if (currentSize !== prevTagsSizeRef.current) {
-      const sorted = Array.from(selectedTags).sort();
-      const serialized = JSON.stringify(sorted);
-      if (serialized !== tagsSerializedRef.current) {
-        tagsSerializedRef.current = serialized;
-        setTagsSerialized(serialized);
-        prevTagsSizeRef.current = currentSize;
-      }
-    } else {
-      const sorted = Array.from(selectedTags).sort();
-      const serialized = JSON.stringify(sorted);
-      if (serialized !== tagsSerializedRef.current) {
-        tagsSerializedRef.current = serialized;
-        setTagsSerialized(serialized);
-      }
-    }
+  const tagsArray = useMemo(() => {
+    if (showAllTags) return [];
+    return Array.from(selectedTags).sort();
   }, [showAllTags, selectedTags]);
 
-  // Convert serialized strings to arrays - use refs to cache actual array references
-  // This ensures React Query sees the exact same reference when values haven't changed
-  const campaignIdsArrayRef = useRef<Id<"campaigns">[]>(EMPTY_CAMPAIGN_IDS);
-  const campaignIdsSerializedCacheRef = useRef<string>("");
-
-  const campaignIdsArray = useMemo(() => {
-    if (showAllCampaigns || !campaignIdsSerialized) {
-      if (campaignIdsSerializedCacheRef.current !== "") {
-        campaignIdsArrayRef.current = EMPTY_CAMPAIGN_IDS;
-        campaignIdsSerializedCacheRef.current = "";
-      }
-      return campaignIdsArrayRef.current;
-    }
-    if (campaignIdsSerialized !== campaignIdsSerializedCacheRef.current) {
-      campaignIdsArrayRef.current = JSON.parse(
-        campaignIdsSerialized,
-      ) as Id<"campaigns">[];
-      campaignIdsSerializedCacheRef.current = campaignIdsSerialized;
-    }
-    return campaignIdsArrayRef.current;
-  }, [showAllCampaigns, campaignIdsSerialized]);
-
-  const creatorIdsArrayRef = useRef<Id<"creators">[]>(EMPTY_CREATOR_IDS);
-  const creatorIdsSerializedCacheRef = useRef<string>("");
-
-  const creatorIdsArray = useMemo(() => {
-    if (showAllCreators || !creatorIdsSerialized) {
-      if (creatorIdsSerializedCacheRef.current !== "") {
-        creatorIdsArrayRef.current = EMPTY_CREATOR_IDS;
-        creatorIdsSerializedCacheRef.current = "";
-      }
-      return creatorIdsArrayRef.current;
-    }
-    if (creatorIdsSerialized !== creatorIdsSerializedCacheRef.current) {
-      creatorIdsArrayRef.current = JSON.parse(
-        creatorIdsSerialized,
-      ) as Id<"creators">[];
-      creatorIdsSerializedCacheRef.current = creatorIdsSerialized;
-    }
-    return creatorIdsArrayRef.current;
-  }, [showAllCreators, creatorIdsSerialized]);
-
-  const tagsArrayRef = useRef<string[]>(EMPTY_TAGS);
-  const tagsSerializedCacheRef = useRef<string>("");
-
-  const tagsArray = useMemo(() => {
-    if (showAllTags || !tagsSerialized) {
-      if (tagsSerializedCacheRef.current !== "") {
-        tagsArrayRef.current = EMPTY_TAGS;
-        tagsSerializedCacheRef.current = "";
-      }
-      return tagsArrayRef.current;
-    }
-    if (tagsSerialized !== tagsSerializedCacheRef.current) {
-      tagsArrayRef.current = JSON.parse(tagsSerialized) as string[];
-      tagsSerializedCacheRef.current = tagsSerialized;
-    }
-    return tagsArrayRef.current;
-  }, [showAllTags, tagsSerialized]);
-
   // Prepare dateRange for queries (convert to timestamps if provided)
-  // Use refs to cache the actual object reference
-  const dateRangeSerialized = useMemo(() => {
-    if (dateRange.startDate && dateRange.endDate) {
-      const startTimestamp = new Date(dateRange.startDate).getTime();
-      const endTimestamp = new Date(dateRange.endDate + "T23:59:59").getTime();
-      return `${startTimestamp}-${endTimestamp}`;
-    }
-    return "";
-  }, [dateRange.startDate, dateRange.endDate]);
-
-  const dateRangeForQueryRef = useRef<
-    { startDate: number; endDate: number } | undefined
-  >(undefined);
-  const dateRangeSerializedCacheRef = useRef<string>("");
-
   const dateRangeForQuery = useMemo(() => {
-    if (!dateRangeSerialized) {
-      if (dateRangeSerializedCacheRef.current !== "") {
-        dateRangeForQueryRef.current = undefined;
-        dateRangeSerializedCacheRef.current = "";
-      }
-      return dateRangeForQueryRef.current;
-    }
-    if (dateRangeSerialized !== dateRangeSerializedCacheRef.current) {
-      const [startTimestamp, endTimestamp] = dateRangeSerialized
-        .split("-")
-        .map(Number);
-      dateRangeForQueryRef.current = {
-        startDate: startTimestamp,
-        endDate: endTimestamp,
+    if (dateRange.startDate && dateRange.endDate) {
+      return {
+        startDate: new Date(dateRange.startDate).getTime(),
+        endDate: new Date(dateRange.endDate + "T23:59:59").getTime(),
       };
-      dateRangeSerializedCacheRef.current = dateRangeSerialized;
     }
-    return dateRangeForQueryRef.current;
-  }, [dateRangeSerialized]);
-
-  // Use stable query parameters that only update when values actually change
-  // This prevents React Query from seeing new object references on every render
-  // Serialize arrays/objects for dependency tracking to avoid reference changes
-  const campaignIdsKey = useMemo(
-    () => JSON.stringify(campaignIdsArray),
-    [campaignIdsArray],
-  );
-  const creatorIdsKey = useMemo(
-    () => JSON.stringify(creatorIdsArray),
-    [creatorIdsArray],
-  );
-  const tagsKey = useMemo(() => JSON.stringify(tagsArray), [tagsArray]);
-  const dateRangeKey = useMemo(
-    () => JSON.stringify(dateRangeForQuery),
-    [dateRangeForQuery],
-  );
-
-  const campaignQueryParams = useMemo(
-    () => ({
-      campaignIds: campaignIdsArray,
-      dateRange: dateRangeForQuery,
-    }),
-    [campaignIdsKey, dateRangeKey],
-  );
-
-  const creatorQueryParams = useMemo(
-    () => ({
-      creatorIds: creatorIdsArray,
-      dateRange: dateRangeForQuery,
-    }),
-    [creatorIdsKey, dateRangeKey],
-  );
-
-  const tagQueryParams = useMemo(
-    () => ({
-      tags: tagsArray,
-      dateRange: dateRangeForQuery,
-    }),
-    [tagsKey, dateRangeKey],
-  );
-
-  // Campaign analytics params
-  const campaignAnalyticsParams = useMemo(
-    () => ({
-      campaignIds: campaignIdsArray,
-      dateRange: dateRangeForQuery,
-    }),
-    [campaignIdsKey, dateRangeKey],
-  );
-
-  // Creator analytics params
-  const creatorAnalyticsParams = useMemo(
-    () => ({
-      creatorIds: creatorIdsArray,
-      dateRange: dateRangeForQuery,
-    }),
-    [creatorIdsKey, dateRangeKey],
-  );
-
-  // Tag analytics params
-  const tagAnalyticsParams = useMemo(
-    () => ({
-      tags: tagsArray,
-      dateRange: dateRangeForQuery,
-    }),
-    [tagsKey, dateRangeKey],
-  );
-
-  // Campaign leaderboard params
-  const campaignLeaderboardParams = useMemo(
-    () => ({
-      campaignIds: campaignIdsArray,
-      limit: 20,
-      dateRange: dateRangeForQuery,
-    }),
-    [campaignIdsKey, dateRangeKey],
-  );
-
-  // Creator leaderboard params
-  const creatorLeaderboardParams = useMemo(
-    () => ({
-      creatorIds: creatorIdsArray,
-      limit: 20,
-      dateRange: dateRangeForQuery,
-    }),
-    [creatorIdsKey, dateRangeKey],
-  );
-
-  // Tag leaderboard params
-  const tagLeaderboardParams = useMemo(
-    () => ({
-      tags: tagsArray,
-      limit: 20,
-      dateRange: dateRangeForQuery,
-    }),
-    [tagsKey, dateRangeKey],
-  );
-
-  // Campaign top videos params
-  const campaignTopVideosParams = useMemo(
-    () => ({
-      campaignIds: campaignIdsArray,
-      limit: 5,
-      dateRange: dateRangeForQuery,
-    }),
-    [campaignIdsKey, dateRangeKey],
-  );
-
-  // Creator top videos params
-  const creatorTopVideosParams = useMemo(
-    () => ({
-      creatorIds: creatorIdsArray,
-      limit: 5,
-      dateRange: dateRangeForQuery,
-    }),
-    [creatorIdsKey, dateRangeKey],
-  );
-
-  // Tag top videos params
-  const tagTopVideosParams = useMemo(
-    () => ({
-      tags: tagsArray,
-      limit: 5,
-      dateRange: dateRangeForQuery,
-    }),
-    [tagsKey, dateRangeKey],
-  );
-
-  // Campaign video project stats params
-  const campaignVideoProjectStatsParams = useMemo(
-    () => ({
-      campaignIds: campaignIdsArray,
-    }),
-    [campaignIdsKey],
-  );
-
-  // Creator video project stats params
-  const creatorVideoProjectStatsParams = useMemo(
-    () => ({
-      creatorIds: creatorIdsArray,
-    }),
-    [creatorIdsKey],
-  );
-
-  // Tag video project stats params
-  const tagsVideoProjectStatsParams = useMemo(
-    () => ({
-      tags: tagsArray,
-    }),
-    [tagsKey],
-  );
+    return undefined;
+  }, [dateRange.startDate, dateRange.endDate]);
 
   // Handler to add a campaign
   const handleAddCampaign = (campaignId: Id<"campaigns">) => {
@@ -629,66 +252,42 @@ function SuperAdminDashboard() {
   const selectedCreators: CreatorWithNameFromQuery[] =
     allCreators?.filter((creator) => selectedCreatorIds.has(creator._id)) ?? [];
 
-  // Conditional data queries based on filter mode - memoize enabled flags
-  const campaignQueryEnabled = useMemo(
-    () =>
-      filterMode === "campaigns" &&
+  // Conditional data queries based on filter mode
+  const campaignData = useQuery(
+    api.dashboard.getApprovedVideosForCampaigns,
+    filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
-      isTeamMember,
-    [filterMode, showAllCampaigns, campaignIdsArray.length, isTeamMember],
+      isTeamMember
+      ? {
+        campaignIds: campaignIdsArray,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const {
-    data: campaignData,
-    isLoading: isCampaignDataLoading,
-    isError: isCampaignDataError,
-  } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: campaignQueryEnabled,
-    ...convexQuery(
-      api.dashboard.getApprovedVideosForCampaigns,
-      campaignQueryParams,
-    ),
-  });
-
-  const creatorQueryEnabled = useMemo(
-    () =>
-      filterMode === "creators" &&
+  const creatorData = useQuery(
+    api.dashboard.getApprovedVideosForCreators,
+    filterMode === "creators" &&
       (showAllCreators || creatorIdsArray.length > 0) &&
-      isTeamMember,
-    [filterMode, showAllCreators, creatorIdsArray.length, isTeamMember],
+      isTeamMember
+      ? {
+        creatorIds: creatorIdsArray,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const {
-    data: creatorData,
-    isLoading: isCreatorDataLoading,
-    isError: isCreatorDataError,
-  } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: creatorQueryEnabled,
-    ...convexQuery(
-      api.dashboard.getApprovedVideosForCreators,
-      creatorQueryParams,
-    ),
-  });
-
-  const tagQueryEnabled = useMemo(
-    () =>
-      filterMode === "tags" &&
+  const tagData = useQuery(
+    api.dashboard.getApprovedVideosForTags,
+    filterMode === "tags" &&
       (showAllTags || tagsArray.length > 0) &&
-      isTeamMember,
-    [filterMode, showAllTags, tagsArray.length, isTeamMember],
+      isTeamMember
+      ? {
+        tags: tagsArray,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
-
-  const {
-    data: tagData,
-    isLoading: isTagDataLoading,
-    isError: isTagDataError,
-  } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: tagQueryEnabled,
-    ...convexQuery(api.dashboard.getApprovedVideosForTags, tagQueryParams),
-  });
 
   // Use the appropriate data based on filter mode
   const data =
@@ -697,87 +296,49 @@ function SuperAdminDashboard() {
       : filterMode === "creators"
         ? creatorData
         : tagData;
-  const isLoading =
-    filterMode === "campaigns"
-      ? isCampaignDataLoading
-      : filterMode === "creators"
-        ? isCreatorDataLoading
-        : isTagDataLoading;
-  const isDataError =
-    filterMode === "campaigns"
-      ? isCampaignDataError
-      : filterMode === "creators"
-        ? isCreatorDataError
-        : isTagDataError;
 
   // Progressive loading: only load analytics after main data has loaded
-  const shouldLoadAnalytics = !isLoading && !!data;
+  const shouldLoadAnalytics = data !== undefined && !!data;
 
-  // Conditional analytics queries based on filter mode - memoize enabled flags
-  const campaignAnalyticsEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  // Conditional analytics queries based on filter mode
+  const campaignAnalytics = useQuery(
+    api.analytics.getMultipleCampaignsVideoAnalytics,
+    shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
-      isTeamMember,
-    [
-      shouldLoadAnalytics,
-      filterMode,
-      showAllCampaigns,
-      campaignIdsArray.length,
-      isTeamMember,
-    ],
+      isTeamMember
+      ? {
+        campaignIds: campaignIdsArray,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const { data: campaignAnalytics, isLoading: isCampaignAnalyticsLoading } =
-    useQuery({
-      ...QUERY_CONFIG,
-      enabled: campaignAnalyticsEnabled,
-      ...convexQuery(
-        api.analytics.getMultipleCampaignsVideoAnalytics,
-        campaignAnalyticsParams,
-      ),
-    });
-
-  const creatorAnalyticsEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const creatorAnalytics = useQuery(
+    api.analytics.getCreatorsVideoAnalytics,
+    shouldLoadAnalytics &&
       filterMode === "creators" &&
       (showAllCreators || creatorIdsArray.length > 0) &&
-      isTeamMember,
-    [
-      shouldLoadAnalytics,
-      filterMode,
-      showAllCreators,
-      creatorIdsArray.length,
-      isTeamMember,
-    ],
+      isTeamMember
+      ? {
+        creatorIds: creatorIdsArray,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const { data: creatorAnalytics, isLoading: isCreatorAnalyticsLoading } =
-    useQuery({
-      ...QUERY_CONFIG,
-      enabled: creatorAnalyticsEnabled,
-      ...convexQuery(
-        api.analytics.getCreatorsVideoAnalytics,
-        creatorAnalyticsParams,
-      ),
-    });
-
-  const tagAnalyticsEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const tagAnalytics = useQuery(
+    api.analytics.getTagsVideoAnalytics,
+    shouldLoadAnalytics &&
       filterMode === "tags" &&
       (showAllTags || tagsArray.length > 0) &&
-      isTeamMember,
-    [shouldLoadAnalytics, filterMode, showAllTags, tagsArray.length, isTeamMember],
+      isTeamMember
+      ? {
+        tags: tagsArray,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
-
-  const { data: tagAnalytics, isLoading: isTagAnalyticsLoading } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: tagAnalyticsEnabled,
-    ...convexQuery(api.analytics.getTagsVideoAnalytics, tagAnalyticsParams),
-  });
 
   // Use the appropriate analytics data
   const analyticsData =
@@ -786,79 +347,48 @@ function SuperAdminDashboard() {
       : filterMode === "creators"
         ? creatorAnalytics
         : tagAnalytics;
-  const isAnalyticsLoading =
-    filterMode === "campaigns"
-      ? isCampaignAnalyticsLoading
-      : filterMode === "creators"
-        ? isCreatorAnalyticsLoading
-        : isTagAnalyticsLoading;
 
-  // Conditional leaderboard queries - memoize enabled flags
-  const campaignLeaderboardEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  // Conditional leaderboard queries
+  const campaignLeaderboard = useQuery(
+    api.analytics.getMultipleCampaignsLeaderboard,
+    shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
-      isTeamMember,
-    [
-      shouldLoadAnalytics,
-      filterMode,
-      showAllCampaigns,
-      campaignIdsArray.length,
-      isTeamMember,
-    ],
+      isTeamMember
+      ? {
+        campaignIds: campaignIdsArray,
+        limit: 20,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const { data: campaignLeaderboard, isLoading: isCampaignLeaderboardLoading } =
-    useQuery({
-      ...QUERY_CONFIG,
-      enabled: campaignLeaderboardEnabled,
-      ...convexQuery(
-        api.analytics.getMultipleCampaignsLeaderboard,
-        campaignLeaderboardParams,
-      ),
-    });
-
-  const creatorLeaderboardEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const creatorLeaderboard = useQuery(
+    api.analytics.getCreatorsLeaderboard,
+    shouldLoadAnalytics &&
       filterMode === "creators" &&
       (showAllCreators || creatorIdsArray.length > 0) &&
-      isTeamMember,
-    [
-      shouldLoadAnalytics,
-      filterMode,
-      showAllCreators,
-      creatorIdsArray.length,
-      isTeamMember,
-    ],
+      isTeamMember
+      ? {
+        creatorIds: creatorIdsArray,
+        limit: 20,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const { data: creatorLeaderboard, isLoading: isCreatorLeaderboardLoading } =
-    useQuery({
-      ...QUERY_CONFIG,
-      enabled: creatorLeaderboardEnabled,
-      ...convexQuery(
-        api.analytics.getCreatorsLeaderboard,
-        creatorLeaderboardParams,
-      ),
-    });
-
-  const tagLeaderboardEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const tagLeaderboard = useQuery(
+    api.analytics.getTagsLeaderboard,
+    shouldLoadAnalytics &&
       filterMode === "tags" &&
       (showAllTags || tagsArray.length > 0) &&
-      isTeamMember,
-    [shouldLoadAnalytics, filterMode, showAllTags, tagsArray.length, isTeamMember],
-  );
-
-  const { data: tagLeaderboard, isLoading: isTagLeaderboardLoading } = useQuery(
-    {
-      ...QUERY_CONFIG,
-      enabled: tagLeaderboardEnabled,
-      ...convexQuery(api.analytics.getTagsLeaderboard, tagLeaderboardParams),
-    },
+      isTeamMember
+      ? {
+        tags: tagsArray,
+        limit: 20,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
   const leaderboardData =
@@ -867,78 +397,49 @@ function SuperAdminDashboard() {
       : filterMode === "creators"
         ? creatorLeaderboard
         : tagLeaderboard;
-  const isLeaderboardLoading =
-    filterMode === "campaigns"
-      ? isCampaignLeaderboardLoading
-      : filterMode === "creators"
-        ? isCreatorLeaderboardLoading
-        : isTagLeaderboardLoading;
 
-  // Conditional top videos queries - memoize enabled flags
-  const campaignTopVideosEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  // Conditional top videos queries
+  const campaignTopVideos = useQuery(
+    api.analytics.getMultipleCampaignsTopVideos,
+    shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
-      isTeamMember,
-    [
-      shouldLoadAnalytics,
-      filterMode,
-      showAllCampaigns,
-      campaignIdsArray.length,
-      isTeamMember,
-    ],
+      isTeamMember
+      ? {
+        campaignIds: campaignIdsArray,
+        limit: 5,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const { data: campaignTopVideos, isLoading: isCampaignTopVideosLoading } =
-    useQuery({
-      ...QUERY_CONFIG,
-      enabled: campaignTopVideosEnabled,
-      ...convexQuery(
-        api.analytics.getMultipleCampaignsTopVideos,
-        campaignTopVideosParams,
-      ),
-    });
-
-  const creatorTopVideosEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const creatorTopVideos = useQuery(
+    api.analytics.getCreatorsTopVideos,
+    shouldLoadAnalytics &&
       filterMode === "creators" &&
       (showAllCreators || creatorIdsArray.length > 0) &&
-      isTeamMember,
-    [
-      shouldLoadAnalytics,
-      filterMode,
-      showAllCreators,
-      creatorIdsArray.length,
-      isTeamMember,
-    ],
+      isTeamMember
+      ? {
+        creatorIds: creatorIdsArray,
+        limit: 5,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
 
-  const { data: creatorTopVideos, isLoading: isCreatorTopVideosLoading } =
-    useQuery({
-      ...QUERY_CONFIG,
-      enabled: creatorTopVideosEnabled,
-      ...convexQuery(
-        api.analytics.getCreatorsTopVideos,
-        creatorTopVideosParams,
-      ),
-    });
-
-  const tagTopVideosEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const tagTopVideos = useQuery(
+    api.analytics.getTagsTopVideos,
+    shouldLoadAnalytics &&
       filterMode === "tags" &&
       (showAllTags || tagsArray.length > 0) &&
-      isTeamMember,
-    [shouldLoadAnalytics, filterMode, showAllTags, tagsArray.length, isTeamMember],
+      isTeamMember
+      ? {
+        tags: tagsArray,
+        limit: 5,
+        dateRange: dateRangeForQuery,
+      }
+      : "skip",
   );
-
-  const { data: tagTopVideos, isLoading: isTagTopVideosLoading } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: tagTopVideosEnabled,
-    ...convexQuery(api.analytics.getTagsTopVideos, tagTopVideosParams),
-  });
 
   const topVideosData =
     filterMode === "campaigns"
@@ -946,82 +447,43 @@ function SuperAdminDashboard() {
       : filterMode === "creators"
         ? creatorTopVideos
         : tagTopVideos;
-  const isTopVideosLoading =
-    filterMode === "campaigns"
-      ? isCampaignTopVideosLoading
-      : filterMode === "creators"
-        ? isCreatorTopVideosLoading
-        : isTagTopVideosLoading;
 
-  // Video project stats queries - memoize enabled flags
-  const campaignVideoProjectStatsEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  // Video project stats queries
+  const campaignVideoProjectStats = useQuery(
+    api.dashboard.getCampaignsVideoProjectStats,
+    shouldLoadAnalytics &&
       filterMode === "campaigns" &&
       (showAllCampaigns || campaignIdsArray.length > 0) &&
-      isTeamMember,
-    [
-      shouldLoadAnalytics,
-      filterMode,
-      showAllCampaigns,
-      campaignIdsArray.length,
-      isTeamMember,
-    ],
+      isTeamMember
+      ? {
+        campaignIds: campaignIdsArray,
+      }
+      : "skip",
   );
 
-  const {
-    data: campaignVideoProjectStats,
-    isLoading: isCampaignVideoProjectStatsLoading,
-  } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: campaignVideoProjectStatsEnabled,
-    ...convexQuery(
-      api.dashboard.getCampaignsVideoProjectStats,
-      campaignVideoProjectStatsParams,
-    ),
-  });
-
-  const creatorVideoProjectStatsEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const creatorVideoProjectStats = useQuery(
+    api.dashboard.getCreatorVideoProjectStats,
+    shouldLoadAnalytics &&
       filterMode === "creators" &&
       creatorIdsArray.length > 0 &&
-      isTeamMember,
-    [shouldLoadAnalytics, filterMode, creatorIdsArray.length, isTeamMember],
+      isTeamMember
+      ? {
+        creatorIds: creatorIdsArray,
+      }
+      : "skip",
   );
 
-  const {
-    data: creatorVideoProjectStats,
-    isLoading: isCreatorVideoProjectStatsLoading,
-  } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: creatorVideoProjectStatsEnabled,
-    ...convexQuery(
-      api.dashboard.getCreatorVideoProjectStats,
-      creatorVideoProjectStatsParams,
-    ),
-  });
-
-  const tagsVideoProjectStatsEnabled = useMemo(
-    () =>
-      shouldLoadAnalytics &&
+  const tagsVideoProjectStats = useQuery(
+    api.dashboard.getTagsVideoProjectStats,
+    shouldLoadAnalytics &&
       filterMode === "tags" &&
       tagsArray.length > 0 &&
-      isTeamMember,
-    [shouldLoadAnalytics, filterMode, tagsArray.length, isTeamMember],
+      isTeamMember
+      ? {
+        tags: tagsArray,
+      }
+      : "skip",
   );
-
-  const {
-    data: tagsVideoProjectStats,
-    isLoading: isTagsVideoProjectStatsLoading,
-  } = useQuery({
-    ...QUERY_CONFIG,
-    enabled: tagsVideoProjectStatsEnabled,
-    ...convexQuery(
-      api.dashboard.getTagsVideoProjectStats,
-      tagsVideoProjectStatsParams,
-    ),
-  });
 
   const videoProjectStatsData =
     filterMode === "campaigns"
@@ -1029,12 +491,6 @@ function SuperAdminDashboard() {
       : filterMode === "creators"
         ? creatorVideoProjectStats
         : tagsVideoProjectStats;
-  const isVideoProjectStatsLoading =
-    filterMode === "campaigns"
-      ? isCampaignVideoProjectStatsLoading
-      : filterMode === "creators"
-        ? isCreatorVideoProjectStatsLoading
-        : isTagsVideoProjectStatsLoading;
 
   const dashboardTitle = useMemo(() => {
     return "Super Admin Dashboard";
@@ -1063,7 +519,7 @@ function SuperAdminDashboard() {
         : showAllTags || tagsArray.length > 0;
 
   // Early returns after all hooks
-  if (isUserLoading) {
+  if (user === undefined) {
     return (
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
@@ -1087,25 +543,9 @@ function SuperAdminDashboard() {
     );
   }
 
-  // Show error state if queries fail
-  if (isCampaignsError || isDataError) {
-    return (
-      <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
-        <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
-          <p className="text-lg text-primary/60">Error loading dashboard</p>
-          <p className="text-sm text-primary/60">
-            {isCampaignsError
-              ? "Failed to load campaigns. Please refresh the page."
-              : "Failed to load dashboard data. Please refresh the page."}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   // Show loading state only if we're actually loading and have selections
   // If we don't have selections yet, show the selection message instead
-  if ((isLoading || isCampaignsLoading) && hasSelections) {
+  if ((data === undefined || allCampaigns === undefined) && hasSelections) {
     return (
       <div className="flex h-full w-full bg-secondary px-6 py-8 dark:bg-black">
         <div className="z-10 mx-auto flex h-full w-full max-w-screen-xl flex-col items-center justify-center gap-4">
@@ -1119,8 +559,7 @@ function SuperAdminDashboard() {
   // Show message if no campaigns/creators/tags available
   if (
     filterMode === "campaigns" &&
-    !isCampaignsLoading &&
-    allCampaigns &&
+    allCampaigns !== undefined &&
     allCampaigns.length === 0
   ) {
     return (
@@ -1270,7 +709,7 @@ function SuperAdminDashboard() {
               onCreatorSearchQueryChange={setCreatorSearchQuery}
               onAddCreator={handleAddCreator}
               onRemoveCreator={handleRemoveCreator}
-              isCreatorsLoading={isCreatorsLoading}
+              isCreatorsLoading={allCreators === undefined}
               showAllTags={showAllTags}
               onShowAllTagsChange={(show) => {
                 setShowAllTags(show);
@@ -1298,7 +737,7 @@ function SuperAdminDashboard() {
 
           {/* Video Analytics Charts */}
           <AnalyticsCharts
-            isLoading={isAnalyticsLoading}
+            isLoading={analyticsData === undefined}
             hasVideoAnalytics={hasVideoAnalytics}
             chartData={chartData}
             platforms={
@@ -1310,7 +749,7 @@ function SuperAdminDashboard() {
 
           {/* Top Videos */}
           <TopVideos
-            isLoading={isTopVideosLoading}
+            isLoading={topVideosData === undefined}
             videos={
               (
                 topVideosData as {
@@ -1342,7 +781,7 @@ function SuperAdminDashboard() {
 
           {/* Leaderboard */}
           <Leaderboard
-            isLoading={isLeaderboardLoading}
+            isLoading={leaderboardData === undefined}
             creators={
               leaderboardData as Parameters<typeof Leaderboard>[0]["creators"]
             }
@@ -1353,7 +792,7 @@ function SuperAdminDashboard() {
             filterMode === "creators" ||
             filterMode === "tags") && (
               <VideoProjectStatsTable
-                isLoading={isVideoProjectStatsLoading}
+                isLoading={videoProjectStatsData === undefined}
                 stats={
                   videoProjectStatsData as Parameters<
                     typeof VideoProjectStatsTable
