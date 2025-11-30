@@ -410,6 +410,7 @@ export const VideoPlayer = ({
           onPause={() => setIsPlaying(false)}
           onClick={togglePlay}
           crossOrigin="anonymous"
+          preload="auto"
         />
 
         {/* Drawing Overlay */}
@@ -521,9 +522,8 @@ export const VideoPlayer = ({
               visibleComments.map((comment) => (
                 <div
                   key={comment._id}
-                  className={`absolute top-0 w-1 h-full cursor-pointer hover:bg-red-400 transition-colors ${
-                    comment.drawing ? "bg-orange-500" : "bg-red-500"
-                  }`}
+                  className={`absolute top-0 w-1 h-full cursor-pointer hover:bg-red-400 transition-colors ${comment.drawing ? "bg-orange-500" : "bg-red-500"
+                    }`}
                   style={{
                     left: `${(comment.timestampRange.start / (videoDuration || 0)) * 100}%`,
                   }}

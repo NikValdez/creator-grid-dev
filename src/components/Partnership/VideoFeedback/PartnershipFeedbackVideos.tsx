@@ -186,6 +186,7 @@ const ProjectBrowser = ({
   const [downloadingProjectId, setDownloadingProjectId] = useState<
     string | null
   >(null);
+  const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
 
   // Get all unique statuses from projects
   const allStatuses = Array.from(
@@ -336,6 +337,8 @@ const ProjectBrowser = ({
           return (
             <div
               key={project.projectId}
+              onMouseEnter={() => setHoveredProjectId(project.projectId)}
+              onMouseLeave={() => setHoveredProjectId(null)}
               onClick={(e) => {
                 // Don't select project if clicking on dropdown menu or if dropdown is open
                 if (
@@ -357,6 +360,10 @@ const ProjectBrowser = ({
                   muted
                   loop
                   playsInline
+                  crossOrigin="anonymous"
+                  preload={
+                    hoveredProjectId === project.projectId ? "auto" : "metadata"
+                  }
                 />
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="bg-black/60 rounded-full p-3">

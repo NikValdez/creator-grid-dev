@@ -62,7 +62,6 @@ const DrawingCanvas = ({
     if (videoFrame) {
       try {
         const info = JSON.parse(videoFrame);
-        console.log("Parsed video info:", info);
         setVideoInfo(info);
 
         // Calculate canvas dimensions based on video aspect ratio
@@ -620,11 +619,10 @@ export const PopupCommentForm = ({
   return (
     <div
       ref={formRef}
-      className={`fixed z-50 bg-white dark:bg-gray-800 border border-border rounded-lg shadow-xl resize overflow-auto min-h-[200px] max-h-[700px] ${
-        showDrawing
+      className={`fixed z-50 bg-white dark:bg-gray-800 border border-border rounded-lg shadow-xl resize overflow-auto min-h-[200px] max-h-[700px] ${showDrawing
           ? "min-w-[800px] max-w-[900px]"
           : "min-w-[320px] max-w-[500px]"
-      }`}
+        }`}
       style={{
         left: formPosition.x,
         top: formPosition.y,
@@ -666,9 +664,8 @@ export const PopupCommentForm = ({
               placeholder="Add your feedback for this part of the video..."
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              className={`resize-none ${
-                showDrawing ? "h-[300px]" : "min-h-[80px]"
-              }`}
+              className={`resize-none ${showDrawing ? "h-[300px]" : "min-h-[80px]"
+                }`}
               autoFocus
             />
           </div>
