@@ -559,11 +559,10 @@ export const NewPostDialog = ({
           <div className="flex rounded-lg border border-input p-1">
             <button
               type="button"
-              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                uploadMode === "url"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${uploadMode === "url"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+                }`}
               onClick={() => setUploadMode("url")}
             >
               <Link className="h-4 w-4 mr-2 inline" />

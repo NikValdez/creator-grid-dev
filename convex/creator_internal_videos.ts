@@ -118,16 +118,102 @@ export const createCreatorVideoProject = mutation({
       throw new ConvexError("Unauthorized");
     }
 
+    const campaign = await ctx.db.get(contract.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
     const projectId = await ctx.db.insert("creatorVideoProjects", {
       contractId: args.contractId,
       title: args.title,
     });
 
-    await ctx.db.insert("creatorVideoVersion", {
+    // Determine the first review stage based on campaign settings
+    const firstStage = getFirstReviewStage(campaign);
+
+    let initialStatus: string;
+    if (firstStage === "none") {
+      // No review required, approve immediately
+      initialStatus = "approved";
+    } else {
+      // Move to first review stage automatically (no draft status)
+      initialStatus = getVideoVersionStatus(firstStage, "reviewing") as string;
+    }
+
+    const versionId = await ctx.db.insert("creatorVideoVersion", {
       projectId: projectId,
-      status: "draft",
+      status: initialStatus as any,
       videoStorageId: args.videoStorageId,
     });
+
+    // If AI review is the first stage, trigger AI review
+    if (firstStage === "ai") {
+      await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideoVersion, {
+        versionId: versionId,
+      });
+    }
+
+    // Send notifications and emails based on the first stage
+    const app = await ctx.db.get(contract.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Get creator information - isAppFounderOrCreator returns creatorId for creators
+    const creatorRecord = await ctx.db.get(isAppFounderOrCreator);
+    if (!creatorRecord || !("userId" in creatorRecord)) {
+      throw new ConvexError("Creator record not found");
+    }
+
+    const creatorUser = await ctx.db.get(creatorRecord.userId);
+    if (!creatorUser) {
+      throw new ConvexError("Creator user not found");
+    }
+
+    // Get all founder emails for this app
+    const founders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+      .collect();
+
+    const founderEmails = [];
+
+    // Only send founder notifications if brand review is the first stage (no AI or team review before it)
+    if (firstStage === "brand") {
+      for (const founder of founders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `A video version has been submitted for review by ${creatorUser.name}`,
+          redirectTo: `${process.env.SITE_URL}/partnerships/${contract._id}?tab=videos&projectId=${projectId}&versionId=${versionId}`,
+          isRead: false,
+          appId: contract.appId,
+        });
+
+        const founderInfo = await ctx.db.get(founder.userId);
+        if (founderInfo && founderInfo.email) {
+          founderEmails.push(founderInfo.email as string);
+        }
+      }
+
+      if (founderEmails.length > 0) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.templates.founderEmail
+            .sendVideoSubmissionForReviewEmail,
+          {
+            appName: app.name,
+            creatorName: (creatorUser.name as string) || "Unknown Creator",
+            projectTitle: args.title,
+            contractId: args.contractId,
+            projectId: projectId,
+            versionId: versionId,
+            founderEmails,
+          },
+        );
+      }
+    }
+    // If team review is first, send notification to team (TODO: implement team notification system)
+    // For now, team members will see it in their dashboard
 
     return projectId;
   },
@@ -782,13 +868,6 @@ export const submitVersionForReview = mutation({
       throw new ConvexError("Version is already in review");
     }
 
-    // Validate that planned platforms are set before submitting for review
-    if (!project.plannedPlatforms || project.plannedPlatforms.length === 0) {
-      throw new ConvexError(
-        "Please specify which social media platforms you plan to post this video on before submitting for review",
-      );
-    }
-
     // Determine the first review stage based on campaign settings
     const firstStage = getFirstReviewStage(campaign);
 
@@ -954,19 +1033,97 @@ export const uploadNewVersion = mutation({
       );
     }
 
-    if (versions.length) {
-      await ctx.db.insert("creatorVideoVersion", {
-        projectId: args.projectId,
-        status: "draft",
-        videoStorageId: args.videoStorageId,
-      });
+    const campaign = await ctx.db.get(contract.campaignId);
+    if (!campaign) {
+      throw new ConvexError("Campaign not found");
+    }
+
+    // Determine the first review stage based on campaign settings
+    const firstStage = getFirstReviewStage(campaign);
+
+    let initialStatus: string;
+    if (firstStage === "none") {
+      // No review required, approve immediately
+      initialStatus = "approved";
     } else {
-      await ctx.db.insert("creatorVideoVersion", {
-        projectId: args.projectId,
-        status: "draft",
-        videoStorageId: args.videoStorageId,
+      // Move to first review stage automatically (no draft status)
+      initialStatus = getVideoVersionStatus(firstStage, "reviewing") as string;
+    }
+
+    const versionId = await ctx.db.insert("creatorVideoVersion", {
+      projectId: args.projectId,
+      status: initialStatus as any,
+      videoStorageId: args.videoStorageId,
+    });
+
+    // If AI review is the first stage, trigger AI review
+    if (firstStage === "ai") {
+      await ctx.scheduler.runAfter(0, internal.node.ai_reviewVideoVersion, {
+        versionId: versionId,
       });
     }
+
+    // Send notifications and emails based on the first stage
+    const app = await ctx.db.get(contract.appId);
+    if (!app) {
+      throw new ConvexError("App not found");
+    }
+
+    // Get creator information - isAppFounderOrCreator returns creatorId for creators
+    const creatorRecord = await ctx.db.get(isAppFounderOrCreator);
+    if (!creatorRecord || !("userId" in creatorRecord)) {
+      throw new ConvexError("Creator record not found");
+    }
+
+    const creatorUser = await ctx.db.get(creatorRecord.userId);
+    if (!creatorUser) {
+      throw new ConvexError("Creator user not found");
+    }
+
+    // Get all founder emails for this app
+    const founders = await ctx.db
+      .query("appFounders")
+      .withIndex("by_app", (q) => q.eq("appId", contract.appId))
+      .collect();
+
+    const founderEmails = [];
+
+    // Only send founder notifications if brand review is the first stage (no AI or team review before it)
+    if (firstStage === "brand") {
+      for (const founder of founders) {
+        await ctx.db.insert("notifications", {
+          userId: founder.userId,
+          message: `A video version has been submitted for review by ${creatorUser.name}`,
+          redirectTo: `${process.env.SITE_URL}/partnerships/${contract._id}?tab=videos&projectId=${project._id}&versionId=${versionId}`,
+          isRead: false,
+          appId: contract.appId,
+        });
+
+        const founderInfo = await ctx.db.get(founder.userId);
+        if (founderInfo && founderInfo.email) {
+          founderEmails.push(founderInfo.email as string);
+        }
+      }
+
+      if (founderEmails.length > 0) {
+        await ctx.scheduler.runAfter(
+          0,
+          internal.email.templates.founderEmail
+            .sendVideoSubmissionForReviewEmail,
+          {
+            appName: app.name,
+            creatorName: (creatorUser.name as string) || "Unknown Creator",
+            projectTitle: project.title,
+            contractId: contract._id,
+            projectId: project._id,
+            versionId: versionId,
+            founderEmails,
+          },
+        );
+      }
+    }
+    // If team review is first, send notification to team (TODO: implement team notification system)
+    // For now, team members will see it in their dashboard
 
     return {
       success: true,
