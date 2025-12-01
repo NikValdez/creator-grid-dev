@@ -78,14 +78,14 @@ type Video = Doc<"contractVideos"> & {
 // Define the contract status type
 type ContractStatus = "pendingApproval" | "active" | "completed" | "terminated";
 
-// Define the video status type
+// Define the video status type (for published videos/contractVideos)
+// Note: needs_review is only for creatorVideoVersion, not contractVideos
 type VideoStatus =
   | "ai_reviewing"
   | "ai_approved"
   | "ai_rejected"
   | "team_reviewing"
   | "team_rejected"
-  | "needs_review"
   | "brand_reviewing"
   | "approved"
   | "rejected";
@@ -196,8 +196,8 @@ export default function AppDashboard({
   const campaign = effectiveDashboardData?.campaign;
   const hasReviewWorkflow = Boolean(
     campaign?.manualVideoReviewRequired ||
-      campaign?.teamVideoReviewRequired ||
-      campaign?.aiReviewRequired,
+    campaign?.teamVideoReviewRequired ||
+    campaign?.aiReviewRequired,
   );
 
   // Check if current user is a team member
@@ -217,19 +217,19 @@ export default function AppDashboard({
       effectiveDashboardData?.allCreators
         .map((creator) => creator.contract?.status)
         .filter((status): status is ContractStatus => status !== undefined) ||
-        [],
+      [],
     ),
   );
 
   // Check if Video Drafts tab should be shown
   const shouldShowVideoDraftsTab = Boolean(
     isCreatorGridTeamMember ||
-      effectiveDashboardData?.videoProjectsDetails.some(
-        (project) =>
-          project.status.includes("brand") ||
-          project.status === "approved" ||
-          project.status === "rejected",
-      ),
+    effectiveDashboardData?.videoProjectsDetails.some(
+      (project) =>
+        project.status.includes("brand") ||
+        project.status === "approved" ||
+        project.status === "rejected",
+    ),
   );
 
   // Filter creators and videos based on selected contract statuses
@@ -319,7 +319,20 @@ export default function AppDashboard({
           return true;
         })
         .map((video) => video.status)
-        .filter((status): status is VideoStatus => status !== undefined) || [],
+        .filter(
+          (status): status is VideoStatus =>
+            status !== undefined &&
+            [
+              "ai_reviewing",
+              "ai_approved",
+              "ai_rejected",
+              "team_reviewing",
+              "team_rejected",
+              "brand_reviewing",
+              "approved",
+              "rejected",
+            ].includes(status),
+        ) || [],
     ),
   );
 
@@ -945,25 +958,24 @@ export default function AppDashboard({
                     </div>
                     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                       <div
-                        className={`h-2 rounded-full transition-all duration-300 ${
-                          (effectiveDashboardData.totalCampaignEarnings ?? 0) /
+                        className={`h-2 rounded-full transition-all duration-300 ${(effectiveDashboardData.totalCampaignEarnings ?? 0) /
                             effectiveDashboardData.campaign.prizePool >
-                          0.8
+                            0.8
                             ? "bg-red-500"
                             : (effectiveDashboardData.totalCampaignEarnings ??
-                                  0) /
-                                  effectiveDashboardData.campaign.prizePool >
-                                0.6
+                              0) /
+                              effectiveDashboardData.campaign.prizePool >
+                              0.6
                               ? "bg-yellow-500"
                               : "bg-green-500"
-                        }`}
+                          }`}
                         style={{
                           width: `${Math.min(
                             100,
                             ((effectiveDashboardData.totalCampaignEarnings ??
                               0) /
                               effectiveDashboardData.campaign.prizePool) *
-                              100,
+                            100,
                           )}%`,
                         }}
                       />
@@ -995,7 +1007,7 @@ export default function AppDashboard({
             </div>
           </div>
           {effectiveDashboardData?.campaign?.type === "CiR" ||
-          effectiveDashboardData?.campaign?.type === "challenge" ? (
+            effectiveDashboardData?.campaign?.type === "challenge" ? (
             <SimpleTotalVideosCard publishedCount={filteredVideos.length} />
           ) : (
             <TotalVideosCard
@@ -1040,8 +1052,8 @@ export default function AppDashboard({
                     const median =
                       viewCounts.length % 2 === 0
                         ? (viewCounts[Math.floor(viewCounts.length / 2) - 1] +
-                            viewCounts[Math.floor(viewCounts.length / 2)]) /
-                          2
+                          viewCounts[Math.floor(viewCounts.length / 2)]) /
+                        2
                         : viewCounts[Math.floor(viewCounts.length / 2)];
 
                     return formatNumber(Math.round(median));
@@ -1050,17 +1062,17 @@ export default function AppDashboard({
               </div>
               {effectiveDashboardData?.campaign?.predefinedCpm !==
                 undefined && (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-primary/60">
-                    Cost Per 1K Views (CPM)
-                  </span>
-                  <span className="text-xl font-bold text-primary">
-                    {formatCurrency(
-                      effectiveDashboardData?.campaign?.predefinedCpm || 0,
-                    )}
-                  </span>
-                </div>
-              )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-primary/60">
+                      Cost Per 1K Views (CPM)
+                    </span>
+                    <span className="text-xl font-bold text-primary">
+                      {formatCurrency(
+                        effectiveDashboardData?.campaign?.predefinedCpm || 0,
+                      )}
+                    </span>
+                  </div>
+                )}
             </div>
           </div>
           <MedianPerformanceCard videos={filteredVideos as Video[]} />
@@ -1113,7 +1125,7 @@ export default function AppDashboard({
                               checked={
                                 allCampaigns &&
                                 selectedCampaignIds.size ===
-                                  allCampaigns.length &&
+                                allCampaigns.length &&
                                 allCampaigns.length > 0
                               }
                               onCheckedChange={(checked) => {
@@ -1635,14 +1647,14 @@ export default function AppDashboard({
                                       post.status === "team_reviewing" ||
                                       post.status === "brand_reviewing" ||
                                       post.status === "approved") && (
-                                      <ManualReviewDialog
-                                        video={post}
-                                        teamVideoReviewRequired={
-                                          effectiveDashboardData?.campaign
-                                            ?.teamVideoReviewRequired ?? false
-                                        }
-                                      />
-                                    )}
+                                        <ManualReviewDialog
+                                          video={post}
+                                          teamVideoReviewRequired={
+                                            effectiveDashboardData?.campaign
+                                              ?.teamVideoReviewRequired ?? false
+                                          }
+                                        />
+                                      )}
                                   </div>
                                 </td>
                               )}
@@ -1690,14 +1702,14 @@ export default function AppDashboard({
                               </td>
                               <td className="px-6 py-4 text-right text-sm text-primary">
                                 {post.platform === "youtube" ||
-                                post.platform === "youtube-shorts" ||
-                                post.platform === "tiktok"
+                                  post.platform === "youtube-shorts" ||
+                                  post.platform === "tiktok"
                                   ? "N/A"
                                   : formatNumber(post.bookmarks ?? 0)}
                               </td>
                               <td className="px-6 py-4 text-right text-sm text-primary">
                                 {post.platform === "youtube" ||
-                                post.platform === "youtube-shorts"
+                                  post.platform === "youtube-shorts"
                                   ? "N/A"
                                   : formatNumber(post.shares ?? 0)}
                               </td>
@@ -1723,9 +1735,9 @@ export default function AppDashboard({
                               <td className="px-6 py-4 text-right text-sm text-primary">
                                 {post.lastUpdated
                                   ? format(
-                                      new Date(post.lastUpdated),
-                                      "dd/MM/yy",
-                                    )
+                                    new Date(post.lastUpdated),
+                                    "dd/MM/yy",
+                                  )
                                   : "-"}
                               </td>
                               <td className="px-6 py-4">
@@ -1789,7 +1801,7 @@ export default function AppDashboard({
             <div className="rounded-lg border border-border bg-card">
               <div className="overflow-x-auto">
                 {!filteredVideoProjects ||
-                filteredVideoProjects.length === 0 ? (
+                  filteredVideoProjects.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12">
                     <p className="mb-4 text-lg text-primary/60">
                       {selectedStatuses.length === 0
@@ -1910,7 +1922,7 @@ export default function AppDashboard({
             <div className="rounded-lg border border-border bg-card">
               <div className="overflow-x-auto">
                 {!filteredCreatorsAndContracts ||
-                filteredCreatorsAndContracts.length === 0 ? (
+                  filteredCreatorsAndContracts.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12">
                     <p className="mb-4 text-lg text-primary/60">
                       {selectedStatuses.length === 0
@@ -2006,10 +2018,10 @@ export default function AppDashboard({
                         const sortedCreators =
                           sortBy === "earnings"
                             ? [...creatorsWithEarnings].sort((a, b) => {
-                                return sortOrder === "desc"
-                                  ? b.totalEarnings - a.totalEarnings
-                                  : a.totalEarnings - b.totalEarnings;
-                              })
+                              return sortOrder === "desc"
+                                ? b.totalEarnings - a.totalEarnings
+                                : a.totalEarnings - b.totalEarnings;
+                            })
                             : creatorsWithEarnings;
 
                         return sortedCreators.map(

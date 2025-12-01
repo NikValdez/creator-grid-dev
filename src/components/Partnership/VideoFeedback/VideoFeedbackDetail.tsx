@@ -595,7 +595,12 @@ export const VideoFeedbackDetail = ({
       | "needs_review",
   ) => {
     // Show confirmation for Approve and Reject, but not for Needs Review
-    if (status === "approved" || status === "rejected" || status === "team_rejected") {
+    if (
+      status === "approved" ||
+      status === "rejected" ||
+      status === "team_rejected" ||
+      status === "brand_reviewing"
+    ) {
       setPendingStatusChange({ status });
       setShowConfirmDialog(true);
     } else {
