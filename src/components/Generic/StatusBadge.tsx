@@ -160,7 +160,9 @@ export default function StatusBadge({
       case "team_reviewing":
         return "bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400";
       case "team_rejected":
-        return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
+        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400";
+      case "needs_review":
+        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400";
 
       // Brand Review
       case "brand_reviewing":
@@ -205,7 +207,9 @@ export default function StatusBadge({
       case "team_reviewing":
         return "👥 Team Reviewing";
       case "team_rejected":
-        return "❌ Team Rejected";
+        return "Needs Review";
+      case "needs_review":
+        return "Needs Review";
 
       // Brand Review
       case "brand_reviewing":

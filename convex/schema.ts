@@ -601,7 +601,8 @@ const schema = defineSchema({
       v.literal("ai_approved"),
       v.literal("ai_rejected"),
       v.literal("team_reviewing"),
-      v.literal("team_rejected"),
+      v.literal("team_rejected"), // Kept for backwards compatibility
+      v.literal("needs_review"), // Standardized status for videos needing creator review
       v.literal("brand_reviewing"),
       v.literal("approved"), // Final approval by brand - ready to publish
       v.literal("rejected"), // Final rejection by brand

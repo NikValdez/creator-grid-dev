@@ -1,12 +1,13 @@
 import { Download, Loader2, MessageSquare, Trash } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -36,6 +37,7 @@ interface VideoProject {
   | "ai_rejected"
   | "team_reviewing"
   | "team_rejected"
+  | "needs_review"
   | "brand_reviewing"
   | "approved"
   | "rejected";
@@ -64,10 +66,18 @@ export function VideoProjectSidebar({
 }: VideoProjectSidebarProps) {
   const { toast } = useToast();
   const { track } = useMixpanel();
-  const [pendingStatus, setPendingStatus] = useState<
-    "approved" | "rejected" | "brand_reviewing" | "team_rejected" | null
-  >(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    status:
+    | "draft"
+    | "approved"
+    | "rejected"
+    | "brand_reviewing"
+    | "team_rejected"
+    | "needs_review";
+    comment?: string;
+  } | null>(null);
   const [isDownloadingVersion, setIsDownloadingVersion] = useState(false);
   const [showAddComment, setShowAddComment] = useState(false);
   const [newCommentText, setNewCommentText] = useState("");
@@ -100,10 +110,11 @@ export function VideoProjectSidebar({
   useEffect(() => {
     // Ensures the newly opened project defaults to its latest version
     setActiveVersion(null);
-    setPendingStatus(null);
     setRejectionReason("");
     setShowAddComment(false);
     setNewCommentText("");
+    setShowConfirmDialog(false);
+    setPendingStatusChange(null);
   }, [project?.projectId]);
 
   // Fetch project details including versions
@@ -200,13 +211,39 @@ export function VideoProjectSidebar({
     enabled: !!project?.projectId,
   });
 
+  const handleStatusChangeClick = (
+    newStatus:
+      | "draft"
+      | "approved"
+      | "rejected"
+      | "brand_reviewing"
+      | "team_rejected"
+      | "needs_review",
+    comment?: string,
+  ) => {
+    // Show confirmation for Approve and Reject, but not for Needs Review
+    if (
+      newStatus === "approved" ||
+      newStatus === "rejected" ||
+      newStatus === "team_rejected" ||
+      newStatus === "brand_reviewing"
+    ) {
+      setPendingStatusChange({ status: newStatus, comment });
+      setShowConfirmDialog(true);
+    } else {
+      // Needs Review doesn't need confirmation
+      handleStatusChange(newStatus, comment);
+    }
+  };
+
   const handleStatusChange = async (
     newStatus:
       | "draft"
       | "approved"
       | "rejected"
       | "brand_reviewing"
-      | "team_rejected",
+      | "team_rejected"
+      | "needs_review",
     comment?: string,
   ) => {
     if (!project || !activeVersion) return;
@@ -265,8 +302,7 @@ export function VideoProjectSidebar({
         description: `Video status has been changed to ${newStatus.replace("_", " ")}`,
       });
 
-      // Reset pending state
-      setPendingStatus(null);
+      // Reset rejection reason
       setRejectionReason("");
 
       // Force refetch of both dashboard data and project details
@@ -282,6 +318,17 @@ export function VideoProjectSidebar({
             : "There was an error updating the video status",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleConfirmStatusChange = () => {
+    if (pendingStatusChange) {
+      handleStatusChange(
+        pendingStatusChange.status,
+        pendingStatusChange.comment,
+      );
+      setShowConfirmDialog(false);
+      setPendingStatusChange(null);
     }
   };
 
@@ -546,383 +593,349 @@ export function VideoProjectSidebar({
   if (!project) return null;
 
   return (
-    <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent className="w-[90vw] max-w-[1800px] sm:max-w-[1800px] p-0">
-        <div className="h-full overflow-hidden">
-          {projectLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            </div>
-          ) : (
-            <div className="grid grid-cols-[1.2fr,0.8fr] gap-0 h-full">
-              {/* Left Side - Video Preview (Full Height) */}
-              <div className="bg-black flex items-center justify-center h-screen">
-                {activeVersion?.videoUrl && (
-                  <video
-                    src={activeVersion.videoUrl}
-                    controls
-                    className="w-full h-full object-contain"
-                    preload="metadata"
-                  />
-                )}
+    <>
+      {/* Confirmation Dialog */}
+      <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Status Change</DialogTitle>
+            <DialogDescription>
+              {pendingStatusChange?.status === "approved" ||
+                pendingStatusChange?.status === "brand_reviewing"
+                ? "Are you sure you want to approve this video? This will notify the creator/brand."
+                : "Are you sure you want to reject this video? This will notify the creator/brand."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowConfirmDialog(false);
+                setPendingStatusChange(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmStatusChange}>
+              Confirm
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Sheet open={isOpen} onOpenChange={onClose}>
+        <SheetContent className="w-[90vw] max-w-[1800px] sm:max-w-[1800px] p-0">
+          <div className="h-full overflow-hidden">
+            {projectLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
               </div>
-
-              {/* Right Side - Information and Actions */}
-              <div className="overflow-y-auto p-6 space-y-6 h-screen">
-                {/* Header with Download and Delete Buttons */}
-                <div className="flex items-center justify-between pb-4 border-b border-border">
-                  <h3 className="font-medium text-primary text-lg">
-                    Video Details
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={handleDeleteProject}
-                      title="Delete project"
-                    >
-                      <Trash className="h-4 w-4 mr-2" />
-                      Delete
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleDownloadActiveVersion}
-                      disabled={isDownloadingVersion || !activeVersion}
-                      title={
-                        isDownloadingVersion
-                          ? "Downloading..."
-                          : `Download version ${(currentProjectDetails?.versions.findIndex(
-                            (v) => v.id === activeVersion?.id,
-                          ) ?? -1) + 1
-                          }`
-                      }
-                    >
-                      {isDownloadingVersion ? (
-                        <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Downloading...
-                        </>
-                      ) : (
-                        <>
-                          <Download className="h-4 w-4 mr-2" />
-                          Download
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Version Selector */}
-                {currentProjectDetails &&
-                  currentProjectDetails.versions.length > 1 && (
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-primary/60">
-                        Select Version
-                      </label>
-                      <div className="flex gap-2 flex-wrap">
-                        {currentProjectDetails.versions.map(
-                          (version, index) => (
-                            <Button
-                              key={version.id}
-                              size="sm"
-                              variant={
-                                version.id === activeVersion?.id
-                                  ? "default"
-                                  : "outline"
-                              }
-                              onClick={() => setActiveVersion(version)}
-                            >
-                              v{index + 1}
-                            </Button>
-                          ),
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                {/* Project Information */}
-                <div className="space-y-4">
-                  <h3 className="font-medium text-primary text-lg">
-                    Information
-                  </h3>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-sm font-medium text-primary/60">
-                        Video Status
-                      </label>
-                      <div className="mt-1">
-                        <StatusBadge
-                          status={activeVersion?.status || project.status}
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-primary/60">
-                        Campaign Status
-                      </label>
-                      <div className="mt-1">
-                        <StatusBadge status={project.contractStatus} />
-                      </div>
-                    </div>
-                  </div>
-
-                  {project.createdAt && (
-                    <div>
-                      <label className="text-sm font-medium text-primary/60">
-                        Created
-                      </label>
-                      <p className="mt-1 text-sm text-primary">
-                        {format(
-                          new Date(project.createdAt),
-                          "MMM dd, yyyy 'at' HH:mm",
-                        )}
-                      </p>
-                    </div>
-                  )}
-
-                  {project.linkedVideoTitle && (
-                    <div>
-                      <label className="text-sm font-medium text-primary/60">
-                        Linked Published Video
-                      </label>
-                      <p className="mt-1 text-sm text-primary">
-                        {project.linkedVideoTitle}
-                      </p>
-                    </div>
-                  )}
-
-                  {currentProjectDetails && (
-                    <div>
-                      <label className="text-sm font-medium text-primary/60">
-                        Versions
-                      </label>
-                      <p className="mt-1 text-sm text-primary">
-                        {currentProjectDetails.versions.length} version
-                        {currentProjectDetails.versions.length !== 1
-                          ? "s"
-                          : ""}{" "}
-                        uploaded
-                      </p>
-                    </div>
+            ) : (
+              <div className="grid grid-cols-[1.2fr,0.8fr] gap-0 h-full">
+                {/* Left Side - Video Preview (Full Height) */}
+                <div className="bg-black flex items-center justify-center h-screen">
+                  {activeVersion?.videoUrl && (
+                    <video
+                      src={activeVersion.videoUrl}
+                      controls
+                      className="w-full h-full object-contain"
+                      preload="metadata"
+                    />
                   )}
                 </div>
 
-                {/* Status Management */}
-                <div className="space-y-4 pt-4 border-t border-border">
-                  <h3 className="font-medium text-primary">Review Actions</h3>
-
-                  <div>
-                    <label className="text-sm font-medium text-primary/60">
-                      Change Status
-                    </label>
-                    <Select
-                      value={
-                        pendingStatus || activeVersion?.status || project.status
-                      }
-                      onValueChange={(value) => {
-                        if (accountType === "team") {
-                          // Team members can approve (send to brand_reviewing) or reject
-                          if (
-                            value === "brand_reviewing" ||
-                            value === "team_rejected"
-                          ) {
-                            setPendingStatus(value);
-                          }
-                        } else {
-                          // Founders can approve or reject
-                          if (value === "approved" || value === "rejected") {
-                            setPendingStatus(value);
-                          }
+                {/* Right Side - Information and Actions */}
+                <div className="overflow-y-auto p-6 space-y-6 h-screen">
+                  {/* Header with Download and Delete Buttons */}
+                  <div className="flex items-center justify-between pb-4 border-b border-border">
+                    <h3 className="font-medium text-primary text-lg">
+                      Video Details
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={handleDeleteProject}
+                        title="Delete project"
+                      >
+                        <Trash className="h-4 w-4 mr-2" />
+                        Delete
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDownloadActiveVersion}
+                        disabled={isDownloadingVersion || !activeVersion}
+                        title={
+                          isDownloadingVersion
+                            ? "Downloading..."
+                            : `Download version ${(currentProjectDetails?.versions.findIndex(
+                              (v) => v.id === activeVersion?.id,
+                            ) ?? -1) + 1
+                            }`
                         }
-                      }}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Select a status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {accountType === "team" ? (
+                      >
+                        {isDownloadingVersion ? (
                           <>
-                            <SelectItem value="team_rejected">
-                              Reject Video
-                            </SelectItem>
-                            {/* Always allow team to send to brand team review */}
-                            <SelectItem value="brand_reviewing">
-                              Approve & Send to Brand Team
-                            </SelectItem>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Downloading...
                           </>
                         ) : (
                           <>
-                            <SelectItem value="rejected">
-                              Reject Video
-                            </SelectItem>
-                            {/* Only allow approved if no other version is already approved */}
-                            {!currentProjectDetails?.versions.some(
-                              (v) =>
-                                v.status === "approved" &&
-                                v.id !== activeVersion?.id,
-                            ) && (
-                                <SelectItem value="approved">
-                                  Approve Video
-                                </SelectItem>
-                              )}
+                            <Download className="h-4 w-4 mr-2" />
+                            Download
                           </>
                         )}
-                      </SelectContent>
-                    </Select>
+                      </Button>
+                    </div>
                   </div>
 
-                  {/* Confirmation UI based on pendingStatus */}
-                  {(pendingStatus === "approved" ||
-                    pendingStatus === "brand_reviewing") && (
-                      <div className="space-y-3 p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
-                        <p className="text-sm font-medium text-primary">
-                          {pendingStatus === "approved"
-                            ? "Are you sure you want to approve this video?"
-                            : "Are you sure you want to send this video to the Brand Team for review?"}
-                        </p>
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() => handleStatusChange(pendingStatus)}
-                            className="flex-1"
-                          >
-                            {pendingStatus === "approved"
-                              ? "Confirm Approval"
-                              : "Send to Brand Team"}
-                          </Button>
-                          <Button
-                            onClick={() => setPendingStatus(null)}
-                            variant="outline"
-                            className="flex-1"
-                          >
-                            Cancel
-                          </Button>
+                  {/* Version Selector */}
+                  {currentProjectDetails &&
+                    currentProjectDetails.versions.length > 1 && (
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-primary/60">
+                          Select Version
+                        </label>
+                        <div className="flex gap-2 flex-wrap">
+                          {currentProjectDetails.versions.map(
+                            (version, index) => (
+                              <Button
+                                key={version.id}
+                                size="sm"
+                                variant={
+                                  version.id === activeVersion?.id
+                                    ? "default"
+                                    : "outline"
+                                }
+                                onClick={() => setActiveVersion(version)}
+                              >
+                                v{index + 1}
+                              </Button>
+                            ),
+                          )}
                         </div>
                       </div>
                     )}
 
-                  {(pendingStatus === "rejected" ||
-                    pendingStatus === "team_rejected") && (
-                      <div className="space-y-3 p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900">
-                        <p className="text-sm font-medium text-primary">
-                          Please explain why this video is being rejected:
-                        </p>
-                        <Textarea
-                          placeholder="Explain what issues were found..."
-                          value={rejectionReason}
-                          onChange={(e) => setRejectionReason(e.target.value)}
-                          className="resize-none min-h-[100px]"
-                          autoFocus
-                        />
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={() =>
-                              handleStatusChange(pendingStatus, rejectionReason)
-                            }
-                            disabled={!rejectionReason.trim()}
-                            className="flex-1"
-                            variant="destructive"
-                          >
-                            Confirm Rejection
-                          </Button>
-                          <Button
-                            onClick={() => {
-                              setPendingStatus(null);
-                              setRejectionReason("");
-                            }}
-                            variant="outline"
-                            className="flex-1"
-                          >
-                            Cancel
-                          </Button>
+                  {/* Project Information */}
+                  <div className="space-y-4">
+                    <h3 className="font-medium text-primary text-lg">
+                      Information
+                    </h3>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-sm font-medium text-primary/60">
+                          Video Status
+                        </label>
+                        <div className="mt-1">
+                          <StatusBadge
+                            status={activeVersion?.status || project.status}
+                          />
                         </div>
                       </div>
-                    )}
-                </div>
-
-                {/* Comments Section */}
-                {activeVersion && (
-                  <div className="pt-4 border-t border-border">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2">
-                        <MessageSquare className="h-4 w-4" />
-                        <h3 className="font-medium text-primary">
-                          Comments & Feedback
-                        </h3>
+                      <div>
+                        <label className="text-sm font-medium text-primary/60">
+                          Campaign Status
+                        </label>
+                        <div className="mt-1">
+                          <StatusBadge status={project.contractStatus} />
+                        </div>
                       </div>
-                      {!showAddComment && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setShowAddComment(true)}
-                        >
-                          Add Comment
-                        </Button>
-                      )}
                     </div>
 
-                    {/* Add Comment Form */}
-                    {showAddComment && (
-                      <Card className="p-4 mb-4">
-                        <div className="space-y-3">
-                          <Textarea
-                            placeholder="Write your comment..."
-                            value={newCommentText}
-                            onChange={(e) => setNewCommentText(e.target.value)}
-                            className="min-h-[80px]"
-                            autoFocus
-                          />
+                    {project.createdAt && (
+                      <div>
+                        <label className="text-sm font-medium text-primary/60">
+                          Created
+                        </label>
+                        <p className="mt-1 text-sm text-primary">
+                          {format(
+                            new Date(project.createdAt),
+                            "MMM dd, yyyy 'at' HH:mm",
+                          )}
+                        </p>
+                      </div>
+                    )}
+
+                    {project.linkedVideoTitle && (
+                      <div>
+                        <label className="text-sm font-medium text-primary/60">
+                          Linked Published Video
+                        </label>
+                        <p className="mt-1 text-sm text-primary">
+                          {project.linkedVideoTitle}
+                        </p>
+                      </div>
+                    )}
+
+                    {currentProjectDetails && (
+                      <div>
+                        <label className="text-sm font-medium text-primary/60">
+                          Versions
+                        </label>
+                        <p className="mt-1 text-sm text-primary">
+                          {currentProjectDetails.versions.length} version
+                          {currentProjectDetails.versions.length !== 1
+                            ? "s"
+                            : ""}{" "}
+                          uploaded
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Status Management */}
+                  {activeVersion &&
+                    (activeVersion.status?.includes("reviewing") ||
+                      activeVersion.status === "ai_approved") && (
+                      <div className="space-y-4 pt-4 border-t border-border">
+                        <h3 className="font-medium text-primary">Review Actions</h3>
+
+                        <div className="flex flex-col gap-2">
                           <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              onClick={handleAddNewComment}
-                              disabled={!newCommentText.trim()}
-                            >
-                              Add Comment
-                            </Button>
+                            {/* Approve button */}
+                            {accountType === "team" &&
+                              activeVersion.status === "team_reviewing" && (
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  onClick={() =>
+                                    handleStatusChangeClick("brand_reviewing")
+                                  }
+                                >
+                                  Approve
+                                </Button>
+                              )}
+                            {accountType === "brand" &&
+                              activeVersion.status === "brand_reviewing" &&
+                              !currentProjectDetails?.versions.some(
+                                (v) =>
+                                  v.status === "approved" &&
+                                  v.id !== activeVersion?.id,
+                              ) && (
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  onClick={() => handleStatusChangeClick("approved")}
+                                >
+                                  Approve
+                                </Button>
+                              )}
+
+                            {/* Needs Review button */}
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => {
-                                setShowAddComment(false);
-                                setNewCommentText("");
-                              }}
+                              onClick={() => handleStatusChangeClick("needs_review")}
                             >
-                              Cancel
+                              Needs Review
+                            </Button>
+
+                            {/* Reject button */}
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() =>
+                                handleStatusChangeClick(
+                                  accountType === "team"
+                                    ? "team_rejected"
+                                    : "rejected",
+                                  rejectionReason || undefined,
+                                )
+                              }
+                            >
+                              Reject
                             </Button>
                           </div>
                         </div>
-                      </Card>
-                    )}
-
-                    {commentsLoading ? (
-                      <Card className="p-4">
-                        <div className="flex items-center justify-center py-4">
-                          <Loader2 className="h-6 w-6 animate-spin" />
-                        </div>
-                      </Card>
-                    ) : (
-                      <div className="space-y-4">
-                        <CommentSidebar
-                          comments={filteredComments}
-                          appFounders={appFounders ?? []}
-                          onReply={handleReply}
-                          onSeekToComment={() => { }} // Video seeking not needed in sidebar
-                          onDeleteComment={handleDeleteComment}
-                          onEditComment={handleEditComment}
-                          currentUser={user ?? undefined}
-                          isLoading={commentsLoading}
-                        />
                       </div>
                     )}
-                  </div>
-                )}
+
+                  {/* Comments Section */}
+                  {activeVersion && (
+                    <div className="pt-4 border-t border-border">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                          <MessageSquare className="h-4 w-4" />
+                          <h3 className="font-medium text-primary">
+                            Comments & Feedback
+                          </h3>
+                        </div>
+                        {!showAddComment && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setShowAddComment(true)}
+                          >
+                            Add Comment
+                          </Button>
+                        )}
+                      </div>
+
+                      {/* Add Comment Form */}
+                      {showAddComment && (
+                        <Card className="p-4 mb-4">
+                          <div className="space-y-3">
+                            <Textarea
+                              placeholder="Write your comment..."
+                              value={newCommentText}
+                              onChange={(e) => setNewCommentText(e.target.value)}
+                              className="min-h-[80px]"
+                              autoFocus
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                onClick={handleAddNewComment}
+                                disabled={!newCommentText.trim()}
+                              >
+                                Add Comment
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setShowAddComment(false);
+                                  setNewCommentText("");
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        </Card>
+                      )}
+
+                      {commentsLoading ? (
+                        <Card className="p-4">
+                          <div className="flex items-center justify-center py-4">
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                          </div>
+                        </Card>
+                      ) : (
+                        <div className="space-y-4">
+                          <CommentSidebar
+                            comments={filteredComments}
+                            appFounders={appFounders ?? []}
+                            onReply={handleReply}
+                            onSeekToComment={() => { }} // Video seeking not needed in sidebar
+                            onDeleteComment={handleDeleteComment}
+                            onEditComment={handleEditComment}
+                            currentUser={user ?? undefined}
+                            isLoading={commentsLoading}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

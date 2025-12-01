@@ -1146,6 +1146,7 @@ export const updateVersionStatus = mutation({
       v.literal("rejected"),
       v.literal("brand_reviewing"),
       v.literal("team_rejected"),
+      v.literal("needs_review"),
     ),
   },
   handler: async (ctx, args) => {
@@ -1211,7 +1212,8 @@ export const updateVersionStatus = mutation({
     if (
       args.status === "approved" ||
       args.status === "rejected" ||
-      args.status === "team_rejected"
+      args.status === "team_rejected" ||
+      args.status === "needs_review"
     ) {
       const app = await ctx.db.get(contract.appId);
       if (!app) {
@@ -1239,7 +1241,9 @@ export const updateVersionStatus = mutation({
           ? "approved"
           : args.status === "rejected"
             ? "rejected"
-            : "rejected by team";
+            : args.status === "needs_review"
+              ? "needs review"
+              : "rejected by team";
 
       await ctx.db.insert("notifications", {
         userId: creator.userId,

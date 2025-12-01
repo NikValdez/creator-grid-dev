@@ -23,6 +23,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   VideoProject,
   VideoVersion,
   PlannedPlatform,
@@ -111,6 +119,16 @@ export const VideoFeedbackDetail = ({
   );
   const [versionToAutoSubmit, setVersionToAutoSubmit] =
     useState<Id<"creatorVideoVersion"> | null>(null);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    status:
+    | "draft"
+    | "approved"
+    | "rejected"
+    | "brand_reviewing"
+    | "team_rejected"
+    | "needs_review";
+  } | null>(null);
 
   const { data: user } = useQuery(convexQuery(api.app.getCurrentUser, {}));
 
@@ -567,15 +585,36 @@ export const VideoFeedbackDetail = ({
     }
   };
 
+  const handleStatusChangeClick = (
+    status:
+      | "draft"
+      | "approved"
+      | "rejected"
+      | "brand_reviewing"
+      | "team_rejected"
+      | "needs_review",
+  ) => {
+    // Show confirmation for Approve and Reject, but not for Needs Review
+    if (status === "approved" || status === "rejected" || status === "team_rejected") {
+      setPendingStatusChange({ status });
+      setShowConfirmDialog(true);
+    } else {
+      // Needs Review doesn't need confirmation
+      handleStatusChange(status);
+    }
+  };
+
   const handleStatusChange = async (
     status:
       | "draft"
       | "approved"
       | "rejected"
       | "brand_reviewing"
-      | "team_rejected",
+      | "team_rejected"
+      | "needs_review",
   ) => {
     if (!activeVersion) return;
+
     try {
       await updateVersionStatus({
         projectId: project.projectId,
@@ -583,6 +622,7 @@ export const VideoFeedbackDetail = ({
         status: status,
         accountType,
       });
+
       refetch();
       toast({
         title: "Version status updated",
@@ -598,6 +638,14 @@ export const VideoFeedbackDetail = ({
             : "There was an error updating your version status",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleConfirmStatusChange = () => {
+    if (pendingStatusChange) {
+      handleStatusChange(pendingStatusChange.status);
+      setShowConfirmDialog(false);
+      setPendingStatusChange(null);
     }
   };
 
@@ -879,6 +927,35 @@ export const VideoFeedbackDetail = ({
 
   return (
     <div className="space-y-6 mb-48">
+      {/* Confirmation Dialog */}
+      <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Status Change</DialogTitle>
+            <DialogDescription>
+              {pendingStatusChange?.status === "approved" ||
+                pendingStatusChange?.status === "brand_reviewing"
+                ? "Are you sure you want to approve this video? This will notify the creator/brand."
+                : "Are you sure you want to reject this video? This will notify the creator/brand."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowConfirmDialog(false);
+                setPendingStatusChange(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmStatusChange}>
+              Confirm
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Popup Comment Form */}
       {showCommentForm && commentFormData && (
         <PopupCommentForm
@@ -1318,44 +1395,55 @@ export const VideoFeedbackDetail = ({
                   {/* Only show action buttons for reviewing statuses */}
                   {(activeVersion.status?.includes("reviewing") ||
                     activeVersion.status === "ai_approved") && (
-                      <div className="flex gap-2">
-                        {/* Show approve button for founders - only for brand_reviewing status */}
-                        {isFounder &&
-                          activeVersion.status === "brand_reviewing" && (
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() => handleStatusChange("approved")}
-                            >
-                              Approve
-                            </Button>
-                          )}
-                        {/* Show team approve button for team members - sends to brand_reviewing */}
-                        {accountType === "team" &&
-                          activeVersion.status === "team_reviewing" && (
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() =>
-                                handleStatusChange("brand_reviewing")
-                              }
-                            >
-                              Approve
-                            </Button>
-                          )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            handleStatusChange(
-                              accountType === "team"
-                                ? "team_rejected"
-                                : "rejected",
-                            )
-                          }
-                        >
-                          Reject
-                        </Button>
+                      <div className="flex flex-col gap-2">
+                        <div className="flex gap-2">
+                          {/* Show approve button for founders - only for brand_reviewing status */}
+                          {isFounder &&
+                            activeVersion.status === "brand_reviewing" && (
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => handleStatusChangeClick("approved")}
+                              >
+                                Approve
+                              </Button>
+                            )}
+                          {/* Show team approve button for team members - sends to brand_reviewing */}
+                          {accountType === "team" &&
+                            activeVersion.status === "team_reviewing" && (
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() =>
+                                  handleStatusChangeClick("brand_reviewing")
+                                }
+                              >
+                                Approve
+                              </Button>
+                            )}
+                          {/* Needs Review button - replaces old Reject for most cases */}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleStatusChangeClick("needs_review")}
+                          >
+                            Needs Review
+                          </Button>
+                          {/* Reject button - for truly unusable videos */}
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() =>
+                              handleStatusChangeClick(
+                                accountType === "team"
+                                  ? "team_rejected"
+                                  : "rejected",
+                              )
+                            }
+                          >
+                            Reject
+                          </Button>
+                        </div>
                       </div>
                     )}
                   {activeVersion.status === "approved" && (

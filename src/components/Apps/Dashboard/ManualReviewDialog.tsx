@@ -103,7 +103,11 @@ export const ManualReviewDialog = ({
       status === "ai_rejected"
     )
       return "ai";
-    if (status === "team_reviewing" || status === "team_rejected")
+    if (
+      status === "team_reviewing" ||
+      status === "team_rejected" ||
+      status === "needs_review"
+    )
       return "team";
     return "brand";
   };

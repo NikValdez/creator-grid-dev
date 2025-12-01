@@ -59,6 +59,7 @@ type VideoStatus =
   | "ai_rejected"
   | "team_reviewing"
   | "team_rejected"
+  | "needs_review"
   | "brand_reviewing"
   | "approved"
   | "rejected";

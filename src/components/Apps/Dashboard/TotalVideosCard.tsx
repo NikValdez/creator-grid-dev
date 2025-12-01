@@ -37,6 +37,8 @@ export const TotalVideosCard = ({
       case "ai_rejected":
       case "team_rejected":
         return "Rejected";
+      case "needs_review":
+        return "Needs Review";
       default:
         return (
           status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ")
@@ -148,6 +150,7 @@ export const TotalVideosCard = ({
                     case "ai_reviewing":
                     case "team_reviewing":
                     case "brand_reviewing":
+                    case "needs_review":
                       return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800";
                     case "approved":
                     case "ai_approved":

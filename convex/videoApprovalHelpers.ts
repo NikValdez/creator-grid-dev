@@ -199,12 +199,16 @@ export function isStageApprovedStatus(
 }
 
 /**
- * Checks if a status represents a rejected state at a stage
+ * Checks if a status represents a rejected state at a stage or needs review
  */
 export function isStageRejectedStatus(
   status: VideoStatus | VideoVersionStatus,
 ): boolean {
-  return status?.includes("_rejected") || false;
+  return (
+    status?.includes("_rejected") ||
+    status === "needs_review" ||
+    false
+  );
 }
 
 /**
@@ -232,7 +236,8 @@ export function getStatusLabel(
     ai_rejected: "AI Rejected",
 
     team_reviewing: "Team Reviewing",
-    team_rejected: "Team Rejected",
+    team_rejected: "Needs Review",
+    needs_review: "Needs Review",
 
     brand_reviewing: "Brand Reviewing",
 
@@ -281,6 +286,7 @@ export function getRelevantStatusesForRole(
     return [
       "team_reviewing",
       "team_rejected",
+      "needs_review",
       "brand_reviewing",
       "approved",
       "rejected",
@@ -295,6 +301,7 @@ export function getRelevantStatusesForRole(
     "ai_rejected",
     "team_reviewing",
     "team_rejected",
+    "needs_review",
     "brand_reviewing",
     "approved",
     "rejected",

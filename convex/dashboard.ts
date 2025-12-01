@@ -1523,8 +1523,12 @@ export const getCreatorVideoProjectStats = query({
           }
 
           // Needs Creator Review: count projects that have been rejected
-          // (team_rejected or rejected status - needs creator to revise)
-          if (status === "team_rejected" || status === "rejected") {
+          // (team_rejected, needs_review, or rejected status - needs creator to revise)
+          if (
+            status === "team_rejected" ||
+            status === "needs_review" ||
+            status === "rejected"
+          ) {
             needsCreatorReview++;
             brandStats.needsCreatorReview++;
           }
@@ -1710,8 +1714,12 @@ export const getCampaignsVideoProjectStats = query({
           }
 
           // Needs Creator Review: count projects that have been rejected
-          // (team_rejected or rejected status - needs creator to revise)
-          if (status === "team_rejected" || status === "rejected") {
+          // (team_rejected, needs_review, or rejected status - needs creator to revise)
+          if (
+            status === "team_rejected" ||
+            status === "needs_review" ||
+            status === "rejected"
+          ) {
             needsCreatorReview++;
             brandStats.needsCreatorReview++;
           }
@@ -1925,8 +1933,12 @@ export const getTagsVideoProjectStats = query({
           }
 
           // Needs Creator Review: count projects that have been rejected
-          // (team_rejected or rejected status - needs creator to revise)
-          if (status === "team_rejected" || status === "rejected") {
+          // (team_rejected, needs_review, or rejected status - needs creator to revise)
+          if (
+            status === "team_rejected" ||
+            status === "needs_review" ||
+            status === "rejected"
+          ) {
             needsCreatorReview++;
             brandStats.needsCreatorReview++;
           }
