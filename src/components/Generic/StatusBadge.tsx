@@ -34,7 +34,7 @@ export const StatusDialog = ({
           title: "Video Rejected",
           description: "This video was rejected during review",
           details: [
-            { label: "Status", value: "Needs Creator Review" },
+            { label: "Status", value: "Rejected" },
             {
               label: "AI Rejection Reason",
               value: video.rejectionReason || "No reason provided",
@@ -160,7 +160,7 @@ export default function StatusBadge({
       case "team_reviewing":
         return "bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400";
       case "team_rejected":
-        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400";
+        return "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400";
       case "needs_review":
         return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400";
 
@@ -207,7 +207,7 @@ export default function StatusBadge({
       case "team_reviewing":
         return "👥 Team Reviewing";
       case "team_rejected":
-        return "Needs Review";
+        return "❌ Rejected";
       case "needs_review":
         return "Needs Review";
 
@@ -219,7 +219,7 @@ export default function StatusBadge({
       case "approved":
         return "✅ Approved";
       case "rejected":
-        return "Needs Creator Review";
+        return "❌ Rejected";
 
       // Deprecated (keep for backwards compatibility)
       case "needs_manual_review":
