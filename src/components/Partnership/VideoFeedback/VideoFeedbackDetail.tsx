@@ -319,15 +319,6 @@ export const VideoFeedbackDetail = ({
     onNavigate?.(project.projectId, version.id);
   };
 
-  const { mutateAsync: submitVersionForReview } = useMutation({
-    mutationFn: useConvexMutation(
-      api.creator_internal_videos.submitVersionForReview,
-    ),
-  });
-
-  // Check for draft versions without platforms on load/refresh
-  // This ensures the platform dialog shows even after page refresh
-
   const { data: commentsResults, isPending: commentsLoading } = useQuery(
     convexQuery(api.creator_internal_videos.getVersionComments, {
       projectId: project.projectId,
@@ -398,8 +389,6 @@ export const VideoFeedbackDetail = ({
       project.versions.length > previousVersionCount &&
       isCreator
     ) {
-      const latestVersion = project.versions[project.versions.length - 1];
-
       // Video is automatically submitted for review when uploaded
       // Just show success message and reset state
       toast({
@@ -607,33 +596,6 @@ export const VideoFeedbackDetail = ({
           error instanceof ConvexError
             ? error.data
             : "There was an error updating your version status",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleSubmitForReview = async () => {
-    if (!activeVersion) return;
-
-    try {
-      await submitVersionForReview({
-        projectId: project.projectId,
-        versionId: activeVersion.id,
-        accountType,
-      });
-      refetch();
-      toast({
-        title: "Version submitted for review",
-        description: "Your version has been submitted for review",
-      });
-    } catch (error) {
-      console.error("Error submitting version for review:", error);
-      toast({
-        title: "Error submitting version for review",
-        description:
-          error instanceof ConvexError
-            ? error.data
-            : "There was an error submitting your version for review",
         variant: "destructive",
       });
     }
