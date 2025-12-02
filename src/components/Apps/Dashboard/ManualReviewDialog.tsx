@@ -342,26 +342,26 @@ export const ManualReviewDialog = ({
                   video.likes ||
                   video.comments ||
                   video.shares) && (
-                  <div>
-                    <label className="text-sm font-medium text-primary/60">
-                      Metrics
-                    </label>
-                    <div className="mt-1 flex gap-4 text-sm text-primary">
-                      {video.views !== undefined && (
-                        <span>👁️ {video.views.toLocaleString()} views</span>
-                      )}
-                      {video.likes !== undefined && (
-                        <span>❤️ {video.likes.toLocaleString()}</span>
-                      )}
-                      {video.comments !== undefined && (
-                        <span>💬 {video.comments.toLocaleString()}</span>
-                      )}
-                      {video.shares !== undefined && (
-                        <span>🔁 {video.shares.toLocaleString()}</span>
-                      )}
+                    <div>
+                      <label className="text-sm font-medium text-primary/60">
+                        Metrics
+                      </label>
+                      <div className="mt-1 flex gap-4 text-sm text-primary">
+                        {video.views !== undefined && (
+                          <span>👁️ {video.views.toLocaleString()} views</span>
+                        )}
+                        {video.likes !== undefined && (
+                          <span>❤️ {video.likes.toLocaleString()}</span>
+                        )}
+                        {video.comments !== undefined && (
+                          <span>💬 {video.comments.toLocaleString()}</span>
+                        )}
+                        {video.shares !== undefined && (
+                          <span>🔁 {video.shares.toLocaleString()}</span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
               </div>
 
               {/* Discussion Thread */}
