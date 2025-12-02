@@ -464,6 +464,16 @@ export const createUpdateCampaign = mutation({
             });
           }
         }
+
+        // Also reactivate the campaign if it was ended and the new end date is in the future
+        if (campaign.status === "ended" && newEndDate > Date.now()) {
+          console.log(
+            `Reactivating campaign ${args.campaignId} due to end date extension`,
+          );
+          await ctx.db.patch(args.campaignId, {
+            status: "active",
+          });
+        }
       }
 
       return campaign;
