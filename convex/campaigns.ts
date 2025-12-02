@@ -437,23 +437,13 @@ export const createUpdateCampaign = mutation({
         newEndDate > oldEndDate &&
         args.endDate !== undefined
       ) {
-        // Helper function to check if two timestamps are on the same calendar day
-        const isSameDay = (timestamp1: number, timestamp2: number): boolean => {
-          const date1 = new Date(timestamp1);
-          const date2 = new Date(timestamp2);
-          return (
-            date1.getFullYear() === date2.getFullYear() &&
-            date1.getMonth() === date2.getMonth() &&
-            date1.getDate() === date2.getDate()
-          );
-        };
-
         // Find and update contracts that were completed due to the old campaign end date
         for (const contract of creatorContracts) {
           if (
             contract.status === "completed" &&
             contract.endDate &&
-            isSameDay(contract.endDate, oldEndDate)
+            contract.endDate <= oldEndDate &&
+            newEndDate > Date.now() // Only reactivate if new end date is in the future
           ) {
             console.log(
               `Reactivating contract ${contract._id} due to campaign end date extension`,
