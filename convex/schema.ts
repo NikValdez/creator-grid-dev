@@ -172,6 +172,8 @@ const schema = defineSchema({
 
     endDate: v.optional(v.number()),
     eligibleCountries: v.optional(v.array(v.string())), // Array of country codes (e.g., ["US", "GB", "CA"])
+    customTerms: v.optional(v.array(v.string())), // Custom terms and conditions for the campaign
+    showCountryInLeaderboard: v.optional(v.boolean()), // Whether to show country in the campaign leaderboard
   })
     .index("by_app", ["appId"])
     .index("by_status_and_isPublic", ["status", "isPublic"]),
