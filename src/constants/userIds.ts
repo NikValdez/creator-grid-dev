@@ -18,10 +18,16 @@ const MELINA_USER_ID =
   import.meta.env.VITE_CONVEX_URL.includes("creatorgrid")
     ? "m172rcpxvmxmzcjd0mfd6y6sj57gvgt3"
     : "";
+const ISHAN_USER_ID =
+  import.meta.env.VITE_CONVEX_URL.includes("frugal-fly") ||
+  import.meta.env.VITE_CONVEX_URL.includes("creatorgrid")
+    ? "m17dpr9nbxhm04vmsb3pw7rrpd80mayf"
+    : "nd7e2e2x8zrr17xeerv2sf5mj980vave"; // Ishan
 
 export const TEAM_USER_IDS = [
   YOUSSEF_USER_ID,
   PABLO_USER_ID,
   MELINA_USER_ID,
   CREATORS_USER_ID,
+  ISHAN_USER_ID,
 ];
