@@ -175,6 +175,7 @@ const schema = defineSchema({
     customTerms: v.optional(v.array(v.string())), // Custom terms and conditions for the campaign
     showCountryInLeaderboard: v.optional(v.boolean()), // Whether to show country in the campaign leaderboard
     showCostInLeaderboard: v.optional(v.boolean()), // Whether to show cost in the campaign leaderboard
+    aiReviewPublishedVideos: v.optional(v.boolean()), // Whether AI should review published videos
   })
     .index("by_app", ["appId"])
     .index("by_status_and_isPublic", ["status", "isPublic"]),
